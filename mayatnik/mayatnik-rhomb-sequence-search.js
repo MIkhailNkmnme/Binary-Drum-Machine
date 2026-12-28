@@ -230,6 +230,7 @@
     // Keep modal widths independent of the collapsed 120px group.
     root.append(dialog, editor);
     let settings = {...defaults, everyFrame: Boolean(journal)}, owner = null, frame = -1, lap = 0, moving = false, phaseSearch = false, phaseKey = "null";
+    let zeroGrid=null;
     let worker = null, timer = 0, revision = 0, active = false, attempted = "", failure = "";
     let found = new Map(), hitsByFrame = new Map(), checked = new Set();
     let erasures = new Map();
@@ -435,7 +436,7 @@
         const scope = phase?.levels ? "Поиск · "+phase.levels.map(s=>s.factor===1 ? "оригинал" : s.factor**2).join(" + ")+" · всего "+phaseCount(phase)+". " : (many ? "Блоков: " + many.blocks.length + ". " : "") + (phase ?
           `Поиск 1/${factor} · фаз: ${count}. ` : many ? "Поиск по всему полю. " : "");
         const useEmptyMode = many && !eraseRun && (settings.emptyMode !== "row" || settings.mode === "row");
-        setText(scopeLabel, scope + (useEmptyMode ? emptyModes[settings.emptyMode] : "0 и 1 подряд; пустоты пропускаются"));
+        setText(scopeLabel, owner?.gridFactor&&!many ? "Кватроскоп · центры цифр всех включённых уровней" : scope + (useEmptyMode ? emptyModes[settings.emptyMode] : "0 и 1 подряд; пустоты пропускаются"));
       }
       setText(statusFrame, atFrame < 0 ? "—" : String(atFrame));
       setText(statusState, state);
@@ -759,9 +760,14 @@
       button.title = at + ". Строка списка " + (hit.i + 1) + ", " + hit.n + " битов. Ряд " +
         (hit.r + 1) + ", столбец " + (hit.c + 1) + ". " + (hit.variantLabel || "Исходная") +
         (hit.erased ? ". Клетки очищены. Перейти к месту очистки" : ". Показать на поле");
+      if(hit.gridFactor){
+        const factor=hit.gridFactor;
+        button.title=at+". Кватроскоп · "+hit.n+" битов. Центр первой цифры от верхнего левого угла сетки ("+
+          hit.c/factor+", "+hit.r/factor+"). Уровни "+hit.levels.join(" → ")+". Показать на сетке";
+      }
       description.textContent = hit.text;
       const label = document.createElement("span");
-      label.textContent = draftTwo && arrows[hit.dir] ? at + " " + arrows[hit.dir] : at;
+      label.textContent = (hit.gridFactor?"Сетка · ":"")+(draftTwo && arrows[hit.dir] ? at + " " + arrows[hit.dir] : at);
       function goToHit() {
         if (button.ownerDocument !== document) window.focus();
         chosen = hit;
@@ -801,7 +807,7 @@
         const link = document.createElement("a");
         link.href = "#romb-field";
         link.title = button.title;
-        const positionLabel = (hit.wave ? "Б" + (hit.block + 1) + "·" : "") + hit.frame +
+        const positionLabel = (hit.gridFactor ? "С·" : hit.wave ? "Б" + (hit.block + 1) + "·" : "") + hit.frame +
           (phase ? "·" + phase : "") + (arrows[hit.dir] || "");
         link.textContent = positionLabel;
         link.addEventListener("click", event => {
@@ -831,6 +837,10 @@
         const key = hitKey(item.i);
         if (found.has(key)) continue;
         const hit = {...item, frame: atFrame, lap: atLap, width, height, erased: Boolean(run)};
+        if(owner.gridFactor){
+          hit.gridFactor=owner.gridFactor;
+          hit.levels=cellsOf(hit).map(cell=>owner.sizes[cell]);
+        }
         hits.push(hit);
         found.set(key, hit);
         appendHit(hit);
@@ -869,6 +879,14 @@
 
     function useFrame(source, atFrame, atLap) {
       syncTarget(atFrame);
+      if(atFrame===0){
+        const grid=source.gridFactor?source:null;
+        if(zeroGrid!==grid){
+          // Смена уровня или шахматки меняет набор цифр даже на том же кадре.
+          zeroGrid=grid;
+          restart(atFrame);
+        }
+      }
       if (source === owner && atFrame === frame && atLap === lap) return;
       if (waitsForFrames() && (active || timer || attempted)) invalidate();
       owner = source;
@@ -1038,7 +1056,7 @@
       }
 
       try {
-        const phaseOrigin = host.phaseOrigin?.();
+        const phaseOrigin = owner.gridFactor ? null : host.phaseOrigin?.();
         const payload = {width, height, values: val.slice(), settings, skip: run ? [] : [...found.keys()],
           includeUnmasked:draftTwo && settings.unmasked,
           onlyRow:run?.next, phaseOrigin};
@@ -1319,9 +1337,13 @@
         if (focusPending && !moving && chosen.frame === frame && chosen.lap === lap) {
           focusPending = false;
           refreshMarks();
-          host.focus(currentCells(chosen), chosen.phase, chosen.phaseFactor);
+          host.focus(currentCells(chosen), chosen.phase, chosen.phaseFactor,owner);
         }
         queue();
+      },
+      readsGrid:()=>settings.enabled&&!eraseRun,
+      gridMarks(source){
+        return owner===source&&frame===0&&!many&&settings.enabled&&!eraseRun ? {matched,selected} : null;
       },
       has(source, atFrame, cell, inPhase = false, factor) {
         if (many) return phaseSearch===inPhase && searching() && frame===atFrame &&

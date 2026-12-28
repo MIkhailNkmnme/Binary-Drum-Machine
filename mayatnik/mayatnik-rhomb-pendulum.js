@@ -681,6 +681,7 @@
   const soundDemo = draftTwo && window.parent===window && !location.hash && query.get("sound")==="3550";
   const kvDemo = draftTwo && window.parent===window && !location.hash &&
     ["grid","xor","and","xnor"].includes(query.get("kvgrid")) ? query.get("kvgrid") : "";
+  const kvZero = kvDemo==="grid" && query.get("kvframe")==="0";
   const kvSelection = kvDemo ? window.RhombKvadroskop?.readSelection?.(query) : null;
   const copyDemo = draftTwo && window.parent===window && !location.hash && query.get("copies")==="256-64";
   const triangleDemo = fourTips && window.parent === window && !location.hash && query.has("triangles") &&
@@ -689,7 +690,7 @@
   let pendingFour=copyDemo;
   const fieldCopy=draftTwo && query.get("fieldCopy")==="1";
   const builderFieldId="@current-field";
-  const storageKey = kvDemo ? "zerk_mayatnik_rhomb_draft_two.kvgrid."+kvDemo+(kvSelection?".transfer":"") : fieldCopy ? "zerk_mayatnik_rhomb_draft_two.fieldCopy" : walkDemo ? "zerk_mayatnik_rhomb_draft_two.walk512" : hubPreset ? "zerk_hub_preset_"+hubPreset : triangleDemo ? "zerk_mayatnik_rhomb_draft_two.triangles" : copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
+  const storageKey = kvDemo ? "zerk_mayatnik_rhomb_draft_two.kvgrid."+kvDemo+(kvZero?".zero":"")+(kvSelection?".transfer":"") : fieldCopy ? "zerk_mayatnik_rhomb_draft_two.fieldCopy" : walkDemo ? "zerk_mayatnik_rhomb_draft_two.walk512" : hubPreset ? "zerk_hub_preset_"+hubPreset : triangleDemo ? "zerk_mayatnik_rhomb_draft_two.triangles" : copyDemo ? "zerk_mayatnik_rhomb_draft_two.copies256" : soundDemo ? "zerk_mayatnik_rhomb_draft_two.sound3550" : salutDemo ? "zerk_mayatnik_rhomb_draft_two.salut" : draftTwo ? "zerk_mayatnik_rhomb_draft_two" : hubTriangleFeed ? "zerk_hub_triangle_scene_settings" : hubScene ? (query.get("preset") === "fractal" ? "zerk_hub_fractal_scene_settings" : "zerk_hub_rhomb_scene_settings") : "zerk_mayatnik_rhomb";
   const reloadKey = kvDemo || fieldCopy || walkDemo || copyDemo || soundDemo || triangleDemo ? storageKey+".reload" : draftTwo ? "zerk_mayatnik_rhomb_draft_two_reload" : "zerk_mayatnik_rhomb_reload";
   // Only the dedicated same-origin player needs the full second-draft renderer.
   // Hub layers, comparison panes and the wallpaper engine retain their own modes.
@@ -1674,7 +1675,7 @@
   let coinFrameInfo, recording;
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
-  let cellSound, kvGrid;
+  let cellSound, kvGrid, gridSearchSource=null;
   let field, depth, frame, column, branches, routeWrap;
   let fieldMask, maskRun=0;
   let builder, beforeBuilder, builderCamera, pendingBuilderScroll;
@@ -6640,7 +6641,8 @@
   }
 
   function searchBlocksStep() {
-    return hasSequenceField() && sequenceSearch?.blocksStep(field, frame, cycle?.lap ?? 0);
+    const source=frame===0&&kvGrid?.showsGrid&&sequenceSearch?.readsGrid()?gridSearchSource:null;
+    return hasSequenceField() && sequenceSearch?.blocksStep(source??field, frame, cycle?.lap ?? 0);
   }
 
   function deferStepForSearch(step) {
@@ -13971,6 +13973,7 @@
 
   function paintScene() {
     let nativeField=null, nativeEnd=0, rankSource=null;
+    let gridSearch=false, paintedGrid=null;
     const previousRows = paintScene.packed;
     const previousSource = renderingPhaseSource;
     renderingPhaseSource = false;
@@ -14012,7 +14015,12 @@
       syncRhombCopyButton();
       syncSideFrames();
       const four = selectedAssembly === "four";
-      if (!wave && hasSequenceField() && !pending) sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
+      if (!wave && hasSequenceField() && !pending) {
+        // Сетку ищем только на нулевом кадре и только когда она действительно
+        // отрисована. На остальных кадрах поиск по-прежнему читает поле.
+        gridSearch=frame===0&&kvGrid?.showsGrid&&sequenceSearch?.readsGrid()&&!privateRunDepth&&!multiplePhaseView();
+        if(!gridSearch)sequenceSearch?.update(field, frame, playing, cycle?.lap ?? 0);
+      }
       if (!wave && options.foldMode!=="off" && !privateRunDepth) {
         const fold=foldedBottom();
         const note=byId("romb-fold-count");
@@ -14756,7 +14764,7 @@
           !raster.unfold && !raster.bounds.rowMap && !view.gifCrop.enabled && !privateRunDepth) {
         const tips=sourceRhombs(false);
         const point=tips.find(p=>p.half!=="lower") ?? tips[0];
-        if (point) kvGrid.paint(context,{field,depth,point,raster,origin:fieldColumns().origin,
+        if (point) paintedGrid=kvGrid.paint(context,{field,depth,point,raster,origin:fieldColumns().origin,search:gridSearch?sequenceSearch:null,
           scale,ratio,square:options.square,ink:colorWords});
       }
       const scanLine=cellSound?.line.active && !privateRunDepth && !recording && !liveRecorder?.active;
@@ -14829,6 +14837,10 @@
       renderingPhaseSource = previousSource;
       paintScene.plainSample = previousSample;
       paintScene.packed = previousRows;
+      if(gridSearch){
+        gridSearchSource=paintedGrid;
+        sequenceSearch.update(paintedGrid??field,frame,playing,cycle?.lap??0);
+      }
     }
   }
 
@@ -29484,11 +29496,12 @@
       redraw();
     },
     go(at, lap) { seek(at, lap); },
-    focus(cells, phase, factor = 2) {
+    focus(cells, phase, factor = 2, source) {
       stop();
       const middle = cells[Math.floor(cells.length / 2)];
-      const c = middle % field.W + 0.5 - fieldColumns().origin;
-      const r = Math.floor(middle / field.W) + 0.5 - fieldRowOrigin();
+      const grid=source?.gridFactor;
+      const c = (grid ? source.left+(middle%source.W)/grid : middle%field.W+.5) - fieldColumns().origin;
+      const r = (grid ? source.top+Math.floor(middle/source.W)/grid : Math.floor(middle/field.W)+.5) - fieldRowOrigin();
       if (phase && multiplePhaseView()) {
         focusSampledHit(c, r, phase, factor);
         return;
@@ -29601,7 +29614,7 @@
       // Верхняя половина ромба даёт N/2 рядов. У сетки есть отдельный предел для высот 1–3.
       const kvFieldRows=kvSelection?Math.max(8,2*kvSelection.n):512;
       sharedScene=validateSharedScene({
-        version:2,frame:1,lap:0,fitWindow:true,routes:Array.from({length:5},()=>[[0,false]]),
+        version:2,frame:kvZero?0:1,lap:0,fitWindow:true,routes:Array.from({length:5},()=>[[0,false]]),
         settings:{rows:kvFieldRows,factor:2,heightFactor:2,horizontalMotion:"off",verticalMotion:"off",
           singleMiddleRow:true,middleRowMode:"single",triangleOnly:false,triangleSide:"both",
           vertexRoute:"ordinary",buildMode:"xor",step:1,speed:30,showOverview:false,

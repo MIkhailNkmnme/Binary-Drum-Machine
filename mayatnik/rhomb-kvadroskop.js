@@ -192,7 +192,52 @@ window.RhombKvadroskop = (() => {
     c.globalAlpha=1;
   }
 
-  function overlay(c,grid,u,ratio,roomX,roomY) {
+  // Начало — левый верхний угол сетки. Центр подписи совпадает
+  // с numbers(): (start+i*pitch+span/2, low+span/2). Половины клетки
+  // целые в удвоенных координатах, для нечётной рамки нужны четверти.
+  function centers(grid) {
+    if (grid.centers) return grid.centers;
+    const {layers,selected}=grid;
+    const factor=layers.some(layer=>!Number.isInteger(layer.span))?4:2;
+    const W=grid.width*factor,H=grid.n*factor;
+    const val=new Int8Array(W*H).fill(-1),sizes=new Uint16Array(W*H);
+    // Тот же порядок, что при выводе. Если центры совпали, читаем
+    // последнюю нарисованную цифру один раз. Соседние пустоты остаются -1.
+    for(let j=layers.length-1;j>=0;j--){
+      const {size,span,pitch,rows}=layers[j];
+      for(const {start,low,bits} of rows){
+        const y=low+span/2;
+        if(selected&&!selected.has(Math.floor(y)+1))continue;
+        const first=y*factor*W+(start+span/2)*factor;
+        for(let i=0;i<bits.length;i++){
+          const cell=first+i*pitch*factor;
+          val[cell]=bits[i];sizes[cell]=size;
+        }
+      }
+    }
+    return grid.centers={W,H,val,sizes,gridFactor:factor};
+  }
+
+  function drawMatches(c,source,marks,u,ratio){
+    if(!marks?.matched.size)return;
+    c.save();
+    c.textAlign="center";c.textBaseline="middle";
+    const {W,gridFactor,sizes,val}=source;
+    for(const cell of marks.matched){
+      const x=cell%W*u/gridFactor,y=Math.floor(cell/W)*u/gridFactor;
+      const span=Math.max(1,sizes[cell]/2)*u;
+      const radius=Math.max(ratio,Math.min(span*.34,60*ratio));
+      c.fillStyle=marks.selected.has(cell)?"#ff9944":val[cell]?"#ffda48":"#fff4ab";
+      c.beginPath();c.arc(x,y,radius,0,2*Math.PI);c.fill();
+      if(radius>=4*ratio){
+        c.fillStyle="#08141d";c.font="bold "+radius*1.55+"px monospace";
+        c.fillText(val[cell],x,y);
+      }
+    }
+    c.restore();
+  }
+
+  function overlay(c,grid,u,ratio,roomX,roomY,marks) {
     // Позиция вершины меняется на каждом кадре, содержимое сетки — только
     // при смене масштаба, размера, уровней или шахматки.
     c.save();
@@ -218,6 +263,7 @@ window.RhombKvadroskop = (() => {
         right:roomX/u,bottom:roomY/u}:undefined;
       numbers(c,grid,u,ratio,clip);
     }
+    if(marks)drawMatches(c,grid.centers,marks,u,ratio);
     c.restore();
     c.textAlign="center";c.textBaseline="middle";
     projections(c,grid,u,ratio,roomX,roomY);
@@ -318,11 +364,13 @@ window.RhombKvadroskop = (() => {
     sync();
     return {
       get active(){return !!mode},
-      paint(c,{field,depth,point,raster,origin,scale,ratio,square,ink}) {
+      get showsGrid(){return mode==="Сетка"},
+      paint(c,{field,depth,point,raster,origin,scale,ratio,square,ink,search}) {
         const n=Math.min(selection?.n||512,depth);
         if (!grid || grid.n!==n) grid=makeGrid(n,sizes,masks,selected,selection);
         const {width,mask}=grid;
         const left=point.center+1-n,top=point.top;
+        let source=null;
         c.save();
         if (mode!=="Сетка") c.clearRect(0,0,c.canvas.width,c.canvas.height);
         c.translate(raster.x,raster.y);
@@ -331,7 +379,11 @@ window.RhombKvadroskop = (() => {
         if (mode==="Сетка") {
           const roomX=square?Infinity:c.canvas.width-raster.x-(left-origin)*scale;
           const roomY=square?Infinity:c.canvas.height-raster.y-top*scale;
-          overlay(c,grid,scale,ratio,roomX,roomY);
+          if(search){
+            source=centers(grid);
+            source.left=left;source.top=top;
+          }
+          overlay(c,grid,scale,ratio,roomX,roomY,source&&search.gridMarks(source));
         } else {
           if (buffer?.canvas.width!==width) {
             const canvas=document.createElement("canvas");
@@ -354,6 +406,7 @@ window.RhombKvadroskop = (() => {
           c.drawImage(canvas,0,0,width*scale,n*scale);
         }
         c.restore();
+        return source;
       }
     };
   }
