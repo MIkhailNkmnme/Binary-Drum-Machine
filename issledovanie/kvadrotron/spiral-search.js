@@ -11,7 +11,10 @@ function createSpiralSearch(dialog,host){
  const frames=el('frames'),restore=el('restore'),storage=el('storage');
  const labels=['Источник','A','B','A+B','XOR'],arrows={0:'→',2:'↓',1:'↘','-1':'↙'};
  const prefKey='kvadrotron:spiral:search:v1';
- let settings=null,worker=null,busy=false,hits=[],chosen=-1,series=null,queued=0,restoring=0;
+ const workers=[];
+ const hasPair=id=>id==='3'||id==='every';
+ const readings={pair:'A затем B',or:'ИЛИ',and:'И',separate:'Раздельно',all:'Все сразу'};
+ let settings=null,busy=false,hits=[],chosen=-1,series=null,queued=0,restoring=0;
  let firstOpen=true,pass=null,queryKey='';
  const passKey=prefKey+':pass';
  const remaining=el('remaining');
@@ -193,11 +196,11 @@ function createSpiralSearch(dialog,host){
  }
 
  function prefs(){
-  return {text:words.value,target:target.value,pairMode:target.value==='3'?pairMode.value:undefined,mode:direction.value,pause:pause.checked,
+  return {text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pause.checked,
    ...Object.fromEntries(flags.map(node=>[node.dataset.flag,node.checked]))};
  }
  function apply(p){
-  pairMode.value=p.pairMode||'pair';pairMode.hidden=p.target!=='3';
+  pairMode.value=p.pairMode||'pair';pairMode.hidden=!hasPair(p.target);
   words.value=p.text;presets();target.value=p.target;direction.value=p.mode;pause.checked=p.pause;
   for(const node of flags)node.checked=!!p[node.dataset.flag];
  }
@@ -236,9 +239,13 @@ function createSpiralSearch(dialog,host){
   toggle.classList.toggle('on',!!value);
   remember();
  }
+ function stopWorkers(){
+  for(const worker of workers)worker.terminate();
+  workers.length=0;
+ }
  function cancel(){
   clearTimeout(queued);queued=0;
-  if(busy){worker?.terminate();worker=null}
+  if(busy)stopWorkers();
   busy=false;
  }
  function clear(){
@@ -260,7 +267,8 @@ function createSpiralSearch(dialog,host){
  }
  function describe(hit){
   const x=hit.c/hit.scale;
-  return labels[hit.field]+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
+  const kind=hit.reading||((hit.field===3&&settings?.pairMode!=='all')?settings?.pairMode:null);
+  return labels[hit.field]+(kind?' · '+readings[kind]:'')+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
    ' · '+hit.variantLabel+' · X '+x+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'');
  }
  // Coordinates in the source can have a half-cell X. Only the integer
@@ -293,7 +301,7 @@ function createSpiralSearch(dialog,host){
   host.draw();
  }
  function fail(error){
-  host.stop();worker?.terminate();worker=null;disable();
+  host.stop();stopWorkers();disable();
   message('Поиск прерван · '+error.message,true);expand(true);
  }
  // Flatten one family of lines at a time. The worker searches rows only,
@@ -329,6 +337,27 @@ function createSpiralSearch(dialog,host){
   }
   return {...a,values};
  }
+ // Each lane searches one field or one reading. The first round runs
+ // concurrently. Later pair directions skip every row already accepted.
+ function searchRounds(){
+  const {target:id,pairMode:mode}=settings;
+  const every=id==='every',mixed=every||mode==='all';
+  const first=[],rest=[];
+  if(hasPair(id)){
+   if(mode==='pair'||mode==='all'){
+    const dirs={all:[0,2,1,-1],row:[0],col:[2],diag:[1],antidiag:[-1]};
+    const tasks=dirs[settings.mode].map(dir=>({field:3,reading:'pair',dir}));
+    first.push(tasks.shift());rest.push(...tasks);
+   }
+   if(every||mode==='all'||mode==='separate'){
+    first.push({field:1},{field:2});
+   }
+   for(const reading of ['or','and'])if(mode==='all'||mode===reading)first.push({field:3,reading});
+   if(every)first.push({field:4},{field:0});
+  }else if(id==='all')first.push({field:1},{field:2},{field:4});
+  else first.push({field:Number(id)});
+  return mixed?[first,...rest.map(task=>[task])]:[...first,...rest].map(task=>[task]);
+ }
  function scan(){
   queued=0;
   if(!dialog.open||!settings)return;
@@ -339,44 +368,48 @@ function createSpiralSearch(dialog,host){
    if(markedPass!==pass)progress();
    const saved=pass.frames.get(step);
    if(saved||pass.seen.size===pass.total){display(saved||[],step,true);return}
-   // Commit a whole frame at once. A cancelled scan must not lose rows.
-   const excluded=new Set(pass.seen);
-   const combined=settings.target==='3',paired=combined&&settings.pairMode==='pair';
-   const dirs={all:[0,2,1,-1],row:[0],col:[2],diag:[1],antidiag:[-1]};
-   const queue=paired?dirs[settings.mode].slice():settings.target==='all'?[1,2,4]:
-    combined&&settings.pairMode==='separate'?[1,2]:[Number(settings.target)];
-   const sources=combined&&settings.pairMode!=='separate'?[host.plane(1),host.plane(2)]:null;
-   const query=paired?{...settings,mode:'row'}:settings;
-   const modeLabel=combined?' · '+pairMode.selectedOptions[0].textContent:'';
-   const found=[];
-   const engine=(worker??=new Worker(workerURL));
+   const excluded=new Set(pass.seen),found=[],rounds=searchRounds();
+   const label=(settings.target==='every'?' · Все поля':'')+
+    (hasPair(settings.target)?' · A+B '+readings[settings.pairMode]:'');
+   while(workers.length>rounds[0].length)workers.pop().terminate();
+   const query={...settings,mode:'row'};
+   let sources;
    function next(){
-    if(!queue.length||excluded.size===pass.total){
+    if(!rounds.length||excluded.size===pass.total){
      if(found.length){
       pass.seen=excluded;pass.frames.set(step,found);rememberPass();
      }
      display(found,step);
-     if(found.length)saveFrame(state,sequenceName+' · '+title+modeLabel,step,found);
+     if(found.length)saveFrame(state,sequenceName+' · '+title+label,step,found);
      return;
     }
-    const id=queue.shift(),field=paired?3:id;
-    const {width,height,values,scale,decode}=paired?pairLines(...sources,id):
-     field===3?logic(...sources,settings.pairMode):host.plane(field);
-    message('Кадр '+step+' · Поиск '+labels[field]+'…');
-    engine.onmessage=({data})=>{
-     if(worker!==engine||data.progress)return;
-     if(data.error){fail(Error(data.error));return}
-     try{
-      for(const hit of data.result.found){
-       if(excluded.has(hit.i))continue;
-       excluded.add(hit.i);
-       found.push(decode?decode(hit):{...hit,field,width,scale});
-      }
-      next();
-     }catch(error){fail(error)}
-    };
-    engine.onerror=e=>{if(worker===engine)fail(Error(e.message||'Не удалось загрузить поиск Ромба‑2'))};
-    engine.postMessage({width,height,values,settings:query,skip:[...excluded],includeUnmasked:settings.unmasked},[values.buffer]);
+    const tasks=rounds.shift(),results=[],skip=[...excluded];
+    let remaining=tasks.length;
+    const where=settings.target==='every'?'Все поля':'Все чтения A+B';
+    message('Кадр '+step+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
+    tasks.forEach(({field,reading,dir},lane)=>{
+     const engine=workers[lane]??=new Worker(workerURL);
+     if(field===3)sources??=[host.plane(1),host.plane(2)];
+     // Never transfer a shared buffer needed for decoding paired positions.
+     const {width,height,values,scale,decode}=reading==='pair'?pairLines(...sources,dir):
+      field===3?logic(...sources,reading):host.plane(field);
+     engine.onmessage=({data})=>{
+      if(workers[lane]!==engine||data.progress)return;
+      if(data.error){fail(Error(data.error));return}
+      try{
+       results[lane]=data.result.found.map(hit=>decode?{...decode(hit),reading}:{...hit,field,width,scale,reading});
+       if(--remaining)return;
+       // Resolve simultaneous matches in a stable order, never by worker speed.
+       for(const batch of results)for(const hit of batch){
+        if(excluded.has(hit.i))continue;
+        excluded.add(hit.i);found.push(hit);
+       }
+       next();
+      }catch(error){fail(error)}
+     };
+     engine.onerror=e=>{if(workers[lane]===engine)fail(Error(e.message||'Не удалось загрузить поиск Ромба‑2'))};
+     engine.postMessage({width,height,values,settings:decode?query:settings,skip,includeUnmasked:settings.unmasked},[values.buffer]);
+    });
    }
    next();
   }catch(error){fail(error)}
@@ -432,10 +465,10 @@ function createSpiralSearch(dialog,host){
  // Store only the properties needed for exact replay. Masked paths retain
  // every actual coordinate instead of assuming a fixed stride over holes.
  function pack(h){
-  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers];
+  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers,h.reading];
  }
- function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers]){
-  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,n:text.length,c:start%width,r:Math.floor(start/width)};
+ function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading]){
+  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,n:text.length,c:start%width,r:Math.floor(start/width)};
  }
  async function saveFrame(state,title,step,found){
   const signature=JSON.stringify([state,{...settings,pause:pause.checked,once:true,first:pass.first}]);
@@ -512,7 +545,7 @@ function createSpiralSearch(dialog,host){
    const [state,config]=JSON.parse(signature);
    settings=null;clear();
    host.restore(state.slice(),record.step);
-   apply(config);setRunning(config);
+   apply(config);syncFieldUrl();setRunning(config);
    series={signature,key:Promise.resolve(record.group),seen:new Set([record.step])};
    if(!samePass(state))begin(state,config.first??record.step);
    const saved=record.found.map(unpack);
@@ -592,13 +625,18 @@ function createSpiralSearch(dialog,host){
  words.onkeydown=e=>{
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();start()}
  };
+ function syncFieldUrl(){
+  const url=new URL(location.href);
+  url.searchParams.set('field',target.value==='3'?'ab':target.value);
+  if(hasPair(target.value))url.searchParams.set('pair',pairMode.value);
+  else url.searchParams.delete('pair');
+  history.replaceState(history.state,'',url);
+ }
  pause.onchange=remember;
  for(const control of [...flags,target,direction,pairMode])control.onchange=()=>{
-  pairMode.hidden=target.value!=='3';
-  if(control===target||control===pairMode){
-   const url=new URL(location.href);
-   if(url.searchParams.get('field')==='ab'){url.searchParams.delete('field');history.replaceState(history.state,'',url)}
-  }
+  pairMode.hidden=!hasPair(target.value);
+  if(control===target&&target.value==='every')pairMode.value='all';
+  if(control===target||control===pairMode)syncFieldUrl();
   clearMarks();if(settings)start();else remember();
  };
  function opened(){
@@ -611,8 +649,11 @@ function createSpiralSearch(dialog,host){
    if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
    if(saved)apply(saved);
    const params=new URLSearchParams(location.search);
-   if(params.get('field')==='ab'){
-    target.value='3';pairMode.hidden=false;pairMode.value='pair';
+   const field=params.get('field'),reading=params.get('pair');
+   const id=field==='ab'?'3':field;
+   if([...target.options].some(opt=>opt.value===id)){
+    target.value=id;pairMode.hidden=!hasPair(id);
+    pairMode.value=Object.hasOwn(readings,reading)?reading:field==='every'?'all':'pair';
    }
    resume();
    const direct=new URLSearchParams(location.search).get('find')==='1';
@@ -621,6 +662,6 @@ function createSpiralSearch(dialog,host){
   }else changed();
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
-  close(){resizeList(false);hideMenu();restoring++;cancel();worker?.terminate();worker=null},
+  close(){resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
   escape(){if(panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
 }
