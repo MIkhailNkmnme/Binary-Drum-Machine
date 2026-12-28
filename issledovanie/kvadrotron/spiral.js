@@ -16,7 +16,7 @@ const kvSpiral=(()=>{
   const section=document.createElement('section'),button=document.createElement('button'),canvas=document.createElement('canvas');
   button.textContent=title;
   button.style.setProperty('--tint',['#b6edd7',colors[2],colors[1],colors[3],'#cbb1ff'][i]);
-  button.onclick=()=>focus(focused===i?-1:i);
+  button.onclick=()=>wide?setWide(focused===i?'four':viewNames[i]):focus(focused===i?-1:i);
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title);
   canvas.onpointerleave=()=>{if(hover){hover=null;highlight()}};
   section.append(button,canvas);panes.append(section);
@@ -149,7 +149,7 @@ const kvSpiral=(()=>{
    }
   }
   slider.max=frame.max=count-1;
-  for(const b of [play,get('back'),get('next'),slider,frame])b.disabled=count===1;
+  for(const b of [play,get('back'),get('next'),slider,frame,get('wide-back'),get('wide-play'),get('wide-next')])b.disabled=count===1;
   move(0);
  }
  function setMotion(value){
@@ -159,12 +159,13 @@ const kvSpiral=(()=>{
  function move(value){
   step=mod(value,count);
   slider.value=frame.value=step;
+  get('wide-step').textContent='Шаг '+step;
   get('offsets').textContent='A '+(motion==='both'&&step?'−'+step:'0')+' · B +'+step+' бит';
-  schedule();
+  search.changed();schedule();
  }
  function stop(){
   clearInterval(timer);timer=null;play.textContent='▶';play.title='Пуск';
-  play.setAttribute('aria-label',play.title);play.setAttribute('aria-pressed',false);
+  play.setAttribute('aria-label',play.title);play.setAttribute('aria-pressed',false);syncWidePlay();
  }
  const up=get('up');
  function toTop(){dialog.scrollTop=dialog.scrollLeft=0;up.hidden=true}
@@ -174,12 +175,59 @@ const kvSpiral=(()=>{
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);
   fields.forEach(({section,button},k)=>{
-   section.hidden=i!==-1&&k!==i;
-   button.title=i===k?'Показать все виды':'Развернуть на всё поле';
+   section.hidden=wide==='four'?k===0:i!==-1&&k!==i;
+   button.title=i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле';
    button.setAttribute('aria-expanded',i===k);
   });
   schedule();
  }
+ // Fullscreen is requested only on a user gesture. Linked layouts can
+ // always fill the viewport, including browsers without the Fullscreen API.
+ const view=dialog.querySelector('.sp-view'),viewNames=['','a','b','ab','xor'];
+ const wideButtons=[...view.querySelectorAll('[data-wide]')];
+ let wide='',nativeOpen=false;
+ function syncWidePlay(){
+  const button=get('wide-play');
+  button.textContent=play.textContent;button.title=play.title;
+  button.setAttribute('aria-label',play.title);
+  button.setAttribute('aria-pressed',String(!!timer));
+ }
+ function native(){
+  if(document.fullscreenElement||!document.fullscreenEnabled||!view.requestFullscreen)return;
+  view.requestFullscreen({navigationUI:'hide'}).catch(()=>{
+   get('wide-native').title='Браузер разрешил только размер окна';
+  });
+ }
+ function setWide(name,fullscreen=false,update=true){
+  wide=wideButtons.some(b=>b.dataset.wide===name)?name:'';
+  dialog.classList.toggle('sp-wide',!!wide);
+  panes.classList.toggle('four',wide==='four');
+  for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
+  get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
+  setPitch(0);focus(wide&&wide!=='four'?viewNames.indexOf(wide):-1);
+  if(wide&&fullscreen)native();
+  if(!wide&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
+  if(update){
+   const url=new URL(location.href);
+   if(wide)url.searchParams.set('wide',wide);else url.searchParams.delete('wide');
+   history.replaceState(history.state,'',url);save();
+  }
+ }
+ for(const button of wideButtons)button.onclick=()=>setWide(button.dataset.wide,true);
+ get('wide-native').onclick=native;
+ get('wide-exit').onclick=()=>setWide('');
+ get('wide-fit').onclick=()=>setPitch(0);
+ get('wide-back').onclick=()=>get('back').click();
+ get('wide-next').onclick=()=>get('next').click();
+ get('wide-play').onclick=()=>play.click();
+ document.addEventListener('fullscreenchange',()=>{
+  const active=document.fullscreenElement===view;
+  get('wide-native').hidden=active||!document.fullscreenEnabled;
+  if(nativeOpen&&!active&&wide&&dialog.open)setWide('');
+  nativeOpen=active;
+  schedule();
+ });
+ dialog.addEventListener('cancel',e=>{if(wide){e.preventDefault();setWide('')}});
  const reflect=p=>(p%side)*side+Math.floor(p/side);
  const shiftA=()=>motion==='both'?step:0;
  const indexA=p=>slots[p]<0?-1:mod(slots[p]+shiftA(),count);
@@ -452,6 +500,7 @@ const kvSpiral=(()=>{
    }
   }
   for(const field of fields)flush(field);
+  search.paint(fields);
   highlight();
  }
  function schedule(){
@@ -487,14 +536,18 @@ const kvSpiral=(()=>{
   }
   return text;
  }
- function save(){
+ function stateOfFrame(){
   const state=[source,+size.value,count,motion,step];
   if(source==='custom')state.push(custom.join('.'));
   if(tableKinds.has(source))state.push(tableCode);
+  return state;
+ }
+ function save(){
+  const state=stateOfFrame();
   try{localStorage.setItem(key,JSON.stringify(state))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
- function open(transfer){
+ function open(transfer,restoring=false){
   let state=[];
   if(transfer)state=transfer;
   else if(direct())state=location.hash.split('/').slice(1);
@@ -515,7 +568,8 @@ const kvSpiral=(()=>{
    dialog.showModal();
    dialog.dispatchEvent(new Event('spiralopen'));
   }
-  focus(-1);
+  setWide(new URLSearchParams(location.search).get('wide'),false,false);
+  if(!restoring)search.opened();
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
  function check(){
@@ -580,13 +634,16 @@ const kvSpiral=(()=>{
  play.onclick=()=>{
   if(timer){stop();save();return}
   play.textContent='Ⅱ';play.title='Пауза';play.setAttribute('aria-label',play.title);play.setAttribute('aria-pressed',true);
-  timer=setInterval(()=>{if(!document.hidden)move(step+1)},300);
+  timer=setInterval(()=>{if(!document.hidden&&!search.waiting())move(step+1)},300);syncWidePlay();
  };
  dialog.onkeydown=e=>{
   e.stopPropagation();
+  if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
   if(e.key==='Escape'&&(!edit.hidden||!presets.hidden)){
    e.preventDefault();showPanel(null);return;
   }
+  if(e.key==='Escape'&&search.escape()){e.preventDefault();return}
+  if(e.target.closest('#sp-find'))return;
   if(e.target===editor){
    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();get('apply').click()}
    return;
@@ -603,7 +660,7 @@ const kvSpiral=(()=>{
  };
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
-  stop();save();
+  stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';
  };
@@ -611,6 +668,87 @@ const kvSpiral=(()=>{
  window.addEventListener('hashchange',()=>{
   if(direct())open();
   else if(dialog.open)dialog.close();
+ });
+ // The grid uses the same slot indices as render, including partial rings.
+ function plane(field){
+  if(field===0){
+   const scale=rows.some((_,y)=>!Number.isInteger(sourceX(y)))?2:1;
+   const w=(width-1)*scale+1;
+   const values=new Int8Array(w*rows.length).fill(-1);
+   rows.forEach((row,y)=>{
+    const offset=y*w+sourceX(y)*scale;
+    for(let x=0;x<row.length&&starts[y]+x<count;x++)values[offset+x*scale]=+row[x];
+   });
+   return {width:w,height:rows.length,values,scale};
+  }
+  const values=new Int8Array(slots.length).fill(-1);
+  for(let p=0;p<values.length;p++){
+   if(field===1){const a=indexA(p);if(a>=0)values[p]=+bits[a]}
+   else if(field===2){const b=indexB(p);if(b>=0)values[p]=+bits[b]}
+   else{
+    const a=indexA(p),b=indexB(p);
+    if(a>=0&&b>=0)values[p]=bits[a]^bits[b];
+   }
+  }
+  return {width:side,height:side,scale:1,values};
+ }
+ function snapshot(){
+  const state=stateOfFrame();
+  state[4]=0; // shared by all matching frames of the same run
+  const name=fields[0].button.textContent.replace('Источник · ','');
+  return {state,step,title:name+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
+ }
+ function reveal(i,points){
+  focus(i);
+  const f=fields[i],xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l+1,h=Math.max(...ys)-t+1;
+  const cols=i?side:width,nrows=i?side:rows.length;
+  setPitch(Math.min(32,(f.canvas.clientWidth-12)/(w+2),(f.canvas.clientHeight-12)/(h+2)));
+  const c=centerOf(f);
+  c[0]=(l+w/2)/cols;c[1]=(t+h/2)/nrows;
+  f.section.scrollIntoView({block:'nearest'});
+ }
+ // A separate canvas keeps the full lattice in the PNG, even at 96× zoom.
+ // Source pitch is even so a half-cell origin is an integer pixel.
+ function image(title,at,paint){
+  const output=document.createElement('canvas'),ctx=output.getContext('2d');
+  const unit=Math.max(4,Math.min(24,Math.floor(1500/side)));
+  const srcUnit=2*Math.max(1,Math.min(12,Math.floor(1700/Math.max(width,rows.length)/2)));
+  const col=Math.max(360,side*unit+24),first=Math.max(360,width*srcUnit+24);
+  const row=Math.max(180,side*unit+56);
+  const body=Math.max(2*row,rows.length*srcUnit+56);
+  output.width=first+col*2;output.height=body+64;
+  ctx.fillStyle='#0b1721';ctx.fillRect(0,0,output.width,output.height);
+  ctx.font='bold 20px system-ui';ctx.fillStyle='#ecf6ff';
+  ctx.fillText('Спираль · Кадр '+at+' · '+title,16,33,output.width-32);
+  const maps=fields.map((f,i)=>{
+   const x=i?first+(i%2?0:col):0,y=64+(i>2?row:0),u=i?unit:srcUnit;
+   ctx.fillStyle='#122331';ctx.fillRect(x+1,y,i?col-2:first-2,32);
+   ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
+   ctx.fillText(f.button.textContent,x+12,y+22,(i?col:first)-24);
+   return {ctx,u,x:x+12,y:y+44,W:output.width,H:output.height,section:{hidden:false}};
+  });
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='bold '+Math.max(8,Math.floor(srcUnit*.52))+'px monospace';
+  rows.forEach((row,y)=>{
+   for(let x=0;x<row.length&&starts[y]+x<count;x++)cell(maps[0],sourceX(y)+x,y,palette[4+(+row[x])],row[x]);
+  });
+  ctx.font='bold '+Math.max(8,Math.floor(unit*.52))+'px monospace';
+  for(let k=0;k<slots.length;k++){
+   const x=k%side,y=Math.floor(k/side),a=indexA(k),b=indexB(k),u=bits[a],v=bits[b];
+   if(a>=0)cell(maps[1],x,y,colors[u==='1'?2:0],u);
+   if(b>=0)cell(maps[2],x,y,colors[v==='1'?1:0],v);
+   if(a>=0&&b>=0){
+    cell(maps[3],x,y,colors[2*(+u)+(+v)],u+v);
+    cell(maps[4],x,y,palette[u===v?0:6],u===v?'0':'1');
+   }else if(a>=0||b>=0)cell(maps[3],x,y,colors[a<0?1:2],u??v,true);
+  }
+  paint(maps,true);
+  return output;
+ }
+ const search=createSpiralSearch(dialog,{plane,snapshot,reveal,image,draw:schedule,
+  stop(){if(timer){stop();save()}},
+  restore(state,at){state[4]=at;open(state,true);save()}
  });
  new ResizeObserver(schedule).observe(panes);
  if(direct())open();

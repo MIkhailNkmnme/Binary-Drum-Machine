@@ -1,0 +1,362 @@
+// Спираль · журнал и адаптер к штатному worker поиска Ромба-2.
+function createSpiralSearch(dialog,host){
+ 'use strict';
+ const workerURL=new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
+ const el=name=>dialog.querySelector('#sp-'+name);
+ const toggle=el('find-toggle'),panel=el('find'),words=el('words'),run=el('run');
+ const direction=el('direction'),target=el('target'),pause=el('pause-hit');
+ const flags=[...panel.querySelectorAll('[data-flag]')];
+ const skip=flags.find(node=>node.dataset.flag==='skipFirstBit');
+ const result=el('result'),list=el('hit'),locate=el('locate'),png=el('png');
+ const frames=el('frames'),restore=el('restore'),storage=el('storage');
+ const labels=['Источник','A','B','A+B','XOR'],arrows={0:'→',2:'↓',1:'↘','-1':'↙'};
+ const prefKey='kvadrotron:spiral:search:v1';
+ let settings=null,worker=null,busy=false,hits=[],chosen=-1,series=null,queued=0,restoring=0;
+ let firstOpen=true;
+ const initial=ZZ_INITIAL_ROWS.join('\n');
+ words.value=initial;
+ function prefs(){
+  return {text:words.value,target:target.value,mode:direction.value,pause:pause.checked,
+   ...Object.fromEntries(flags.map(node=>[node.dataset.flag,node.checked]))};
+ }
+ function apply(p){
+  words.value=p.text;target.value=p.target;direction.value=p.mode;pause.checked=p.pause;
+  for(const node of flags)node.checked=!!p[node.dataset.flag];
+ }
+ function remember(){
+  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),enabled:!!settings,open:!panel.hidden}))}catch{}
+ }
+ function message(text,error=false){
+  result.classList.toggle('error',error);result.textContent=text;
+ }
+ function storageNote(text,error=false){
+  storage.classList.toggle('error',error);storage.textContent=text;
+ }
+ function expand(show){
+  panel.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
+  if(show)page(0);
+  remember();
+ }
+ function options(){
+  const p=prefs(),rows=p.text.split(/\r?\n/).map(line=>line.replace(/\s/g,'')).filter(Boolean);
+  if(!rows.length||rows.length>4096||rows.some(row=>!/^[01]{1,4096}$/.test(row))||
+     rows.reduce((n,row)=>n+row.length,0)>1000000){
+   words.setAttribute('aria-invalid','true');
+   throw Error('Нужны строки из 0 и 1, до 4096 строк по 4096 бит, всего до 1 000 000 бит.');
+  }
+  if(p.skipFirstBit&&rows.every(row=>row.length===1))throw Error('Снимите «Без 1-го бита» или введите более длинную строку.');
+  if(!p.unmasked&&!p.mask01&&!p.mask10)throw Error('Выберите чтение без маски, 01 или 10.');
+  return {...p,rows,skipSpaces:true,dense:true};
+ }
+ function setRunning(value){
+  settings=value;
+  run.setAttribute('aria-pressed',String(!!value));
+  run.firstElementChild.textContent=value?'Остановить':'Искать';
+  toggle.classList.toggle('on',!!value);
+  remember();
+ }
+ function cancel(){
+  clearTimeout(queued);queued=0;
+  if(busy){worker?.terminate();worker=null}
+  busy=false;
+ }
+ function clear(){
+  hits=[];chosen=-1;list.removeAttribute('title');list.replaceChildren(new Option('Совпадения',''));
+  png.disabled=list.disabled=locate.disabled=true;
+  toggle.dataset.total='';
+  host.draw();
+ }
+ function disable(){
+  cancel();setRunning(null);clear();
+  message('По одному совпадению на строку в каждом поле');
+ }
+ function start(){
+  cancel();words.removeAttribute('aria-invalid');
+  try{setRunning(options());changed()}
+  catch(error){disable();message(error.message,true)}
+ }
+ function describe(hit){
+  const x=hit.c/hit.scale;
+  return labels[hit.field]+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
+   ' · '+hit.variantLabel+' · X '+x+', Y '+hit.r;
+ }
+ // Coordinates in the source can have a half-cell X. Only the integer
+ // doubled lattice is packed in that case. A missing cell is always -1.
+ function points(hit){
+  const out=[];
+  for(let i=0;i<hit.n;i++){
+   const p=hit.cells?hit.cells[i]:hit.start+i*hit.step;
+   out.push([(p%hit.width)/hit.scale,Math.floor(p/hit.width)]);
+  }
+  return out;
+ }
+ function display(found,step){
+  busy=false;hits=found;chosen=-1;
+  hits.sort((a,b)=>b.n-a.n||a.i-b.i||a.field-b.field);
+  toggle.dataset.total=String(hits.length);
+  message('Кадр '+step+' · Найдено '+hits.length);
+  if(!hits.length)storageNote('Нет совпадений · кадр не записан');
+  if(hits.length){
+   const options=document.createDocumentFragment();
+   for(const hit of hits){
+    const text=describe(hit),opt=new Option(text);
+    opt.title=text;options.append(opt);
+   }
+   list.replaceChildren(options);list.title=describe(hits[0]);
+   list.disabled=png.disabled=locate.disabled=false;
+   if(pause.checked)host.stop();
+  }
+  host.draw();
+ }
+ function fail(error){
+  host.stop();worker?.terminate();worker=null;disable();
+  message('Поиск прерван · '+error.message,true);expand(true);
+ }
+ function scan(){
+  queued=0;
+  if(!dialog.open||!settings)return;
+  busy=true;
+  try{
+   const {step,state,title}=host.snapshot();
+   const queue=settings.target==='all'?[1,2,4]:[Number(settings.target)];
+   const found=[];
+   const engine=(worker??=new Worker(workerURL));
+   function next(){
+    if(!queue.length){
+     display(found,step);
+     if(found.length)saveFrame(state,title,step,found);
+     return;
+    }
+    const field=queue.shift(),{width,height,values,scale}=host.plane(field);
+    message('Кадр '+step+' · Поиск '+labels[field]+'…');
+    engine.onmessage=({data})=>{
+     if(worker!==engine||data.progress)return;
+     if(data.error){fail(Error(data.error));return}
+     try{
+      for(const hit of data.result.found)found.push({...hit,field,width,scale});
+      next();
+     }catch(error){fail(error)}
+    };
+    engine.onerror=e=>{if(worker===engine)fail(Error(e.message||'Не удалось загрузить поиск Ромба‑2'))};
+    engine.postMessage({width,height,values,settings,skip:[],includeUnmasked:settings.unmasked},[values.buffer]);
+   }
+   next();
+  }catch(error){fail(error)}
+ }
+ function changed(delay=0){
+  restoring++;
+  if(!settings)return;
+  cancel();clear();message('Поиск…');
+  // Keep the transport on this frame until all requested projections finish.
+  queued=setTimeout(scan,delay);
+ }
+ // Save the exact source and query once per series. Do not accumulate
+ // screenshots, repeated copies of long custom texts or a DOM node per step.
+ let database,pageIndex=0,pageToken=0;
+ const pageSize=50;
+ function connect(){
+  return database??=new Promise((resolve,reject)=>{
+   const request=indexedDB.open('kvadrotron-spiral-frames',1);
+   request.onupgradeneeded=()=>{
+    const db=request.result;
+    db.createObjectStore('series',{autoIncrement:true});
+    const store=db.createObjectStore('frames',{keyPath:['group','step']});
+    store.createIndex('summary',['time','total','title']);
+   };
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>resolve(request.result);
+  });
+ }
+ function read(request){
+  return new Promise((resolve,reject)=>{
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
+  });
+ }
+ // Compare the full query and source inside a single read/write transaction.
+ // Restarts and other tabs reuse the same key, even for a large custom source.
+ function seriesKey(db,signature){
+  const store=db.transaction('series','readwrite').objectStore('series');
+  return new Promise((resolve,reject)=>{
+   const request=store.openCursor(null,'prev');
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>{
+    const cursor=request.result;
+    if(!cursor)resolve(read(store.add(signature)));
+    else if(cursor.value===signature)resolve(cursor.key);
+    else cursor.continue();
+   };
+  });
+ }
+ // Store only the properties needed for exact replay. Masked paths retain
+ // every actual coordinate instead of assuming a fixed stride over holes.
+ function pack(h){
+  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale];
+ }
+ function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale]){
+  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,n:text.length,c:start%width,r:Math.floor(start/width)};
+ }
+ async function saveFrame(state,title,step,found){
+  const signature=JSON.stringify([state,{...settings,pause:pause.checked}]);
+  if(series?.signature!==signature)series={signature,seen:new Set()};
+  const current=series;
+  if(current.seen.has(step)){storageNote('Кадр '+step+' уже в журнале');return}
+  current.seen.add(step);
+  try{
+   const db=await connect();
+   current.key??=seriesKey(db,signature);
+   const group=await current.key;
+   const tx=db.transaction('frames','readwrite');
+   const done=new Promise((resolve,reject)=>{
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Запись прервана'));
+   });
+   tx.objectStore('frames').put({group,step,title,time:Date.now(),total:found.length,found:found.map(pack)});
+   await done;
+   storageNote('Кадр '+step+' сохранён в этом браузере');
+   if(!panel.hidden&&pageIndex===0)page(0);
+  }catch(error){
+   current.seen.delete(step);if(series===current)series=null;
+   host.stop();storageNote('Кадр '+step+' не сохранён · '+error.message,true);
+   if(panel.hidden)expand(true);
+  }
+ }
+ async function page(index){
+  const token=++pageToken;
+  try{
+   const db=await connect();
+   const store=db.transaction('frames').objectStore('frames');
+   const count=await read(store.count());
+   if(token!==pageToken)return;
+   pageIndex=Math.max(0,Math.min(index,Math.ceil(count/pageSize)-1));
+   const request=db.transaction('frames').objectStore('frames').index('summary').openKeyCursor(null,'prev');
+   const entries=[];
+   let skip=pageIndex*pageSize;
+   request.onsuccess=()=>{
+    if(token!==pageToken)return;
+    const cursor=request.result;
+    if(cursor&&skip){cursor.advance(skip);skip=0;return}
+    if(cursor&&entries.length<pageSize){
+     const [group,step]=cursor.primaryKey,[,total,title]=cursor.key;
+     entries.push(new Option('Кадр '+step+' · '+total+' · '+title+' · №'+group,group+':'+step));
+     cursor.continue();return;
+    }
+    const old=frames.value;
+    if(pageIndex)entries.unshift(new Option('↑ Новее','newer'));
+    if(cursor)entries.push(new Option('↓ Ранее','older'));
+    frames.replaceChildren(new Option('Найденные кадры · '+count,''),...entries);
+    if(entries.some(opt=>opt.value===old&&old.includes(':')))frames.value=old;
+    restore.disabled=!frames.value;
+   };
+   request.onerror=()=>storageNote('Не удалось открыть журнал',true);
+  }catch(error){storageNote('Журнал недоступен · '+error.message,true)}
+ }
+ frames.onpointerdown=()=>host.stop();
+ frames.onchange=()=>{
+  host.stop();
+  if(frames.value==='older'||frames.value==='newer'){page(pageIndex+(frames.value==='older'?1:-1));return}
+  restore.disabled=!frames.value;
+ };
+ restore.onclick=async()=>{
+  host.stop();cancel();
+  const token=++restoring;
+  const key=frames.value.split(':').map(Number);
+  try{
+   const db=await connect();
+   const [record,signature]=await Promise.all([
+    read(db.transaction('frames').objectStore('frames').get(key)),
+    read(db.transaction('series').objectStore('series').get(key[0]))
+   ]);
+   if(token!==restoring)return;
+   const [state,config]=JSON.parse(signature);
+   settings=null;clear();
+   host.restore(state,record.step);
+   apply(config);setRunning(config);
+   series={signature,key:Promise.resolve(record.group),seen:new Set([record.step])};
+   display(record.found.map(unpack),record.step);
+   storageNote('Открыт кадр '+record.step+' · '+record.title);
+  }catch(error){if(token===restoring)storageNote('Кадр недоступен · '+error.message,true)}
+ };
+
+
+ function select(){
+  host.stop();chosen=list.selectedIndex;
+  const hit=hits[chosen];if(!hit)return;
+  list.title=describe(hit);host.draw();
+ }
+ list.onpointerdown=host.stop;
+ list.onchange=select;
+ locate.onclick=()=>{
+  select();
+  const hit=hits[chosen];if(hit)host.reveal(hit.field,points(hit));
+ };
+ function paint(fields,exporting=false){
+  function draw(hit,selected){
+   const cells=points(hit);
+   for(const i of hit.field===1||hit.field===2?[hit.field,3]:[hit.field]){
+    const f=fields[i];if(f.section.hidden)continue;
+    const {ctx,u}=f;
+    ctx.save();ctx.strokeStyle=selected?'#fff':'#67ff80';
+    ctx.lineWidth=exporting&&u<6?1:selected?Math.max(2,Math.min(4,u/5)):Math.max(1,Math.min(3,u/6));
+    for(const [x,y] of cells){
+     const l=f.x+x*u,t=f.y+y*u;
+     if(l+u<0||l>=f.W||t+u<0||t>=f.H)continue;
+     if(u<6&&!exporting){
+      const size=Math.max(selected?4:2,u);
+      ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(u-size)/2,t+(u-size)/2,size,size);
+     }else{
+      const pad=ctx.lineWidth/2;
+      ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,u,u);
+      ctx.strokeRect(l+pad,t+pad,u-2*pad,u-2*pad);
+     }
+    }
+    ctx.restore();
+   }
+  }
+  hits.forEach((hit,i)=>{if(i!==chosen)draw(hit,false)});
+  if(chosen>=0)draw(hits[chosen],true);
+ }
+ png.onclick=()=>{
+  host.stop();
+  try{
+   const {step,title}=host.snapshot();
+   const canvas=host.image(title,step,paint);
+   canvas.toBlob(blob=>{
+    if(!blob){storageNote('Не удалось записать PNG',true);return}
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='spiral-'+step+'.png';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   },'image/png');
+  }catch(error){storageNote('PNG · '+error.message,true)}
+ };
+ toggle.onclick=()=>expand(panel.hidden);
+ run.onclick=()=>{if(settings){host.stop();disable()}else start()};
+ el('initial').onclick=()=>{
+  words.value=initial;skip.checked=true;words.removeAttribute('aria-invalid');
+  start();
+ };
+ words.oninput=()=>{
+  host.stop();skip.checked=false;words.removeAttribute('aria-invalid');disable();
+  message('Нажмите «Искать» или Ctrl + Enter');
+ };
+ words.onkeydown=e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();start()}
+ };
+ pause.onchange=remember;
+ for(const control of [...flags,target,direction])control.onchange=()=>{
+  if(settings)start();else remember();
+ };
+ function opened(){
+  if(firstOpen){
+   firstOpen=false;
+   let saved;
+   try{saved=JSON.parse(localStorage.getItem(prefKey))}catch{}
+   if(saved)apply(saved);
+   const direct=new URLSearchParams(location.search).get('find')==='1';
+   expand(direct||!!saved?.open);
+   if(direct||saved?.enabled)start();
+  }else changed();
+ }
+ return {opened,changed,paint,waiting:()=>busy||!!queued,
+  close(){restoring++;cancel();worker?.terminate();worker=null},
+  escape(){if(panel.hidden)return false;expand(false);toggle.focus();return true}};
+}

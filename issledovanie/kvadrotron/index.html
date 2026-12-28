@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.183</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.184</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=183">
-  <script defer src="catalog.js?v=183"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=184">
+  <script defer src="catalog.js?v=184"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,19 +28,20 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=183">
-  <script defer src="stream.js?v=183"></script>
-  <script defer src="kvadrotron.js?v=183"></script>
-  <script defer src="panels.js?v=183"></script>
-  <link rel="stylesheet" href="spiral.css?v=183">
+  <link rel="stylesheet" href="stream.css?v=184">
+  <script defer src="stream.js?v=184"></script>
+  <script defer src="kvadrotron.js?v=184"></script>
+  <script defer src="panels.js?v=184"></script>
+  <link rel="stylesheet" href="spiral.css?v=184">
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral.js?v=183"></script>
+  <script defer src="spiral-search.js?v=184"></script>
+  <script defer src="spiral.js?v=184"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.183</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.184</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -925,6 +926,57 @@
     <input data-length-slider type="range" min="1" aria-label="Сколько исходных битов взять">
     <button data-full title="Взять все биты выбранных строк"></button>
     <button data-all title="Показать исходные строки и все четыре вида">Все виды</button>
+    <button type="button" class="gz-hx" id="sp-find-toggle" aria-controls="sp-find" aria-expanded="false" title="Поиск последовательностей Ромба‑2 и найденные кадры"><span>⌕ Поиск</span></button>
+    <div id="sp-find" hidden>
+      <div class="sp-query">
+        <textarea id="sp-words" rows="3" spellcheck="false" autocomplete="off" aria-label="Последовательности для поиска, по одной на строку" placeholder="Введите 0 и 1, каждая строка отдельно"></textarea>
+        <div class="sp-find-row">
+          <button type="button" class="gz-hx" id="sp-initial" title="Вернуть начальные строки Ромба‑2 и пропуск первого бита"><span>Начальная</span></button>
+          <button type="button" class="gz-hx" id="sp-run" aria-pressed="false" title="Искать в этом кадре и на каждом следующем · Ctrl + Enter"><span>Искать</span></button>
+        </div>
+      </div>
+      <div class="sp-options">
+        <div class="sp-find-row">
+          <label>Поле <select id="sp-target">
+            <option value="all">A, B и XOR</option><option value="1">A · Спираль</option>
+            <option value="2">B · Зеркало</option><option value="4">XOR</option><option value="0">Источник</option>
+          </select></label>
+          <select id="sp-direction" aria-label="Направление поиска">
+            <option value="all">Все направления</option><option value="row">→ По рядам</option>
+            <option value="col">↓ По столбцам</option><option value="diag">↘ Диагональ</option>
+            <option value="antidiag">↙ Противодиагональ</option>
+          </select>
+        </div>
+        <div class="sp-find-row">
+          <label title="Пропустить первый бит каждой строки запроса"><input type="checkbox" data-flag="skipFirstBit" checked>Без 1-го бита</label>
+          <label><input type="checkbox" data-flag="inverse">Инверсия</label>
+          <label><input type="checkbox" data-flag="reverse">Реверс</label>
+          <label><input type="checkbox" data-flag="half">Полуинверсия</label>
+        </div>
+        <div class="sp-find-row">
+          <label title="Читать все биты линии"><input type="checkbox" data-flag="unmasked" checked>Без маски</label>
+          <label title="Читать второй, четвёртый и следующие чётные биты"><input type="checkbox" data-flag="mask01">01</label>
+          <label title="Читать первый, третий и следующие нечётные биты"><input type="checkbox" data-flag="mask10">10</label>
+          <label title="Сравнивать только биты, совпадающие с реверсом строки"><input type="checkbox" data-flag="rowReverseMask">Маска реверса</label>
+        </div>
+        <label><input type="checkbox" id="sp-pause-hit">Пауза при находке</label>
+      </div>
+      <div class="sp-hits">
+        <div class="sp-find-row">
+          <output id="sp-result" role="status">По одному совпадению на строку в каждом поле</output>
+          <button type="button" class="gz-hx" id="sp-png" disabled title="Сохранить полный кадр с подсветкой в PNG"><span>↓ PNG</span></button>
+        </div>
+        <div class="sp-find-row">
+          <select id="sp-hit" aria-label="Совпадения в текущем кадре" disabled></select>
+          <button type="button" class="gz-hx" id="sp-locate" disabled title="Приблизить выбранное совпадение"><span>⌖ Показать</span></button>
+        </div>
+        <div class="sp-find-row">
+          <select id="sp-frames" aria-label="Сохранённые кадры Спирали"><option>Найденные кадры</option></select>
+          <button type="button" class="gz-hx" id="sp-restore" disabled title="Открыть сохранённый кадр с подсветкой и настройками поиска"><span>К кадру</span></button>
+        </div>
+        <div class="sp-find-row"><small id="sp-storage">Кадры с находками сохраняются в этом браузере</small></div>
+      </div>
+    </div>
     <div id="sp-serpi" class="sp-choice" role="group" aria-label="Заготовки Серпинского" hidden>
       <button class="gz-hx" data-source="serp" title="Треугольник Паскаля по модулю 2 · 1, 11, 101"><span>Сжатый</span></button>
       <button class="gz-hx" data-source="serp90" title="Между соседними битами добавлен ноль · 1, 101, 10001"><span>Правило 90</span></button>
@@ -971,7 +1023,26 @@
     </div>
     <output data-balance aria-label="Баланс выбранных битов" title="Нули и единицы в выбранном начале строки. Баланс равен числу единиц минус число нулей."></output>
   </div>
-  <div class="sp-panes"></div>
+  <div class="sp-view">
+    <div class="sp-screen" role="group" aria-label="На весь экран">
+      <span class="sp-wide-label">На весь экран</span>
+      <button type="button" class="gz-hx" data-wide="a" title="Спираль A на весь экран" aria-label="Спираль A на весь экран"><span>⛶ A</span></button>
+      <button type="button" class="gz-hx" data-wide="b" title="Зеркало B на весь экран" aria-label="Зеркало B на весь экран"><span>⛶ B</span></button>
+      <button type="button" class="gz-hx" data-wide="ab" title="A + B вместе на весь экран" aria-label="A + B вместе на весь экран"><span>⛶ A+B</span></button>
+      <button type="button" class="gz-hx" data-wide="xor" title="XOR на весь экран" aria-label="XOR на весь экран"><span>⛶ XOR</span></button>
+      <button type="button" class="gz-hx" data-wide="four" title="Все четыре спирали на весь экран без источника" aria-label="Все четыре спирали на весь экран"><span>⛶ Все 4</span></button>
+      <div class="sp-screen-nav" role="group" aria-label="Управление на весь экран">
+        <button type="button" data-wide-back aria-label="Предыдущий шаг" title="Предыдущий шаг">−</button>
+        <button type="button" data-wide-play aria-label="Пуск" title="Пуск">▶</button>
+        <button type="button" data-wide-next aria-label="Следующий шаг" title="Следующий шаг">+</button>
+        <output data-wide-step></output>
+        <button type="button" data-wide-fit title="Вписать все биты" aria-label="Вписать все биты">Вписать</button>
+        <button type="button" data-wide-native title="Развернуть на весь экран монитора" aria-label="Развернуть на весь экран монитора">⛶</button>
+        <button type="button" class="gz-hx" data-wide-exit title="Вернуться к панелям Спирали · Esc"><span>↩ Назад</span></button>
+      </div>
+    </div>
+    <div class="sp-panes"></div>
+  </div>
   <footer>
     <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Контур · один слой</div>
     <output data-stats></output>
