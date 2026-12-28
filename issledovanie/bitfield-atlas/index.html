@@ -3,9 +3,9 @@
 <title>Как исследовать битовые поля · Атлас Зеркалиуса</title>
 <link rel="stylesheet" href="atlas.css?v=1"><script defer src="stats.js?v=1"></script><script defer src="atlas.js?v=1"></script></head>
 <body>
-<header><a href="../Zerkalius-issledovanie.html">← Исследования</a><span>ZERKALIUS　 /　 29.12.2026　 /　 v0.001</span></header>
+<header><a href="../Zerkalius-issledovanie.html">← Исследования</a><span>ZERKALIUS　 /　 29.12.2026　 /　 v0.002</span></header>
 <main>
-<div class="intro"><div><small>Атлас методов　 /　 Выпуск 01</small>
+<div class="intro"><div><small>Атлас методов　 /　 Выпуск 02</small>
 <h1>Как исследовать<br>битовые поля</h1>
 <p>Одинаковый рисунок может скрывать разные биты. Разные рисунки могут получиться из одного поля. Как отличить изменение данных от эффекта наблюдения?</p>
 <a class="go" href="#experiment">Разобрать два соседних кадра ↓</a></div>
@@ -75,6 +75,25 @@
 <p class="sub">Длина полосы показывает число записей относительно самой частой темы внутри каждой диаграммы.</p>
 <div class="duo"><div><h3>Упоминания тем</h3><div id="topics"></div></div><div><h3>Контекст записей с маркерами</h3><div id="context"></div><p class="sub">Одна запись может попасть в несколько строк. Совместное упоминание слов не устанавливает причину ошибки.</p></div></div>
 <h3>По месяцам</h3><div class="scroll"><table id="timeline"><thead><tr><th>Месяц</th><th>Всего</th><th>С маркером</th><th>Доля</th><th>На 100 записей</th></tr></thead><tbody></tbody></table></div>
+<h3 id="audit-nov">Что на самом деле исправляли в ноябре</h3>
+<p>В ноябрьской части дневника до 17 ноября включительно 110 датированных записей. Прочитал все 11, отобранных широким фильтром. Разделил их по смыслу фразы, в которой встретилось слово из фильтра. Если в одной записи обсуждали несколько изменений, здесь отражено только то, к которому относится эта фраза.</p>
+<div class="guide"><b>8</b> записей о работе программы　 /　 <b>2</b> об уточнении подписей　 /　 <b>1</b> о поведении при возможном сбое</div>
+<details><summary>Все 11 записей и основание для каждой оценки</summary>
+<ol class="rules">
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L138">13 ноября · Отражения</a>. Из-за ограничения площади ширина поля на 4 096 строках сокращалась с 8 191 клетки до 511. Для чистого исходника восстановили всю ширину.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L156">12 ноября · Синтез</a>. Поправили импорт JSON. В той же записи описан перенос результата в основное поле.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L162">12 ноября · Окно синтеза</a>. Основные меню перекрывали окно. Эту помеху устранили до последующей смены интерфейса.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L247">11 ноября · По ширине</a>. Из-за округления на телефоне обрезался край примера в 256 строк.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L316">7 ноября · Ход XOR</a>. Сменилась стартовая вершина. Для сравнения понадобилось заново построить старые снимки.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L334">7 ноября · Слои сгиба</a>. Убрали случайно подключённое масштабирование колесом. Колесо снова прокручивает поле.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L340">7 ноября · Поиск в ряду</a>. Координаты одной перестановки применялись к другим. Теперь центры вычисляются заново для каждого варианта.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L353">3 ноября · Музыкальный ковёр</a>. В одной записи описаны и восстановление числа вершин, и переходы между строками при округлении времени. Уже здесь число записей отличается от числа изменений.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L124">13 ноября · Подпись к наблюдению</a>. Кадр около 20,46 с перестали называть смешанным после сопоставления четырёх графов.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L328">7 ноября · Подпись версии</a>. Слово «исправлена» относится к номеру 0.934 вместо 0.939. В этой же записи отдельно описан сброс поиска.</li>
+<li><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L298">7 ноября · Запись видео</a>. Выражение «при ошибке» описывает сохранение исходного файла на случай сбоя. Из него нельзя заключить, что сбой уже произошёл.</li>
+</ol></details>
+<p><b>Что осталось вне фильтра.</b> В <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L304">Ходе XOR</a> левая единица исчезала при обрезке, хотя расчёт был верен. В <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L130">обзоре Маятника</a> подпись показывала размеры уменьшенной картинки вместо размеров поля. При <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/eb77dc1c148dc6330c0a0ab8f302705fa8c795f2/Zerkalius-dnevnik.html#L109">перетаскивании шаблонов</a> нашли лишнее копирование слоёв и изменили код. В последнем случае повторную проверку на исходном поле не проводили. Это три примера из оставшихся 99 записей. Полнота отбора неизвестна.</p>
+<p><b>Практический вывод.</b> У пропавшего бита проверяем три места по порядку. Попал ли адрес в исходное поле? Сохранилось ли значение после хода? Вошла ли клетка в границы вывода? В отражениях теряли данные ещё на входе, в Ходе XOR — только видимость на экране.</p>
 <h3>Как сместилось внимание в журнале проекта</h3>
 <p>Для каждой темы сравним доли строк в ноябре и декабре. В обоих столбцах один и тот же источник, журнал проекта (J). Последний столбец показывает изменение в процентных пунктах.</p>
 <div class="scroll"><table id="shift"><thead><tr><th>Тема</th><th>Ноябрь · 1 454</th><th>Декабрь · 2 132</th><th>Разница, п. п.</th></tr></thead><tbody></tbody></table></div>
@@ -97,5 +116,5 @@
 <p>Открытый вопрос здесь означает, что для указанного обобщения в рассмотренных материалах не найдено достаточного обоснования.</p>
 <div id="questions"></div>
 </section></main>
-<footer><a href="../Zerkalius-issledovanie.html">Все исследования</a> · <a href="../../Zerkalius-dnevnik.html">Борт-журнал</a> · <a href="../../">Хаб</a> · <a href="#">Наверх ↑</a></footer>
+<footer><a href="../Zerkalius-issledovanie.html">Все исследования</a> · <a href="../../Zerkalius-dnevnik.html">Борт-журнал</a> · <a href="../../">Хаб</a> · <a href="#">Наверх ↑</a><p class="sub">Рабочая классификация · Числовые опыты и срез истории описаны выше. Проверка интерфейса атласа пользователем.</p></footer>
 </body></html>
