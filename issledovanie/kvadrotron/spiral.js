@@ -251,7 +251,7 @@ const kvSpiral=(()=>{
   fields.forEach(({section,button,canvas},k)=>{
    section.hidden=four?k===0:i!==-1&&k!==i;
    setViewHint(button,i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле');
-   if(wide||i>=0)canvas.removeAttribute('title');else canvas.title=fieldHelp;
+   setViewHint(canvas,wide||i>=0?'':fieldHelp);
    button.setAttribute('aria-expanded',i===k);
   });
   schedule();
@@ -314,24 +314,54 @@ const kvSpiral=(()=>{
  const layouts={sides:[2,2],sides64:[4,4],sides128:[4,8]};
  const layoutKeys={KeyG:'sides',KeyH:'sides64',KeyJ:'sides128'};
  const sideLayout=(name=wide)=>Object.hasOwn(layouts,name);
- // Zen and expanded fields share the same quiet surface. Move group
- // controls first, then include the player in its separate shadow root.
- const hiddenHints=new Map();
+ // Scope the preference to Spiral, including its shadow-root player.
+ // Store text on the control itself so discarded result options can be freed.
+ const hintsButton=dialog.querySelector('#sp-hints'),hintsKey=key+':hints';
+ let hintsEnabled=false;
+ try{hintsEnabled=localStorage.getItem(hintsKey)==='1'}catch{}
  function setViewHint(node,text){
-  if(!wide){node.title=text;return}
-  hiddenHints.set(node,text);
-  node.removeAttribute('title');
- }
- function syncViewHints(){
-  if(wide){
-   for(const scope of [view,root]){
-    for(const node of scope.querySelectorAll('[title]'))setViewHint(node,node.title);
-   }
+  if(!text||hintsEnabled&&!zen){
+   node.removeAttribute('data-sp-hint');
+   if(text)node.setAttribute('title',text);else node.removeAttribute('title');
   }else{
-   for(const [node,hint] of hiddenHints)node.title=hint;
-   hiddenHints.clear();
+   node.setAttribute('data-sp-hint',text);
+   node.removeAttribute('title');
   }
  }
+ function suppressHints(node){
+  if(node.nodeType!==1)return;
+  if(node.hasAttribute('title'))setViewHint(node,node.getAttribute('title'));
+  for(const child of node.querySelectorAll('[title]'))setViewHint(child,child.getAttribute('title'));
+ }
+ // Search results, pins and playback controls update their titles after mount.
+ const hintsObserver=new MutationObserver(records=>{
+  for(const record of records){
+   if(record.type==='attributes'){
+    const node=record.target;
+    if(node.hasAttribute('title'))setViewHint(node,node.getAttribute('title'));
+   }else for(const node of record.addedNodes)suppressHints(node);
+  }
+ });
+ function syncViewHints(){
+  hintsObserver.disconnect();
+  const show=hintsEnabled&&!zen;
+  hintsButton.setAttribute('aria-pressed',String(hintsEnabled));
+  hintsButton.firstElementChild.textContent=hintsEnabled?'Подсказки · вкл':'Подсказки · выкл';
+  dialog.classList.toggle('sp-hints',show);
+  for(const scope of [dialog,root]){
+   if(show){
+    for(const node of scope.querySelectorAll('[data-sp-hint]'))setViewHint(node,node.getAttribute('data-sp-hint'));
+   }else{
+    for(const node of scope.querySelectorAll('[title]'))setViewHint(node,node.getAttribute('title'));
+    hintsObserver.observe(scope,{subtree:true,childList:true,attributeFilter:['title']});
+   }
+  }
+ }
+ hintsButton.onclick=()=>{
+  hintsEnabled=!hintsEnabled;
+  try{localStorage.setItem(hintsKey,hintsEnabled?'1':'0')}catch{}
+  syncViewHints();
+ };
  // Save a fraction of the available horizontal travel so resizing cannot
  // strand the player off screen. Moving the grip never pans the bit field.
  const grip=byId('sp-grip'),dockKey=key+':player-x';

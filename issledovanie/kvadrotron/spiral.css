@@ -12,6 +12,7 @@
  font-variant-numeric:tabular-nums;color-scheme:dark
 }
 #spiral[open]{display:block}
+#spiral:not(.sp-hints) .sa-tools [data-hint]{display:none}
 #spiral::backdrop{background:#0b1721}
 #spiral :is(header,[role=group],label){
  display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px

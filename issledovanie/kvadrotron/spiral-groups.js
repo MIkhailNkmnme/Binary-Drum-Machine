@@ -125,7 +125,7 @@ function mountSpiralGroups(dialog){
  const dim=q('[data-dimension]');
  const heading=q('header strong');
  const main=group('main',heading.textContent,'#bce6ff',[
-  q('[data-close]'),q('#sp-fold-source'),...wideNav.children,home
+  q('[data-close]'),q('#sp-fold-source'),...wideNav.children,q('#sp-hints'),home
  ]);
  main.ui.title.replaceChildren(...heading.childNodes);
  heading.remove();
