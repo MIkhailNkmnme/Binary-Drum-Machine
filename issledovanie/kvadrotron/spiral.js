@@ -185,7 +185,7 @@ const kvSpiral=(()=>{
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view'),viewNames=['','a','b','ab','xor'];
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
- let wide='',nativeOpen=false;
+ let wide='',nativeOpen=false,zen=false;
  function syncWidePlay(){
   const button=get('wide-play');
   button.textContent=play.textContent;button.title=play.title;
@@ -198,22 +198,68 @@ const kvSpiral=(()=>{
    get('wide-native').title='Браузер разрешил только размер окна';
   });
  }
- function setWide(name,fullscreen=false,update=true){
+ function setWide(name,fullscreen=false,update=true,clean=false){
   wide=wideButtons.some(b=>b.dataset.wide===name)?name:'';
+  zen=!!wide&&clean;
   dialog.classList.toggle('sp-wide',!!wide);
+  dialog.classList.toggle('sp-zen',zen);
+  get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('four',wide==='four');
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
-  setPitch(0);focus(wide&&wide!=='four'?viewNames.indexOf(wide):-1);
+  const index=wide&&wide!=='four'?viewNames.indexOf(wide):-1;
+  if(zen||!wide||index!==focused||!update)setPitch(0);
+  focus(index);
   if(wide&&fullscreen)native();
   if(!wide&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   if(update){
    const url=new URL(location.href);
    if(wide)url.searchParams.set('wide',wide);else url.searchParams.delete('wide');
+   if(zen)url.searchParams.set('zen','1');else url.searchParams.delete('zen');
    history.replaceState(history.state,'',url);save();
   }
  }
  for(const button of wideButtons)button.onclick=()=>setWide(button.dataset.wide,true);
+ let beforeZen=null;
+ function toggleZen(){
+  if(!zen){
+   beforeZen={wide,focused,pitch,view:viewCenter.slice(),source:sourceCenter.slice()};
+   setWide(wide||viewNames[focused]||'four',false,true,true);
+   return;
+  }
+  const prior=beforeZen;
+  beforeZen=null;
+  setWide(prior?prior.wide:wide);
+  if(prior){
+   focus(prior.focused);setPitch(prior.pitch);
+   viewCenter.splice(0,2,...prior.view);sourceCenter.splice(0,2,...prior.source);
+  }
+ }
+ get('zen').onclick=toggleZen;
+ // Middle click toggles once, before the browser can start auto-scrolling.
+ dialog.addEventListener('mousedown',e=>{
+  if(e.button!==1||e.target.closest('input,textarea,select,a'))return;
+  e.preventDefault();e.stopPropagation();toggleZen();
+ },true);
+ dialog.addEventListener('auxclick',e=>{
+  if(e.button===1&&!e.target.closest('input,textarea,select,a'))e.preventDefault();
+ });
+ // A pan or a two-finger gesture must not bring back the panels.
+ let tap=null;
+ const fingers=new Set();
+ panes.addEventListener('pointerdown',e=>{
+  fingers.add(e.pointerId);
+  tap=zen&&fingers.size===1&&e.button===0?[e.clientX,e.clientY]:null;
+ },true);
+ panes.addEventListener('pointermove',e=>{
+  if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>5)tap=null;
+ });
+ panes.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);tap=null});
+ panes.addEventListener('pointerup',e=>{
+  fingers.delete(e.pointerId);
+  if(zen&&tap&&!fingers.size&&e.button===0)toggleZen();
+  tap=null;
+ });
  get('wide-native').onclick=native;
  get('wide-exit').onclick=()=>setWide('');
  get('wide-fit').onclick=()=>setPitch(0);
@@ -241,11 +287,15 @@ const kvSpiral=(()=>{
  const centerOf=f=>f===fields[0]?sourceCenter:viewCenter;
  let pitch=0;
  const activeField=()=>fields[focused<0?1:focused];
- const fitSize=f=>Math.max(.001,Math.min((f.canvas.clientWidth-12)/f.cols,(f.canvas.clientHeight-12)/f.rows));
+ const fitSize=f=>{
+  const margin=zen?0:12;
+  return Math.max(.001,Math.min((f.canvas.clientWidth-margin)/f.cols,(f.canvas.clientHeight-margin)/f.rows));
+ };
  function origin(span,n,u,center){
   const length=n*u;
-  if(length<=span-12)return (span-length)/2;
-  return Math.min(6,Math.max(span-6-length,span/2-center*length));
+  const pad=zen?0:6;
+  if(length<=span-2*pad)return (span-length)/2;
+  return Math.min(pad,Math.max(span-pad-length,span/2-center*length));
  }
  function setPitch(value){
   pitch=value?Math.min(96,value):0;
@@ -286,7 +336,7 @@ const kvSpiral=(()=>{
  get('smaller').onclick=()=>zoomBy(.5);
  for(const [i,f] of fields.entries()){
   const c=f.canvas,contacts=new Map();
-  c.title='Колесо или два пальца для масштаба · Потяните для сдвига';
+  c.title='Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
   c.addEventListener('wheel',e=>{
    if(!e.ctrlKey&&!pitch&&dialog.scrollHeight>dialog.clientHeight+2)return;
    e.preventDefault();
@@ -413,7 +463,7 @@ const kvSpiral=(()=>{
  }
  function inspect(i,e){
   const field=fields[i],box=field.canvas.getBoundingClientRect();
-  if(!field.u||field.u<=0||pending)return;
+  if(zen||!field.u||field.u<=0||pending)return;
   const x=(e.clientX-box.left-field.x)/field.u,y=Math.floor((e.clientY-box.top-field.y)/field.u);
   const last=hover;hover=null;
   if(i===0&&rows[y]){
@@ -568,7 +618,9 @@ const kvSpiral=(()=>{
    dialog.showModal();
    dialog.dispatchEvent(new Event('spiralopen'));
   }
-  setWide(new URLSearchParams(location.search).get('wide'),false,false);
+  beforeZen=null;
+  const params=new URLSearchParams(location.search);
+  setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,false,params.get('zen')==='1');
   if(!restoring)search.opened();
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
@@ -638,6 +690,11 @@ const kvSpiral=(()=>{
  };
  dialog.onkeydown=e=>{
   e.stopPropagation();
+  if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest('input,textarea,select')){
+   if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
+   if(zen&&e.code==='Space'){e.preventDefault();if(!e.repeat)play.click();return}
+  }
+  if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
   if(e.key==='Escape'&&(!edit.hidden||!presets.hidden)){
    e.preventDefault();showPanel(null);return;
