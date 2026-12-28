@@ -216,6 +216,14 @@
 }
 #sp-compare button:is(:hover,:focus-visible){border-color:#94efff}
 #sp-compare button[aria-pressed=true]{background:#9de7f6;color:#102334}
+#sp-current-pane,#sp-mini-pane{font:700 11px/1.2 system-ui;white-space:nowrap}
+#sp-current-pane{padding:4px 6px;background:#163148;border-left:2px solid currentColor}
+#sp-mini-pane{display:none}
+:host([data-compact]) #sp-mini-pane{display:inline-block;margin-right:5px}
+@container (max-width:340px){
+ :host([data-compact]) #sp-player input[data-step]{width:7ch;padding-inline:1px}
+ :host([data-compact]) #sp-mini-pane{font-size:10px;margin-right:2px}
+}
 #sp-change-key{margin-inline:8px;color:#d0dce5}
 #sp-change-key span{white-space:nowrap}
 #sp-change-key span::before{

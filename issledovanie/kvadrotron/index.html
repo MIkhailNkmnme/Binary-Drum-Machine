@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.213</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.214</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=213">
-  <script defer src="catalog.js?v=213"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=214">
+  <script defer src="catalog.js?v=214"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,30 +28,30 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=213">
-  <script defer src="stream.js?v=213"></script>
-  <script defer src="kvadrotron.js?v=213"></script>
-  <script defer src="panels.js?v=213"></script>
+  <link rel="stylesheet" href="stream.css?v=214">
+  <script defer src="stream.js?v=214"></script>
+  <script defer src="kvadrotron.js?v=214"></script>
+  <script defer src="panels.js?v=214"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <script defer src="../../_js/group-header.js?v=2"></script>
-  <link rel="stylesheet" href="spiral.css?v=213">
-  <link rel="stylesheet" href="spiral-groups.css?v=213">
-  <script defer src="spiral-groups.js?v=213"></script>
+  <link rel="stylesheet" href="spiral.css?v=214">
+  <link rel="stylesheet" href="spiral-groups.css?v=214">
+  <script defer src="spiral-groups.js?v=214"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=213"></script>
-  <script defer src="spiral-strobe.js?v=213"></script>
-  <link rel="stylesheet" href="spiral-info.css?v=213" id="sp-info-style">
-  <script defer src="spiral-info.js?v=213"></script>
-  <link rel="stylesheet" href="spiral-assembly.css?v=213">
-  <script defer src="spiral-assembly.js?v=213"></script>
-  <script defer src="../../mayatnik/hub-optics.js?v=213"></script>
-  <script defer src="spiral.js?v=213"></script>
+  <script defer src="spiral-search.js?v=214"></script>
+  <script defer src="spiral-strobe.js?v=214"></script>
+  <link rel="stylesheet" href="spiral-info.css?v=214" id="sp-info-style">
+  <script defer src="spiral-info.js?v=214"></script>
+  <link rel="stylesheet" href="spiral-assembly.css?v=214">
+  <script defer src="spiral-assembly.js?v=214"></script>
+  <script defer src="../../mayatnik/hub-optics.js?v=214"></script>
+  <script defer src="spiral.js?v=214"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.213</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.214</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -924,7 +924,7 @@
   <button type="button" data-up aria-label="В начало Спирали" title="Вверх к кнопкам · Home" hidden>↑</button>
   <header>
     <button data-close title="Вернуться в Кватроскоп I">← Кватроскоп</button>
-    <strong>Спираль <small>v0.213</small></strong>
+    <strong>Спираль <small>v0.214</small></strong>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <button type="button" id="sp-fold-source" aria-controls="sp-source-pane" aria-expanded="true" aria-label="Свернуть источник"><span>◀ Источник</span></button>
     <div role="group" aria-label="Источник">
@@ -946,9 +946,11 @@
     <div id="sp-find" hidden role="region" aria-label="Поиск по спиралям">
       <div id="sp-find-handle">
         <span>✥　Поиск</span>
-        <button type="button" id="sp-find-home" aria-label="Вернуть поиск наверх" title="Вернуть поиск наверх">↺</button>
+        <small>Поле · Кадр · Метод · №</small>
+        <button type="button" id="sp-find-home" aria-label="Вернуть размер и положение поиска" title="Вернуть исходный размер и положение поиска">↺</button>
         <button type="button" id="sp-find-hide" aria-label="Свернуть поиск" title="Свернуть поиск">×</button>
       </div>
+      <div id="sp-find-body">
       <div class="sp-query">
         <div class="sp-word-editor">
           <div class="sp-mark-clip" aria-hidden="true"><div id="sp-marks"></div></div>
@@ -1028,6 +1030,8 @@
         </div>
         <div class="sp-find-row"><small id="sp-storage">Кадры с находками сохраняются в этом браузере</small></div>
       </div>
+      </div>
+      <button type="button" id="sp-find-resize" aria-label="Изменить размер поиска перетаскиванием или стрелками" title="Потяните за угол или нажмите стрелки, чтобы изменить размер">↘</button>
     </div>
     <div id="sp-edit" class="sp-choice" hidden>
       <textarea data-sequence spellcheck="false" autocomplete="off" rows="3" aria-label="Своя последовательность" placeholder="Введите 0 и 1. Можно вставить несколько строк."></textarea>
@@ -1064,6 +1068,7 @@
       <button type="button" class="gz-hx" data-wide="sides128" title="128 фаз и четыре спирали в центре · J" aria-label="64 + 4 + 64 на весь экран"><span>64 + 4 + 64</span></button>
       <button type="button" class="gz-hx" data-phases aria-pressed="false" title="Четыре фазы по углам каждого поля, исходная спираль в центре · F"><span>▦ Фазы</span></button>
       <button type="button" id="sp-row-colors" data-compare="rows" aria-pressed="false" title="256 цветов по строкам источника · 0 темнее, 1 светлее · Повторное нажатие вернёт обычную раскраску">Цвет строк</button>
+      <button type="button" id="sp-cell-grid" aria-pressed="true" title="Показать или убрать промежутки между клетками при увеличении. Цифры остаются на месте.">Границы ячеек</button>
       <button type="button" id="sp-view-source" aria-pressed="false" title="В источнике скрыть нули и пропускать их в поиске">Пустоты · Источник</button>
       <button type="button" id="sp-view-ab" aria-pressed="false" title="00 и 11 пусты, 01=0, 10=1 в рисунке и поиске">Пустоты · A+B</button>
       <div class="sp-screen-nav" role="group" aria-label="Управление на весь экран">
@@ -1108,7 +1113,7 @@
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=213">
+        <link rel="stylesheet" href="stream.css?v=214">
         <button type="button" id="sp-fold" aria-expanded="true" aria-label="Свернуть плеер">▼</button>
         <div id="sp-compare" role="group" aria-label="Раскраска спиралей">
           <div id="sp-levels" role="group" aria-label="Фазы на каждую спираль">
@@ -1122,7 +1127,7 @@
             <button type="button" data-level="512" aria-pressed="false" title="512 · 16 × 32">512</button>
             <button type="button" data-level="1024" aria-pressed="false" title="1024 · 32 × 32">1024</button>
           </div>
-          <span>Раскраска</span>
+          <output id="sp-current-pane" aria-label="Текущее окно"></output>
           <button type="button" data-compare="off" aria-pressed="true" title="Исходные цвета · C">Обычная</button>
           <button type="button" data-compare="prev" aria-pressed="false" title="Сравнить с предыдущим кадром цикла · C">С пред.</button>
           <button type="button" data-compare="zero" aria-pressed="false" title="Сравнить с кадром 0 · C">С 0</button>
@@ -1137,7 +1142,7 @@
           <button type="button" id="sp-phases" aria-label="Четыре фазы по углам" title="Четыре фазы и исходная спираль · F" aria-pressed="false">▦</button>
           <button type="button" id="sp-zen-scale" aria-label="Переключить квадратные клетки и обзор" aria-pressed="false">1×1</button>
           <div id="sp-grip" tabindex="0" role="slider" aria-label="Положение плеера" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Перетащите плеер по полю · Двойной щелчок вернёт в центр"><span aria-hidden="true">↔</span></div>
-          <label>Кадр <input data-step type="number" min="0" aria-label="Кадр спирали"></label>
+          <label>Кадр <span id="sp-mini-pane"></span><input data-step type="number" min="0" aria-label="Кадр спирали"></label>
           <div id="romb-strobe-group" role="group" aria-label="Стробоскоп">
             <span class="sp-strobe-name">ϟ Стробоскоп</span>
             <div id="romb-strobe-invert" role="group" aria-label="Каналы стробоскопа">

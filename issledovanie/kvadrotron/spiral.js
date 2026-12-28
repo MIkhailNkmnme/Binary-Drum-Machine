@@ -259,7 +259,16 @@ const kvSpiral=(()=>{
  }
  sourceFold.onclick=()=>foldSource(focused===0||!sourceHidden);
  const singleBar=dialog.querySelector('#sp-single');
+ const currentPane=byId('sp-current-pane'),miniPane=byId('sp-mini-pane');
  function syncSingle(){
+  const selected=fields[focused]?.button;
+  const many={sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
+   (wide==='four'||sourceHidden?'4 окна':'5 окон');
+  const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.textContent||many;
+  const tint=!assembly.active()&&selected?selected.style.getPropertyValue('--tint'):'#a0e6ff';
+  currentPane.textContent=caption;
+  miniPane.textContent=!assembly.active()&&selected?['Исх','A','B','A+B','XOR'][focused]:caption;
+  currentPane.style.color=miniPane.style.color=tint;
   singleBar.hidden=focused<0;
   if(focused<0)return;
   const {button}=fields[focused];
@@ -291,7 +300,7 @@ const kvSpiral=(()=>{
  const header=dialog.querySelector('header');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
   if(assembly.active()&&optics.lensVisible)showLens(false);
-  hover=null;positionOverlays();schedule();
+  hover=null;syncSingle();positionOverlays();schedule();
  });
  function positionOverlays(){
   const height=assembly.active()?assembly.tools.offsetHeight:zen?0:(wide?nav:header).offsetHeight;
@@ -1109,7 +1118,7 @@ const kvSpiral=(()=>{
   if(field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
-  const l=field.x+x*u,t=field.y+y*u,gap=u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
+  const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
   if(right){
    const half=u/2-gap;
    ctx.fillStyle=color;ctx.fillRect(l+gap,t+gap,half,u-2*gap);
@@ -1200,6 +1209,20 @@ const kvSpiral=(()=>{
  // Palette indices by mask 00, 01, 10, 11. Screen and PNG share this table.
  const deltaA=[0,0,3,3],deltaB=[0,3,0,3],deltaXor=[0,3,3,0];
  let compare='off',changes=null,rowColors=false;
+ const gridButton=dialog.querySelector('#sp-cell-grid');
+ let cellGrid=true;
+ function setCellGrid(enabled,save=false){
+  cellGrid=enabled;
+  gridButton.setAttribute('aria-pressed',String(enabled));
+  if(save){
+   const url=new URL(location.href);
+   url.searchParams.set('grid',enabled?'1':'0');
+   history.replaceState(history.state,'',url);
+   try{localStorage.setItem(key+':grid',enabled?'1':'0')}catch{}
+   schedule();
+  }
+ }
+ gridButton.onclick=()=>setCellGrid(!cellGrid,true);
  const baseline=()=>compare==='zero'?0:mod(step-1,count);
  function changeMask(i,j,ref){
   const delta=step-ref;
@@ -1426,6 +1449,9 @@ const kvSpiral=(()=>{
   }
   beforeZen=null;
   const params=new URLSearchParams(location.search);
+  let grid=params.get('grid');
+  if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
+  setCellGrid(grid!=='0');
   setCompare(params.get('compare'),false);
   setPitch(0,params.get('overview')==='1');
   const requested=(params.get('levels')||'').split(',').map(Number);
@@ -1434,6 +1460,8 @@ const kvSpiral=(()=>{
   setPhases(!levels.length&&params.get('phases')==='1',false);
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,false,params.get('zen')==='1');
   assembly.load(params,side);
+  const initialPitch=Number(params.get('pitch'));
+  if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96)setPitch(initialPitch);
   if(!restoring)search.opened();
   if(error){showPanel(edit);get('feedback').textContent=error}
  }

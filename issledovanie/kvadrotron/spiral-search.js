@@ -33,7 +33,15 @@ function createSpiralSearch(dialog,host){
  const remaining=el('remaining');
  // The search is a floating tool window, independent of the player.
  const handle=el('find-handle'),home=el('find-home'),positionKey=prefKey+':position';
- let pos=[.5,0],drag=null;
+ const grip=el('find-resize'),sizeKey=prefKey+':size';
+ let pos=[.5,0],drag=null,sizing=null;
+ function setSize(w,h){
+  panel.style.width=w+'px';panel.style.height=h+'px';
+ }
+ try{
+  const size=JSON.parse(localStorage.getItem(sizeKey));
+  if(Array.isArray(size)&&size.length===2&&size.every(n=>Number.isFinite(n)&&n>0))setSize(...size);
+ }catch{}
  try{
   const saved=JSON.parse(localStorage.getItem(positionKey));
   if(Array.isArray(saved)&&saved.length===2&&saved.every(Number.isFinite))pos=saved;
@@ -50,11 +58,46 @@ function createSpiralSearch(dialog,host){
  function savePosition(){
   try{localStorage.setItem(positionKey,JSON.stringify(pos))}catch{}
  }
- home.onclick=()=>{pos=[.5,0];place();savePosition()};
+ // Keep the opposite corner in place while the editor grows.
+ function resizeWindow(box,dw,dh){
+  setSize(Math.min(innerWidth,Math.max(0,box.width+dw)),Math.min(innerHeight,Math.max(0,box.height+dh)));
+  const {top,w,h}=limits();
+  pos=[w?Math.min(1,box.left/w):.5,h?Math.min(1,Math.max(0,(box.top-top)/h)):0];
+  place();
+ }
+ function saveSize(){
+  savePosition();
+  try{localStorage.setItem(sizeKey,JSON.stringify([panel.offsetWidth,panel.offsetHeight]))}catch{}
+ }
+ grip.onpointerdown=e=>{
+  if(drag||sizing||e.button!==0||!e.isPrimary)return;
+  hideMenu();
+  sizing={id:e.pointerId,box:panel.getBoundingClientRect(),x:e.clientX,y:e.clientY};
+  grip.setPointerCapture(e.pointerId);
+ };
+ grip.onpointermove=e=>{
+  if(sizing?.id!==e.pointerId)return;
+  resizeWindow(sizing.box,e.clientX-sizing.x,e.clientY-sizing.y);
+ };
+ grip.onlostpointercapture=e=>{
+  if(sizing?.id!==e.pointerId)return;
+  sizing=null;saveSize();
+ };
+ grip.onkeydown=e=>{
+  const delta={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];
+  if(!delta)return;
+  e.preventDefault();e.stopPropagation();
+  resizeWindow(panel.getBoundingClientRect(),...delta);saveSize();
+ };
+ home.onclick=()=>{
+  pos=[.5,0];panel.style.width=panel.style.height='';el('find-body').scrollTop=0;
+  try{localStorage.removeItem(sizeKey)}catch{}
+  place();savePosition();
+ };
  handle.ondblclick=e=>{if(!e.target.closest('button'))home.click()};
  el('find-hide').onclick=()=>toggle.click();
  panel.addEventListener('pointerdown',e=>{
-  if(drag||e.button!==0||!e.isPrimary||e.target.closest('button,select,input,label,textarea,#sp-full-list,.sp-word-editor'))return;
+  if(drag||sizing||e.button!==0||!e.isPrimary||e.target.closest('button,select,input,label,textarea,#sp-full-list,.sp-word-editor'))return;
   hideMenu();
   const box=panel.getBoundingClientRect();
   drag={id:e.pointerId,x:e.clientX-box.left,y:e.clientY-box.top};
@@ -202,13 +245,54 @@ function createSpiralSearch(dialog,host){
  }
  words.addEventListener('scroll',alignMarks,{passive:true});
  new ResizeObserver(sizeMarks).observe(words);
+ // The gutter has no editable characters. Scroll it together with the bits.
+ marks.addEventListener('wheel',e=>{
+  if(e.ctrlKey||!e.deltaY||words.scrollHeight<=words.clientHeight)return;
+  const unit=e.deltaMode===1?16:e.deltaMode===2?words.clientHeight:1;
+  words.scrollTop+=e.deltaY*unit;e.preventDefault();
+ },{passive:false});
  function clearMarks(){
-  for(const mark of marked.values())mark.classList.remove('found','picked');
+  for(const mark of marked.values()){
+   mark.classList.remove('found','picked');mark.querySelector('.sp-match')?.remove();
+  }
   marked.clear();markedPass=null;
+ }
+ function method(hit){
+  const flags=hit.variantFlags,label=hit.variantLabel||'';
+  // Older saved frames only have the full Russian name of the variant.
+  const inverse=flags?.inverse??label.includes('полная инверсия');
+  const reverse=flags?.reverse??label.includes('реверс');
+  const half=flags?.half??/полуинверсия|среднего|только среднего/.test(label);
+  const mask=flags?.positionMask||hit.positionMask||label.match(/по маске (01|10)/)?.[1]||'';
+  const variant=(half?'½':'')+(inverse?'И':'')+(reverse?'Р':'')||'Пр';
+  return arrows[hit.dir]+' '+variant+(settings.rowReverseMask?'М':'')+mask+(settings.skipFirstBit?'−1':'');
+ }
+ function addMatch(mark,hit,step){
+  const badge=document.createElement('em'),field=document.createElement('b');
+  const xy=document.createElement('small'),frame=document.createElement('i');
+  badge.className='sp-match';
+  const kind=hit.reading||(hit.field===3?settings.pairMode:null);
+  field.textContent=hit.field===0?(settings.emptySource?'Исх1':'Исх'):
+   hit.field===3?({or:'A∨B',and:'A∧B',empty:'A≠B'}[kind]||'A+B'):labels[hit.field];
+  xy.textContent=hit.c/hit.scale+','+hit.r+(hit.layers?.[0]||'');
+  frame.textContent='к'+step;
+  badge.append(field,xy,frame,method(hit));
+  badge.title='Кадр '+step+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
+   ' · X '+hit.c/hit.scale+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'')+
+   ' · '+arrows[hit.dir]+' '+hit.variantLabel+(settings.rowReverseMask?' · маска реверса':'')+
+   (settings.skipFirstBit?' · без 1-го бита':'');
+  mark.append(badge);
  }
  function showMarks(){
   if(markedPass!==pass){clearMarks();markedPass=pass}
   if(marked.size===pass.seen.size)return;
+  for(const [step,batch] of pass.frames)for(const hit of batch){
+   const mark=lineMarks[hit.i];
+   if(!mark||marked.has(hit.i))continue;
+   addMatch(mark,hit,step);
+   mark.classList.add('found');marked.set(hit.i,mark);
+  }
+  // An old archive may only have the row number, with no matching frame.
   for(const index of pass.seen){
    const mark=lineMarks[index];
    if(!mark||marked.has(index))continue;
@@ -560,10 +644,10 @@ function createSpiralSearch(dialog,host){
  // Store only the properties needed for exact replay. Masked paths retain
  // every actual coordinate instead of assuming a fixed stride over holes.
  function pack(h){
-  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers,h.reading];
+  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers,h.reading,h.variantFlags];
  }
- function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading]){
-  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,n:text.length,c:start%width,r:Math.floor(start/width)};
+ function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags]){
+  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags,n:text.length,c:start%width,r:Math.floor(start/width)};
  }
  async function saveFrame(state,title,step,found){
   const signature=JSON.stringify([state,{...settings,pause:pressed(pause),once:true,first:pass.first}]);
@@ -626,6 +710,31 @@ function createSpiralSearch(dialog,host){
   if(frames.value==='older'||frames.value==='newer'){page(pageIndex+(frames.value==='older'?1:-1));return}
   restore.disabled=!frames.value;
  };
+ // Old journal entries have a cumulative list of indices, but only this
+ // frame's paths. Recover the earlier batches in search order, even when
+ // the player went backwards, jumped, or passed through frame zero.
+ function earlierFrames(db,record){
+  const seen=record.seen||[],batches=new Map();
+  if(seen.length<=record.found.length)return [];
+  const range=IDBKeyRange.bound([record.group,0],[record.group,Number.MAX_SAFE_INTEGER]);
+  return new Promise((resolve,reject)=>{
+   const request=db.transaction('frames').objectStore('frames').openCursor(range);
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>{
+    const cursor=request.result;
+    if(!cursor){
+     resolve([...batches.values()].filter(Boolean).sort((a,b)=>a.seen.length-b.seen.length));
+     return;
+    }
+    const row=cursor.value,n=row.seen?.length;
+    if(row.time<=record.time&&n>0&&n<seen.length&&row.seen.every((i,j)=>i===seen[j])){
+     // Repeated searches can share a journal key. Leave ambiguous rows unlabelled.
+     batches.set(n,batches.has(n)?null:row);
+    }
+    cursor.continue();
+   };
+  });
+ }
  restore.onclick=async()=>{
   host.stop();cancel();
   const token=++restoring;
@@ -637,12 +746,15 @@ function createSpiralSearch(dialog,host){
     read(db.transaction('series').objectStore('series').get(key[0]))
    ]);
    if(token!==restoring)return;
+   const earlier=await earlierFrames(db,record);
+   if(token!==restoring)return;
    const [state,config]=JSON.parse(signature);
    settings=null;clear();
    host.restore(state.slice(),record.step);
    apply(config);syncFieldUrl();setRunning(config);
    series={signature,key:Promise.resolve(record.group),seen:new Set([record.step])};
-   if(!samePass(state))begin(state,config.first??record.step);
+   if(!samePass(state)||pass.first!==(config.first??record.step))begin(state,config.first??record.step);
+   for(const row of earlier)if(!pass.frames.has(row.step))pass.frames.set(row.step,row.found.map(unpack));
    const saved=record.found.map(unpack);
    for(const i of record.seen||[])pass.seen.add(i);
    for(const hit of saved)pass.seen.add(hit.i);

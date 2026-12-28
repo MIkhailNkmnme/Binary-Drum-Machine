@@ -62,6 +62,25 @@ th:last-child,td:last-child{text-align:right}
 .links,.counts{font-weight:600;justify-content:center;margin:20px 0}
 li{padding:4px 0}
 li::marker{color:var(--gold)}
+.holes-demo{margin:24px 0 32px}
+.holes-demo .pair{margin:0 0 22px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.holes-demo .controls .gz-hx{font-size:14px}
+.holes-demo .controls #holes-play{width:96px}
+.holes-demo .controls #holes-reset{width:74px}
+.holes-demo button:disabled{opacity:.5}
+.holes-demo button:focus-visible{outline:2px solid white;outline-offset:3px}
+#holes-step{display:block;width:100%;margin:18px 0;accent-color:var(--blue)}
+#holes-count{font:bold clamp(16px,2vw,23px)/1.3 system-ui;color:var(--gold)}
+#holes-position{font-size:15px;min-height:3.3em}
+#holes-bits{display:grid;grid-template-columns:repeat(25,1fr);font:bold clamp(10px,1.2vw,16px)/2 monospace;text-align:center}
+#holes-bits .one{background:var(--blue);color:var(--bg)}
+#holes-bits .zero{background:#526977;color:white}
+#holes-bits .tracked{box-shadow:inset 0 0 0 2px var(--gold)}
+#holes-stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,1.5vw,16px);max-width:680px;margin:auto}
+#holes-stages button{padding:5px;cursor:pointer;border:1px solid #39566b;background:#0b1721;color:#cbe5ef;font:600 clamp(12px,1.6vw,16px)/1.6 monospace}
+#holes-stages button:is(:hover,[aria-pressed=true]){border-color:var(--gold);color:var(--gold);background:#24323c}
+#holes-stages svg{margin-bottom:4px;shape-rendering:crispEdges}
+@media(max-width:780px){.holes-demo .pair{grid-template-columns:minmax(0,1fr);gap:15px}}
 @media(max-width:780px){
  .quad{grid-template-columns:repeat(2,minmax(0,1fr))}
  .hero,.source,.pair{grid-template-columns:1fr}

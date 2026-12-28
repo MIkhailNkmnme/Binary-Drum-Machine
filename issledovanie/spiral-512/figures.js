@@ -96,7 +96,7 @@
   const {i,j,u,v}=read(selected);
   $('explain').textContent='Клетка ('+(selected%5-2)+', '+(Math.floor(selected/5)-2)+') · Места p = '+small.a[selected]+', q = '+small.b[selected]+
    '. A берёт бит '+i+' ('+u+'), B берёт бит '+j+' ('+v+'). Вместе '+u+v+', XOR = '+(u^v)+'.';
-  $('try').href='../kvadrotron/?v=213#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
+  $('try').href='../kvadrotron/?v=214#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
  }
  for(const div of document.querySelectorAll('.quad h3 + div'))div.onclick=e=>{
   const p=e.target.dataset.place;if(p!==undefined){selected=+p;update()}
@@ -121,4 +121,84 @@
    ctx.fillStyle=pairColor[u+v];ctx.fillRect(x,y,2,2);
   }
  }
+ // The first 25 route positions are exactly the central 5 × 5 square.
+ // Use the complete field to show its neighbours and the tracked bit.
+ function holeMap(id,at,radius){
+  const side=2*radius+1,unit=32,size=side*unit,full=radius===4;
+  let drawing='',count=0;
+  for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+   const p=(large.r+y)*large.side+large.r+x;
+   const {i,u}=large.read(p,at);
+   const inside=Math.max(Math.abs(x),Math.abs(y))<=2;
+   if(inside&&u==='0')count++;
+   const left=(x+radius)*unit,top=(y+radius)*unit;
+   drawing+='<rect x="'+left+'" y="'+top+'" width="32" height="32" fill="'+(u==='1'?blue:grey)+'" opacity="'+(inside?1:.55)+'"/>';
+   if(!full)continue;
+   const cx=left+16,cy=top+16;
+   drawing+='<text x="'+cx+'" y="'+(cy+6)+'" font-size="17" font-weight="bold" fill="'+(u==='1'?'#061827':'white')+'" text-anchor="middle">'+u+'</text>';
+   if(i===494)drawing+='<circle cx="'+cx+'" cy="'+cy+'" r="13" stroke="'+gold+'" stroke-width="2" fill="none"/>';
+  }
+  if(full)drawing+='<rect x="64" y="64" width="160" height="160" fill="none" stroke="white" stroke-width="2"/>'+
+   '<path d="M128 136v-8h8M152 128h8v8M160 152v8h-8M136 160h-8v-8" fill="none" stroke="#fff" stroke-width="2"/>';
+  svg(id,size,size,'Кадр '+at+' · нулей в центре 5 на 5 — '+count,drawing);
+  return count;
+ }
+ const holeStep=$('holes-step'),holePlay=$('holes-play');
+ const holeURL=at=>'../kvadrotron/?v=214&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
+ let timer=null;
+ function pauseHoles(){
+  clearInterval(timer);timer=null;
+  holePlay.setAttribute('aria-pressed','false');holePlay.firstElementChild.textContent='◀ Назад';
+ }
+ function showHoles(at){
+  holeStep.value=at;
+  const count=holeMap('holes-map',at,4);
+  $('holes-count').textContent='Кадр '+at+' · Нулей в 5 × 5 — '+count;
+  const place=494-at;
+  let position='Ноль 494 находится на внешнем витке. На следующем шаге назад он войдёт в центр.';
+  if(place>=0){
+   const [x,y]=large.path[place];
+   position='Ноль 494 · X '+(x-large.r)+', Y '+(y-large.r)+' относительно центра'+(place>=25?' · за рамкой':'')+'.';
+  }
+  $('holes-position').textContent=position;
+  const cells=document.createDocumentFragment();
+  for(let k=0;k<25;k++){
+   const bit=document.createElement('span');
+   bit.textContent=stream[at+k];bit.className=bit.textContent==='1'?'one':'zero';
+   if(at+k===494)bit.classList.add('tracked');
+   cells.append(bit);
+  }
+  $('holes-bits').replaceChildren(cells);
+  $('holes-open').href=holeURL(at);
+  $('holes-open').textContent='Открыть кадр '+at+' в Спирали ↗';
+  for(const button of $('holes-stages').children)button.setAttribute('aria-pressed',String(+button.value===at));
+  $('holes-prev').disabled=at===465;$('holes-next').disabled=at===495;
+  if(at===465)pauseHoles();
+ }
+ function chooseHole(at){pauseHoles();showHoles(at)}
+ for(const at of [494,492,490,488,486]){
+  const button=document.createElement('button'),map=document.createElement('span');
+  button.type='button';button.value=at;map.id='hole-'+at;
+  button.append(map);$('holes-stages').append(button);
+  const count=holeMap(map.id,at,2);
+  button.append(''+at);button.setAttribute('aria-label','Кадр '+at+' · Нулей '+count);
+  button.onclick=()=>chooseHole(at);
+ }
+ for(const n of [32,64,128,256,512]){
+  const at=n*(n-1)/2-2,link=document.createElement('a');
+  link.href=holeURL(at);link.textContent=at.toLocaleString('ru-RU');
+  $('holes-repeats').append(link);
+ }
+ holeStep.oninput=()=>chooseHole(+holeStep.value);
+ $('holes-prev').onclick=()=>chooseHole(+holeStep.value-1);
+ $('holes-next').onclick=()=>chooseHole(+holeStep.value+1);
+ $('holes-reset').onclick=()=>chooseHole(494);
+ holePlay.onclick=()=>{
+  if(timer!==null){pauseHoles();return}
+  if(+holeStep.value===465)showHoles(495);
+  holePlay.setAttribute('aria-pressed','true');holePlay.firstElementChild.textContent='Ⅱ Пауза';
+  timer=setInterval(()=>showHoles(+holeStep.value-1),650);
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseHoles()});
+ showHoles(494);
 })();
