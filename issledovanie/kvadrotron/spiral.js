@@ -235,11 +235,11 @@ const kvSpiral=(()=>{
    }else{
     // Only the explicit maximum may advance past a pending drawing.
     timer=setInterval(()=>{
-     if(!document.hidden&&!search.waiting()&&(value===117||!pending))move(step+stride());
+     if(!document.hidden&&!search.waiting()&&!center.waiting()&&(value===117&&!center.active()||!pending))move(step+stride());
     },player.delayAt(value));
    }
   }
-  strobe.refresh();
+  strobe.refresh();center.sync();
  }
  function stop(){setPlaying(false)}
  const up=get('up');
@@ -302,6 +302,7 @@ const kvSpiral=(()=>{
  const enclosureKey=()=>[step,motion,emptySource,emptyAB].join('/');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
   if(assembly.active()&&optics.lensVisible)showLens(false);
+  if(assembly.active())center.close();
   enclosures.hide(assembly.active());
   hover=null;syncSingle();positionOverlays();schedule();
  });
@@ -382,8 +383,8 @@ const kvSpiral=(()=>{
    }else for(const node of record.addedNodes)suppressHints(node);
   }
  });
- // Both panels can move to another document while their controls stay live.
- const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),byId('sp-surround')];
+ // Tool panels can move to another document while their controls stay live.
+ const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),byId('sp-surround'),dialog.querySelector('#sp-center-window')];
  function syncViewHints(){
   hintsObserver.disconnect();
   const show=hintsEnabled&&!zen;
@@ -594,7 +595,7 @@ const kvSpiral=(()=>{
  });
  // Use the system double-click interval on desktop. A single mouse click
  // leaves Zen in place. The grip and the controls keep their own gestures.
- const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-details-panel,#sp-assembly,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -1367,6 +1368,7 @@ const kvSpiral=(()=>{
   syncScale();
   for(const field of fields)flush(field);
   enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
+  center.render(fields,slots,step,motion,side);
   search.paint(fields);
   for(const f of [A,B,both,xor])if(!f.section.hidden&&f.u>=6){
    if(!f.noBase)drawCentre(f,side,side);
@@ -1382,7 +1384,7 @@ const kvSpiral=(()=>{
   if(paintTicket!==null)return;
   paintTicket=requestAnimationFrame(()=>{
    if(!dialog.open){paintTicket=null;pending=false;return}
-   if(timer==='screen'&&!pending&&!document.hidden&&!search.waiting())move(step+stride());
+   if(timer==='screen'&&!pending&&!document.hidden&&!search.waiting()&&!center.waiting())move(step+stride());
    paintTicket=null;
    if(pending){pending=false;render()}
    if(timer==='screen')queuePaint();
@@ -1475,7 +1477,7 @@ const kvSpiral=(()=>{
     viewCenter[0]=(+spot[1]+.5)/side;viewCenter[1]=(+spot[2]+.5)/side;
    }
   }
-  if(!restoring)search.opened();
+  if(!restoring){search.opened();center.opened(params)}
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
  function check(){
@@ -1585,6 +1587,7 @@ const kvSpiral=(()=>{
   e.stopPropagation();
   const target=e.composedPath()[0];
   if(e.defaultPrevented)return;
+  if(e.key==='Escape'&&center.escape()){e.preventDefault();return}
   if(e.key==='Escape'&&optics.lensVisible){e.preventDefault();showLens(false);return}
   if(e.key==='Escape'&&details.visible()){e.preventDefault();details.close();return}
   if(e.key==='Escape'&&assembly.active()){e.preventDefault();assembly.toggle();return}
@@ -1625,7 +1628,7 @@ const kvSpiral=(()=>{
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
   if(optics.lensVisible)showLens(false);
-  details.close();enclosures.close();assembly.close();
+  details.close();center.close();enclosures.close();assembly.close();
   strobe.stop();stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';
@@ -1764,6 +1767,13 @@ const kvSpiral=(()=>{
   sierpinski,
   stop(){if(timer){stop();save()}},
   restore(state,at){state[4]=at;open(state,true);save()}
+ });
+ const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
+  plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
+  assembly:assembly.active,leaveAssembly:assembly.toggle,
+  input:()=>({state:stateOfFrame(),text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
+  stop(){if(timer){stop();save()}},
+  restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });
  const pixelsObserver=new ResizeObserver(entries=>{
   for(const entry of entries){

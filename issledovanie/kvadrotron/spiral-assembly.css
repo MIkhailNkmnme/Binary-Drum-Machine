@@ -13,6 +13,12 @@
 #spiral .sa-tools [data-act=magnet][aria-pressed=true]{background:#8fefce;border-color:#8fefce}
 @media(max-width:1450px){#spiral .sa-tools [data-hint]{display:none}}
 #spiral .sa-tools [data-check]{color:#8fefce}
+#spiral .sa-pull{display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:center;padding:0 5px;color:#91ffe0}
+#spiral .sa-pull button{padding:0 6px}
+#spiral .sa-pull [data-scope][aria-pressed=true]{background:#91ffe0;border-color:#91ffe0}
+#spiral .sa-pull [data-pull]:not([data-pull="0"]){min-width:29px;font:bold 19px/1 system-ui;color:#91ffe0;border-color:#438b80}
+#spiral .sa-pull [data-rows]{text-align:center;min-width:3ch;font:700 13px/1 monospace}
+#spiral .sa-pull button:disabled{opacity:.5;cursor:default}
 #spiral .sa-tools [data-hint]{color:#9eb6cb;font:500 11px/1.3 system-ui}
 #spiral .sa-tools [aria-pressed=true]{background:#94def0;border-color:#94def0;color:#0b1721}
 #spiral.sp-assembling #sp-transport[data-floating]{width:min(448px,100%)}

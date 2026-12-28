@@ -22,7 +22,42 @@ function createSpiralAssembly(dialog,button,refresh){
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const point=(x,y,q)=>[x*cos[q]-y*sin[q],x*sin[q]+y*cos[q]];
  const pieceName=id=>label(id)+' · '+((poses[id].q-id+16)%4*90)+'°';
+ // Offsets travel with the pieces. Poses always hold their actual cell
+ // coordinates so the pointer, rotation and magnet use the displayed lattice.
+ const depths=Array(16).fill(0);
+ let scope=4;
+ const scopes=[...tools.querySelectorAll('[data-scope]')];
+ const controls=[...tools.querySelectorAll('[data-pull]')];
+ const depth=tools.querySelector('[data-rows]');
+ function selection(){
+  const base=order.indexOf(chosen)&~3;
+  return scope===1?[chosen]:scope===4?order.slice(base,base+4):order;
+ }
+ function updatePull(){
+  const values=selection().map(id=>depths[id]);
+  const lo=Math.min(...values),hi=Math.max(...values);
+  const text=lo===hi?String(lo):lo+'–'+hi;
+  if(depth.textContent!==text)depth.textContent=text;
+  depth.title='Втянуто рядов · '+text+' из '+r;
+  for(const b of scopes)b.setAttribute('aria-pressed',String(+b.dataset.scope===scope));
+  for(const b of controls)b.disabled=+b.dataset.pull>0?hi>=r:+b.dataset.pull<0?!lo:!hi;
+ }
+ function pull(delta){
+  if(!ready||!r||drag||pan)return;
+  const ids=selection();
+  // Apply only whole steps to the entire group, even at the limit.
+  if(ids.some(id=>depths[id]+delta<0||depths[id]+delta>r))return;
+  for(const id of ids){
+   const d=delta||-depths[id],p=poses[id];
+   depths[id]+=d;p.x-=sin[p.q]*d;p.y+=cos[p.q]*d;
+   if(id===chosen&&anchor){anchor.x-=sin[p.q]*d;anchor.y+=cos[p.q]*d}
+  }
+  over=-1;snapped=false;draw();store();
+ }
+ for(const b of scopes)b.onclick=()=>{scope=+b.dataset.scope;draw();store()};
+ for(const b of controls)b.onclick=()=>pull(+b.dataset.pull);
  function allocate(width){
+  depths.fill(0);
   ready=false;side=width;r=(side-1)/2;n=side*side;half=r*(r+1);total=n*4;
   if(!Number.isInteger(r)||half*4+1!==n)throw Error('Нужен нечётный квадрат спирали');
   raw=new Uint8Array(total);colors=new Uint32Array(total);
@@ -111,7 +146,7 @@ function createSpiralAssembly(dialog,button,refresh){
   order.forEach((id,slot)=>{
    const f=slot>>2,q=slot%4;
    const x=(f%2)*stride+r+gap,y=(f>>1)*stride+r+gap;
-   poses[id]={x:x+sin[q]*gap,y:y-cos[q]*gap,q};
+   poses[id]={x:x+sin[q]*(gap-depths[id]),y:y-cos[q]*(gap-depths[id]),q};
   });
   levels=sequence();anchor=null;baseUnit=0;snapped=false;
  }
@@ -172,25 +207,27 @@ function createSpiralAssembly(dialog,button,refresh){
    if(r)ctx.drawImage(pieces[id].layer,(-r-.5)*unit,(-r-.5)*unit,2*r*unit,r*unit);
    ctx.restore();
   }
-  if(r&&layout!=='joined')outline(chosen,tints[chosen>>2]);
+  if(r&&(layout!=='joined'||scope===1))outline(chosen,tints[chosen>>2]);
   if(over>=0&&over!==chosen)outline(over,'#fff');
   const p=poses[chosen];
   readout.textContent=r?pieceName(chosen)+(layout==='free'?' · '+p.x+', '+p.y+(snapped?' ✓':''):''):'Только центры';
   readout.style.color=tints[chosen>>2];
+  updatePull();
   magnetButton.setAttribute('aria-pressed',String(layout==='free'&&magnet));
   for(const b of actions)if(['split','joined','free'].includes(b.dataset.act))b.setAttribute('aria-pressed',String(b.dataset.act===layout));
  }
 
  function store(){
   const url=new URL(location.href),params=url.searchParams;
-  for(const key of ['assembly','pieces','poses','layers'])params.delete(key);
+  for(const key of ['assembly','pieces','poses','layers','pull','scope','piece'])params.delete(key);
   if(active()){
    params.set('assembly',layout);
+   if(depths.some(Boolean))params.set('pull',depths.join('.'));
+   if(scope!==4)params.set('scope',scope);
+   if(chosen!==order[0])params.set('piece',chosen);
    if(encode()!==identity)params.set('pieces',encode());
-   if(layout==='free'){
-    params.set('poses',poses.map(p=>[p.x,p.y,p.q].join('.')).join('_'));
-    params.set('layers',levels.map(n=>n.toString(16)).join(''));
-   }
+   if(layout==='free')params.set('poses',poses.map(p=>[p.x,p.y,p.q].join('.')).join('_'));
+   if(layout==='free'||depths.some(Boolean))params.set('layers',levels.map(n=>n.toString(16)).join(''));
   }
   history.replaceState(history.state,'',url);
  }
@@ -211,21 +248,27 @@ function createSpiralAssembly(dialog,button,refresh){
   order=/^[a-f0-9]{16}$/.test(code)&&new Set(code).size===16?[...code].map(x=>parseInt(x,16)):sequence();
   layout=mode==='joined'?'joined':'split';
   if(width!==side)allocate(width);
-  arrange();chosen=order[0];
+  depths.fill(0);
+  const saved=(params.get('pull')||'').split('.');
+  if(saved.length===16&&saved.every(x=>/^\d{1,3}$/.test(x)&&+x<=r))saved.forEach((v,i)=>depths[i]=+v);
+  scope=[1,4,16].includes(+params.get('scope'))?+params.get('scope'):4;
+  arrange();
   if(mode==='mix')mosaic();
+  const piece=params.get('piece');
+  chosen=/^(?:[0-9]|1[0-5])$/.test(piece)?+piece:order[0];
   if(mode==='free'){
    layout='free';
    const points=(params.get('poses')||'').split('_');
    if(points.length===16&&points.every(p=>/^-?\d{1,5}\.-?\d{1,5}\.[0-3]$/.test(p))){
     layout='free';
-    const stack=params.get('layers')||identity;
-    if(/^[a-f0-9]{16}$/.test(stack)&&new Set(stack).size===16)levels=[...stack].map(x=>parseInt(x,16));
     points.forEach((p,id)=>{
      const [x,y,q]=p.split('.').map(Number);
      poses[id]={x,y,q};
     });
    }
   }
+  const stack=params.get('layers')||identity;
+  if(/^[a-f0-9]{16}$/.test(stack)&&new Set(stack).size===16)levels=[...stack].map(x=>parseInt(x,16));
   set(true);
  }
  function mosaic(){
@@ -296,7 +339,7 @@ function createSpiralAssembly(dialog,button,refresh){
    if(layout!=='free'&&magnet){layout='free';arrange()}
   }
   if(action==='fit')baseUnit=0;
-  if(action==='reset'){order=sequence();chosen=0;layout='joined';arrange()}
+  if(action==='reset'){depths.fill(0);order=sequence();chosen=0;layout='joined';arrange()}
   if(action==='mix')mosaic();
   if(action==='left'||action==='right')turn(action==='left'?-1:1);
   if(action==='spin'){
@@ -331,6 +374,9 @@ function createSpiralAssembly(dialog,button,refresh){
   unit=next;over=hit(coords(e));draw();
  },{passive:false});
  canvas.onkeydown=e=>{
+  if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&['+','=','-','_'].includes(e.key)){
+   e.preventDefault();e.stopPropagation();pull(e.key==='+'||e.key==='='?1:-1);return;
+  }
   if(layout!=='free'||!r||drag||pan||e.ctrlKey||e.altKey||e.metaKey)return;
   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(!delta)return;

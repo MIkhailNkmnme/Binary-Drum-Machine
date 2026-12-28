@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.216</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.217</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=216">
-  <script defer src="catalog.js?v=216"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=217">
+  <script defer src="catalog.js?v=217"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,32 +28,35 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=216">
-  <script defer src="stream.js?v=216"></script>
-  <script defer src="kvadrotron.js?v=216"></script>
-  <script defer src="panels.js?v=216"></script>
+  <link rel="stylesheet" href="stream.css?v=217">
+  <script defer src="stream.js?v=217"></script>
+  <script defer src="kvadrotron.js?v=217"></script>
+  <script defer src="panels.js?v=217"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <script defer src="../../_js/group-header.js?v=2"></script>
-  <link rel="stylesheet" href="spiral.css?v=216">
-  <link rel="stylesheet" href="spiral-groups.css?v=216">
-  <script defer src="spiral-groups.js?v=216"></script>
+  <link rel="stylesheet" href="spiral.css?v=217">
+  <link rel="stylesheet" href="spiral-groups.css?v=217">
+  <script defer src="spiral-groups.js?v=217"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-window.js?v=216"></script>
-  <script defer src="spiral-search.js?v=216"></script>
-  <script defer src="spiral-enclosures.js?v=216"></script>
-  <script defer src="spiral-strobe.js?v=216"></script>
-  <link rel="stylesheet" href="spiral-info.css?v=216" id="sp-info-style">
-  <script defer src="spiral-info.js?v=216"></script>
-  <link rel="stylesheet" href="spiral-assembly.css?v=216">
-  <script defer src="spiral-assembly.js?v=216"></script>
-  <script defer src="../../mayatnik/hub-optics.js?v=216"></script>
-  <script defer src="spiral.js?v=216"></script>
+  <script defer src="spiral-window.js?v=217"></script>
+  <script defer src="spiral-search.js?v=217"></script>
+  <script defer src="spiral-enclosures.js?v=217"></script>
+  <script defer src="spiral-strobe.js?v=217"></script>
+  <link rel="stylesheet" href="spiral-info.css?v=217" id="sp-info-style">
+  <script defer src="spiral-info.js?v=217"></script>
+  <link rel="stylesheet" href="spiral-assembly.css?v=217">
+  <script defer src="spiral-assembly.js?v=217"></script>
+  <script defer src="../../mayatnik/hub-optics.js?v=217"></script>
+  <link rel="stylesheet" href="spiral-center.css?v=217">
+  <script defer src="../../mayatnik/mayatnik-library-export.js?v=217"></script>
+  <script defer src="spiral-center.js?v=217"></script>
+  <script defer src="spiral.js?v=217"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.216</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.217</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -926,7 +929,7 @@
   <button type="button" data-up aria-label="В начало Спирали" title="Вверх к кнопкам · Home" hidden>↑</button>
   <header>
     <button data-close title="Вернуться в Кватроскоп I">← Кватроскоп</button>
-    <strong>Спираль <small>v0.216</small></strong>
+    <strong>Спираль <small>v0.217</small></strong>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <button type="button" id="sp-fold-source" aria-controls="sp-source-pane" aria-expanded="true" aria-label="Свернуть источник"><span>◀ Источник</span></button>
     <div role="group" aria-label="Источник">
@@ -1091,6 +1094,32 @@
       <button type="button" data-lens aria-pressed="false" aria-label="Лупа" aria-keyshortcuts="L Escape" title="Лупа · L / Д · щелчок фиксирует точку, колесо над лупой меняет увеличение, Esc закрывает">Лупа</button>
     </div>
     <div class="sp-panes"></div>
+    <section id="sp-center-window" aria-label="Контуры от центра" hidden>
+      <div class="sc-heading">
+        <strong>Контуры от центра</strong><output data-c="frame"></output>
+        <button data-c="detach" type="button">↗ Окно</button>
+        <button data-c="close" type="button" aria-label="Закрыть контуры">×</button>
+      </div>
+      <div class="sc-controls">
+        <label>Контур <select data-c="rule"><option value="any">0 или 1</option><option value="1">Только 1</option><option value="0">Только 0</option></select></label>
+        <button data-c="prev" type="button">−1</button><button data-c="play" type="button">▶ Пуск</button><button data-c="next" type="button">+1</button>
+        <label><input type="checkbox" data-c="pause"> Стоп при находке</label>
+        <label><input type="checkbox" data-c="record" checked> В историю</label>
+      </div>
+      <div class="sc-summary">
+        <span data-c="first"></span><span data-c="second"></span>
+      </div>
+      <div class="sc-grid" data-c="grid"></div>
+      <div class="sc-history">
+        <label>История <select data-c="history" aria-label="Сохранённые четвёрки"><option value="">Текущий кадр</option></select></label>
+        <button data-c="live" type="button">К плееру</button>
+        <button data-c="store" type="button">Сохранить</button>
+        <button data-c="four" type="button">↓ ZIP · 4</button>
+        <button data-c="all" type="button">↓ Вся история</button>
+      </div>
+      <div data-c="volumes" hidden></div>
+      <output data-c="note" role="status">Кружком выберите поле поиска. Оба контура переносятся на те же клетки во всех четырёх окнах.</output>
+    </section>
     <div id="sp-single" hidden>
       <button type="button" class="gz-hx" data-grid-home title="Вернуться к источнику и четырём видам"><span>⌂ Домой</span></button>
       <span role="status">Одно окно · <b></b></span>
@@ -1108,6 +1137,16 @@
         <button type="button" data-act="spin">Все ↷</button>
         <button type="button" data-act="mix">Мозаика</button>
         <button type="button" data-act="reset">Исходные</button>
+        <div class="sa-pull" role="group" aria-label="Втянуть к центру по одному ряду">
+          <span>К центру</span>
+          <button type="button" data-scope="1" aria-pressed="false" title="Только выбранный треугольник">1 △</button>
+          <button type="button" data-scope="4" aria-pressed="true" title="Все четыре в выбранном квадрате">4 △</button>
+          <button type="button" data-scope="16" aria-pressed="false" title="Все шестнадцать">16 △</button>
+          <button type="button" data-pull="-1" aria-label="Вернуть на один ряд" title="На ряд наружу (−)">−</button>
+          <output data-rows aria-label="Втянуто рядов">0</output>
+          <button type="button" data-pull="1" aria-label="Втянуть на один ряд" title="На ряд к центру (+)">+</button>
+          <button type="button" data-pull="0" title="Вернуть выбранные детали на исходную глубину">↺ 0</button>
+        </div>
         <output data-piece></output>
         <output data-check></output>
         <span data-hint>Тяните для обмена · ПКМ поворачивает · «Свободно» для ручной укладки</span>
@@ -1117,7 +1156,7 @@
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=216">
+        <link rel="stylesheet" href="stream.css?v=217">
         <button type="button" id="sp-fold" aria-expanded="true" aria-label="Свернуть плеер">▼</button>
         <div id="sp-compare" role="group" aria-label="Раскраска спиралей">
           <div id="sp-levels" role="group" aria-label="Фазы на каждую спираль">
@@ -1137,6 +1176,7 @@
           <button type="button" data-compare="zero" aria-pressed="false" title="Сравнить с кадром 0 · C">С 0</button>
           <button type="button" id="sp-assemble" aria-pressed="false">△ Сборка</button>
           <button type="button" id="sp-details" aria-pressed="false">Сведения</button>
+          <button type="button" id="sp-center-open" aria-pressed="false" title="Ближний и следующий замкнутые контуры вокруг центра">Центр ↗</button>
           <button type="button" id="sp-area-open" aria-controls="sp-surround" aria-expanded="false" aria-pressed="false" title="Открыть окружения в отдельном окне">Окружения ↗</button>
           <div id="sp-surround" role="group" aria-label="Окружённые области на всём текущем кадре" hidden>
             <div class="sp-area-row">

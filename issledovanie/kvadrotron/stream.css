@@ -224,6 +224,8 @@
  :host([data-compact]) #sp-player input[data-step]{width:7ch;padding-inline:1px}
  :host([data-compact]) #sp-mini-pane{font-size:10px;margin-right:2px}
 }
+#sp-compare #sp-center-open{color:#8effdc;border-color:#41887b}
+#sp-compare #sp-center-open[aria-pressed=true]{background:#91ffe0;color:#081b29}
 #sp-compare #sp-area-open{color:#ffcf93;border-color:#935c39}
 #sp-compare #sp-area-open[aria-pressed=true]{background:#ffce8d;color:#101822}
 #sp-compare.sp-window{
