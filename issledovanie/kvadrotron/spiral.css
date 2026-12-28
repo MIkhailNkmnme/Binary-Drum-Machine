@@ -150,8 +150,26 @@
 #spiral #sp-find .sp-options .sp-find-row{flex-wrap:wrap;gap:2px 9px}
 #spiral #sp-find label{color:#cee1ef;gap:3px;cursor:pointer;user-select:none;min-height:22px}
 #spiral #sp-find input{margin:0;cursor:pointer}
-#spiral #sp-words{box-sizing:border-box;width:100%;min-height:76px;height:76px;white-space:pre;overflow:auto;letter-spacing:0;color:#97fcb9}
-#spiral #sp-words[aria-invalid=true]{border-color:#ff8fb6}
+#spiral #sp-find .sp-query{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+#spiral #sp-find .sp-query .gz-hx{flex:1 1 0;width:auto;padding:0 4px;font-size:11px}
+#spiral #sp-find .sp-query #sp-run{flex-grow:1.25}
+#spiral .sp-word-editor{position:relative;min-width:0;background:#09141d;overflow:hidden;padding-left:20px;border:1px solid #496980}
+#spiral #sp-words{
+ position:relative;display:block;box-sizing:border-box;width:100%;min-height:96px;height:100px;margin:0;
+ padding:4px 6px 4px 3px;border:0;white-space:pre;overflow:auto;letter-spacing:0;color:#c7e6ed;
+ background:transparent;line-height:20px;caret-color:white;outline-offset:-1px
+}
+#spiral .sp-mark-clip{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none}
+#spiral #sp-marks{position:absolute;inset:4px 0 auto}
+#spiral #sp-marks span{
+ position:absolute;left:0;right:0;height:20px;line-height:20px;padding-left:5px;color:#81ffa0;
+ background:#144831;box-shadow:inset 3px 0 #74f99a,inset 0 -1px #09141d;font-weight:bold
+}
+#spiral #sp-marks .picked{background:#345278;color:white;box-shadow:inset 3px 0 white}
+
+#spiral .sp-word-editor:focus-within{border-color:var(--a)}
+#spiral #sp-words:focus{outline:none}
+#spiral .sp-word-editor:has([aria-invalid=true]){border-color:#ff8fb6}
 #spiral #sp-find select{min-width:0;max-width:100%;height:24px;color:#d8edfb;background:#132635;border:1px solid #496980;font:inherit}
 #spiral #sp-find .sp-hits select,#spiral #sp-result{flex:1 1 0;width:0;text-overflow:ellipsis}
 #spiral #sp-remaining,#spiral #sp-result{color:#85ffaf}
@@ -167,7 +185,7 @@
 @media(max-width:640px){
  #spiral #sp-find,#spiral #sp-find .sp-hits{grid-template-columns:minmax(0,1fr)}
  #spiral #sp-find .sp-options .sp-find-row{gap:2px 6px}
- #spiral #sp-words{height:53px;min-height:53px}
+ #spiral #sp-words{height:87px;min-height:67px}
  #spiral #sp-find .gz-hx{width:106px}
 }
 

@@ -37,23 +37,67 @@ function createSpiralSearch(dialog,host){
   }catch{pass=null}
  }
  function progress(){
+  showMarks();
   const left=pass.total-pass.seen.size;
   remaining.textContent='Найдено '+pass.seen.size+' из '+pass.total+' · '+(left?'Осталось '+left:'Готово');
   toggle.dataset.total=String(pass.seen.size);
  }
 
- const initial=ZZ_INITIAL_ROWS.join('\n');
- words.value=initial;
+ const initial=ZZ_INITIAL_ROWS.join('\n'),rule90=host.rule90().join('\n');
+ const marks=el('marks'),marked=new Map();
+ let lineNumbers=[],markedPass=null;
+ words.value=rule90;
+ function presets(){
+  el('rule90').setAttribute('aria-pressed',String(words.value===rule90));
+  el('initial').setAttribute('aria-pressed',String(words.value===initial));
+ }
+ // The editor remains plain text. Only the coloured bars move beneath it.
+ function alignMarks(){marks.style.transform='translateY('+(-words.scrollTop)+'px)'}
+ words.addEventListener('scroll',alignMarks,{passive:true});
+ new ResizeObserver(()=>{
+  marks.parentElement.style.height=words.clientHeight+'px';
+  alignMarks();
+ }).observe(words);
+ function clearMarks(){
+  marks.replaceChildren();marked.clear();markedPass=null;
+ }
+ function showMarks(){
+  if(markedPass!==pass){
+   clearMarks();markedPass=pass;
+   lineNumbers=[];
+   words.value.split('\n').forEach((line,index)=>{if(line.trim())lineNumbers.push(index)});
+  }
+  if(marked.size===pass.seen.size)return;
+  const height=parseFloat(getComputedStyle(words).lineHeight);
+  const added=document.createDocumentFragment();
+  for(const index of pass.seen){
+   if(marked.has(index)||lineNumbers[index]===undefined)continue;
+   const mark=document.createElement('span');
+   mark.style.top=(height*lineNumbers[index])+'px';mark.textContent='✓';
+   marked.set(index,mark);added.append(mark);
+  }
+  marks.append(added);alignMarks();
+ }
+ function pointToRow(index){
+  marks.querySelector('.picked')?.classList.remove('picked');
+  const mark=marked.get(index);if(!mark)return;
+  mark.classList.add('picked');words.scrollLeft=0;
+  const top=mark.offsetTop;
+  if(top<words.scrollTop||top+mark.offsetHeight+8>words.scrollTop+words.clientHeight){
+   words.scrollTop=Math.max(0,top-20);alignMarks();
+  }
+ }
+
  function prefs(){
   return {text:words.value,target:target.value,mode:direction.value,pause:pause.checked,
    ...Object.fromEntries(flags.map(node=>[node.dataset.flag,node.checked]))};
  }
  function apply(p){
-  words.value=p.text;target.value=p.target;direction.value=p.mode;pause.checked=p.pause;
+  words.value=p.text;presets();target.value=p.target;direction.value=p.mode;pause.checked=p.pause;
   for(const node of flags)node.checked=!!p[node.dataset.flag];
  }
  function remember(){
-  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),enabled:!!settings,open:!panel.hidden}))}catch{}
+  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),default90:true,enabled:!!settings,open:!panel.hidden}))}catch{}
  }
  function message(text,error=false){
   result.classList.toggle('error',error);result.textContent=text;
@@ -92,6 +136,7 @@ function createSpiralSearch(dialog,host){
   busy=false;
  }
  function clear(){
+  marks.querySelector('.picked')?.classList.remove('picked');
   hits=[];chosen=-1;list.removeAttribute('title');list.replaceChildren(new Option('Совпадения',''));
   png.disabled=list.disabled=locate.disabled=true;
   toggle.dataset.total=settings&&pass?String(pass.seen.size):'';
@@ -102,7 +147,7 @@ function createSpiralSearch(dialog,host){
   message('Каждую строку ищем до первой находки');
  }
  function start(reset=false){
-  if(reset){pass=null;try{sessionStorage.removeItem(passKey)}catch{}}
+  if(reset){clearMarks();remaining.textContent='';pass=null;try{sessionStorage.removeItem(passKey)}catch{}}
   cancel();words.removeAttribute('aria-invalid');
   try{setRunning(options());changed()}
   catch(error){disable();message(error.message,true)}
@@ -152,6 +197,7 @@ function createSpiralSearch(dialog,host){
   try{
    const {step,state,title}=host.snapshot();
    if(!samePass(state)){begin(state,step);rememberPass()}
+   if(markedPass!==pass)progress();
    const saved=pass.frames.get(step);
    if(saved||pass.seen.size===pass.total){display(saved||[],step,true);return}
    // Commit a whole frame at once. A cancelled scan must not lose rows.
@@ -190,7 +236,10 @@ function createSpiralSearch(dialog,host){
  }
  function changed(delay=0){
   restoring++;
-  if(!settings)return;
+  if(!settings){
+   if(markedPass&&!samePass(host.snapshot().state))clearMarks();
+   return;
+  }
   cancel();clear();message('Поиск…');
   // Keep the transport on this frame until all requested projections finish.
   queued=setTimeout(scan,delay);
@@ -332,7 +381,7 @@ function createSpiralSearch(dialog,host){
  function select(){
   host.stop();chosen=list.selectedIndex;
   const hit=hits[chosen];if(!hit)return;
-  list.title=describe(hit);host.draw();
+  pointToRow(hit.i);list.title=describe(hit);host.draw();
  }
  list.onpointerdown=host.stop;
  list.onchange=select;
@@ -382,12 +431,14 @@ function createSpiralSearch(dialog,host){
  toggle.onclick=()=>expand(panel.hidden);
  run.onclick=()=>{if(settings){host.stop();disable()}else start()};
  el('restart').onclick=()=>{host.stop();start(true)};
- el('initial').onclick=()=>{
-  words.value=initial;skip.checked=true;words.removeAttribute('aria-invalid');
-  start();
- };
+ function useRows(text,omitFirst){
+  host.stop();words.value=text;words.scrollTop=words.scrollLeft=0;
+  skip.checked=omitFirst;presets();start();
+ }
+ el('rule90').onclick=()=>useRows(rule90,false);
+ el('initial').onclick=()=>useRows(initial,true);
  words.oninput=()=>{
-  host.stop();skip.checked=false;words.removeAttribute('aria-invalid');disable();
+  host.stop();clearMarks();presets();skip.checked=false;words.removeAttribute('aria-invalid');disable();
   message('Нажмите «Искать» или Ctrl + Enter');
  };
  words.onkeydown=e=>{
@@ -395,13 +446,15 @@ function createSpiralSearch(dialog,host){
  };
  pause.onchange=remember;
  for(const control of [...flags,target,direction])control.onchange=()=>{
-  if(settings)start();else remember();
+  clearMarks();if(settings)start();else remember();
  };
  function opened(){
   if(firstOpen){
    firstOpen=false;
    let saved;
    try{saved=JSON.parse(localStorage.getItem(prefKey))}catch{}
+   // Upgrade the previous built-in default once, preserving hand-entered lists.
+   if(saved&&!saved.default90&&saved.text===initial){saved.text=rule90;saved.skipFirstBit=false}
    if(saved)apply(saved);
    resume();
    const direct=new URLSearchParams(location.search).get('find')==='1';
