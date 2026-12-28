@@ -436,6 +436,8 @@ const kvSpiral=(()=>{
  }
  const fold=byId('sp-fold');
  function compactPlayer(compact){
+  if(compact)bar.style.setProperty('--expanded-height',bar.getBoundingClientRect().height+'px');
+  else bar.style.removeProperty('--expanded-height');
   bar.toggleAttribute('data-compact',compact);
   fold.textContent=compact?'▲':'▼';
   fold.setAttribute('aria-expanded',String(!compact));

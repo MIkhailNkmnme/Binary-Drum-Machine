@@ -236,7 +236,7 @@
  width:28px;height:24px;color:#aceaff;background:#142e3e;border:1px solid #497186
 }
 :host([data-floating]) #sp-compare{padding-right:36px}
-:host([data-compact]) #sp-fold{top:50%;transform:translateY(-50%)}
+:host([data-compact]) :is(#sp-player,#sp-fold){pointer-events:auto}
 :host([data-compact]) #sp-compare,
 :host([data-compact]) #sp-player :is(.romb-step-count,.romb-frame-speed,.romb-frame-scrubber,#sp-phases,#sp-zen-scale,#romb-strobe-group){display:none}
 :host([data-compact]) #sp-player{

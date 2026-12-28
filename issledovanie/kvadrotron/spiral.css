@@ -316,7 +316,8 @@
 #spiral.sp-wide .sp-panes.sides{background:#0b1721;gap:0}
 
 #spiral.sp-zen #sp-transport[data-floating]{width:min(100%,clamp(268px,(100vw - 100dvh)/2,448px))}
-#spiral #sp-transport[data-floating][data-compact]{width:min(100%,265px)}
+/* Keep the same anchor at every dock position. Let the field below the strip receive input. */
+#spiral #sp-transport[data-floating][data-compact]{height:var(--expanded-height);pointer-events:none}
 #spiral :is(header,.sp-view>#sp-groups){
  position:absolute;inset:0 0 auto;z-index:6;box-sizing:border-box
 }
