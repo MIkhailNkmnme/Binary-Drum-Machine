@@ -251,7 +251,6 @@
 }
 #spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
 #spiral.sp-zen .sp-panes{gap:0;background:#0b1721}
-#spiral.sp-zen .sp-panes canvas{cursor:none}
 @media(max-width:450px){
  #spiral .sp-screen>.gz-hx{width:calc((100% - 10px)/6);font-size:11px;padding:0 2px}
 }
@@ -260,4 +259,4 @@
  width:min(100vw,100vh);height:min(100vw,100vh);
  width:min(100vw,100dvh);height:min(100vw,100dvh);place-self:center
 }
-#spiral.sp-zen .sp-view{cursor:none}
+#spiral.sp-zen .sp-view{cursor:default}
