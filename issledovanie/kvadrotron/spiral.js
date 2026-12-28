@@ -394,7 +394,6 @@ const kvSpiral=(()=>{
   if(e.button!==0||!e.isPrimary||drag)return;
   swallowClick=false;
   const target=e.composedPath()[0];
-  if(zen&&!target.closest('#sp-grip'))return;
   if(target.closest('input,select,textarea,label,#romb-speed-value,#romb-brand-target-frame'))return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:dock,startY:dockY};
   target.setPointerCapture(e.pointerId);
@@ -452,7 +451,6 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-wide',!!wide);
   dialog.classList.toggle('sp-zen',zen);
   bar.toggleAttribute('data-floating',true);
-  bar.toggleAttribute('data-drag-area',!zen);
   groups.wide(!!wide);syncViewHints();positionOverlays();
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('sides',sideLayout());

@@ -266,11 +266,11 @@
  :host([data-floating]) #sp-levels button{min-width:22px}
 }
 
-:host([data-drag-area]) :is(#sp-compare,#sp-player){
+:host([data-floating]) :is(#sp-compare,#sp-player,#sp-fold){
  cursor:grab;user-select:none;touch-action:none
 }
-:host([data-drag-area]) input{user-select:text;cursor:text}
-:host([data-drag-area]) input[type=range]{cursor:pointer}
+:host([data-floating]) input{user-select:text;cursor:text}
+:host([data-floating]) input[type=range]{cursor:pointer}
 :host([data-moving]) :is(#sp-player,#sp-compare) *{cursor:grabbing!important}
 
 
