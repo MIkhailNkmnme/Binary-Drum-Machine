@@ -74,3 +74,18 @@
  #kv-stream .romb-frame-scrubber{grid-column:1/-1;grid-row:2}
  #kv-stream .stream-settings{width:100%;justify-content:space-between;gap:2px}
 }
+#kv-stream .stream-tools,#kv-stream .stream-tools [role=group]{display:flex;gap:2px}
+#kv-stream .stream-tools{gap:14px;margin:auto}
+#kv-stream .stream-tools button[aria-pressed=true]{color:#061719;background:#80dfd4;border-color:#80dfd4}
+@media(max-width:840px){
+ #kv-stream header{display:grid;grid-template-columns:auto 1fr auto;gap:0 10px;white-space:nowrap;font-size:11px}
+ #kv-stream header a,#kv-stream #stream-close{grid-row:1/3}
+ #kv-stream #stream-close{grid-column:3}
+ #kv-stream .stream-tools{grid-column:1/-1;grid-row:3;gap:10px;margin-top:4px}
+ #kv-stream .stream-tools button{padding:0 6px}
+}
+@media(max-width:370px){
+ #kv-stream .stream-tools{gap:6px}
+ #kv-stream .stream-tools button{padding:0 4px;font-size:10px}
+ #kv-stream nav span{font-size:9px}
+}

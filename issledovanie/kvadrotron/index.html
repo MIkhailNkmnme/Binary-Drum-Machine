@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.182</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.183</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=182">
-  <script defer src="catalog.js?v=182"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=183">
+  <script defer src="catalog.js?v=183"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,19 +28,19 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=182">
-  <script defer src="stream.js?v=182"></script>
-  <script defer src="kvadrotron.js?v=182"></script>
-  <script defer src="panels.js?v=182"></script>
-  <link rel="stylesheet" href="spiral.css?v=182">
+  <link rel="stylesheet" href="stream.css?v=183">
+  <script defer src="stream.js?v=183"></script>
+  <script defer src="kvadrotron.js?v=183"></script>
+  <script defer src="panels.js?v=183"></script>
+  <link rel="stylesheet" href="spiral.css?v=183">
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral.js?v=182"></script>
+  <script defer src="spiral.js?v=183"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.182</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.183</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -983,10 +983,22 @@
     <a href="../../">← Хаб</a>
     <strong id="stream-name">Кватроскоп I · Ромб‑2</strong>
     <span id="stream-rows"></span>
+    <div class="stream-tools">
+      <div role="group" aria-label="Проекция">
+        <button data-view="front" aria-pressed="false" title="Ромб и полосы проекций">Ромб</button>
+        <button data-view="both" aria-pressed="true" title="Ромб и вид сбоку">Оба</button>
+        <button data-view="side" aria-pressed="false" title="Глубина слоёв в плоскости YZ">Сбоку</button>
+      </div>
+      <div role="group" aria-label="Накопление кадров Ромба‑2">
+        <button data-rule="xor" aria-pressed="true" title="Кадры Ромба‑2 · XOR · прежний бит и вклад различаются">XOR</button>
+        <button data-rule="and" aria-pressed="false" title="Кадры Ромба‑2 · AND · единица в обоих битах. При неподвижной вершине кадр сохраняется">AND</button>
+        <button data-rule="xnor" aria-pressed="false" title="Кадры Ромба‑2 · XNOR · прежний бит и вклад совпадают">XNOR</button>
+      </div>
+    </div>
     <button id="stream-close" title="Вернуться к таблице · Esc" autofocus>Назад ×</button>
   </header>
   <nav aria-label="Уровни и номера кадров"></nav>
-  <section><canvas aria-label="Ромб и проекции по уровням справа и снизу"></canvas></section>
+  <section><canvas aria-label="Ромб и вид сбоку по слоям от входа к выходу"></canvas></section>
   <footer>
     <div class="stream-settings">
       <label>Кадров <input type="number" id="stream-length" min="1" max="16384" inputmode="numeric"></label>

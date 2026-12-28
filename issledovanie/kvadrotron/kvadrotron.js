@@ -1,4 +1,4 @@
-// Кватроскоп v0.182 · таблица и пространственные проекции.
+// Кватроскоп v0.183 · таблица и пространственные проекции.
 (()=>{
 const {classic,namespace}=kvCatalog;
 const stateKey=namespace+'v1';
@@ -7969,7 +7969,11 @@ if(streamDialog){
   if(url.searchParams.has('stream')){url.searchParams.delete('stream');history.replaceState(history.state,'',url)}
   scheduleSpace();scheduleZoom();
  });
- if(new URLSearchParams(location.search).get('stream')==='1')document.getElementById('stream-open').click();
+ const streamStart=new URLSearchParams(location.search).get('stream');
+ if(streamStart==='1'||streamStart==='side'){
+  document.getElementById('stream-open').click();
+  if(streamStart==='side')streamDialog.querySelector('[data-view="side"]').click();
+ }
 }
 if(levelsDialog){
  const open=()=>{
