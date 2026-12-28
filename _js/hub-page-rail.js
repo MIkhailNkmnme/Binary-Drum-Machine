@@ -232,27 +232,68 @@
   }
 
   function arrange(rail,layouts) {
-    // Не двигаем треугольники под мышью. Раздвигаются только раскрытые ветви.
-    const open=layouts.filter(l=>l.panel.open);
-    if (!open.length) return;
-    const origin=rail.getBoundingClientRect().left;
-    const available=innerWidth-origin-(innerWidth<720?54:6);
-    // Высоту сверяем с самой длинной открытой ветвью. В низком окне
-    // сохраняем доступный размер кнопок и прокручиваем ветви по отдельности.
-    const tallest=Math.max(...open.map(l=>l.height));
-    const room=rail.clientHeight-open[0].head.offsetHeight;
-    const byHeight=Math.max(156,Math.floor((room-(open.length===1?14:54))*span/tallest));
-    const width=Math.min(218,byHeight,Math.floor(available/open.length));
-    let edge=0, gap=6;
-    const offsets=open.map(({head},index)=>{
-      const rect=head.getBoundingClientRect(), x=rect.left-origin;
-      const left=clamp(x+(rect.width-width)/2,edge,available-width*(open.length-index));
-      edge=left+width;
-      const shift=left-x;
-      gap=Math.max(gap,Math.min(54,Math.abs(shift+(width-rect.width)/2)*.22));
-      return shift;
+    const gap=20, h=layouts[0].head.offsetHeight;
+    const spread=Math.min(20,rail.clientWidth*.06);
+    const room=rail.clientHeight-h-gap;
+    const tallest=Math.max(...layouts.map(l=>l.height));
+    const width=Math.min(218,rail.clientWidth-2*spread,Math.max(148,Math.floor(room*span/tallest)));
+    const center=(rail.clientWidth-width)/2;
+    const back=layouts.filter(l=>!l.panel.hasAttribute("data-current"));
+    layouts.forEach(l=>{
+      const i=back.indexOf(l);
+      const offset=i<0?0:(i===0?-spread:spread);
+      l.fit(center-l.panel.offsetLeft+offset,width,gap);
     });
-    open.forEach((layout,i)=>layout.fit(offsets[i],width,gap));
+    rail.style.setProperty("--stack-top",(h+gap)+"px");
+    rail.style.setProperty("--stack-width",(width+2*spread)+"px");
+    rail.style.setProperty("--stack-height",Math.min(room,tallest*width/span)+"px");
+  }
+
+  function stackPosition(rail,refresh) {
+    const key="hub.rail.position.1";
+    let x=0,y=0;
+    try {
+      const pos=JSON.parse(localStorage.getItem(key));
+      if (Number.isFinite(pos?.x) && Number.isFinite(pos?.y)) {
+        x=pos.x; y=pos.y;
+      }
+    } catch {}
+    function place() {
+      const width=rail.clientWidth+52;
+      x=clamp(x,0,Math.max(0,innerWidth-width-6));
+      y=clamp(y,0,Math.max(0,rail.parentElement.clientHeight-245));
+      rail.style.setProperty("--move-x",x+"px");
+      rail.style.setProperty("--move-y",y+"px");
+      rail.toggleAttribute("data-moved",!!(x || y));
+    }
+    const reset=document.createElement("button");
+    reset.className="hubRailHome";
+    reset.type="button";
+    reset.textContent="↺";
+    reset.setAttribute("aria-label","Вернуть меню в левый верхний угол");
+    reset.onclick=()=>{
+      x=y=0;
+      try { localStorage.removeItem(key); } catch {}
+      refresh();
+    };
+    rail.append(reset);
+    function grab() {
+      const sx=x,sy=y;
+      return {
+        move(dx,dy) {
+          x=sx+dx; y=sy+dy;
+          rail.setAttribute("data-grabbed","");
+          place();
+        },
+        finish(cancel) {
+          rail.removeAttribute("data-grabbed");
+          if (cancel) { x=sx; y=sy; }
+          else try { localStorage.setItem(key,JSON.stringify({x,y})); } catch {}
+          refresh();
+        }
+      };
+    }
+    return {place,grab};
   }
   function mount(rail) {
     const live=rail.classList.contains("hubRailScroll");
@@ -322,8 +363,10 @@
         placeLabel(pinned || preview || rail.querySelector("a:focus-visible"));
       }
       rail.addEventListener("scroll",reposition,true);
+      const position=stackPosition(rail,layout);
       function layout() {
-        arrange(rail,layouts);
+        position.place();
+        if (rail.hasAttribute("data-stack")) arrange(rail,layouts);
         reposition();
       }
       layout();
@@ -341,39 +384,49 @@
         clearTimeout(hideTimer);
         hideTimer=setTimeout(()=>showPreview(null),220);
       });
-      // Bridge the transparent space between the triangle and its diamonds.
-      // A click keeps the column open. Touch and keyboard use native details.
-      let temporary=null, closeTimer;
-      closeHover=()=>{
+      // Три заголовка управляют одной стопкой. Два дальних слоя видны,
+      // но не участвуют в выборе ссылок мышью или клавиатурой.
+      let current=null,locked=null,closeTimer;
+      function select(group) {
         clearTimeout(closeTimer);
-        if (temporary && !temporary.contains(pinned)) temporary.open=false;
-        temporary=null;
-      };
-      for (const group of rail.querySelectorAll("details")) {
-        const head=group.querySelector("summary");
+        if (current===group) return;
+        pin(null);
+        current=group;
+        rail.toggleAttribute("data-stack",!!group);
+        for (const {panel,head,column} of layouts) {
+          panel.open=!!group;
+          panel.toggleAttribute("data-current",group===panel);
+          head.setAttribute("aria-expanded",String(group===panel));
+          column.inert=group!==panel;
+        }
+        if (group) layout();
+      }
+      closeHover=()=>{ locked=null; select(null); };
+      rail.addEventListener("pointerenter",()=>clearTimeout(closeTimer));
+      rail.addEventListener("pointerleave",()=>{
+        if (!drag && !pinned) closeTimer=setTimeout(()=>select(locked),420);
+      });
+      for (const {panel,head,column} of layouts) {
+        head.setAttribute("aria-expanded","false");
+        head.dataset.count=column.querySelectorAll("a.hubPg").length;
+        const icon=column.querySelector(".hubPgIcon")?.cloneNode(true);
+        if (icon) {
+          icon.setAttribute("class","hubRailEmblem");
+          head.append(icon);
+        }
         head.addEventListener("pointerenter",event=>{
-          if (event.pointerType!=="mouse" || event.buttons || drag) return;
-          if (temporary!==group) closeHover();
-          if (!group.open) { temporary=group; group.open=true; }
-        });
-        group.addEventListener("pointerenter",()=>{ if (temporary===group) clearTimeout(closeTimer); });
-        group.addEventListener("pointerleave",()=>{
-          if (!drag && temporary===group) closeTimer=setTimeout(closeHover,350);
+          if (event.pointerType==="mouse" && !event.buttons && !drag) select(panel);
         });
         head.addEventListener("click",event=>{
-          if (temporary!==group) return;
-          clearTimeout(closeTimer);
-          temporary=null;
-          if (event.detail && group.open) event.preventDefault();
+          event.preventDefault();
+          locked=locked===panel && current===panel?null:panel;
+          select(locked);
         });
-        group.addEventListener("focusin",event=>{
-          if (temporary===group && event.target!==head && event.target.matches(":focus-visible")) temporary=null;
+        head.addEventListener("focus",()=>{
+          if (head.matches(":focus-visible")) select(panel);
         });
-        group.addEventListener("toggle",()=>{
-          if (!group.open && temporary===group) temporary=null;
-          if (!group.open && group.contains(pinned)) pin(null);
-          if (group.contains(preview)) showPreview(null);
-          layout();
+        panel.addEventListener("toggle",()=>{
+          if (!panel.open && current===panel) closeHover();
         });
       }
       // Сам ромб перемещается отдельно, Shift тянет всю ветвь.
@@ -382,13 +435,14 @@
       rail.addEventListener("pointerdown",event=>{
         if (drag || event.button!==0 || !event.isPrimary) return;
         suppressClick=false;
-        const column=columnOf(event.target);
+        const heading=layouts.find(l=>l.head.contains(event.target));
+        const column=heading?.column || columnOf(event.target);
         if (!column || event.target.closest(".hubPgText,button")) return;
         const link=event.target.closest("a.hubPg");
-        const motion=link && layouts.find(l=>l.column===column)?.start(link,event.shiftKey);
+        const motion=heading ? position.grab() : link && layouts.find(l=>l.column===column)?.start(link,event.shiftKey);
         if (!motion && (event.pointerType!=="mouse" || column.scrollHeight<=column.clientHeight)) return;
         event.target.setPointerCapture(event.pointerId);
-        drag={column,link,motion,target:event.target,id:event.pointerId,x:event.clientX,y:event.clientY,top:column.scrollTop};
+        drag={column,link,heading,motion,target:event.target,id:event.pointerId,x:event.clientX,y:event.clientY,top:column.scrollTop};
       });
       window.addEventListener("pointermove",event=>{
         if (!drag || drag.id!==event.pointerId) return;
@@ -397,12 +451,13 @@
         if (!drag.moved) {
           drag.moved=true;
           clearTimeout(closeTimer);
-          if (temporary===drag.column.parentElement) temporary=null;
+          locked=drag.column.parentElement;
+          select(locked);
           pin(null);
           drag.link?.setAttribute("data-moving","");
           drag.column.setAttribute("data-dragging","");
         }
-        if (drag.motion) drag.motion.move(dx,dy+drag.column.scrollTop-drag.top);
+        if (drag.motion) drag.motion.move(dx,drag.heading?dy:dy+drag.column.scrollTop-drag.top);
         else drag.column.scrollTop=drag.top-dy;
       });
       function finish(event) {
@@ -434,7 +489,7 @@
         placeLabel(link);
       });
       rail.addEventListener("focusin",event=>{
-        if (event.target.matches(":focus-visible")) {
+        if (event.target.matches("a:focus-visible")) {
           placeLabel(event.target);
           showPreview(null);
           if (pinned && pinned!==event.target) pin(null);

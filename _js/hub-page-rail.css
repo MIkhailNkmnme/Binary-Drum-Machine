@@ -11,9 +11,9 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   overflow:visible; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll {
-  --cluster:108px;
+  --cluster:100px;
   --rail-gradient:linear-gradient(180deg,#20374a,#0d1b29 46%,#102031 65%,#1b3247);
-  position:absolute; inset:0 auto 0 calc(6px + env(safe-area-inset-left,0px)); display:grid;
+  position:absolute; inset:var(--move-y,0px) auto 0 calc(6px + env(safe-area-inset-left,0px) + var(--move-x,0px)); display:grid;
   grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:minmax(0,1fr);
   gap:4px; pointer-events:none;
 }
@@ -33,28 +33,50 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
 #pnSign { --rail-ink:#5ce8dc; --rail-face:#082526; --rail-active:#115551; }
 #pnDraft { --rail-ink:#c6a9ff; --rail-face:#211b32; --rail-active:#4d3375; }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary {
-  position:relative; isolation:isolate; display:grid; place-items:center;
-  width:var(--cluster); height:calc(var(--cluster) / 2); padding:0 0 calc(var(--cluster) / 6);
-  cursor:pointer; pointer-events:auto; list-style:none; box-sizing:border-box;
-  color:var(--rail-ink); background:color-mix(in srgb,var(--rail-ink) 72%,#07121e); font:12px/1 HubSerp,monospace;
-  clip-path:polygon(0 0,100% 0,50% 100%);
-}
-/* Keep the long name above the narrowing sides, including the 68px tab. */
-#hubSidebarMenu.hubRailReady .hubRailScroll > #pnMain > summary {
-  font-size:min(12px,calc(var(--cluster) / 8));
-  padding-bottom:calc(var(--cluster) / 4);
+  position:relative; isolation:isolate; display:grid; place-items:center; z-index:6;
+  width:var(--cluster); height:var(--cluster); padding:0;
+  cursor:grab; pointer-events:auto; list-style:none; box-sizing:border-box;
+  touch-action:none; user-select:none;
+  color:var(--rail-ink); background:color-mix(in srgb,var(--rail-ink) 72%,#07121e);
+  font:min(13px,calc(var(--cluster) / 7.5))/1 HubSerp,monospace;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
 }
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary::before {
-  content:""; position:absolute; z-index:-1; inset:1px 2px 1px;
+  content:""; position:absolute; z-index:-1; inset:1px;
   background:var(--rail-gradient); clip-path:inherit; pointer-events:none;
 }
 #hubSidebarMenu.hubRailReady summary::-webkit-details-marker { display:none; }
-#hubSidebarMenu.hubRailReady .hubRailScroll > details[open] > summary::before {
-  inset:2px 4px 2px; background:linear-gradient(165deg,var(--rail-active),#0e1926 85%);
+#hubSidebarMenu.hubRailReady .hubRailEmblem {
+  position:absolute; top:15%; left:39%; width:22%; height:22%;
+  fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; pointer-events:none;
 }
+#hubSidebarMenu.hubRailReady .hubRailScroll summary::after {
+  content:attr(data-count); position:absolute; bottom:20%; font:10px/1 monospace; opacity:.8;
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details[data-current] > summary::before {
+  inset:2px; background:linear-gradient(165deg,var(--rail-active),#0e1926 85%);
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details[data-current] > summary,
 #hubSidebarMenu.hubRailReady .hubRailScroll > details > summary:is(:hover,:focus-visible,:active) {
-  color:#fff; background:var(--rail-ink);
+  background:var(--rail-ink);
 }
+#hubSidebarMenu.hubRailReady .hubRailScroll[data-grabbed] summary { cursor:grabbing; }
+#hubSidebarMenu.hubRailReady .hubRailScroll[data-stack]::before {
+  content:""; position:absolute; top:var(--stack-top); left:50%; transform:translateX(-50%);
+  width:var(--stack-width); height:var(--stack-height); border-radius:18px;
+  background:linear-gradient(transparent,#07131bf7 12px,#07131bf7 calc(100% - 12px),transparent);
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details:not([data-current]) .hubRailWindow {
+  opacity:.2; pointer-events:none;
+}
+#hubSidebarMenu.hubRailReady .hubRailScroll > details:not([data-current]) :is(.hubRailLeader,.hubRailReset) { display:none; }
+#hubSidebarMenu.hubRailReady [data-current] .hubRailWindow { z-index:3; }
+#hubSidebarMenu.hubRailReady .hubRailHome {
+  position:absolute; left:calc(100% + 8px); top:28px; display:none; width:28px; height:28px;
+  color:#9fefff; background:#112532; cursor:pointer; pointer-events:auto; border:1px solid #46728a;
+  padding:0; font:18px/1 sans-serif;
+}
+#hubSidebarMenu.hubRailReady [data-moved] .hubRailHome { display:block; }
 /* Only the diamonds scroll. Their fixed labels can extend across columns. */
 #hubSidebarMenu.hubRailReady .hubRailLeader {
   position:absolute; display:block; left:0; width:100%; overflow:visible;
@@ -69,15 +91,13 @@ body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow > :is(.mainrow,.row,
   display:block!important; position:relative; box-sizing:border-box;
   width:100%!important; max-width:none!important; margin:0; padding:0;
   overflow:visible; pointer-events:auto; user-select:none; touch-action:auto;
-  background:linear-gradient(to bottom,transparent,#081420f5 14px,#081420f5 calc(100% - 12px),transparent);
-  border-radius:14px;
 }
 #hubSidebarMenu.hubRailReady .hubRailStrand {
   position:absolute; display:block; inset:0; width:100%; height:100%;
   color:var(--rail-ink); pointer-events:none; overflow:visible;
 }
 #hubSidebarMenu.hubRailReady .hubRailReset {
-  position:absolute; top:calc(var(--cluster) / 2 - 19px); left:0; padding:0; width:20px; height:20px; z-index:4;
+  position:absolute; top:calc(var(--cluster) - 20px); left:0; padding:0; width:20px; height:20px; z-index:4;
   background:var(--rail-face); color:var(--rail-ink); border:1px solid var(--rail-edge);
   font:16px/1 sans-serif; cursor:pointer; pointer-events:auto;
 }
@@ -151,15 +171,15 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-moving] > .hubPgText {
    there is no separate button to hide the page headings. */
 @media(max-width:1119px) {
   body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) {
-    --rail-depth:56px;
+    --rail-depth:102px;
     top:var(--rail-depth); height:calc(100% - var(--rail-depth));
   }
 }
 @media(max-width:959px) {
-  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:48px; }
+  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:94px; }
 }
 @media(max-width:599px) {
-  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:41px; }
+  body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:80px; }
   #hubSidebarMenu.hubRailReady .hubRailScroll { --cluster:78px; }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
     --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
