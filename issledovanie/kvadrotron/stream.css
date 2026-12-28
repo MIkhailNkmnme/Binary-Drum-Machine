@@ -273,3 +273,20 @@
 :host([data-drag-area]) input[type=range]{cursor:pointer}
 :host([data-moving]) :is(#sp-player,#sp-compare) *{cursor:grabbing!important}
 
+
+/* The Spiral player reserves the end of the slider for screen updates. */
+:host([data-floating]) #sp-player .romb-frame-speed{
+ position:relative;margin-left:62px
+}
+:host([data-floating]) #sp-player .romb-frame-speed::before{
+ content:"Скорость";position:absolute;right:calc(100% + 4px);top:calc(50% - 18px);
+ width:56px;transform:none;text-align:center;font:600 11px/14px system-ui;color:#a5f69c
+}
+:host([data-floating]) #sp-player #sp-max{
+ position:absolute;right:calc(100% + 7px);top:calc(50% - 3px);width:50px;height:20px;
+ min-width:0;min-height:0;padding:0;cursor:pointer;z-index:2;
+ border:1px solid #49786e;background:#112f32;color:#b8edda;border-radius:3px;font:600 11px/1 system-ui
+}
+:host([data-floating]) #sp-player #sp-max:is(:hover,:focus-visible){border-color:#ffe397}
+:host([data-floating]) #sp-player #sp-max[aria-pressed=true]{color:#111b22;background:#ffda75;border-color:#ffda75}
+

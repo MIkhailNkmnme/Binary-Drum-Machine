@@ -5,16 +5,18 @@ function createSpiralSearch(dialog,host){
  const el=name=>dialog.querySelector('#sp-'+name);
  const toggle=el('find-toggle'),panel=el('find'),words=el('words'),run=el('run');
  const pairMode=el('pair-mode'),direction=el('direction'),target=el('target'),pause=el('pause-hit');
+ const pressed=button=>button.getAttribute('aria-pressed')==='true';
+ const setPressed=(button,on)=>button.setAttribute('aria-pressed',String(!!on));
  const flags=[...panel.querySelectorAll('[data-flag]')];
  const emptySource=el('empty-source'),emptyAB=el('empty-ab');
  const viewSource=el('view-source'),viewAB=el('view-ab');
  viewSource.onclick=()=>emptySource.click();
  viewAB.onclick=()=>emptyAB.click();
  function syncEmpties(){
-  pairMode.hidden=emptyAB.checked||!hasPair(target.value);
-  viewSource.setAttribute('aria-pressed',String(emptySource.checked));
-  viewAB.setAttribute('aria-pressed',String(emptyAB.checked));
-  host.setEmpties(emptySource.checked,emptyAB.checked);
+  pairMode.hidden=pressed(emptyAB)||!hasPair(target.value);
+  viewSource.setAttribute('aria-pressed',String(pressed(emptySource)));
+  viewAB.setAttribute('aria-pressed',String(pressed(emptyAB)));
+  host.setEmpties(pressed(emptySource),pressed(emptyAB));
  }
  const skip=flags.find(node=>node.dataset.flag==='skipFirstBit');
  const result=el('result'),list=el('hit'),locate=el('locate'),png=el('png');
@@ -135,7 +137,7 @@ function createSpiralSearch(dialog,host){
   button.onclick=()=>{
    hideMenu(true);host.stop();clearMarks();
    words.value=text;words.scrollTop=words.scrollLeft=0;
-   skip.checked=omitFirst;presets();start();
+   setPressed(skip,omitFirst);presets();start();
   };
   menu.append(button);
   return {button,text,name};
@@ -250,13 +252,13 @@ function createSpiralSearch(dialog,host){
  }
 
  function prefs(){
-  return {text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pause.checked,
-   ...Object.fromEntries(flags.map(node=>[node.dataset.flag,node.checked]))};
+  return {text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pressed(pause),
+   ...Object.fromEntries(flags.map(node=>[node.dataset.flag,pressed(node)]))};
  }
  function apply(p){
   pairMode.value=p.pairMode||'pair';pairMode.hidden=!hasPair(p.target);
-  words.value=p.text;presets();target.value=p.target;direction.value=p.mode;pause.checked=p.pause;
-  for(const node of flags)node.checked=!!p[node.dataset.flag];
+  words.value=p.text;presets();target.value=p.target;direction.value=p.mode;setPressed(pause,p.pause);
+  for(const node of flags)setPressed(node,p[node.dataset.flag]);
   syncEmpties();
  }
  function remember(){
@@ -351,7 +353,7 @@ function createSpiralSearch(dialog,host){
    }
    list.replaceChildren(options);list.title=describe(hits[0]);
    list.disabled=png.disabled=locate.disabled=false;
-   if(!replay&&(pause.checked||pass.seen.size===pass.total))host.stop();
+   if(!replay&&(pressed(pause)||pass.seen.size===pass.total))host.stop();
   }
   host.draw();
  }
@@ -564,7 +566,7 @@ function createSpiralSearch(dialog,host){
   return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,n:text.length,c:start%width,r:Math.floor(start/width)};
  }
  async function saveFrame(state,title,step,found){
-  const signature=JSON.stringify([state,{...settings,pause:pause.checked,once:true,first:pass.first}]);
+  const signature=JSON.stringify([state,{...settings,pause:pressed(pause),once:true,first:pass.first}]);
   const seen=[...pass.seen];
   if(series?.signature!==signature)series={signature,seen:new Set()};
   const current=series;
@@ -665,7 +667,7 @@ function createSpiralSearch(dialog,host){
  function paint(fields,exporting=false){
   function draw(hit,selected){
    const cells=points(hit);
-   for(const i of !emptyAB.checked&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field]){
+   for(const i of !pressed(emptyAB)&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field]){
     const field=fields[i];if(field.section.hidden)continue;
     for(const f of field.noBase?field.corners:field.corners?[field,...field.corners]:[field]){
      const {ctx,u}=f;
@@ -712,7 +714,7 @@ function createSpiralSearch(dialog,host){
  run.onclick=()=>{if(settings){host.stop();disable()}else start()};
  el('restart').onclick=()=>{host.stop();start(true)};
  words.oninput=()=>{
-  host.stop();clearMarks();presets();skip.checked=false;words.removeAttribute('aria-invalid');disable();
+  host.stop();clearMarks();presets();setPressed(skip,false);words.removeAttribute('aria-invalid');disable();
   message('Нажмите «Искать» или Ctrl + Enter');
  };
  words.onkeydown=e=>{
@@ -721,19 +723,24 @@ function createSpiralSearch(dialog,host){
  function syncFieldUrl(){
   const url=new URL(location.href);
   url.searchParams.set('direction',direction.value);
-  url.searchParams.set('empty',String(Number(emptySource.checked)+2*Number(emptyAB.checked)));
+  url.searchParams.set('empty',String(Number(pressed(emptySource))+2*Number(pressed(emptyAB))));
   url.searchParams.set('field',target.value==='3'?'ab':target.value);
   if(hasPair(target.value))url.searchParams.set('pair',pairMode.value);
   else url.searchParams.delete('pair');
   history.replaceState(history.state,'',url);
  }
- pause.onchange=remember;
- for(const control of [...flags,target,direction,pairMode])control.onchange=()=>{
+ for(const button of [...flags,pause])button.onclick=()=>{
+  setPressed(button,!pressed(button));
+  if(button===pause)remember();
+  else updateOptions(button);
+ };
+ for(const control of [target,direction,pairMode])control.onchange=()=>updateOptions(control);
+ function updateOptions(control){
   syncEmpties();
   if(control===target&&target.value==='every')pairMode.value='all';
   if(control===target||control===pairMode||control===direction||control===emptySource||control===emptyAB)syncFieldUrl();
   clearMarks();if(settings)start();else remember();
- };
+ }
  function opened(){
   if(firstOpen){
    firstOpen=false;
@@ -753,7 +760,7 @@ function createSpiralSearch(dialog,host){
    }
    if(/^[0-3]$/.test(params.get('empty'))){
     const mask=Number(params.get('empty'));
-    emptySource.checked=!!(mask&1);emptyAB.checked=!!(mask&2);
+    setPressed(emptySource,(mask&1));setPressed(emptyAB,(mask&2));
    }
    syncEmpties();
    resume();

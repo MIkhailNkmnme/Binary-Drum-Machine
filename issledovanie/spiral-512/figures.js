@@ -96,7 +96,7 @@
   const {i,j,u,v}=read(selected);
   $('explain').textContent='Клетка ('+(selected%5-2)+', '+(Math.floor(selected/5)-2)+') · Места p = '+small.a[selected]+', q = '+small.b[selected]+
    '. A берёт бит '+i+' ('+u+'), B берёт бит '+j+' ('+v+'). Вместе '+u+v+', XOR = '+(u^v)+'.';
-  $('try').href='../kvadrotron/?v=207#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
+  $('try').href='../kvadrotron/?v=208#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
  }
  for(const div of document.querySelectorAll('.quad h3 + div'))div.onclick=e=>{
   const p=e.target.dataset.place;if(p!==undefined){selected=+p;update()}

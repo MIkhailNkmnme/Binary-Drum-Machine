@@ -192,6 +192,8 @@ const kvSpiral=(()=>{
  strideInput.title='Битов за шаг · Колёсико или ↑ ↓';
  minus.title='Уменьшить шаг на один бит';plus.title='Увеличить шаг на один бит';
  for(const b of [minus,plus])b.setAttribute('aria-label',b.title);
+ const maxSpeed=byId('sp-max');
+ controls.footerSpeed.append(maxSpeed);
  player.bindSpeed(speed,speedText,true,null,true);
  function syncStride(){
   strideInput.value=stride();minus.disabled=stride()===1;plus.disabled=stride()===maxStride();
@@ -203,7 +205,8 @@ const kvSpiral=(()=>{
  }
  function syncSpeed(){
   const value=speed.valueAsNumber,delay=player.delayAt(value);
-  speedText.textContent=delay?delay+' мс':'Макс';
+  speedText.textContent=value===117?'Макс':value===116?'Экран':delay+' мс';
+  maxSpeed.setAttribute('aria-pressed',String(value===117));
   speed.setAttribute('aria-valuetext',speedText.textContent);
   const x=player.syncSliderOutline(controls.speedDecoration,speed.clientWidth,100*player.speedPosition(value));
   speed.style.setProperty('--speed-thumb-shift',(x-player.sliderThumbX(speed.clientWidth,100*value/117))+'px');
@@ -213,13 +216,22 @@ const kvSpiral=(()=>{
  const strobe=mountSpiralStrobe({root,byId,player,playing:()=>!!timer,
   delay:()=>player.delayAt(speed.valueAsNumber),draw:schedule});
  function setPlaying(on){
-  clearInterval(timer);timer=null;
+  if(typeof timer==='number')clearInterval(timer);
+  timer=null;
   const hint=(on?'Пауза':'Пуск')+' · Пробел';
   setViewHint(play,hint);
   play.setAttribute('aria-label',on?'Пауза':'Пуск');play.setAttribute('aria-pressed',String(on));
-  if(on)timer=setInterval(()=>{
-   if(!document.hidden&&!search.waiting())move(step+stride());
-  },player.delayAt(speed.valueAsNumber));
+  if(on){
+   const value=speed.valueAsNumber;
+   if(value===116){
+    timer='screen';queuePaint();
+   }else{
+    // Only the explicit maximum may advance past a pending drawing.
+    timer=setInterval(()=>{
+     if(!document.hidden&&!search.waiting()&&(value===117||!pending))move(step+stride());
+    },player.delayAt(value));
+   }
+  }
   strobe.refresh();
  }
  function stop(){setPlaying(false)}
@@ -492,32 +504,47 @@ const kvSpiral=(()=>{
    if(prior.assembly&&!assembly.active())assembly.toggle();
   }
  }
- const zenButton=get('zen'),zenDock=zenButton.parentElement,zenDockKey=key+':zen-y';
- let zenY=.5,zenDrag=null,movedZen=false;
+ const zenButton=get('zen'),zenDock=zenButton.parentElement,zenDockKey=key+':zen-y',zenSideKey=key+':zen-x';
+ let zenX=1,zenY=.5,zenDrag=null,movedZen=false;
  function placeZen(y,remember=false){
   zenY=Number.isFinite(y)?Math.min(1,Math.max(0,y)):.5;
+  zenDock.style.setProperty('--zen-x',zenX);
   zenDock.style.setProperty('--zen-y',zenY);
-  if(remember)try{localStorage.setItem(zenDockKey,String(zenY))}catch{}
+  if(remember)try{
+   localStorage.setItem(zenDockKey,String(zenY));
+   localStorage.setItem(zenSideKey,String(zenX));
+  }catch{}
  }
- try{placeZen(Number(localStorage.getItem(zenDockKey)??.5))}catch{}
+ try{
+  zenX=localStorage.getItem(zenSideKey)==='0'?0:1;
+  placeZen(Number(localStorage.getItem(zenDockKey)??.5));
+ }catch{}
  const zenTravel=()=>Math.max(1,view.clientHeight-zenDock.offsetHeight);
  zenDock.onpointerdown=e=>{
   if(e.button!==0||!e.isPrimary)return;
   movedZen=false;
-  zenDrag={id:e.pointerId,y:e.clientY,start:zenY};
+  zenDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:zenX,start:zenY};
   e.target.setPointerCapture(e.pointerId);
  };
  zenDock.onpointermove=e=>{
   if(zenDrag?.id!==e.pointerId)return;
-  const dy=e.clientY-zenDrag.y;
-  if(!movedZen&&Math.abs(dy)<4)return;
+  const dx=e.clientX-zenDrag.x,dy=e.clientY-zenDrag.y;
+  if(!movedZen&&Math.hypot(dx,dy)<4)return;
+  zenX=Math.max(0,Math.min(1,zenDrag.startX+dx/Math.max(1,view.clientWidth-zenDock.offsetWidth)));
   movedZen=true;placeZen(zenDrag.start+dy/zenTravel());
  };
  zenDock.onlostpointercapture=()=>{
-  if(zenDrag&&movedZen)placeZen(zenY,true);
+  if(zenDrag&&movedZen){
+   zenX=zenX<.5?0:1;
+   placeZen(zenY,true);
+  }
   zenDrag=null;
  };
  zenDock.onkeydown=e=>{
+  if(e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+   e.preventDefault();e.stopPropagation();
+   zenX=e.key==='ArrowLeft'?0:1;placeZen(zenY,true);return;
+  }
   if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
   e.preventDefault();e.stopPropagation();
   placeZen(zenY+(e.key==='ArrowUp'?-1:1)*12/zenTravel(),true);
@@ -1197,9 +1224,22 @@ const kvSpiral=(()=>{
   search.paint(fields);
   highlight();
  }
+ // A screen tick advances at most once. First paint any outstanding
+ // manual change or search result, and never catch up missed intervals.
+ let paintTicket=null;
+ function queuePaint(){
+  if(paintTicket!==null)return;
+  paintTicket=requestAnimationFrame(()=>{
+   if(!dialog.open){paintTicket=null;pending=false;return}
+   if(timer==='screen'&&!pending&&!document.hidden&&!search.waiting())move(step+stride());
+   paintTicket=null;
+   if(pending){pending=false;render()}
+   if(timer==='screen')queuePaint();
+  });
+ }
  function schedule(){
-  if(pending||!dialog.open)return;
-  pending=true;requestAnimationFrame(()=>{pending=false;if(dialog.open)render()});
+  if(!dialog.open)return;
+  pending=true;queuePaint();
  }
 
  // Для обычной шахматки храним чередование, для диагоналей — длины
@@ -1334,7 +1374,20 @@ const kvSpiral=(()=>{
  back.onclick=()=>jump(step-stride());
  next.onclick=()=>jump(step+stride());
  play.onclick=()=>{if(timer){stop();save()}else setPlaying(true)};
- speed.oninput=()=>{syncSpeed();if(timer)setPlaying(true);else strobe.refresh()};
+ function changeSpeed(){
+  syncSpeed();
+  if(timer)setPlaying(true);else strobe.refresh();
+ }
+ // Romb-2's shared track uses 117 for a second click at the right tip.
+ // Spiral reserves that mode for the separate maximum button.
+ speed.oninput=()=>{
+  if(speed.valueAsNumber>116)speed.value='116';
+  changeSpeed();
+ };
+ maxSpeed.onclick=()=>{
+  speed.value=speed.valueAsNumber===117?'116':'117';
+  changeSpeed();
+ };
  strideInput.onchange=syncStride;
  for(const input of [strideInput,frame]){
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
