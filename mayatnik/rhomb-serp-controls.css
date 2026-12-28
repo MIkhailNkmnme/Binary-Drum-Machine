@@ -1735,7 +1735,7 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
     & > button:nth-child(-n+2) { grid-column:span 3; }
     & > button:nth-child(6) { color:#acd1ff; }
     & > button:nth-child(7) { color:#a9ead5; }
-    & > button:nth-child(9), &[data-transfer] > button:nth-child(n+10) { grid-column:1/-1; }
+    & > button:nth-child(11), &[data-transfer] > button:nth-child(n+12) { grid-column:1/-1; }
   }
   #rhomb-pendulum #romb-hub-brand-anchor .romb-diamond-count > :is(label[for="romb-step-size"],#romb-step-size) {
     touch-action:none; cursor:ew-resize;

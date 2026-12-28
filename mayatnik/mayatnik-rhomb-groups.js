@@ -341,7 +341,8 @@
         // The patterned corner and caption can sit behind panels. Keep the Hub free.
         const box=grid.getBoundingClientRect();
         const pitch=columns>1 ? (available-trackWidth)/(columns-1) : trackWidth;
-        const obstacles=[hub || title?.querySelector(".romb-draft-caption"),
+        const slider=draftTwo&&desktop?document.querySelector("#romb-field-stage .romb-slider-track"):null;
+        const obstacles=[hub || title?.querySelector(".romb-draft-caption"),slider,
           ...document.querySelectorAll("#rhomb-pendulum .romb-top-tab, #romb-phase-tabs:not([hidden]), #romb-wave-tabs:not([hidden]), #romb-global-history"),
           ...(sideFocus?.querySelectorAll("#romb-side-source,.romb-side-scheme,.romb-side-map-panel") ?? [])];
         for (const node of obstacles) {
@@ -354,7 +355,7 @@
               const end=axis ? bottom : Math.ceil(bottom);
               const edge=node.dataset.tabEdge;
               const edgeTop=rect.top-box.top+grid.scrollTop;
-              const top=edge && edge!=="top" ? Math.max(0,axis ? edgeTop : Math.floor(edgeTop)) : 0;
+              const top=node===slider || edge && edge!=="top" ? Math.max(0,axis ? edgeTop : Math.floor(edgeTop)) : 0;
               slots[i].push({top,end});
             }
           }

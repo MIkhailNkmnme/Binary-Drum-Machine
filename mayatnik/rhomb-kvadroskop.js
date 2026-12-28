@@ -18,7 +18,62 @@ window.RhombKvadroskop = (() => {
   const colors = ["", "#acd1ff", "#a9ead5"];
   const modes = ["Сетка", "XOR", "AND", "XNOR"];
 
-  function makeGrid(n, sizes, masks, selected, layout) {
+  // Номера четвертей и порядок обхода из Кватроскопа I.
+  const corners=[[0,1],[1,0],[1,1],[0,0]];
+  function boardStep(walk,board,step) {
+    if(walk==="alternate")return Math.floor((step+2-board)/2);
+    if(walk==="first"&&board===2||walk==="second"&&board===1)return 0;
+    return walk==="opposite"&&board===2?-step:step;
+  }
+  const quarter=k=>(k%4+4)%4;
+  const corner=(walk,b,k)=>quarter(boardStep(walk,b,k))^Number(walk==="anti"&&b===2);
+
+  function moveRows(frames,size,pitch,width,n,{walk,step,solid}) {
+    const span=size/2, lines=new Map();
+    // Половины ячейки нужны уровню 1 и нечётным размерам.
+    // Все столкновения разрешаются внутри уровня до вывода и поиска.
+    function put(x,y,board,bit) {
+      if(x<0||x+span>width||y<0||y+span>n)return;
+      let line=lines.get(y);
+      if(!line)lines.set(y,line=new Uint8Array(width*2));
+      const i=x*2,prev=line[i];
+      if(!prev||bit)line[i]=2*board+((prev&1)^bit);
+    }
+    for(const board of [1,2]){
+      const k=boardStep(walk,board,step),pos=corner(walk,board,step);
+      const zeros=!solid&&k!==0,trail=[];
+      if(zeros)for(let i=0;i<4;i++){
+        if(i===pos)continue;
+        if(walk==="anti"){
+          for(let j=0;j<step;j++)if(corner(walk,board,j)===i){trail.push(corners[i]);break}
+        }else if(size>1&&i===2||quarter(k<0?-i:i)<Math.abs(k))trail.push(corners[i]);
+      }
+      const [dx,dy]=corners[pos];
+      for(const row of frames){
+        if(row.board!==board)continue;
+        for(let i=0;i<row.bits.length;i++){
+          const x=row.start+i*pitch,y=row.top;
+          if(!row.bits[i]){if(zeros)put(x,y+span,board,0);continue}
+          for(const [a,b] of trail)put(x+a*span,y+b*span,board,0);
+          put(x+dx*span,y+dy*span,board,1);
+        }
+      }
+    }
+    const rows=[];
+    for(const [low,line] of lines){
+      for(let j=0;j<line.length;j++){
+        if(!line[j])continue;
+        const board=line[j]>>1,bits=[];
+        for(let k=j;k<line.length&&line[k]>>1===board;k+=pitch*2){
+          bits.push(line[k]&1);line[k]=0;
+        }
+        rows.push({low,start:j/2,board,bits});
+      }
+    }
+    return rows;
+  }
+
+  function makeGrid(n, sizes, masks, selected, layout, play={}) {
     const firstCenter=x=>Math.ceil(x-.5);
     const visible=r=>!selected||selected.has(r);
     const width = n*2, stride = width+1;
@@ -49,7 +104,7 @@ window.RhombKvadroskop = (() => {
     for (const [index,size] of sizes.entries()) {
       const boards=masks[index];
       if (!boards || (size>n&&size!==2)) continue;
-      const span=Math.max(1,size/2), rows=[], strips=[];
+      const span=play.moving?size/2:Math.max(1,size/2), frames=[], strips=[];
       const across=size===1?1:layout?.dx||span;
       const down=size===1?1:layout?.dy||(layout?.full?size:span);
       const pitch=size===1?1:2*across;
@@ -71,27 +126,33 @@ window.RhombKvadroskop = (() => {
         const count=1+Math.floor((width-Math.max(0,left)-size-start)/pitch);
         if (count<1) continue;
         const bits=new Uint8Array(count), low=bottom-span;
+        for(let i=0;i<count;i++)bits[i]=frameBit(start+i*pitch,y,size);
+        frames.push({start,top:y-1,low,bits,board});
+      }
+      const rows=play.moving?moveRows(frames,size,pitch,width,n,play):frames;
+      for(const {low,start,bits,board} of rows) {
         const strip=strips[board]??={top:bins(width),right:bins(n)};
+        const band=Math.max(1,span), y=span<1?Math.floor(low):low;
         let show=false;
-        for (let j=firstCenter(low);j<firstCenter(low+span);j++) if (visible(j+1)) show=true;
-        for (let i=0;i<count;i++) {
-          const x=start+i*pitch, bit=frameBit(x,y,size);
-          bits[i]=bit;
-          if (!show) continue;
-          add(strip.top,x,span,bit);
-          add(strip.right,low,span,bit,true);
-          if (!bit) continue;
-          for (let j=firstCenter(low);j<firstCenter(low+span);j++) {
-            if (!visible(j+1)) continue;
+        for(let j=firstCenter(y);j<firstCenter(y+band);j++)if(visible(j+1))show=true;
+        if(!show)continue;
+        for(let i=0;i<bits.length;i++){
+          const bit=bits[i];
+          if(play.solid&&!bit) continue;
+          const x=span<1?Math.floor(start+i*pitch):start+i*pitch;
+          add(strip.top,x,band,bit);
+          add(strip.right,y,band,bit,true);
+          if(!bit)continue;
+          for(let j=firstCenter(y);j<firstCenter(y+band);j++){
+            if(!visible(j+1))continue;
             const first=j*width+firstCenter(x);
-            for (let k=first;k<j*width+firstCenter(x+span);k++) mask[k]^=1;
+            for(let k=first;k<j*width+firstCenter(x+band);k++)mask[k]^=1;
           }
         }
-        rows.push({start,top:y-1,low,bits,board});
       }
-      if (rows.length) layers.push({size,span,rows,strips,pitch});
+      if(frames.length)layers.push({size,span,rows,frames,strips,pitch});
     }
-    return {width,n,layers,mask,selected};
+    return {width,n,layers,mask,selected,play};
   }
 
   function projections(c,grid,u,ratio,roomX,roomY) {
@@ -149,7 +210,8 @@ window.RhombKvadroskop = (() => {
   function numbers(c,grid,u,ratio,clip={left:0,top:-1,right:grid.width,bottom:grid.n}) {
     const {layers}=grid;
     c.textAlign="center";c.textBaseline="middle";
-    for (const {size,rows,pitch} of layers) {
+    for (const {size,frames:rows,pitch} of layers) {
+      if(grid.play.solid&&!grid.play.fixed)break;
       const side=size*u;
       if (side<4) continue;
       c.lineWidth=Math.min(1.6*ratio,side*.08);
@@ -178,7 +240,13 @@ window.RhombKvadroskop = (() => {
         const y=low*u+t/2;
         const first=Math.max(0,Math.floor((clip.left-start-size)/pitch));
         for (let i=first;i<bits.length && start+i*pitch<=clip.right;i++) {
+          if(grid.play.solid&&!bits[i])continue;
           const x=(start+i*pitch)*u+t/2;
+          if(grid.play.solid){
+            c.globalAlpha=.82;
+            c.fillRect(x-t/2,y-t/2,t,t);
+            continue;
+          }
           if (font<7) {
             c.globalAlpha=bits[i] ? .72 : .22;
             c.fillRect(Math.floor(x-dot/2),Math.floor(y-dot/2),dot,dot);
@@ -187,6 +255,15 @@ window.RhombKvadroskop = (() => {
             c.strokeText(bits[i],x,y);c.fillText(bits[i],x,y);
           }
         }
+      }
+    }
+    if(grid.play.marks){
+      c.fillStyle="#ffd57e";c.globalAlpha=.92;
+      const d=Math.max(1,Math.min(9*ratio,u*.32));
+      for(let r=1;r<=grid.n;r++){
+        if(r<clip.top||r-1>clip.bottom)continue;
+        for(let x=Math.max(grid.n-r,Math.floor(clip.left));x<Math.min(grid.n+r,clip.right);x++)
+          c.fillRect((x+.5)*u-d/2,(r-.5)*u-d/2,d,d);
       }
     }
     c.globalAlpha=1;
@@ -210,12 +287,13 @@ window.RhombKvadroskop = (() => {
         if(selected&&!selected.has(Math.floor(y)+1))continue;
         const first=y*factor*W+(start+span/2)*factor;
         for(let i=0;i<bits.length;i++){
+          if(grid.play.solid&&!bits[i])continue;
           const cell=first+i*pitch*factor;
           val[cell]=bits[i];sizes[cell]=size;
         }
       }
     }
-    return grid.centers={W,H,val,sizes,gridFactor:factor};
+    return grid.centers={W,H,val,sizes,gridFactor:factor,moving:grid.play.moving};
   }
 
   function drawMatches(c,source,marks,u,ratio){
@@ -225,7 +303,7 @@ window.RhombKvadroskop = (() => {
     const {W,gridFactor,sizes,val}=source;
     for(const cell of marks.matched){
       const x=cell%W*u/gridFactor,y=Math.floor(cell/W)*u/gridFactor;
-      const span=Math.max(1,sizes[cell]/2)*u;
+      const span=Math.max(source.moving ? .5 : 1,sizes[cell]/2)*u;
       const radius=Math.max(ratio,Math.min(span*.34,60*ratio));
       c.fillStyle=marks.selected.has(cell)?"#ff9944":val[cell]?"#ffda48":"#fff4ab";
       c.beginPath();c.arc(x,y,radius,0,2*Math.PI);c.fill();
@@ -269,7 +347,7 @@ window.RhombKvadroskop = (() => {
     projections(c,grid,u,ratio,roomX,roomY);
   }
 
-  function mount({anchor,storageKey,demo,redraw,selection}) {
+  function mount({anchor,storageKey,demo,redraw,selection,getDepth,getFrame}) {
     const sizes=selection?.sizes||standard;
     const key=storageKey+".kvadroskop";
     let saved;
@@ -285,13 +363,27 @@ window.RhombKvadroskop = (() => {
       saved.masks.every(m=>Number.isInteger(m)&&m>=0&&m<=3)?saved.masks.slice():
       imported?imported.slice():sizes.map(s=>!saved?.levels?.length||saved.levels.includes(s)?boards:0);
     let selected=saved?.allRows?null:selection?.rows;
+    if(Array.isArray(saved?.rows))selected=new Set(saved.rows);
+    let limit=saved?.limit||selection?.n||512;
+    const maxRows=()=>Math.min(512,getDepth()||limit);
+    const countRows=()=>Math.min(limit,maxRows());
     const activeBoards=()=>masks.filter(Boolean);
     function commonBoard(){
       const set=new Set(activeBoards());
       return set.size===1?[...set][0]:set.size?0:boards;
     }
     if (imported&&!saved) boards=commonBoard()||3;
-    let grid,buffer;
+    let grid,buffer,panels;
+    function store(){
+      try {localStorage.setItem(key,JSON.stringify({mode,boards,masks,limit,rows:selected?[...selected]:null,
+        allRows:!selected,source,panels:panels?.save()}))} catch {}
+    }
+    function changed(){
+      grid=null;mode||="Сетка";sync();store();redraw();
+    }
+    function build(n,play){
+      return makeGrid(n,sizes,play.muted?masks.map(()=>0):masks,selected,selection,play);
+    }
     const group=document.createElement("div");
     group.id="romb-kvadroskop";
     group.className="romb-control-group romb-view-group";
@@ -314,33 +406,34 @@ window.RhombKvadroskop = (() => {
       const text=document.createElement("span");text.className="gz-nm";text.textContent=label;
       b.append(text);list.append(b);controls.push({b,pressed});
       b.onclick=()=>{
-        action();sync();
-        try {localStorage.setItem(key,JSON.stringify({mode,boards,masks,allRows:!selected,source}))} catch {}
+        action();sync();store();
         redraw();
       };
     }
     function sync() {
+      panels?.sync(!!mode);
       for (const {b,pressed} of controls) b.setAttribute("aria-pressed",String(pressed()));
-      if (selection) levelButtons.forEach((b,i)=>{
+      levelButtons.forEach((b,i)=>{
         const label=sizes[i]+"×"+sizes[i];
         const suffix=[""," · 1"," · 2"," · 1+2"][masks[i]];
-        b.firstElementChild.textContent=label+suffix;
+        b.firstElementChild.textContent=selection?label+suffix:String(sizes[i]);
         b.title="Рамки "+label+" · "+["выключены","шахматка 1","шахматка 2","обе шахматки"][masks[i]];
         b.setAttribute("aria-label",b.title);
       });
     }
-    button("Выкл","Убрать Кватроскоп и вернуть исходный кадр",()=>!mode,()=>{mode=""});
+    button("Выкл","Убрать Кватроскоп и вернуть исходный кадр",()=>!mode,()=>{mode="";panels?.close()});
     for (const value of modes) button(value,value==="Сетка"?"Рамки, биты и обе проекции":value+" битов кадра и сетки без подписей",
       ()=>mode===value,()=>{mode=value});
     for (const b of [1,2,3]) button(b===3?"Обе":"Ш"+b,b===3?"Обе шахматки":"Только шахматка "+b,
-      ()=>commonBoard()===b,()=>{
-        boards=b;masks=masks.map(m=>m?b:0);grid=null;mode||="Сетка";
+      ()=>!panels.play.muted&&commonBoard()===b,()=>{
+        panels.play.muted=false;boards=b;masks=masks.map(m=>m?b:0);grid=null;mode||="Сетка";
       });
-    button("Все уровни","Включить все уровни",()=>masks.every(Boolean),()=>{
-      masks=masks.map(m=>m||boards);grid=null;mode||="Сетка";
+    button("Все уровни","Включить все уровни",()=>!panels.play.muted&&masks.every(Boolean),()=>{
+      panels.play.muted=false;masks=masks.map(m=>m||boards);grid=null;mode||="Сетка";
     });
     for (const [i,s] of sizes.entries()) {
-      button(String(s),"Рамки "+s+"×"+s,()=>!!masks[i],()=>{
+      button(String(s),"Рамки "+s+"×"+s,()=>!panels.play.muted&&!!masks[i],()=>{
+        panels.play.muted=false;
         if (activeBoards().length===1&&masks[i]&&mode) {mode="";return}
         if (!mode) masks.fill(0);
         masks[i]=masks[i]?0:boards;
@@ -352,7 +445,7 @@ window.RhombKvadroskop = (() => {
       const count=selection.rows?.size||selection.n;
       button("Из Кватроскопа · "+count+"/"+selection.n,"Вернуть переданные ряды и шахматки каждого уровня",
         ()=>selected===selection.rows&&masks.every((m,i)=>m===imported[i]),()=>{
-          selected=selection.rows;masks=imported.slice();boards=commonBoard()||3;grid=null;mode||="Сетка";
+          panels.reset();panels.play.muted=false;limit=selection.n;selected=selection.rows;masks=imported.slice();boards=commonBoard()||3;grid=null;mode||="Сетка";
         });
       list.lastElementChild.style.gridColumn="1/-1";
       if (selection.rows) {
@@ -360,14 +453,36 @@ window.RhombKvadroskop = (() => {
         list.lastElementChild.style.gridColumn="1/-1";
       }
     }
+    panels=window.RhombKvPanels({
+      saved:saved?.panels,demo,selection,sizes,corner,build,changed,store,redraw,getFrame,maxRows,countRows,
+      get rows(){return selected},
+      set rows(rows){selected=rows},
+      set limit(n){limit=n},
+      get masks(){return masks},
+      get mode(){return mode},
+      invalidate(){grid=null}
+    });
+    for(const [id,label,help] of [["levels","Уровни","Ряды, центры и уровни Кватроскопа"],["player","Кадры","Проигрыватель шахматок Кватроскопа"]]){
+      button(label,help,()=>panels.open(id),()=>{
+        mode||="Сетка";panels.toggle(id);
+      });
+      const b=list.lastElementChild;
+      b.dataset.kvPanel=id;
+      b.setAttribute("aria-controls","romb-kv-panels");
+      b.style.gridColumn="span 3";
+      list.insertBefore(b,controls[8].b);
+    }
     anchor.after(group);
     sync();
     return {
       get active(){return !!mode},
       get showsGrid(){return mode==="Сетка"},
       paint(c,{field,depth,point,raster,origin,scale,ratio,square,ink,search}) {
-        const n=Math.min(selection?.n||512,depth);
-        if (!grid || grid.n!==n) grid=makeGrid(n,sizes,masks,selected,selection);
+        const n=Math.min(limit,depth);
+        if (!grid || grid.n!==n){
+          if(panels.height!==n)panels.sync(true);
+          grid=build(n,{...panels.play});
+        }
         const {width,mask}=grid;
         const left=point.center+1-n,top=point.top;
         let source=null;

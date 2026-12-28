@@ -19139,6 +19139,7 @@
     controls.querySelector("#romb-compare-variants")?.remove();
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-field-view-group")?.remove();
+    controls.querySelector("#romb-kvadroskop")?.remove();
     controls.querySelector("#romb-book-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-cell-contour-filter")?.remove();
@@ -30798,7 +30799,7 @@
     }
     if (draftTwo && mainTab && !scenePlayer && !inline && !hubScene && !hubFour && window.RhombKvadroskop) {
       kvGrid=window.RhombKvadroskop.mount({anchor:byId("romb-field-view-group"),storageKey,
-        demo:kvDemo,selection:kvSelection,redraw});
+        demo:kvDemo,selection:kvSelection,redraw,getDepth:()=>depth,getFrame:()=>frame});
     }
     moveZoomToView(byId("romb-field-view-group"));
     if (draftTwo && mainTab && !scenePlayer && !inline) {
