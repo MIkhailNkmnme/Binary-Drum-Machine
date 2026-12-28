@@ -2,6 +2,37 @@
    Системная подсказка (title) снимается с элемента на время наведения и показывается своей плашкой. */
 (() => {
   'use strict';
+  // The live Hub keeps the short navigation labels, without the delayed
+  // bubble or the browser title. Other Hub editions keep their own policy.
+  if (document.currentScript?.hasAttribute('data-silent')) {
+    if (document.currentScript.dataset.silent==='scene' && !document.documentElement.classList.contains('romb-hub-scene')) return;
+    const masked = new Set();
+    const observer = new MutationObserver(records => {
+      for (const {target} of records) if (masked.has(target)) mask(target);
+    });
+    function mask(node) {
+      const title = node.getAttribute('title');
+      if (!title) return;
+      node.dataset.hubTip = title;
+      node.removeAttribute('title');
+      masked.add(node);
+      observer.observe(node, {attributes:true, attributeFilter:['title']});
+    }
+    function restore() {
+      observer.disconnect();
+      for (const node of masked) {
+        if (!node.hasAttribute('title')) node.setAttribute('title', node.dataset.hubTip);
+        delete node.dataset.hubTip;
+      }
+      masked.clear();
+    }
+    document.addEventListener('pointerover', event => {
+      restore();
+      for (let node=event.target; node?.getAttribute; node=node.parentElement) mask(node);
+    }, true);
+    document.addEventListener('pointerout', event => { if (!event.relatedTarget) restore(); }, true);
+    return;
+  }
   const SCOPE = '#hubRail,#hubFieldTools,#hubZoom,.hubRombGrid,#hubZenToggle,#hubSidebarToggle,.hub,.hubColorEditor';   // v0.251: и кнопки страниц, и окно цвета
   const box = document.createElement('div'); box.id = 'hubTip'; box.hidden = true;
   let cur = null;

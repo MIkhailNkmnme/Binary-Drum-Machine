@@ -19781,18 +19781,18 @@
     if (playing) schedule();
   }
 
-  function mountHubPlayDiamond() {
-    const anchor=byId("romb-hub-brand-anchor");
+  function mountHubPlayDiamond(upperBar) {
+    const anchor=upperBar || byId("romb-hub-brand-anchor");
     const diamond=document.createElement("div");
-    diamond.id="romb-hub-play-diamond";
+    diamond.id=upperBar ? "romb-hub-top-diamond" : "romb-hub-play-diamond";
     diamond.setAttribute("role","group");
-    diamond.setAttribute("aria-label","Ход маятника");
+    diamond.setAttribute("aria-label",upperBar ? "Ход маятника вверху" : "Ход маятника");
     function button(name,label,path,action) {
       const part=document.createElement("button");
       part.type="button";
       part.dataset.motion=name;
       part.setAttribute("aria-label",label);
-      part.title=label;
+      if (!hubPlayer) part.title=label;
       const box=name==="pause" ? "0 0 64 64" : "0 0 32 64";
       part.innerHTML='<svg viewBox="'+box+'" aria-hidden="true"><path d="'+path+'"/></svg>';
       part.addEventListener("click",action);
@@ -19816,7 +19816,7 @@
     return function syncDiamond(available,running) {
       const enabled=available && !play.hasAttribute("data-manual-locked");
       diamond.hidden=!enabled;
-      anchor.toggleAttribute("data-split-play",enabled);
+      if (!upperBar) anchor.toggleAttribute("data-split-play",enabled);
       if (!enabled) return;
       const focused=diamond.contains(document.activeElement) && (running ? document.activeElement!==pause : document.activeElement===pause);
       if (back.hidden!==running) back.hidden=forward.hidden=running;
@@ -19849,12 +19849,18 @@
     topPlay.addEventListener("click",()=>play.click());
     bar.append(topPlay);
     // Draft history and the footer are mounted separately, in either order.
+    const syncUpper=hubPlayer ? mountHubPlayDiamond(bar) : null;
     let syncDiamond;
     function syncPlay() {
       if (!syncDiamond && (hubPlayer || draftTimeline) && byId("romb-hub-brand-anchor"))
         syncDiamond=mountHubPlayDiamond();
       const available=!!syncDiamond && hubTimelineAvailable();
-      syncDiamond?.(available,play.getAttribute("aria-pressed")==="true");
+      const running=play.getAttribute("aria-pressed")==="true";
+      syncDiamond?.(available,running);
+      if (syncUpper) {
+        syncUpper(available,running);
+        topPlay.hidden=anti.hidden=available && !play.hasAttribute("data-manual-locked");
+      }
       if (anti) {
         anti.disabled=!available || !!fieldResize || !!pendingSharedView;
         anti.setAttribute("aria-pressed",String(hubReverse));

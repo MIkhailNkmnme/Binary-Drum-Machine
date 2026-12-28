@@ -247,7 +247,13 @@
 #spiral:not(.sp-wide) .sp-screen-nav,#spiral.sp-wide :is(header,.sp-wide-label,[data-up]){display:none}
 #spiral.sp-wide[open]{display:block;overflow:hidden}
 #spiral.sp-wide .sp-view,#spiral .sp-view:fullscreen{width:100%;height:100%;margin:0;padding:0}
-#spiral.sp-wide .sp-panes.four:not(.single){
+#spiral #sp-fold-source{height:24px;min-width:0;padding:0 6px;font:600 11px/1 system-ui;color:#b6edd7;white-space:nowrap}
+#spiral #sp-fold-source[aria-expanded=false]{color:#ffdb75}
+@media(min-width:1220px) and (max-width:1340px){
+ #spiral header #sp-groups :is(.sp-group-slot,.sp-button-group,.zgh-head){width:clamp(108px,calc((100vw - 352px)/8),120px)}
+ #spiral header #sp-groups .zgh-head{--button-font:700 11px/1.2 system-ui}
+}
+#spiral .sp-panes.four:not(.single){
  grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))
 }
 #spiral .sp-panes section button{

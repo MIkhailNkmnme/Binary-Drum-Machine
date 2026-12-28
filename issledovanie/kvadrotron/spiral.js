@@ -228,11 +228,28 @@ const kvSpiral=(()=>{
  up.onclick=()=>{toTop();get('close').focus({preventScroll:true})};
  dialog.onscroll=()=>{up.hidden=dialog.scrollTop<12};
  const fieldHelp='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
+ const sourceFold=dialog.querySelector('#sp-fold-source');
+ fields[0].section.id='sp-source-pane';
+ let sourceHidden=new URLSearchParams(location.search).get('sourceHidden')==='1';
+ function foldSource(hide){
+  sourceHidden=hide;
+  const url=new URL(location.href);
+  if(hide)url.searchParams.set('sourceHidden','1');else url.searchParams.delete('sourceHidden');
+  history.replaceState(history.state,'',url);
+  focus(-1);
+ }
+ sourceFold.onclick=()=>foldSource(focused===0||!sourceHidden);
  function focus(i){
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);
+  const four=wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1);
+  panes.classList.toggle('four',four);
+  const collapsed=sourceHidden&&i!==0;
+  sourceFold.textContent=collapsed?'▶ Источник':'◀ Источник';
+  sourceFold.setAttribute('aria-expanded',String(!collapsed));
+  sourceFold.setAttribute('aria-label',collapsed?'Показать источник':'Свернуть источник');
   fields.forEach(({section,button,canvas},k)=>{
-   section.hidden=wide==='four'||sideLayout()?k===0:i!==-1&&k!==i;
+   section.hidden=four?k===0:i!==-1&&k!==i;
    setViewHint(button,i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле');
    if(wide||i>=0)canvas.removeAttribute('title');else canvas.title=fieldHelp;
    button.setAttribute('aria-expanded',i===k);
@@ -396,7 +413,6 @@ const kvSpiral=(()=>{
   compactPlayer(zen&&(sideLayout()||levels.length>1));
   groups.wide(!!wide);syncViewHints();positionOverlays();
   get('zen').setAttribute('aria-pressed',String(zen));
-  panes.classList.toggle('four',wide==='four'||sideLayout());
   panes.classList.toggle('sides',sideLayout());
   if(update&&sideLayout())setLevels([]);else syncLevels();
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&!sideLayout()));
@@ -1164,7 +1180,7 @@ const kvSpiral=(()=>{
  length.onchange=()=>{build(number(length.value,1,bits.length,count));save()};
  limit.oninput=()=>build(+limit.value);limit.onchange=save;
  get('full').onclick=()=>{build(bits.length);save()};
- get('all').onclick=()=>focus(-1);
+ get('all').onclick=()=>{if(wide)setWide('');foldSource(false)};
  frame.onfocus=()=>{if(timer){stop();save()}};
  frame.onchange=()=>{stop();move(number(frame.value,0,count-1,step));save()};
  slider.oninput=()=>{stop();move(+slider.value)};slider.onchange=save;

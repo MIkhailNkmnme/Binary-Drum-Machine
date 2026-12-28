@@ -17,13 +17,19 @@ window.HubOptics = function (options) {
   // The field raster and lens backing stores use device pixels. Only the
   // viewport position, SVG and CSS box use CSS pixels.
   const density = () => window.devicePixelRatio || 1;
-  const sizeKey="zerk-lens-diameter";
-  let preferredSize=321;
+  // Only the Hub scene is a full-viewport, same-origin frame with this rail.
+  const hubFrame=window.frameElement?.id==="hubRhombSceneFrame" ? window.frameElement : null;
+  const hubButton=hubFrame?.ownerDocument.querySelector('[data-hub-view="lens"]');
+  const sizeKey=hubButton ? "zerk-hub-lens-diameter" : "zerk-lens-diameter";
+  let preferredSize=hubButton ? 446 : 321;
+  let docked=!!hubButton, autoAim=docked;
+  if (docked) zoom=2;
   try {
     const value=Number(localStorage.getItem(sizeKey));
     if (Number.isFinite(value) && value>=113) preferredSize=value;
   } catch { /* Optional. */ }
-  const sizeOfLens = () => diameter(Math.min(preferredSize,innerWidth,innerHeight)*density(),zoom);
+  let dockLimit=Infinity;
+  const sizeOfLens = () => diameter(Math.min(preferredSize,innerWidth,innerHeight,dockLimit)*density(),zoom);
   const gripRadius=()=>Math.min(sizeOfLens()/4,Math.max(25*density(),zoom));
   function lensCorner(x,y) {
     const half=sizeOfLens()/2, ratio=density(), reach=gripRadius();
@@ -157,6 +163,7 @@ window.HubOptics = function (options) {
   }
   function togglePin() {
     if (!aim) return;
+    autoAim=false;
     pinned=!pinned;
     hover=null;
     pointerMoved=false;
@@ -209,18 +216,35 @@ window.HubOptics = function (options) {
     // Only the centre is constrained. The label switches sides independently.
     const half=sizeOfLens()/(2*density());
     const height=readout.offsetHeight, below=cy+half+3, above=cy-half-3-height;
+    if (hubButton) {
+      // Leave the 1:1 action clear of the upper/lower slopes of the diamond.
+      const style=document.documentElement.style;
+      if (docked) style.setProperty("--hub-average-y",clamp(cy+(cy>innerHeight/2 ? -150 : 150),24,innerHeight-24)+"px");
+      else style.removeProperty("--hub-average-y");
+    }
     lens.style.left = cx + "px";
     lens.style.top = cy + "px";
     readout.style.left = clamp(cx,readout.offsetWidth/2,innerWidth-readout.offsetWidth/2)+"px";
     readout.style.top = (below+height<=innerHeight ? below : Math.max(0,above))+"px";
     render();
   }
+  function placeAtButton() {
+    const rect=hubButton.getBoundingClientRect(), frame=hubFrame.getBoundingClientRect();
+    const rail=hubButton.parentElement.getBoundingClientRect();
+    const right=(rect.width ? rail.left-frame.left : innerWidth-52)-2;
+    const y=rect.height ? rect.top-frame.top+rect.height/2 : innerHeight/2;
+    dockLimit=Math.min(right-2,innerHeight-2*(readout.offsetHeight+4));
+    const half=sizeOfLens()/(2*density());
+    if (autoAim) aim={x:innerWidth/2,y:innerHeight/2};
+    position(right-half,clamp(y,half+2,innerHeight-half-readout.offsetHeight-4));
+  }
   function magnify(step) {
     const next = clamp(zoom * (step > 0 ? 2 : .5), 2, 32);
     zoom = next;
     options.onLensZoom?.();
     updateScale();
-    position(cx,cy);
+    if (docked) placeAtButton();
+    else position(cx,cy);
   }
   function show(open,anchor) {
     if (!open && !lens) return;
@@ -241,6 +265,7 @@ window.HubOptics = function (options) {
       outline = sampleLayer = rays = aim = hover = readout = projectionKey = null;
       detail?.remove();
       detail = detailCtx = null;
+      if (hubButton) document.documentElement.style.removeProperty("--hub-average-y");
       lens.remove();
       lens = ctx = source = mainSource = otherCanvas = drag = snapshot = plane = null;
       options.onLensZoom?.();
@@ -265,6 +290,7 @@ window.HubOptics = function (options) {
       detailCtx=detail.getContext("2d");
       host.append(detail);
     }
+    if (autoAim) { pinned=true; aim={x:innerWidth/2,y:innerHeight/2}; }
     mountRays();
     sampleLayer.style.visibility=rays.style.visibility="hidden";
     updateScale();
@@ -281,6 +307,7 @@ window.HubOptics = function (options) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
       if (drag.moved) {
+        if (docked) { preferredSize=drag.size; docked=false; dockLimit=Infinity; }
         hover=null;
         if (drag.corner) {
           const [ax,ay]=drag.corner;
@@ -322,14 +349,17 @@ window.HubOptics = function (options) {
     lens.addEventListener("keydown", e => {
       if (e.key===" " || e.key==="Enter") { if (!e.repeat) togglePin(); }
       else if (["+", "=", "-"].includes(e.key)) magnify(e.key === "-" ? -1 : 1);
-      else if (e.key.startsWith("Arrow")) position(cx + (e.key === "ArrowRight") - (e.key === "ArrowLeft"),
+      else if (e.key.startsWith("Arrow")) {
+        if (docked) { preferredSize=sizeOfLens()/density(); docked=false; dockLimit=Infinity; }
+        position(cx + (e.key === "ArrowRight") - (e.key === "ArrowLeft"),
         cy + (e.key === "ArrowDown") - (e.key === "ArrowUp"));
-      else return;
+      } else return;
       e.preventDefault(); e.stopPropagation();
     });
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", redraw, {passive:true});
-    if (anchor?.width) {
+    if (docked) placeAtButton();
+    else if (anchor?.width) {
       const half=sizeOfLens()/(2*density());
       const fit=(n,limit)=>clamp(n,half,Math.max(half,limit-half));
       position(fit(anchor.left-6-half,innerWidth),fit(anchor.top+anchor.height/2,innerHeight));
@@ -343,12 +373,14 @@ window.HubOptics = function (options) {
     redraw();
   }
   function resize() {
+    if (docked && autoAim) { placeAtButton(); return; }
     if (aim && (aim.x >= innerWidth || aim.y >= innerHeight)) {
       aim=null;
       pinned=false;
       updateScale();
     }
-    position(cx, cy);
+    if (docked) placeAtButton();
+    else position(cx, cy);
   }
   // Phase panels have their own raster. Only read the area covered by the lens.
   function panelSource(panel,px,py) {
@@ -553,6 +585,7 @@ window.HubOptics = function (options) {
       const point=p=>Array.isArray(p) && p.length===2 && p.every(v=>Number.isFinite(v) && v>=0 && v<=1);
       if ([2,4,8,16,32].includes(saved?.zoom)) zoom=saved.zoom;
       if (Number.isFinite(saved?.diameter) && saved.diameter>=113) preferredSize=saved.diameter;
+      if (saved && point(saved.center)) { docked=autoAim=false; dockLimit=Infinity; }
       if (point(saved?.center)) { cx=saved.center[0]*innerWidth; cy=saved.center[1]*innerHeight; }
       if (point(saved?.aim)) aim={x:saved.aim[0]*innerWidth,y:saved.aim[1]*innerHeight};
       pinned=saved?.pinned===true && point(saved.aim);

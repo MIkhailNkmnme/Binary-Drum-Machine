@@ -92,6 +92,7 @@
       pinned?.setAttribute("aria-description","Стрелка закреплена. Нажмите, чтобы открыть страницу");
     }
     let drag=null, suppressClick=false;
+    let closeHover;
     if (live) {
       function reposition() {
         placeLabel(pinned || preview || rail.querySelector("a:focus-visible"));
@@ -113,8 +114,36 @@
         clearTimeout(hideTimer);
         hideTimer=setTimeout(()=>showPreview(null),220);
       });
+      // Bridge the transparent space between the triangle and its diamonds.
+      // A click keeps the column open. Touch and keyboard use native details.
+      let temporary=null, closeTimer;
+      closeHover=()=>{
+        clearTimeout(closeTimer);
+        if (temporary && !temporary.contains(pinned)) temporary.open=false;
+        temporary=null;
+      };
       for (const group of rail.querySelectorAll("details")) {
+        const head=group.querySelector("summary");
+        head.addEventListener("pointerenter",event=>{
+          if (event.pointerType!=="mouse" || event.buttons || drag) return;
+          if (temporary!==group) closeHover();
+          if (!group.open) { temporary=group; group.open=true; }
+        });
+        group.addEventListener("pointerenter",()=>{ if (temporary===group) clearTimeout(closeTimer); });
+        group.addEventListener("pointerleave",()=>{
+          if (temporary===group) closeTimer=setTimeout(closeHover,350);
+        });
+        head.addEventListener("click",event=>{
+          if (temporary!==group) return;
+          clearTimeout(closeTimer);
+          temporary=null;
+          if (event.detail && group.open) event.preventDefault();
+        });
+        group.addEventListener("focusin",event=>{
+          if (temporary===group && event.target!==head && event.target.matches(":focus-visible")) temporary=null;
+        });
         group.addEventListener("toggle",()=>{
+          if (!group.open && temporary===group) temporary=null;
           if (!group.open && group.contains(pinned)) pin(null);
           if (group.contains(preview)) showPreview(null);
         });
@@ -178,7 +207,7 @@
     rail.addEventListener("click",activate,true);
     rail.addEventListener("auxclick",event=>{ if (event.button===1) activate(event); },true);
     rail.addEventListener("keydown",event=>{
-      if (event.key==="Escape") pin(null);
+      if (event.key==="Escape") { pin(null); closeHover?.(); }
       if (event.key==="Enter" && event.repeat) event.preventDefault();
     });
     // Measure the actual typeset label, including changes after font loading.

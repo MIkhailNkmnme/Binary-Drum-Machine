@@ -62,7 +62,7 @@
   function sourceUrl(feed=false) {
     const fractal = !feed && state.preset === 'fractal';
     const params = new URLSearchParams(location.search);
-    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','722');
+    const url=new URL((fractal ? fractalLink : sceneLink).href); url.searchParams.set('hub','scene'); url.searchParams.set('v','726');
     if (!feed && openingSnapshot) {
       const {code,grid}=openingSnapshot;
       openingSnapshot=null;
@@ -369,6 +369,23 @@
   const lensButton=document.querySelector('[data-hub-view="lens"]');
   const phaseCountButton=document.querySelector('[data-hub-view="phases"]');
   const digitButton=document.querySelector('[data-hub-view="digits"]');
+  // The averaging button belongs to the embedded scene. Its anchor is
+  // the real minus button in the parent, also in the two-column layout.
+  const minus=document.getElementById('hubZoomOut');
+  function alignAverage(){
+    const badge=rhomb.contentDocument?.getElementById('romb-current-average');
+    const box=minus.getBoundingClientRect();
+    if (!badge || !box.width) return;
+    const frame=rhomb.getBoundingClientRect();
+    badge.style.left='auto';
+    badge.style.right=(frame.right-box.left+6)+'px';
+    badge.style.top='var(--hub-average-y,'+(box.top-frame.top+box.height/2)+'px)';
+    badge.style.bottom='auto';
+    badge.style.transform='translateY(-50%)';
+  }
+  rhomb.addEventListener('load',alignAverage);
+  new ResizeObserver(alignAverage).observe(lensButton.parentElement);
+  window.addEventListener('resize',alignAverage);
   let lensOpen=false;
   function syncLens(){
     lensButton.setAttribute('aria-pressed',String(lensOpen));
