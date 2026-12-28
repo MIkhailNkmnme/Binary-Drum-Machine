@@ -14,3 +14,4 @@
 #spiral .sa-tools [data-hint]{color:#9eb6cb;font:500 11px/1.3 system-ui}
 #spiral .sa-tools [aria-pressed=true]{background:#94def0;border-color:#94def0;color:#0b1721}
 #spiral.sp-assembling #sp-transport[data-floating]:not([data-compact]){width:min(448px,100%)}
+#spiral.sp-zen .sa-tools [data-hint]{display:none}

@@ -139,6 +139,15 @@ const kvSpiral=(()=>{
   return ['Символов '+fmt(n),'Нулей '+fmt(zeros)+' ('+share(zeros)+')',
           'Единиц '+fmt(ones)+' ('+share(ones)+')','Баланс (1 − 0) '+(diff>0?'+':'')+fmt(diff)];
  }
+ let mirroredPath,sourcePaths,emptySource=false,emptyAB=false;
+ function setEmpties(src,pair){
+  if(src!==emptySource)sourcePaths={};
+  emptySource=src;emptyAB=pair;hover=null;
+  const label=pair?'A + B · 01=0, 10=1':'A + B · Вместе';
+  fields[3].button.textContent=label;fields[3].canvas.setAttribute('aria-label',label);
+  schedule();
+ }
+ const hasPairBit=(a,b)=>a>=0&&b>=0&&bits[a]!==bits[b];
  function build(n){
   stop();hover=null;statsKey='';count=n;
   length.value=limit.value=count;
@@ -147,10 +156,13 @@ const kvSpiral=(()=>{
   }));
   const r=Math.ceil((Math.sqrt(n)-1)/2);
   side=2*r+1;phaseMaps.clear();
-  slots=new Int32Array(side*side).fill(-1);positions=new Int32Array(count);
+  slots=new Int32Array(side*side).fill(-1);positions=new Int32Array(slots.length);
+  mirroredPath=null;sourcePaths={};
   let x=0,y=0,dx=0,dy=-1,run=1,remaining=1,legs=0;
-  for(let i=0;i<count;i++){
-   positions[i]=(y+r)*side+x+r;slots[positions[i]]=i;
+  // Complete the final ring for searching either layer. Only actual bits occupy slots.
+  for(let i=0;i<positions.length;i++){
+   positions[i]=(y+r)*side+x+r;
+   if(i<count)slots[positions[i]]=i;
    x+=dx;y+=dy;
    if(!--remaining){
     [dx,dy]=[-dy,dx];
@@ -203,7 +215,7 @@ const kvSpiral=(()=>{
  function setPlaying(on){
   clearInterval(timer);timer=null;
   const hint=(on?'Пауза':'Пуск')+' · Пробел';
-  if(zen)hiddenHints.set(play,hint);else play.title=hint;
+  setViewHint(play,hint);
   play.setAttribute('aria-label',on?'Пауза':'Пуск');play.setAttribute('aria-pressed',String(on));
   if(on)timer=setInterval(()=>{
    if(!document.hidden&&!search.waiting())move(step+stride());
@@ -215,12 +227,14 @@ const kvSpiral=(()=>{
  function toTop(){dialog.scrollTop=dialog.scrollLeft=0;up.hidden=true}
  up.onclick=()=>{toTop();get('close').focus({preventScroll:true})};
  dialog.onscroll=()=>{up.hidden=dialog.scrollTop<12};
+ const fieldHelp='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
  function focus(i){
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);
-  fields.forEach(({section,button},k)=>{
+  fields.forEach(({section,button,canvas},k)=>{
    section.hidden=wide==='four'||sideLayout()?k===0:i!==-1&&k!==i;
-   button.title=i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле';
+   setViewHint(button,i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле');
+   if(wide||i>=0)canvas.removeAttribute('title');else canvas.title=fieldHelp;
    button.setAttribute('aria-expanded',i===k);
   });
   schedule();
@@ -284,13 +298,18 @@ const kvSpiral=(()=>{
  const layouts={sides:[2,2],sides64:[4,4],sides128:[4,8]};
  const layoutKeys={KeyG:'sides',KeyH:'sides64',KeyJ:'sides128'};
  const sideLayout=(name=wide)=>Object.hasOwn(layouts,name);
- // The player has its own shadow root. Keep accessible names in both modes.
+ // Zen and expanded fields share the same quiet surface. Move group
+ // controls first, then include the player in its separate shadow root.
  const hiddenHints=new Map();
- function syncZenHints(){
-  if(zen){
-   for(const node of [...panes.querySelectorAll('canvas[title]'),...root.querySelectorAll('[title]')]){
-    hiddenHints.set(node,node.title);
-    node.removeAttribute('title');
+ function setViewHint(node,text){
+  if(!wide){node.title=text;return}
+  hiddenHints.set(node,text);
+  node.removeAttribute('title');
+ }
+ function syncViewHints(){
+  if(wide){
+   for(const scope of [view,root]){
+    for(const node of scope.querySelectorAll('[title]'))setViewHint(node,node.title);
    }
   }else{
    for(const [node,hint] of hiddenHints)node.title=hint;
@@ -310,22 +329,38 @@ const kvSpiral=(()=>{
   if(remember)try{localStorage.setItem(dockKey,String(dock));localStorage.setItem(dockKey+":y",String(dockY))}catch{}
  }
  try{positionPlayer(Number(localStorage.getItem(dockKey)),false,Number(localStorage.getItem(dockKey+":y")??1))}catch{}
- grip.onpointerdown=e=>{
-  if(e.button!==0||drag)return;
+ // Keep taps on the original control. Capture only on the pointer's
+ // original target, so a stationary click still activates its button.
+ let swallowClick=false;
+ bar.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary||drag)return;
+  swallowClick=false;
+  const target=e.composedPath()[0];
+  if(zen&&!target.closest('#sp-grip'))return;
+  if(target.closest('input,select,textarea,label,#romb-speed-value,#romb-brand-target-frame'))return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:dock,startY:dockY};
-  grip.setPointerCapture(e.pointerId);
- };
- grip.onpointermove=e=>{
+  target.setPointerCapture(e.pointerId);
+ },true);
+ bar.addEventListener('pointermove',e=>{
   if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+  drag.moved=true;bar.toggleAttribute('data-moving',true);
   const travel=view.clientWidth-bar.offsetWidth;
   const vertical=view.clientHeight-parseFloat(view.style.getPropertyValue('--sp-top'))-4-bar.offsetHeight;
-  positionPlayer(travel>0?drag.start+(e.clientX-drag.x)/travel:dock,false,
-   vertical>0?drag.startY+(e.clientY-drag.y)/vertical:dockY);
- };
- grip.onlostpointercapture=e=>{
+  positionPlayer(travel>0?drag.start+dx/travel:dock,false,
+   vertical>0?drag.startY+dy/vertical:dockY);
+ },true);
+ bar.addEventListener('lostpointercapture',e=>{
   if(drag?.id!==e.pointerId)return;
-  drag=null;positionPlayer(dock,true);
- };
+  swallowClick=!!drag.moved;
+  drag=null;bar.removeAttribute('data-moving');
+  if(swallowClick)positionPlayer(dock,true);
+ },true);
+ bar.addEventListener('click',e=>{
+  if(!swallowClick||!e.detail)return;
+  swallowClick=false;e.preventDefault();e.stopImmediatePropagation();
+ },true);
  grip.ondblclick=()=>positionPlayer(.5,true,1);
  grip.onkeydown=e=>{
   if(e.key==='ArrowUp'||e.key==='ArrowDown'){
@@ -338,7 +373,7 @@ const kvSpiral=(()=>{
  function native(){
   if(document.fullscreenElement||!document.fullscreenEnabled||!view.requestFullscreen)return;
   view.requestFullscreen({navigationUI:'hide'}).catch(()=>{
-   get('wide-native').title='Браузер разрешил только размер окна';
+   setViewHint(get('wide-native'),'Браузер разрешил только размер окна');
   });
  }
  const fold=byId('sp-fold');
@@ -356,10 +391,10 @@ const kvSpiral=(()=>{
   zen=!!wide&&clean;
   dialog.classList.toggle('sp-wide',!!wide);
   dialog.classList.toggle('sp-zen',zen);
-  syncZenHints();
   bar.toggleAttribute('data-floating',true);
+  bar.toggleAttribute('data-drag-area',!zen);
   compactPlayer(zen&&(sideLayout()||levels.length>1));
-  groups.wide(!!wide);positionOverlays();
+  groups.wide(!!wide);syncViewHints();positionOverlays();
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('four',wide==='four'||sideLayout());
   panes.classList.toggle('sides',sideLayout());
@@ -552,7 +587,6 @@ const kvSpiral=(()=>{
  get('smaller').onclick=()=>zoomBy(-1);
  for(const [i,f] of fields.entries()){
   const c=f.canvas,contacts=new Map();
-  c.title='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
   let wheel=0,lastWheel=0;
   c.addEventListener('wheel',e=>{
    if(!e.ctrlKey&&!pitch&&!zen&&dialog.scrollHeight>dialog.clientHeight+2)return;
@@ -823,7 +857,7 @@ const kvSpiral=(()=>{
   const p=hover?.p,selected=hover?.id;
   const a=p===undefined?selected:indexA(p),b=p===undefined?selected:indexB(p);
   if(hover){
-   for(const id of new Set([a,b]))if(id>=0){
+   for(const id of new Set([a,b]))if(id>=0&&(!emptySource||bits[id]!=='0')){
     const row=starts.findLastIndex(start=>start<=id);
     mark(fields[0],sourceX(row)+id-starts[row],row);
    }
@@ -833,7 +867,7 @@ const kvSpiral=(()=>{
    if(a>=0)at(fields[1],pa);
    if(b>=0)at(fields[2],pb);
    for(const k of new Set([pa,pb])){
-    at(fields[3],k);
+    if(!emptyAB||hasPairBit(indexA(k),indexB(k)))at(fields[3],k);
     if(indexA(k)>=0&&indexB(k)>=0)at(fields[4],k);
    }
   }
@@ -855,10 +889,10 @@ const kvSpiral=(()=>{
   const last=hover;hover=null;
   if(i===0&&rows[y]){
    const col=Math.floor(x-sourceX(y)),id=starts[y]+col;
-   if(col>=0&&col<rows[y].length&&id<count)hover={id};
+   if(col>=0&&col<rows[y].length&&id<count&&(!emptySource||bits[id]!=='0'))hover={id};
   }else if(i&&x>=0&&x<side&&y>=0&&y<side){
    const p=y*side+Math.floor(x);
-   if(indexA(p)>=0||indexB(p)>=0)hover={p};
+   if(i===3&&emptyAB?hasPairBit(indexA(p),indexB(p)):indexA(p)>=0||indexB(p)>=0)hover={p};
   }
   if(last?.id!==hover?.id||last?.p!==hover?.p)highlight();
  }
@@ -912,6 +946,7 @@ const kvSpiral=(()=>{
     const from=src.dense?0:Math.max(0,Math.floor(-src.x/src.u-left));
     const end=src.dense?row.length:Math.min(row.length,Math.ceil((src.W-src.x)/src.u-left));
     for(let x=from;x<end&&starts[y]+x<count;x++){
+     if(emptySource&&row[x]==='0')continue;
      const color=(row[x]==='1')!==flip?5:4;
      if(src.dense){
       const pos=2*(y*width+left+x);
@@ -952,7 +987,7 @@ const kvSpiral=(()=>{
    statsKey=key;
   }
   if(assembly.active()){
-   assembly.frame(side,bits,indexA,indexB,changes,flip,rgba,deltaA,deltaB,deltaXor);
+   assembly.frame(side,bits,indexA,indexB,changes,flip,rgba,deltaA,deltaB,deltaXor,emptyAB);
    outputs.info.textContent='Сборка · Четыре центра остаются на месте. Поиск и статистика относятся к исходным спиралям.';
    return;
   }
@@ -978,16 +1013,16 @@ const kvSpiral=(()=>{
     if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
    }
    if(i<0||j<0){
-    if(showBoth){
+    if(showBoth&&!emptyAB){
      const color=changes?mask^(flip?3:0):(i<0?1:2);
      if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],u??v,true);
     }
     continue;
    }
    const bit=u!==v;
-   if(showBoth){
+   if(showBoth&&(!emptyAB||bit)){
     const color=changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
-    if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],u+v);
+    if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],emptyAB?u:u+v);
    }
    if(showXor){
     const color=changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?6:0);
@@ -1194,6 +1229,22 @@ const kvSpiral=(()=>{
   if(direct())open();
   else if(dialog.open)dialog.close();
  });
+ function spiralPath(field,grid,dir){
+  if(field)return dir==='cw'?positions:(mirroredPath??=positions.map(reflect));
+  if(sourcePaths[dir])return sourcePaths[dir];
+  // Rectangular source: rank occupied sites on the doubled lattice, so
+  // the geometric centre and half-column offsets stay exact.
+  const {width:w,height:h,scale,values}=grid,cells=[],order=new Float64Array(values.length);
+  for(let p=0;p<values.length;p++){
+   if(values[p]<0)continue;
+   let x=2*(p%w)-(w-1),y=(2*Math.floor(p/w)-(h-1))*scale;
+   if(dir==='ccw')[x,y]=[y,x];
+   const d=Math.max(Math.abs(x),Math.abs(y));
+   order[p]=d===0?0:(2*d-1)**2-1+(y===-d&&x>-d?d+x:x===d?3*d+y:y===d?5*d-x:7*d-y);
+   cells.push(p);
+  }
+  return sourcePaths[dir]=Int32Array.from(cells).sort((a,b)=>order[a]-order[b]);
+ }
  // The grid uses the same slot indices as render, including partial rings.
  function plane(field){
   if(field===0){
@@ -1202,7 +1253,7 @@ const kvSpiral=(()=>{
    const values=new Int8Array(w*rows.length).fill(-1);
    rows.forEach((row,y)=>{
     const offset=y*w+sourceX(y)*scale;
-    for(let x=0;x<row.length&&starts[y]+x<count;x++)values[offset+x*scale]=+row[x];
+    for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')values[offset+x*scale]=+row[x];
    });
    return {width:w,height:rows.length,values,scale};
   }
@@ -1212,7 +1263,8 @@ const kvSpiral=(()=>{
    else if(field===2){const b=indexB(p);if(b>=0)values[p]=+bits[b]}
    else{
     const a=indexA(p),b=indexB(p);
-    if(a>=0&&b>=0)values[p]=bits[a]^bits[b];
+    if(field===3){if(hasPairBit(a,b))values[p]=+bits[a]}
+    else if(a>=0&&b>=0)values[p]=bits[a]^bits[b];
    }
   }
   return {width:side,height:side,scale:1,values};
@@ -1268,7 +1320,7 @@ const kvSpiral=(()=>{
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold '+Math.max(8,Math.floor(srcUnit*.52))+'px monospace';
   rows.forEach((row,y)=>{
-   for(let x=0;x<row.length&&starts[y]+x<count;x++)cell(maps[0],sourceX(y)+x,y,palette[4+(+row[x])],row[x]);
+   for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')cell(maps[0],sourceX(y)+x,y,palette[4+(+row[x])],row[x]);
   });
   ctx.font='bold '+Math.max(8,Math.floor(unit*.52))+'px monospace';
   for(let k=0;k<slots.length;k++){
@@ -1277,9 +1329,9 @@ const kvSpiral=(()=>{
    if(a>=0)cell(maps[1],x,y,colors[comparing?deltaA[mask]:(u==='1'?2:0)],u);
    if(b>=0)cell(maps[2],x,y,colors[comparing?deltaB[mask]:(v==='1'?1:0)],v);
    if(a>=0&&b>=0){
-    cell(maps[3],x,y,colors[comparing?mask:2*(+u)+(+v)],u+v);
+    if(!emptyAB||u!==v)cell(maps[3],x,y,colors[comparing?mask:2*(+u)+(+v)],emptyAB?u:u+v);
     cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
-   }else if(a>=0||b>=0)cell(maps[3],x,y,colors[comparing?mask:(a<0?1:2)],u??v,true);
+   }else if(!emptyAB&&(a>=0||b>=0))cell(maps[3],x,y,colors[comparing?mask:(a<0?1:2)],u??v,true);
   }
   paint(maps,true);
   return output;
@@ -1290,7 +1342,7 @@ const kvSpiral=(()=>{
  overlayObserver.observe(header);
  overlayObserver.observe(nav);
  overlayObserver.observe(assembly.tools);
- const search=createSpiralSearch(dialog,{plane,snapshot,reveal,image,draw:schedule,
+ const search=createSpiralSearch(dialog,{plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop(){if(timer){stop();save()}},
   restore(state,at){state[4]=at;open(state,true);save()}

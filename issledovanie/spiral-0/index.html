@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- Снимок «Спирали» из 08e4f272, 27.12.2026. Свой ключ хранения, отдельная навигация. -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Спираль 0 · Кватроскоп I v0.176 · 27.12.2026</title>
+  <link rel="stylesheet" href="grozd.css">
+  <link rel="stylesheet" href="spiral.css">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0b1721;color:#deedf8;font:16px system-ui}
+    main{margin:15vh auto;padding:1rem;text-align:center}
+    main a,main button{display:inline-block;background:#10202d;color:#8de1ff;font:inherit;text-decoration:none;padding:.65rem 1rem;margin:.25rem;border:1px solid #42647c;cursor:pointer}
+  </style>
+  <script defer src="initial-rows.js"></script>
+  <script defer src="spiral.js"></script>
+</head>
+<body>
+<main>
+  <h1>Спираль 0</h1>
+  <p>Кватроскоп I · 0.176 · 27 декабря 2026</p>
+  <a href="../../?v=725">← Хаб</a>
+  <button id="spiral-open" type="button">Открыть Спираль 0</button>
+  <a href="../kvadrotron/?v=202#spiral/serp/512/131328/both/3505">Текущая Спираль →</a>
+</main>
+<dialog id="spiral" aria-label="Спираль и её зеркало">
+  <button type="button" data-up aria-label="В начало Спирали" title="Вверх к кнопкам · Home" hidden>↑</button>
+  <header>
+    <button data-close title="Вернуться к выбору версии">← Назад</button>
+    <strong>Спираль 0</strong>
+    <div role="group" aria-label="Источник">
+      <button data-source="triangle" title="Шкала Excel · Полная развёртка −1 от 0 до последнего числа">Треугольник −1</button>
+      <button data-source="initial" title="Начальная последовательность Маятника">Начальная</button>
+      <button class="gz-hx" data-custom aria-expanded="false" aria-controls="sp-edit" title="Ввести свою последовательность из нулей и единиц"><span>Своя</span></button>
+      <button class="gz-hx" data-serpi aria-expanded="false" aria-controls="sp-serpi" title="Заготовки Серпинского"><span>Серпи ▾</span></button>
+    </div>
+    <label data-dimension><span data-size-label>Рядов</span> <input data-size type="number" min="1" max="512"></label>
+    <label>Битов <input data-length type="number" min="1"></label>
+    <input data-length-slider type="range" min="1" aria-label="Сколько исходных битов взять">
+    <button data-full title="Взять все биты выбранных строк"></button>
+    <button data-all title="Показать исходные строки и все четыре вида">Все виды</button>
+    <div id="sp-serpi" class="sp-choice" role="group" aria-label="Заготовки Серпинского" hidden>
+      <button class="gz-hx" data-source="serp" title="Треугольник Паскаля по модулю 2 · 1, 11, 101"><span>Сжатый</span></button>
+      <button class="gz-hx" data-source="serp90" title="Между соседними битами добавлен ноль · 1, 101, 10001"><span>Правило 90</span></button>
+      <button class="gz-hx" data-source="serp-up" title="Сжатый треугольник от основания к вершине"><span>Перевёрнутый</span></button>
+      <button class="gz-hx" data-source="serp-not" title="В сжатом треугольнике нули и единицы меняются местами"><span>Инверсия</span></button>
+      <button class="gz-hx" data-source="serp-rhomb" title="Правило 90 и отражение с общим средним рядом"><span>Ромб</span></button>
+      <button class="gz-hx" data-source="serp-carpet" title="Ковёр Серпинского · Убираем центр каждого квадрата 3×3"><span>Ковёр</span></button>
+    </div>
+    <div id="sp-edit" class="sp-choice" hidden>
+      <textarea data-sequence spellcheck="false" autocomplete="off" rows="3" aria-label="Своя последовательность" placeholder="Введите 0 и 1. Можно вставить несколько строк."></textarea>
+      <div>
+        <div role="group" aria-label="Заполнить последовательность">
+          <button class="gz-hx" data-import title="Перенести все строки текущего источника в поле ввода"><span>Из источника</span></button>
+          <button class="gz-hx" data-sample="1001100"><span>1001100</span></button>
+          <button class="gz-hx" data-sample="01010101"><span>01010101</span></button>
+        </div>
+        <div role="group" aria-label="Редактирование последовательности">
+          <button class="gz-hx" data-apply title="Применить · Ctrl + Enter"><span>Применить</span></button>
+          <button class="gz-hx" data-cancel title="Закрыть без изменений · Esc"><span>Отмена</span></button>
+        </div>
+        <output data-feedback aria-live="polite"></output>
+      </div>
+    </div>
+  </header>
+  <div class="sp-tools">
+    <div role="group" aria-label="Сдвиг за один шаг">
+      <button data-motion="mirror" title="A на месте, B на один бит вперёд по зеркальной спирали">Только B</button>
+      <button data-motion="both" title="A на один бит назад, B на один бит вперёд по их путям">Навстречу</button>
+    </div>
+    <div role="group" aria-label="Вращение битов">
+      <button data-reset aria-label="Сбросить сдвиг" title="Сбросить сдвиг">↺</button>
+      <button data-back aria-label="Шаг назад" title="Шаг назад">−</button>
+      <button data-play title="Пуск">▶</button>
+      <button data-next aria-label="Шаг вперёд" title="Шаг вперёд">+</button>
+    </div>
+    <label>Шаг <input data-step type="number" min="0"></label>
+    <input data-slider type="range" min="0" aria-label="Сдвиг по битам">
+    <output data-offsets></output>
+    <div class="sp-zoom" role="group" aria-label="Масштаб Спирали">
+      <button data-smaller aria-label="Уменьшить масштаб" title="Уменьшить вдвое">−</button>
+      <button data-fit aria-label="Вписать целиком" title="Вписать все ячейки и вернуть центр">Вписано</button>
+      <button data-larger aria-label="Увеличить масштаб" title="Увеличить вдвое">+</button>
+      <button data-digits title="Приблизить до цифр · 24 пикселя на клетку" aria-label="Приблизить до цифр">01</button>
+    </div>
+    <output data-balance aria-label="Баланс выбранных битов" title="Нули и единицы в выбранном начале строки. Баланс равен числу единиц минус число нулей."></output>
+  </div>
+  <div class="sp-panes"></div>
+  <footer>
+    <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Контур · один слой</div>
+    <output data-stats></output>
+    <output data-info></output>
+  </footer>
+</dialog>
+</body>
+</html>

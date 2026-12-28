@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.201</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.202</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=201">
-  <script defer src="catalog.js?v=201"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=202">
+  <script defer src="catalog.js?v=202"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,29 +28,29 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=201">
-  <script defer src="stream.js?v=201"></script>
-  <script defer src="kvadrotron.js?v=201"></script>
-  <script defer src="panels.js?v=201"></script>
+  <link rel="stylesheet" href="stream.css?v=202">
+  <script defer src="stream.js?v=202"></script>
+  <script defer src="kvadrotron.js?v=202"></script>
+  <script defer src="panels.js?v=202"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <script defer src="../../_js/group-header.js?v=2"></script>
-  <link rel="stylesheet" href="spiral.css?v=201">
-  <link rel="stylesheet" href="spiral-groups.css?v=201">
-  <script defer src="spiral-groups.js?v=201"></script>
+  <link rel="stylesheet" href="spiral.css?v=202">
+  <link rel="stylesheet" href="spiral-groups.css?v=202">
+  <script defer src="spiral-groups.js?v=202"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=201"></script>
-  <script defer src="spiral-strobe.js?v=201"></script>
-  <link rel="stylesheet" href="spiral-info.css?v=201" id="sp-info-style">
-  <script defer src="spiral-info.js?v=201"></script>
-  <link rel="stylesheet" href="spiral-assembly.css?v=201">
-  <script defer src="spiral-assembly.js?v=201"></script>
-  <script defer src="spiral.js?v=201"></script>
+  <script defer src="spiral-search.js?v=202"></script>
+  <script defer src="spiral-strobe.js?v=202"></script>
+  <link rel="stylesheet" href="spiral-info.css?v=202" id="sp-info-style">
+  <script defer src="spiral-info.js?v=202"></script>
+  <link rel="stylesheet" href="spiral-assembly.css?v=202">
+  <script defer src="spiral-assembly.js?v=202"></script>
+  <script defer src="spiral.js?v=202"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.201</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.202</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -936,7 +936,12 @@
     <button data-full title="Взять все биты выбранных строк"></button>
     <button data-all title="Показать исходные строки и все четыре вида">Все виды</button>
     <button type="button" class="gz-hx" id="sp-find-toggle" aria-controls="sp-find" aria-expanded="false" title="Поиск последовательностей Ромба‑2 и найденные кадры"><span>⌕ Поиск</span></button>
-    <div id="sp-find" hidden>
+    <div id="sp-find" hidden role="region" aria-label="Поиск по спиралям">
+      <div id="sp-find-handle">
+        <span>✥　Поиск</span>
+        <button type="button" id="sp-find-home" aria-label="Вернуть поиск наверх" title="Вернуть поиск наверх">↺</button>
+        <button type="button" id="sp-find-hide" aria-label="Свернуть поиск" title="Свернуть поиск">×</button>
+      </div>
       <div class="sp-query">
         <div class="sp-word-editor">
           <div class="sp-mark-clip" aria-hidden="true"><div id="sp-marks"></div></div>
@@ -966,7 +971,13 @@
             <option value="and">И</option>
           </select>
           <select id="sp-direction" aria-label="Направление поиска">
-            <option value="all">Все направления</option><option value="row">→ По рядам</option>
+            <option value="all">Все прямые</option>
+            <optgroup label="Сквозная спираль из центра">
+              <option value="spiral">↻ ↺ Обе спирали</option>
+              <option value="cw">↻ По часовой</option>
+              <option value="ccw">↺ Против часовой</option>
+            </optgroup>
+            <option value="row">→ По рядам</option>
             <option value="col">↓ По столбцам</option><option value="diag">↘ Диагональ</option>
             <option value="antidiag">↙ Противодиагональ</option>
           </select>
@@ -982,6 +993,11 @@
           <label title="Читать второй, четвёртый и следующие чётные биты"><input type="checkbox" data-flag="mask01">01</label>
           <label title="Читать первый, третий и следующие нечётные биты"><input type="checkbox" data-flag="mask10">10</label>
           <label title="Сравнивать только биты, совпадающие с реверсом строки"><input type="checkbox" data-flag="rowReverseMask">Маска реверса</label>
+        </div>
+        <div class="sp-find-row">
+          <b>Пустоты</b>
+          <label><input type="checkbox" id="sp-empty-source" data-flag="emptySource">Источник · 0</label>
+          <label><input type="checkbox" id="sp-empty-ab" data-flag="emptyAB">A+B · 00 и 11 пусты, 01=0, 10=1</label>
         </div>
         <div class="sp-find-row">
           <label><input type="checkbox" id="sp-pause-hit">Пауза при находке</label>
@@ -1054,6 +1070,8 @@
       <button type="button" class="gz-hx" data-wide="sides64" title="64 фазы и четыре спирали в центре · H" aria-label="32 + 4 + 32 на весь экран"><span>32 + 4 + 32</span></button>
       <button type="button" class="gz-hx" data-wide="sides128" title="128 фаз и четыре спирали в центре · J" aria-label="64 + 4 + 64 на весь экран"><span>64 + 4 + 64</span></button>
       <button type="button" class="gz-hx" data-phases aria-pressed="false" title="Четыре фазы по углам каждого поля, исходная спираль в центре · F"><span>▦ Фазы</span></button>
+      <button type="button" id="sp-view-source" aria-pressed="false" title="В источнике скрыть нули и пропускать их в поиске">Пустоты · Источник</button>
+      <button type="button" id="sp-view-ab" aria-pressed="false" title="00 и 11 пусты, 01=0, 10=1 в рисунке и поиске">Пустоты · A+B</button>
       <button type="button" class="gz-hx" data-zen aria-pressed="false" aria-label="Дзен с подвижным плеером" title="Дзен на всё окно · Клик колёсиком или Z включает и выключает. Двойной щелчок по полю · Пуск или пауза."><span>◇ Дзен</span></button>
       <div class="sp-screen-nav" role="group" aria-label="Управление на весь экран">
         <button type="button" data-wide-fit title="Обзор всех битов" aria-label="Вписать все биты">Вписать</button>
@@ -1082,7 +1100,7 @@
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=201">
+        <link rel="stylesheet" href="stream.css?v=202">
         <button type="button" id="sp-fold" aria-expanded="false" aria-label="Развернуть плеер">▲</button>
         <div id="sp-compare" role="group" aria-label="Раскраска спиралей">
           <div id="sp-levels" role="group" aria-label="Фазы на каждую спираль">

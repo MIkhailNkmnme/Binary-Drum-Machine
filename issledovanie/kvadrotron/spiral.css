@@ -305,3 +305,24 @@
 
 #spiral.sp-zen .sp-panes.four.many:not(.single){width:100%;height:100%}
 #spiral .sp-panes.many{background:#0b1721;gap:0}
+
+#spiral #sp-find{
+ position:fixed;z-index:3;box-sizing:border-box;top:38px;left:0;
+ width:min(1480px,max(92vw,970px),100vw - 12px);padding:5px;
+ background:#10212ef7;border:1px solid #496980;box-shadow:0 5px 20px #0008;
+ cursor:grab;user-select:none
+}
+#spiral #sp-find #sp-find-handle{
+ grid-column:1/-1;display:flex;align-items:center;gap:4px;padding:0 0 0 4px;
+ color:#a0e6ff;background:transparent;touch-action:none
+}
+#spiral #sp-find-handle span{flex:1;font-weight:600}
+#spiral #sp-find-handle button{min-width:28px;height:22px;padding:0 4px;font:16px/1 system-ui}
+#spiral #sp-find.moving{cursor:grabbing}
+#spiral #sp-find textarea{user-select:text;cursor:text}
+#spiral #sp-find :is(button,select){cursor:pointer}
+@media(max-height:560px),(max-width:640px){
+ #spiral #sp-find{max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain}
+ #spiral #sp-find #sp-find-handle{position:sticky;top:0;z-index:3;background:#10212e}
+}
+

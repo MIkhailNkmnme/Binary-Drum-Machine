@@ -64,7 +64,7 @@ function createSpiralAssembly(dialog,button,refresh){
  // Values are separate from colour. Each channel is empty, zero or one.
  // A+B stores BOTH channels, including cells with just one occupied layer.
  const bitCount=Array.from({length:16},(_,v)=>Number(!!(v&3))+Number(!!(v>>2)));
- function frame(width,bits,indexA,indexB,changes,flip,rgba,dA,dB,dX){
+ function frame(width,bits,indexA,indexB,changes,flip,rgba,dA,dB,dX,emptyAB){
   if(side!==width)allocate(width);
   const inv=flip?3:0;
   for(let p=0;p<n;p++){
@@ -74,7 +74,7 @@ function createSpiralAssembly(dialog,button,refresh){
    const ca=(a===2)!==flip?2:0,cb=(b===2)!==flip?1:0;
    colors[p]=a?rgba[changes?dA[mask]^inv:ca]:0;
    colors[n+p]=b?rgba[changes?dB[mask]^inv:cb]:0;
-   colors[2*n+p]=a||b?rgba[changes?mask^inv:!a?1:!b?2:ca+cb]:0;
+   colors[2*n+p]=(emptyAB?a&&b&&a!==b:a||b)?rgba[changes?mask^inv:!a?1:!b?2:ca+cb]:0;
    colors[3*n+p]=a&&b?rgba[changes?dX[mask]^inv:(a!==b)!==flip?6:0]:0;
   }
   for(const t of pieces){
