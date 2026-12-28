@@ -43,14 +43,84 @@ function createSpiralSearch(dialog,host){
   toggle.dataset.total=String(pass.seen.size);
  }
 
- const initial=ZZ_INITIAL_ROWS.join('\n'),rule90=host.rule90().join('\n');
+ // Expand the full light cone by one cell at each edge. Keep edge zeros.
+ function automaton(rule){
+  const rows=['1'];
+  while(rows.length<256){
+   const prev=rows[rows.length-1];
+   let line='',neighbours=0;
+   for(let i=0;i<prev.length+2;i++){
+    neighbours=((neighbours<<1)&7)|Number(prev[i]||0);
+    line+=(rule>>neighbours)&1;
+   }
+   rows.push(line);
+  }
+  return rows;
+ }
+ const sequences=el('sequences'),menu=el('seq-list');
+ const defaultRows=host.sierpinski('serp90',256);
+ const choices=[
+  ['90',defaultRows],
+  ['30',automaton(30)],
+  ['60',automaton(60)],
+  ['Начальная',ZZ_INITIAL_ROWS,true],
+  ['Серп · Сжатый',host.sierpinski('serp',256)],
+  ['Серп · Перевёрнутый',host.sierpinski('serp-up',256)],
+  ['Серп · Инверсия',host.sierpinski('serp-not',256)],
+  ['Серп · Ромб',host.sierpinski('serp-rhomb',256)],
+  ['Серп · Ковёр',host.sierpinski('serp-carpet',5)]
+ ].map(([name,rows,omitFirst=false])=>{
+  const button=document.createElement('button'),text=rows.join('\n');
+  button.type='button';button.textContent=name;
+  const count=document.createElement('small');
+  count.textContent=rows.length+' стр.';button.append(count);
+  button.title=omitFirst?'Ромб‑2 · Без первого бита':rows.slice(0,3).map(line=>line.length>20?line.slice(0,20)+'…':line).join(' · ');
+  button.onclick=()=>{
+   hideMenu(true);host.stop();clearMarks();
+   words.value=text;words.scrollTop=words.scrollLeft=0;
+   skip.checked=omitFirst;presets();start();
+  };
+  menu.append(button);
+  return {button,text,name};
+ });
+ let sequenceName;
  const marks=el('marks'),marked=new Map();
  let lineNumbers=[],markedPass=null;
- words.value=rule90;
+ words.value=defaultRows.join('\n');
  function presets(){
-  el('rule90').setAttribute('aria-pressed',String(words.value===rule90));
-  el('initial').setAttribute('aria-pressed',String(words.value===initial));
+  const value=words.value;
+  sequenceName='Свой список';
+  for(const {button,text,name} of choices){
+   button.setAttribute('aria-pressed',String(value===text));
+   if(value===text)sequenceName=/^\d+$/.test(name)?'Правило '+name:name;
+  }
+  sequences.title='Выбрано · '+sequenceName;
  }
+ presets();
+ function hideMenu(focus=false){
+  menu.hidden=true;sequences.setAttribute('aria-expanded','false');
+  if(focus)sequences.focus({preventScroll:true});
+ }
+ sequences.onclick=()=>{
+  if(!menu.hidden){hideMenu();return}
+  menu.hidden=false;sequences.setAttribute('aria-expanded','true');
+  const rect=sequences.getBoundingClientRect(),below=innerHeight-rect.bottom;
+  const above=below<menu.scrollHeight+12&&rect.top>below;
+  menu.classList.toggle('above',above);
+  menu.style.maxHeight=Math.max(72,(above?rect.top:below)-12)+'px';
+  (menu.querySelector('[aria-pressed=true]')||menu.firstElementChild).focus();
+ };
+ menu.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();hideMenu(true);return}
+  const i=choices.findIndex(item=>item.button===e.target),n=choices.length;
+  const next={ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n,Home:0,End:n-1}[e.key];
+  if(next!==undefined){e.preventDefault();choices[next].button.focus()}
+ };
+ function dismissMenu(e){
+  if(!menu.hidden&&!menu.contains(e.target)&&!sequences.contains(e.target))hideMenu();
+ }
+ dialog.addEventListener('pointerdown',dismissMenu,true);
+ dialog.addEventListener('focusin',dismissMenu);
  // The editor remains plain text. Only the coloured bars move beneath it.
  function alignMarks(){marks.style.transform='translateY('+(-words.scrollTop)+'px)'}
  words.addEventListener('scroll',alignMarks,{passive:true});
@@ -107,6 +177,7 @@ function createSpiralSearch(dialog,host){
   storage.classList.toggle('error',error);storage.textContent=text;
  }
  function expand(show){
+  if(!show)hideMenu();
   panel.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
   if(show)page(0);
   remember();
@@ -251,7 +322,7 @@ function createSpiralSearch(dialog,host){
       pass.seen=excluded;pass.frames.set(step,found);rememberPass();
      }
      display(found,step);
-     if(found.length)saveFrame(state,title+modeLabel,step,found);
+     if(found.length)saveFrame(state,sequenceName+' · '+title+modeLabel,step,found);
      return;
     }
     const id=queue.shift(),field=paired?3:id;
@@ -480,12 +551,6 @@ function createSpiralSearch(dialog,host){
  toggle.onclick=()=>expand(panel.hidden);
  run.onclick=()=>{if(settings){host.stop();disable()}else start()};
  el('restart').onclick=()=>{host.stop();start(true)};
- function useRows(text,omitFirst){
-  host.stop();words.value=text;words.scrollTop=words.scrollLeft=0;
-  skip.checked=omitFirst;presets();start();
- }
- el('rule90').onclick=()=>useRows(rule90,false);
- el('initial').onclick=()=>useRows(initial,true);
  words.oninput=()=>{
   host.stop();clearMarks();presets();skip.checked=false;words.removeAttribute('aria-invalid');disable();
   message('Нажмите «Искать» или Ctrl + Enter');
@@ -508,7 +573,7 @@ function createSpiralSearch(dialog,host){
    let saved;
    try{saved=JSON.parse(localStorage.getItem(prefKey))}catch{}
    // Upgrade the previous built-in default once, preserving hand-entered lists.
-   if(saved&&!saved.default90&&saved.text===initial){saved.text=rule90;saved.skipFirstBit=false}
+   if(saved&&!saved.default90&&saved.text===ZZ_INITIAL_ROWS.join('\n')){saved.text=defaultRows.join('\n');saved.skipFirstBit=false}
    if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
    if(saved)apply(saved);
    const params=new URLSearchParams(location.search);
@@ -522,6 +587,6 @@ function createSpiralSearch(dialog,host){
   }else changed();
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
-  close(){restoring++;cancel();worker?.terminate();worker=null},
+  close(){hideMenu();restoring++;cancel();worker?.terminate();worker=null},
   escape(){if(panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
 }

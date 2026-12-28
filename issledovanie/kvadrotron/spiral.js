@@ -974,7 +974,7 @@ const kvSpiral=(()=>{
  }
  const groups=mountSpiralGroups(dialog);
  const search=createSpiralSearch(dialog,{plane,snapshot,reveal,image,draw:schedule,
-  rule90:()=>sierpinski('serp90',256),
+  sierpinski,
   stop(){if(timer){stop();save()}},
   restore(state,at){state[4]=at;open(state,true);save()}
  });
