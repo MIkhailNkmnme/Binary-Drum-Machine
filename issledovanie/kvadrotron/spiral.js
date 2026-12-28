@@ -96,7 +96,7 @@ const kvSpiral=(()=>{
   return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
  }
  function readSource(kind,n,take){
-  setPitch(0);stop();source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
+  setPitch(0,overview);stop();source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
   const fromTable=tableKinds.has(source);
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
   size.max=carpet?5:512;
@@ -198,6 +198,8 @@ const kvSpiral=(()=>{
  }
  const observer=new ResizeObserver(()=>{syncTrack();syncSpeed()});
  observer.observe(slider);observer.observe(speed);
+ const strobe=mountSpiralStrobe({root,byId,player,playing:()=>!!timer,
+  delay:()=>player.delayAt(speed.valueAsNumber),draw:schedule});
  function setPlaying(on){
   clearInterval(timer);timer=null;
   const hint=(on?'Пауза':'Пуск')+' · Пробел';
@@ -206,6 +208,7 @@ const kvSpiral=(()=>{
   if(on)timer=setInterval(()=>{
    if(!document.hidden&&!search.waiting())move(step+stride());
   },player.delayAt(speed.valueAsNumber));
+  strobe.refresh();
  }
  function stop(){setPlaying(false)}
  const up=get('up');
@@ -235,7 +238,7 @@ const kvSpiral=(()=>{
   const url=new URL(location.href);
   if(on)url.searchParams.set('phases','1');else url.searchParams.delete('phases');
   history.replaceState(history.state,'',url);
-  setPitch(0);save();
+  setPitch(0,overview);save();
  }
  for(const b of phaseButtons)b.onclick=()=>setPhases(!phases);
  let wide='',nativeOpen=false,zen=false;
@@ -303,7 +306,7 @@ const kvSpiral=(()=>{
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const index=wide&&wide!=='four'?viewNames.indexOf(wide):-1;
-  if(zen||!wide||index!==focused||!update)setPitch(0);
+  if(zen||!wide||index!==focused||!update)setPitch(0,overview);
   focus(index);
   if(wide&&fullscreen)native();
   if(!wide&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
@@ -318,7 +321,7 @@ const kvSpiral=(()=>{
  let beforeZen=null;
  function toggleZen(){
   if(!zen){
-   beforeZen={wide,focused,pitch,view:viewCenter.slice(),source:sourceCenter.slice()};
+   beforeZen={wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice()};
    setWide(wide||viewNames[focused]||'four',false,true,true);
    return;
   }
@@ -326,7 +329,7 @@ const kvSpiral=(()=>{
   beforeZen=null;
   setWide(prior?prior.wide:wide);
   if(prior){
-   focus(prior.focused);setPitch(prior.pitch);
+   focus(prior.focused);setPitch(prior.pitch,prior.overview);
    viewCenter.splice(0,2,...prior.view);sourceCenter.splice(0,2,...prior.source);
   }
  }
@@ -379,7 +382,7 @@ const kvSpiral=(()=>{
  });
  get('wide-native').onclick=native;
  get('wide-exit').onclick=()=>setWide('');
- get('wide-fit').onclick=()=>setPitch(0);
+ get('wide-fit').onclick=()=>setPitch(0,true);
  document.addEventListener('fullscreenchange',()=>{
   const active=document.fullscreenElement===view;
   get('wide-native').hidden=active||!document.fullscreenEnabled;
@@ -399,63 +402,93 @@ const kvSpiral=(()=>{
  // центр в координатах решётки. У исходных строк своя система координат.
  const viewCenter=[.5,.5],sourceCenter=[.5,.5];
  const centerOf=f=>f===fields[0]?sourceCenter:viewCenter;
- let pitch=0;
+ // Screen coordinates below are canvas backing pixels, including on
+ // fractional-DPR displays. Only the overview may reduce a spiral below 1:1.
+ let pitch=0,overview=false;
  const activeField=()=>fields[focused<0?1:focused];
- const fitSize=f=>{
-  const margin=zen?0:12;
-  return Math.max(.001,Math.min((f.canvas.clientWidth-margin)/f.cols,(f.canvas.clientHeight-margin)/f.rows));
- };
+ const zenScale=byId('sp-zen-scale');
+ const rawFit=f=>Math.min(f.W/f.cols,f.H/f.rows);
+ function fitSize(f){
+  const fit=rawFit(f);
+  if(f===fields[0])return fit;
+  if(overview&&fit<1)return fit;
+  return Math.min(96,Math.max(1,Math.floor(fit)));
+ }
  function origin(span,n,u,center){
   const length=n*u;
-  const pad=zen?0:6;
-  if(length<=span-2*pad)return (span-length)/2;
-  return Math.min(pad,Math.max(span-pad-length,span/2-center*length));
+  if(length<=span)return (span-length)/2;
+  return Math.min(0,Math.max(span-length,span/2-center*length));
  }
- function setPitch(value){
-  pitch=value?Math.min(96,value):0;
+ function setPitch(value,all=false){
+  if(overview!==all&&dialog.open){
+   const url=new URL(location.href);
+   if(all)url.searchParams.set('overview','1');else url.searchParams.delete('overview');
+   history.replaceState(history.state,'',url);
+  }
+  overview=all;
+  pitch=value?Math.min(96,Math.max(1,Math.round(value))):0;
   hover=null;
   if(!pitch){viewCenter.fill(.5);sourceCenter.fill(.5)}
-  panes.classList.toggle('zoomed',pitch>0);
-  get('fit').firstElementChild.textContent=pitch?+pitch.toFixed(2)+' пикс.':'Вписано';
-  get('smaller').disabled=!pitch;
-  get('larger').disabled=pitch>=96;
+  for(const button of [get('overview'),zenScale])button.setAttribute('aria-pressed',String(overview));
   schedule();
  }
+ function syncScale(){
+  const f=activeField(),u=f.u;
+  const text=Number.isInteger(u)?u+'×'+u:'Обзор';
+  const label=get('fit').firstElementChild;
+  const caption=overview||text==='Обзор'?'Квадрат':'Квадрат '+text;
+  if(label.textContent!==caption)label.textContent=caption;
+  const compact=overview?'Обз.':text;
+  if(zenScale.textContent!==compact)zenScale.textContent=compact;
+  const canPan=fields.some(f=>!f.section.hidden&&f.u>rawFit(f));
+  panes.classList.toggle('zoomed',canPan);
+  get('smaller').disabled=overview||u<=1;
+  get('larger').disabled=u>=96;
+ }
  function resizeAt(f,next,anchor,point){
-  const fit=fitSize(f);
-  if(next<=fit){setPitch(0);return}
   setPitch(next);
-  const u=Math.max(pitch,fit),center=centerOf(f);
-  const spans=[f.canvas.clientWidth,f.canvas.clientHeight],dims=[f.cols,f.rows];
+  const u=pitch,center=centerOf(f);
+  const spans=[f.W,f.H],dims=[f.cols,f.rows];
   for(let i=0;i<2;i++){
    const length=dims[i]*u;
    const wanted=(anchor[i]+(spans[i]/2-point[i])/u)/dims[i];
    center[i]=(spans[i]/2-origin(spans[i],dims[i],u,wanted))/length;
   }
  }
- function magnify(f,factor,point){
-  if(!f.u)return;
-  const u=Math.max(pitch,fitSize(f)),c=centerOf(f);
-  const anchor=[(point[0]-origin(f.canvas.clientWidth,f.cols,u,c[0]))/u,
-                (point[1]-origin(f.canvas.clientHeight,f.rows,u,c[1]))/u];
-  resizeAt(f,u*factor,anchor,point);
+ function magnify(f,delta,point){
+  if(!f.u||!delta)return;
+  const u=pitch||f.u;
+  const next=Math.max(1,Math.min(96,delta>0?Math.floor(u)+1:Math.ceil(u)-1));
+  if(next===u&&!overview)return;
+  const center=centerOf(f);
+  const anchor=[(point[0]-origin(f.W,f.cols,u,center[0]))/u,
+                (point[1]-origin(f.H,f.rows,u,center[1]))/u];
+  resizeAt(f,next,anchor,point);
  }
- function zoomBy(factor){
+ function zoomBy(delta){
   const f=activeField();
-  magnify(f,factor,[f.canvas.clientWidth/2,f.canvas.clientHeight/2]);
+  magnify(f,delta,[f.W/2,f.H/2]);
+ }
+ function pointer(f,e){
+  const rect=f.canvas.getBoundingClientRect();
+  return [(e.clientX-rect.left)*f.W/rect.width,(e.clientY-rect.top)*f.H/rect.height];
  }
  get('fit').onclick=()=>setPitch(0);
+ get('overview').onclick=zenScale.onclick=()=>setPitch(0,!overview);
  get('digits').onclick=()=>setPitch(24);
- get('larger').onclick=()=>zoomBy(2);
- get('smaller').onclick=()=>zoomBy(.5);
+ get('larger').onclick=()=>zoomBy(1);
+ get('smaller').onclick=()=>zoomBy(-1);
  for(const [i,f] of fields.entries()){
   const c=f.canvas,contacts=new Map();
   c.title='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
+  let wheel=0,lastWheel=0;
   c.addEventListener('wheel',e=>{
-   if(!e.ctrlKey&&!pitch&&dialog.scrollHeight>dialog.clientHeight+2)return;
+   if(!e.ctrlKey&&!pitch&&!zen&&dialog.scrollHeight>dialog.clientHeight+2)return;
    e.preventDefault();
-   const delta=e.deltaY*(e.deltaMode?16:1);
-   magnify(f,Math.exp(-Math.max(-1,Math.min(1,delta*.003))),[e.offsetX,e.offsetY]);
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?100:1);
+   if(Math.sign(wheel)!==Math.sign(delta)||e.timeStamp-lastWheel>250)wheel=0;
+   lastWheel=e.timeStamp;wheel+=delta;
+   if(Math.abs(wheel)>=24||e.ctrlKey){magnify(f,-wheel,pointer(f,e));wheel=0}
   },{passive:false});
   let drag;
   function gesture(){
@@ -465,17 +498,17 @@ const kvSpiral=(()=>{
   }
   function begin(){
    const g=gesture();
-   drag=g&&{...g,u:f.u,anchor:[(g.point[0]-f.x)/f.u,(g.point[1]-f.y)/f.u]};
+   drag=g&&{...g,u:f.u,anchor:[(g.point[0]-f.x)/f.u+f.dx,(g.point[1]-f.y)/f.u+f.dy]};
   }
   c.onpointerdown=e=>{
    if(e.button!==0||!f.u||contacts.size>=2)return;
    inspect(i,e);
-   contacts.set(e.pointerId,[e.offsetX,e.offsetY]);c.setPointerCapture(e.pointerId);begin();
+   contacts.set(e.pointerId,pointer(f,e));c.setPointerCapture(e.pointerId);begin();
   };
   c.onpointermove=e=>{
    if(!contacts.has(e.pointerId)){inspect(i,e);return}
-   contacts.set(e.pointerId,[e.offsetX,e.offsetY]);
-   if(!pitch&&contacts.size===1)return;
+   contacts.set(e.pointerId,pointer(f,e));
+   if(contacts.size===1&&f.u<=rawFit(f))return;
    const g=gesture();
    resizeAt(f,drag.u*g.gap/drag.gap,drag.anchor,g.point);
   };
@@ -487,16 +520,22 @@ const kvSpiral=(()=>{
  // У мелких ячеек нет подписей. Готовим растр целиком и выводим одним
  // drawImage. Для источника храним половины клетки по X у нечётных строк.
  const palette=[...colors,'#91a6b2','#008a61','#cbb1ff'];
- const rgba=palette.map(hex=>new Uint32Array(new Uint8Array([
+ const negative=palette.map(hex=>'#'+(0xffffff^parseInt(hex.slice(1),16)).toString(16).padStart(6,'0'));
+ const darkInk=new Set([...palette,...negative].filter(hex=>{
+  const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  return 299*r+587*g+114*b<128000;
+ }));
+ const packColors=list=>list.map(hex=>new Uint32Array(new Uint8Array([
   ...[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),255
  ]).buffer)[0]);
+ const normalPixels=packColors(palette),negativePixels=packColors(negative);
  // Four disjoint residue classes of the original square. The centre is
  // unchanged. Only the placement of the copies depends on the viewport.
  function phaseBox(w,h,W,H,enabled){
   if(!enabled||w<2)return {cols:w,rows:h,dx:0,dy:0};
   const half=(w+1)>>1,long=w+2*(half+1),short=2*half+1;
-  const cols=W>=H?long:Math.max(short,Math.min(long,Math.floor(long*W/H)));
-  const rows=W>=H?Math.max(short,Math.min(long,Math.floor(long*H/W))):long;
+  const cols=W>=H?long:Math.max(short,Math.min(long,Math.floor(long*W/H)))|1;
+  const rows=W>=H?Math.max(short,Math.min(long,Math.floor(long*H/W)))|1:long;
   return {cols,rows,dx:(cols-w)/2,dy:(rows-h)/2};
  }
  function corners(f,box){
@@ -508,20 +547,23 @@ const kvSpiral=(()=>{
     y:f.y+((ry?box.rows-rows:0)-box.dy)*f.u};
   });
  }
+ // When the viewport has one spare pixel, keep it in the right/bottom
+ // margin. Never change a lattice index or the origin of a phase within it.
  function prepare(field,w,h){
-  const {canvas,ctx}=field;
-  const W=canvas.clientWidth,H=canvas.clientHeight,ratio=window.devicePixelRatio||1;
-  const cw=Math.round(W*ratio),ch=Math.round(H*ratio);
-  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
-  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);
+  const {canvas,ctx}=field,rect=canvas.getBoundingClientRect();
+  const ratio=window.devicePixelRatio||1;
+  const W=field.W=field.deviceWidth||Math.max(1,Math.round(rect.width*ratio));
+  const H=field.H=field.deviceHeight||Math.max(1,Math.round(rect.height*ratio));
+  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+  ctx.clearRect(0,0,W,H);
   const box=phaseBox(w,h,W,H,phases&&field!==fields[0]);
-  field.cols=box.cols;field.rows=box.rows;
-  const u=field.u=Math.max(pitch,fitSize(field)),center=centerOf(field);
-  field.x=origin(W,box.cols,u,center[0])+box.dx*u;
-  field.y=origin(H,box.rows,u,center[1])+box.dy*u;
-  field.W=W;field.H=H;
+  field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
+  const u=field.u=pitch||fitSize(field),center=centerOf(field);
+  const align=Number.isInteger(u)?Math.floor:x=>x;
+  field.x=align(origin(W,box.cols,u,center[0]))+box.dx*u;
+  field.y=align(origin(H,box.rows,u,center[1]))+box.dy*u;
   field.corners=corners(field,box);
-  field.dense=u<6&&w*h>=4096;
+  field.dense=u<6;
   if(field.dense){
    const stride=field===fields[0]?2*w:w;
    const layer=field.layer??=document.createElement('canvas');
@@ -547,7 +589,7 @@ const kvSpiral=(()=>{
   if(field.section.hidden||!field.dense||field.u<=0)return;
   const {ctx,layer,image,x,y,u}=field;
   layer.getContext('2d').putImageData(image,0,0);
-  ctx.imageSmoothingEnabled=u*(window.devicePixelRatio||1)<1;
+  ctx.imageSmoothingEnabled=u<1;
   ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,layer.height*u);
   if(!field.corners)return;
   // Pack exact original pixels, including transparent holes, before any
@@ -577,7 +619,7 @@ const kvSpiral=(()=>{
   if(field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
-  const l=field.x+x*u,t=field.y+y*u,gap=u>=6?.5:0;
+  const l=field.x+x*u,t=field.y+y*u,gap=u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
   if(outline){
    ctx.strokeStyle=color;ctx.lineWidth=Math.min(1.5,u/4);
    ctx.strokeRect(l+u*.1,t+u*.1,u*.8,u*.8);
@@ -585,7 +627,7 @@ const kvSpiral=(()=>{
    ctx.fillStyle=color;ctx.fillRect(l+gap,t+gap,u-gap*2,u-gap*2);
   }
   if(u>=(text.length>1?12:9)){
-   ctx.fillStyle=outline?color:color===colors[0]||color==='#008a61'?'#fff':'#061422';
+   ctx.fillStyle=outline?color:darkInk.has(color)?'#fff':'#061422';
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
   }
  }
@@ -596,9 +638,10 @@ const kvSpiral=(()=>{
      field.x+(x+1)*field.u<=0||field.y+(y+1)*field.u<=0)return;
   const marker=field.markers[field.used++];
   const {canvas,u}=field;
-  marker.style.left=canvas.offsetLeft+field.x+(x+.5)*u+'px';
-  marker.style.top=canvas.offsetTop+field.y+(y+.5)*u+'px';
-  marker.style.width=marker.style.height=Math.max(5,u-1)+'px';
+  const rect=canvas.getBoundingClientRect(),sx=rect.width/field.W,sy=rect.height/field.H;
+  marker.style.left=canvas.offsetLeft+(field.x+(x+.5)*u)*sx+'px';
+  marker.style.top=canvas.offsetTop+(field.y+(y+.5)*u)*sy+'px';
+  marker.style.width=marker.style.height=Math.max(5,u*sx-1)+'px';
   marker.hidden=false;
  }
  function highlight(){
@@ -629,9 +672,9 @@ const kvSpiral=(()=>{
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Заголовок разворачивает вид';
  }
  function inspect(i,e){
-  const field=fields[i],box=field.canvas.getBoundingClientRect();
+  const field=fields[i];
   if(zen||!field.u||field.u<=0||pending)return;
-  const px=e.clientX-box.left,py=e.clientY-box.top;
+  const [px,py]=pointer(field,e);
   let x=(px-field.x)/field.u,y=Math.floor((py-field.y)/field.u);
   if(field.corners)for(const q of field.corners){
    const col=Math.floor((px-q.x)/q.u),row=Math.floor((py-q.y)/q.u);
@@ -647,8 +690,47 @@ const kvSpiral=(()=>{
   }
   if(last?.id!==hover?.id||last?.p!==hover?.p)highlight();
  }
+ // Compare the same occupied cell at two absolute positions in the cycle.
+ // The high bit of the mask is A, the low bit is B. A missing layer never
+ // changes. In XOR, changing both inputs leaves the result unchanged.
+ const compareButtons=[...root.querySelectorAll('[data-compare]')];
+ const changeKey=byId('sp-change-key'),normalKey=dialog.querySelector('.sp-key');
+ // Palette indices by mask 00, 01, 10, 11. Screen and PNG share this table.
+ const deltaA=[0,0,3,3],deltaB=[0,3,0,3],deltaXor=[0,3,3,0];
+ let compare='off',changes=null;
+ const baseline=()=>compare==='zero'?0:mod(step-1,count);
+ function changeMask(i,j,ref){
+  const delta=step-ref;
+  const a=i>=0&&motion==='both'&&bits[i]!==bits[mod(i-delta,count)];
+  const b=j>=0&&bits[j]!==bits[mod(j+delta,count)];
+  return (a?2:0)|(b?1:0);
+ }
+ function setCompare(mode,update=true){
+  const button=compareButtons.find(b=>b.dataset.compare===mode)||compareButtons[0];
+  compare=button.dataset.compare;
+  for(const b of compareButtons)b.setAttribute('aria-pressed',String(b===button));
+  changeKey.hidden=compare==='off';normalKey.hidden=!changeKey.hidden;
+  if(update){
+   const url=new URL(location.href);
+   if(compare==='off')url.searchParams.delete('compare');else url.searchParams.set('compare',compare);
+   history.replaceState(history.state,'',url);
+  }
+  schedule();
+ }
+ for(const button of compareButtons)button.onclick=()=>setCompare(button.dataset.compare);
+ function syncChangeKey(ink,flip){
+  const title=baseline()+' → '+step;
+  if(changeKey.firstElementChild.textContent!==title)changeKey.firstElementChild.textContent=title;
+  const order=[0,3,2,1];
+  for(let i=0;i<4;i++){
+   const swatch=changeKey.children[i+1].style,color=ink[order[i]^(flip?3:0)];
+   if(swatch.getPropertyValue('--swatch')!==color)swatch.setProperty('--swatch',color);
+  }
+ }
  let statsKey='';
  function render(){
+  strobe.frame(step);
+  const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
   const [src,A,B,both,xor]=fields;
   if(!src.section.hidden){
    prepare(src,width,rows.length);
@@ -658,29 +740,42 @@ const kvSpiral=(()=>{
     const from=src.dense?0:Math.max(0,Math.floor(-src.x/src.u-left));
     const end=src.dense?row.length:Math.min(row.length,Math.ceil((src.W-src.x)/src.u-left));
     for(let x=from;x<end&&starts[y]+x<count;x++){
-     const color=row[x]==='1'?5:4;
+     const color=(row[x]==='1')!==flip?5:4;
      if(src.dense){
       const pos=2*(y*width+left+x);
       src.pixels[pos]=src.pixels[pos+1]=rgba[color];
-     }else cell(src,left+x,y,palette[color],row[x]);
+     }else cell(src,left+x,y,ink[color],row[x]);
     }
    });
   }
   const showA=!A.section.hidden,showB=!B.section.hidden,showBoth=!both.section.hidden,showXor=!xor.section.hidden;
   for(const f of [A,B,both,xor])if(!f.section.hidden)prepare(f,side,side);
   // Статистика всегда по всему потоку, при панорамировании не меняется.
-  const key=count+'-'+motion+'-'+step;
+  const key=count+'-'+motion+'-'+step+'-'+compare;
+  if(compare!=='off')syncChangeKey(ink,flip);
   if(statsKey!==key){
    let same=0,diff=0,alone=0,diagonal=0;
+   const ref=baseline();
+   let changedA=0,changedB=0,changedXor=0;
+   if(compare==='off')changes=null;
+   else if(changes?.length!==slots.length)changes=new Uint8Array(slots.length);
    for(let k=0;k<slots.length;k++){
     const i=indexA(k),j=indexB(k);
+    if(changes){
+     const mask=changes[k]=changeMask(i,j,ref);
+     if(mask&2)changedA++;
+     if(mask&1)changedB++;
+     if(i>=0&&j>=0&&(mask===1||mask===2))changedXor++;
+    }
     if(i<0||j<0){if(i>=0||j>=0)alone++;continue}
     if(k%(side+1)===0)diagonal++;
     if(bits[i]===bits[j])same++;else diff++;
    }
    const pairs=!step&&same+diff>diagonal?
     'Совпало пар ↘ '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
-   get('stats').textContent=pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
+   get('stats').textContent=changes?
+    'Изменилось · A '+changedA+' из '+count+' · B '+changedB+' из '+count+' · XOR '+changedXor+' из '+(same+diff):
+    pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
    statsKey=key;
   }
   let x0=side,y0=side,x1=0,y1=0;
@@ -695,32 +790,33 @@ const kvSpiral=(()=>{
    const k=y*side+x;
    const i=indexA(k),j=indexB(k);
    if(i<0&&j<0)continue;
-   const u=bits[i],v=bits[j];
+   const u=bits[i],v=bits[j],mask=changes?changes[k]:0;
    if(i>=0&&showA){
-    const color=u==='1'?2:0;
-    if(A.dense)A.pixels[k]=rgba[color];else cell(A,x,y,colors[color],u);
+    const color=changes?(deltaA[mask]^(flip?3:0)):((u==='1')!==flip?2:0);
+    if(A.dense)A.pixels[k]=rgba[color];else cell(A,x,y,ink[color],u);
    }
    if(j>=0&&showB){
-    const color=v==='1'?1:0;
-    if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,colors[color],v);
+    const color=changes?(deltaB[mask]^(flip?3:0)):((v==='1')!==flip?1:0);
+    if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
    }
    if(i<0||j<0){
     if(showBoth){
-     const color=i<0?1:2;
-     if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,colors[color],u??v,true);
+     const color=changes?mask^(flip?3:0):(i<0?1:2);
+     if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],u??v,true);
     }
     continue;
    }
    const bit=u!==v;
    if(showBoth){
-    const color=(u==='1'?2:0)+(v==='1'?1:0);
-    if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,colors[color],u+v);
+    const color=changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
+    if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],u+v);
    }
    if(showXor){
-    const color=bit?6:0;
-    if(xor.dense)xor.pixels[k]=rgba[color];else cell(xor,x,y,palette[color],bit?'1':'0');
+    const color=changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?6:0);
+    if(xor.dense)xor.pixels[k]=rgba[color];else cell(xor,x,y,ink[color],bit?'1':'0');
    }
   }
+  syncScale();
   for(const field of fields)flush(field);
   search.paint(fields);
   highlight();
@@ -792,6 +888,8 @@ const kvSpiral=(()=>{
   }
   beforeZen=null;
   const params=new URLSearchParams(location.search);
+  setCompare(params.get('compare'),false);
+  setPitch(0,params.get('overview')==='1');
   setPhases(params.get('phases')==='1',false);
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,false,params.get('zen')==='1');
   if(!restoring)search.opened();
@@ -858,7 +956,7 @@ const kvSpiral=(()=>{
  back.onclick=()=>jump(step-stride());
  next.onclick=()=>jump(step+stride());
  play.onclick=()=>{if(timer){stop();save()}else setPlaying(true)};
- speed.oninput=()=>{syncSpeed();if(timer)setPlaying(true)};
+ speed.oninput=()=>{syncSpeed();if(timer)setPlaying(true);else strobe.refresh()};
  strideInput.onchange=syncStride;
  for(const input of [strideInput,frame]){
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
@@ -870,6 +968,8 @@ const kvSpiral=(()=>{
   if(e.key==='Escape'&&!zen&&groups.escape()){e.preventDefault();return}
   if(target.closest('.zgh-head')&&e.key!=='Escape')return;
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
+   if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setCompare(compare==='off'?'prev':compare==='prev'?'zero':'off');return}
+   if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)setPitch(0,!overview);return}
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
    if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups')){e.preventDefault();if(!e.repeat)play.click();return}
@@ -897,11 +997,11 @@ const kvSpiral=(()=>{
  };
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
-  stop();search.close();if(wide)setWide('');save();
+  strobe.stop();stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';
  };
- window.addEventListener('pagehide',()=>{if(dialog.open){stop();save()}});
+ window.addEventListener('pagehide',()=>{if(dialog.open){strobe.stop();stop();save()}});
  window.addEventListener('hashchange',()=>{
   if(direct())open();
   else if(dialog.open)dialog.close();
@@ -939,9 +1039,11 @@ const kvSpiral=(()=>{
   focus(i);
   const f=fields[i],xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l+1,h=Math.max(...ys)-t+1;
-  const box=phaseBox(side,side,f.canvas.clientWidth,f.canvas.clientHeight,phases&&i);
+  const rect=f.canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+  const W=Math.round(rect.width*ratio),H=Math.round(rect.height*ratio);
+  const box=phaseBox(side,side,W,H,phases&&i);
   const cols=i?box.cols:width,nrows=i?box.rows:rows.length;
-  setPitch(Math.min(32,(f.canvas.clientWidth-12)/(w+2),(f.canvas.clientHeight-12)/(h+2)));
+  setPitch(Math.max(1,Math.floor(Math.min(32,(W-12)/(w+2),(H-12)/(h+2)))));
   const c=centerOf(f);
   c[0]=(box.dx+l+w/2)/cols;c[1]=(box.dy+t+h/2)/nrows;
   f.section.scrollIntoView({block:'nearest'});
@@ -960,6 +1062,11 @@ const kvSpiral=(()=>{
   ctx.fillStyle='#0b1721';ctx.fillRect(0,0,output.width,output.height);
   ctx.font='bold 20px system-ui';ctx.fillStyle='#ecf6ff';
   ctx.fillText('Спираль · Кадр '+at+' · '+title,16,33,output.width-32);
+  const comparing=compare!=='off',ref=baseline();
+  if(comparing){
+   ctx.font='14px system-ui';
+   ctx.fillText(ref+' → '+at+' · Серый — без изменений, жёлтый — изменение. В A+B голубой — только A, розовый — только B, жёлтый — оба.',16,54,output.width-32);
+  }
   const maps=fields.map((f,i)=>{
    const x=i?first+(i%2?0:col):0,y=64+(i>2?row:0),u=i?unit:srcUnit;
    ctx.fillStyle='#122331';ctx.fillRect(x+1,y,i?col-2:first-2,32);
@@ -977,12 +1084,13 @@ const kvSpiral=(()=>{
   ctx.font='bold '+Math.max(8,Math.floor(unit*.52))+'px monospace';
   for(let k=0;k<slots.length;k++){
    const x=k%side,y=Math.floor(k/side),a=indexA(k),b=indexB(k),u=bits[a],v=bits[b];
-   if(a>=0)cell(maps[1],x,y,colors[u==='1'?2:0],u);
-   if(b>=0)cell(maps[2],x,y,colors[v==='1'?1:0],v);
+   const mask=comparing?changeMask(a,b,ref):0;
+   if(a>=0)cell(maps[1],x,y,colors[comparing?deltaA[mask]:(u==='1'?2:0)],u);
+   if(b>=0)cell(maps[2],x,y,colors[comparing?deltaB[mask]:(v==='1'?1:0)],v);
    if(a>=0&&b>=0){
-    cell(maps[3],x,y,colors[2*(+u)+(+v)],u+v);
-    cell(maps[4],x,y,palette[u===v?0:6],u===v?'0':'1');
-   }else if(a>=0||b>=0)cell(maps[3],x,y,colors[a<0?1:2],u??v,true);
+    cell(maps[3],x,y,colors[comparing?mask:2*(+u)+(+v)],u+v);
+    cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
+   }else if(a>=0||b>=0)cell(maps[3],x,y,colors[comparing?mask:(a<0?1:2)],u??v,true);
   }
   paint(maps,true);
   return output;
@@ -993,7 +1101,19 @@ const kvSpiral=(()=>{
   stop(){if(timer){stop();save()}},
   restore(state,at){state[4]=at;open(state,true);save()}
  });
- new ResizeObserver(schedule).observe(panes);
+ const pixelsObserver=new ResizeObserver(entries=>{
+  for(const entry of entries){
+   const field=fields.find(f=>f.canvas===entry.target);
+   const size=entry.devicePixelContentBoxSize?.[0];
+   field.deviceWidth=size?.inlineSize;field.deviceHeight=size?.blockSize;
+  }
+  schedule();
+ });
+ for(const {canvas} of fields){
+  try{pixelsObserver.observe(canvas,{box:'device-pixel-content-box'})}
+  catch{pixelsObserver.observe(canvas)}
+ }
+ window.addEventListener('resize',schedule);
  if(direct())open();
  // Передаём весь поток напрямую. Ранее записанная «Своя» остаётся отдельной.
  return (text,diagonal)=>{

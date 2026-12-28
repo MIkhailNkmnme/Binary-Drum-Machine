@@ -164,3 +164,63 @@
 }
 :host([data-floating]) #sp-player #sp-phases[aria-pressed=true]{background:#185644;color:#adffce;border-color:#68f4b4}
 :host([data-floating]) #sp-player #sp-grip{margin-top:33px}
+
+/* Romb-2 strobe controls stay attached to the movable spiral player. */
+#sp-player #romb-strobe-group,#sp-player #romb-strobe-invert,#sp-player #romb-strobe-frequency{
+ display:flex;align-items:center;justify-content:center;gap:3px
+}
+#sp-player #romb-strobe-group{flex-wrap:wrap;color:#c5e882;font:600 11px/1 system-ui}
+#sp-player .sp-strobe-name{margin-right:4px}
+#sp-player #romb-strobe-group button,#sp-player #romb-strobe-frequency input{
+ box-sizing:border-box;height:24px;padding:0 6px;border:1px solid #567746;
+ background:#132432;color:#d6edc5;font:inherit;border-radius:3px
+}
+#sp-player #romb-strobe-group button:hover{border-color:#ceff97}
+#sp-player #romb-strobe-group button[aria-pressed=true]{color:#0f2124;background:#c5e882}
+#sp-player #romb-strobe-group[data-inverted] #romb-strobe-frequency{color:#ffca67}
+#sp-player #romb-strobe-frequency input{
+ width:4.8ch;padding:0;text-align:center;appearance:textfield;font:600 11px monospace;color:inherit
+}
+#sp-player #romb-strobe-frequency input::-webkit-inner-spin-button{appearance:none}
+#sp-player #romb-strobe-frequency label{font:inherit;color:inherit}
+@media(max-width:1100px){
+ :host(:not([data-floating])) #sp-player{flex-wrap:wrap;gap:2px 8px}
+ :host(:not([data-floating])) #sp-player #romb-strobe-group{flex-basis:100%;grid-area:3/1/4/-1}
+}
+:host([data-floating]) #sp-player #romb-strobe-group{grid-area:4/1/5/-1;margin-top:3px}
+@container (max-width:370px){
+ #sp-player .sp-strobe-name{display:none}
+ #sp-player #romb-strobe-group button{padding:0 4px}
+}
+@media(max-width:370px){#sp-player .sp-strobe-name{display:none}}
+
+
+#sp-zen-scale{display:none}
+:host([data-floating]) #sp-player #sp-zen-scale{
+ display:block;grid-area:4/1;padding:0;min-height:24px;margin-top:3px;
+ border:1px solid #315467;background:#142e3e;color:#a4efff;font:600 9px/1 monospace
+}
+:host([data-floating]) #sp-player #sp-zen-scale[aria-pressed=true]{color:#ffda83}
+:host([data-floating]) #sp-player #romb-strobe-group{grid-column:2/-1}
+@container (max-width:300px){
+ :host([data-floating]) #sp-player #romb-strobe-group button{padding:0 2px}
+}
+
+#sp-compare,#sp-change-key:not([hidden]){
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px
+}
+#sp-compare{background:#0e1c28;padding:3px;color:#96deeb;font:600 11px/1.2 system-ui}
+#sp-compare button{
+ padding:0 8px;height:23px;color:#cbe5ef;background:#122332;border:1px solid #426279;
+ border-radius:3px;font:inherit;cursor:pointer
+}
+#sp-compare button:is(:hover,:focus-visible){border-color:#94efff}
+#sp-compare button[aria-pressed=true]{background:#9de7f6;color:#102334}
+#sp-change-key{margin-inline:8px;color:#d0dce5}
+#sp-change-key span{white-space:nowrap}
+#sp-change-key span::before{
+ content:"";display:inline-block;width:10px;height:10px;background:var(--swatch);vertical-align:-1px;margin:0 3px
+}
+:host([data-floating]) #sp-compare{border:1px solid #497186;border-bottom:0;background:#091823f5}
+:host([data-floating]) #sp-compare button{padding:0 5px}
+:host([data-floating]) #sp-change-key{margin:0;font-size:10px}

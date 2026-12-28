@@ -85,10 +85,11 @@ function createSpiralSearch(dialog,host){
  });
  let sequenceName;
  const marks=el('marks'),marked=new Map();
- let lineNumbers=[],markedPass=null;
+ let lineMarks=[],markedPass=null;
  words.value=defaultRows.join('\n');
  function presets(){
   const value=words.value;
+  numberLines(value);
   sequenceName='Свой список';
   for(const {button,text,name} of choices){
    button.setAttribute('aria-pressed',String(value===text));
@@ -121,33 +122,66 @@ function createSpiralSearch(dialog,host){
  }
  dialog.addEventListener('pointerdown',dismissMenu,true);
  dialog.addEventListener('focusin',dismissMenu);
- // The editor remains plain text. Only the coloured bars move beneath it.
- function alignMarks(){marks.style.transform='translateY('+(-words.scrollTop)+'px)'}
- words.addEventListener('scroll',alignMarks,{passive:true});
- new ResizeObserver(()=>{
-  marks.parentElement.style.height=words.clientHeight+'px';
+ // Mirror the editor with the same font and available width. The gutter
+ // and highlights follow soft wraps without adding characters to the query.
+ function numberLines(text){
+  clearMarks();lineMarks=[];
+  const fragment=document.createDocumentFragment();
+  for(const line of text.split('\n')){
+   const row=document.createElement('span');
+   if(line.trim()){lineMarks.push(row);row.dataset.number=lineMarks.length}
+   row.textContent=line;fragment.append(row);
+  }
+  marks.replaceChildren(fragment);
   alignMarks();
- }).observe(words);
+ }
+ function alignMarks(){marks.style.transform='translateY('+(-words.scrollTop)+'px)'}
+ function sizeMarks(){
+  marks.parentElement.style.height=words.clientHeight+'px';
+  marks.style.width=(words.clientWidth+words.offsetLeft)+'px';
+  alignMarks();
+ }
+ words.addEventListener('scroll',alignMarks,{passive:true});
+ new ResizeObserver(sizeMarks).observe(words);
  function clearMarks(){
-  marks.replaceChildren();marked.clear();markedPass=null;
+  for(const mark of marked.values())mark.classList.remove('found','picked');
+  marked.clear();markedPass=null;
  }
  function showMarks(){
-  if(markedPass!==pass){
-   clearMarks();markedPass=pass;
-   lineNumbers=[];
-   words.value.split('\n').forEach((line,index)=>{if(line.trim())lineNumbers.push(index)});
-  }
+  if(markedPass!==pass){clearMarks();markedPass=pass}
   if(marked.size===pass.seen.size)return;
-  const height=parseFloat(getComputedStyle(words).lineHeight);
-  const added=document.createDocumentFragment();
   for(const index of pass.seen){
-   if(marked.has(index)||lineNumbers[index]===undefined)continue;
-   const mark=document.createElement('span');
-   mark.style.top=(height*lineNumbers[index])+'px';mark.textContent='✓';
-   marked.set(index,mark);added.append(mark);
+   const mark=lineMarks[index];
+   if(!mark||marked.has(index))continue;
+   mark.classList.add('found');marked.set(index,mark);
   }
-  marks.append(added);alignMarks();
  }
+ const full=el('full-list'),query=words.closest('.sp-query'),expandWords=el('expand-words');
+ function resizeList(open){
+  if(full.open===open)return;
+  hideMenu();
+  const y=words.scrollTop;
+  const anchor=[...marks.children].find(row=>row.offsetTop+row.offsetHeight>y);
+  if(open){
+   full.append(query);full.showModal();
+  }else{
+   full.close();full.before(query);
+  }
+  words.wrap=open?'soft':'off';
+  expandWords.textContent=open?'↙ Свернуть':'⛶';
+  expandWords.title=open?'Свернуть список · Esc':'Развернуть список на всё окно';
+  expandWords.setAttribute('aria-label',open?'Свернуть список строк':'Развернуть список строк');
+  expandWords.setAttribute('aria-expanded',String(open));
+  expandWords.focus({preventScroll:true});
+  sizeMarks();
+  words.scrollLeft=0;words.scrollTop=anchor?.offsetTop||0;alignMarks();
+ }
+ expandWords.onclick=()=>resizeList(!full.open);
+ full.onkeydown=e=>{
+  e.stopPropagation();
+  if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();resizeList(false)}
+ };
+ full.oncancel=e=>{e.preventDefault();resizeList(false)};
  function pointToRow(index){
   marks.querySelector('.picked')?.classList.remove('picked');
   const mark=marked.get(index);if(!mark)return;
@@ -177,7 +211,7 @@ function createSpiralSearch(dialog,host){
   storage.classList.toggle('error',error);storage.textContent=text;
  }
  function expand(show){
-  if(!show)hideMenu();
+  if(!show){resizeList(false);hideMenu()}
   panel.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
   if(show)page(0);
   remember();
@@ -587,6 +621,6 @@ function createSpiralSearch(dialog,host){
   }else changed();
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
-  close(){hideMenu();restoring++;cancel();worker?.terminate();worker=null},
+  close(){resizeList(false);hideMenu();restoring++;cancel();worker?.terminate();worker=null},
   escape(){if(panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
 }
