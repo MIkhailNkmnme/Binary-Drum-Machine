@@ -119,21 +119,24 @@ function mountSpiralGroups(dialog){
   return g;
  }
  const source=q('[aria-label="Источник"]');
- const preset=q('#sp-serpi');
- const zoom=q('.sp-zoom'),motion=q('[aria-label="Сдвиг за один шаг"]');
+ const motion=q('[aria-label="Сдвиг за один шаг"]');
  const screen=q('.sp-screen'),wideNav=q('.sp-screen-nav');
  const length=q('[data-length]').closest('label');
  const dim=q('[data-dimension]');
+ const heading=q('header strong');
+ const main=group('main',heading.textContent,'#bce6ff',[
+  q('[data-close]'),q('#sp-fold-source'),...wideNav.children,home
+ ]);
+ main.ui.title.replaceChildren(...heading.childNodes);
+ heading.remove();
  const sourceGroup=group('source','источник','#8ce2ff',[...source.querySelectorAll('[data-source],[data-custom]')]);
- group('serp','серпи','#ffdb75',[...preset.querySelectorAll('button')]);
  group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]')]);
  group('move','движение','#ff9fad',[...motion.children]);
- group('zoom','масштаб','#80e2de',[...zoom.children]);
  group('screen','экран','#94c4ff',all('[data-wide]'));
- group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-view-source'),q('#sp-view-ab'),q('[data-zen]')]);
+ group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-view-source'),q('#sp-view-ab')]);
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
- toggle.hidden=source.hidden=motion.hidden=zoom.hidden=screen.hidden=true;
+ toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
  home.innerHTML='<span>↺ на места</span>';home.title='Вернуть все группы наверх и свернуть списки';
  home.onclick=()=>{
@@ -145,7 +148,7 @@ function mountSpiralGroups(dialog){
   }
   save();
  };
- nav.append(home,wideNav);
+ wideNav.remove();
  dialog.addEventListener('pointerdown',e=>{
   if(!e.target.closest('#sp-groups'))closeLoose();
  },true);
@@ -166,7 +169,7 @@ function mountSpiralGroups(dialog){
  }
  new ResizeObserver(layout).observe(dialog);
  window.addEventListener('resize',layout);
- return {wide,focusSource:()=>sourceGroup.ui.head.focus({preventScroll:true}),
+ return {wide,focusMain:()=>main.ui.head.focus({preventScroll:true}),focusSource:()=>sourceGroup.ui.head.focus({preventScroll:true}),
   escape(){
    const g=groups.filter(g=>!g.find&&g.open&&!g.box.closest('[hidden]')).sort((a,b)=>+b.box.style.zIndex-+a.box.style.zIndex)[0];
    if(!g)return false;

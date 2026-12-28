@@ -16,7 +16,7 @@ const kvSpiral=(()=>{
  const controls=player.mountControls({byId,draftTwo:false,modern:true});
  slider.min=0;slider.setAttribute('aria-label','Сдвиг по битам');
  strideInput.maxLength=6;strideInput.setAttribute('aria-label','Битов за шаг');
- const editor=get('sequence'),edit=dialog.querySelector('#sp-edit'),presets=dialog.querySelector('#sp-serpi');
+ const editor=get('sequence'),edit=dialog.querySelector('#sp-edit');
  const choices=[...dialog.querySelectorAll('[data-source]')];
  const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
  kinds.set('initial','Начальная'); // Existing links and saved frames only.
@@ -118,7 +118,6 @@ const kvSpiral=(()=>{
   width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,line.length),0);
   axis=dim%2?dim:dim-1;
   get('custom').setAttribute('aria-pressed',source==='custom');
-  get('serpi').setAttribute('aria-pressed',serpi);
   const title='Источник · '+(source==='custom'?'Своя':tableKinds.get(source)||kinds.get(source));
   fields[0].button.textContent=title;fields[0].canvas.setAttribute('aria-label',title);
   starts=[];let start=0;
@@ -226,9 +225,9 @@ const kvSpiral=(()=>{
  function stop(){setPlaying(false)}
  const up=get('up');
  function toTop(){dialog.scrollTop=dialog.scrollLeft=0;up.hidden=true}
- up.onclick=()=>{toTop();get('close').focus({preventScroll:true})};
+ up.onclick=()=>{toTop();groups.focusMain()};
  dialog.onscroll=()=>{up.hidden=dialog.scrollTop<12};
- const fieldHelp='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
+ const fieldHelp='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на весь экран и обратно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
  const sourceFold=dialog.querySelector('#sp-fold-source');
  fields[0].section.id='sp-source-pane';
  let sourceHidden=new URLSearchParams(location.search).get('sourceHidden')==='1';
@@ -246,7 +245,7 @@ const kvSpiral=(()=>{
   const four=wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1);
   panes.classList.toggle('four',four);
   const collapsed=sourceHidden&&i!==0;
-  sourceFold.textContent=collapsed?'▶ Источник':'◀ Источник';
+  sourceFold.firstElementChild.textContent=collapsed?'▶ Источник':'◀ Источник';
   sourceFold.setAttribute('aria-expanded',String(!collapsed));
   sourceFold.setAttribute('aria-label',collapsed?'Показать источник':'Свернуть источник');
   fields.forEach(({section,button,canvas},k)=>{
@@ -432,7 +431,7 @@ const kvSpiral=(()=>{
  }
  function toggleSides(name){
   if(wide===name){setWide('four',false,true,zen);return}
-  if(!zen)beforeZen={wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice()};
+  if(!zen)beforeZen=zenState();
   setPitch(0,true);
   setWide(name,true,true,true);
  }
@@ -441,25 +440,67 @@ const kvSpiral=(()=>{
   button.onclick=()=>sideLayout(name)?toggleSides(name):setWide(name,true);
  }
  let beforeZen=null;
- function toggleZen(){
+ function zenState(){
+  return {wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice(),
+   native:document.fullscreenElement===view,assembly:assembly.active()};
+ }
+ function toggleZen(fullscreen=false){
   if(!zen){
-   beforeZen={wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice()};
-   setWide(wide||viewNames[focused]||'four',false,true,true);
+   beforeZen=zenState();
+   setWide(wide||viewNames[focused]||'four',fullscreen,true,true);
    return;
   }
   const prior=beforeZen;
   beforeZen=null;
+  const leaveScreen=!prior?.native&&document.fullscreenElement===view;
+  if(leaveScreen)nativeOpen=false;
   setWide(prior?prior.wide:wide);
+  if(leaveScreen&&wide)document.exitFullscreen().catch(()=>{});
   if(prior){
    focus(prior.focused);setPitch(prior.pitch,prior.overview);
    viewCenter.splice(0,2,...prior.view);sourceCenter.splice(0,2,...prior.source);
+   if(prior.assembly&&!assembly.active())assembly.toggle();
   }
  }
- get('zen').onclick=toggleZen;
+ const zenButton=get('zen'),zenDock=zenButton.parentElement,zenDockKey=key+':zen-y';
+ let zenY=.5,zenDrag=null,movedZen=false;
+ function placeZen(y,remember=false){
+  zenY=Number.isFinite(y)?Math.min(1,Math.max(0,y)):.5;
+  zenDock.style.setProperty('--zen-y',zenY);
+  if(remember)try{localStorage.setItem(zenDockKey,String(zenY))}catch{}
+ }
+ try{placeZen(Number(localStorage.getItem(zenDockKey)??.5))}catch{}
+ const zenTravel=()=>Math.max(1,view.clientHeight-zenDock.offsetHeight);
+ zenDock.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  movedZen=false;
+  zenDrag={id:e.pointerId,y:e.clientY,start:zenY};
+  e.target.setPointerCapture(e.pointerId);
+ };
+ zenDock.onpointermove=e=>{
+  if(zenDrag?.id!==e.pointerId)return;
+  const dy=e.clientY-zenDrag.y;
+  if(!movedZen&&Math.abs(dy)<4)return;
+  movedZen=true;placeZen(zenDrag.start+dy/zenTravel());
+ };
+ zenDock.onlostpointercapture=()=>{
+  if(zenDrag&&movedZen)placeZen(zenY,true);
+  zenDrag=null;
+ };
+ zenDock.onkeydown=e=>{
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+  e.preventDefault();e.stopPropagation();
+  placeZen(zenY+(e.key==='ArrowUp'?-1:1)*12/zenTravel(),true);
+ };
+ zenDock.addEventListener('click',e=>{
+  if(movedZen&&e.detail){e.preventDefault();e.stopPropagation()}
+  movedZen=false;
+ },true);
+ zenButton.onclick=()=>toggleZen();
  // Middle click toggles once, before the browser can start auto-scrolling.
- dialog.addEventListener('mousedown',e=>{
+ dialog.addEventListener('pointerdown',e=>{
   if(e.button!==1||e.composedPath()[0].closest('input,textarea,select,a'))return;
-  e.preventDefault();e.stopPropagation();toggleZen();
+  e.preventDefault();e.stopPropagation();toggleZen(true);
  },true);
  dialog.addEventListener('auxclick',e=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
@@ -508,7 +549,10 @@ const kvSpiral=(()=>{
  document.addEventListener('fullscreenchange',()=>{
   const active=document.fullscreenElement===view;
   get('wide-native').hidden=active||!document.fullscreenEnabled;
-  if(nativeOpen&&!active&&wide&&dialog.open)setWide('');
+  if(nativeOpen&&!active&&wide&&dialog.open){
+   if(zen&&beforeZen&&!beforeZen.native)toggleZen();else setWide('');
+  }
+  zenButton.setAttribute('aria-label',active?'Дзен · полный экран':'Дзен');
   nativeOpen=active;
   schedule();
  });
@@ -565,12 +609,15 @@ const kvSpiral=(()=>{
  }
  function syncScale(){
   const f=activeField(),u=f.u;
-  const text=Number.isInteger(u)?u+'×'+u:'Обзор';
+  // Display the actual pixel pitch. Formatting never changes the cell grid.
+  const caption=Number.isInteger(u)?(u>1?'+':'')+u:
+   u<.01?'<0,01':u<1&&u>.995?'<1':u.toFixed(u<10?2:1).replace('.',',');
   const label=get('fit').firstElementChild;
-  const caption=overview||text==='Обзор'?'Квадрат':'Квадрат '+text;
-  if(label.textContent!==caption)label.textContent=caption;
-  const compact=overview?'Обз.':text;
-  if(zenScale.textContent!==compact)zenScale.textContent=compact;
+  if(label.textContent!==caption){
+   label.textContent=caption;
+   get('fit').setAttribute('aria-label','Квадратные клетки · масштаб '+caption);
+  }
+  if(zenScale.textContent!==caption)zenScale.textContent=caption;
   const canPan=fields.some(f=>!f.section.hidden&&f.u>rawFit(f));
   panes.classList.toggle('zoomed',canPan);
   get('smaller').disabled=overview||u<=1;
@@ -1209,9 +1256,8 @@ const kvSpiral=(()=>{
   }
  }
  function showPanel(panel){
-  edit.hidden=panel!==edit;presets.hidden=panel!==presets;
+  edit.hidden=panel!==edit;
   get('custom').setAttribute('aria-expanded',!edit.hidden);
-  get('serpi').setAttribute('aria-expanded',!presets.hidden);
   if(!panel)return;
   stop();
   if(panel===edit){
@@ -1219,7 +1265,6 @@ const kvSpiral=(()=>{
   }
  }
  get('custom').onclick=()=>showPanel(edit.hidden?edit:null);
- get('serpi').onclick=()=>showPanel(presets.hidden?presets:null);
  get('cancel').onclick=()=>{showPanel(null);groups.focusSource()};
  editor.oninput=check;
  get('import').onclick=()=>{
@@ -1284,7 +1329,7 @@ const kvSpiral=(()=>{
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
-  if(e.key==='Escape'&&(!edit.hidden||!presets.hidden)){
+  if(e.key==='Escape'&&!edit.hidden){
    e.preventDefault();showPanel(null);return;
   }
   if(e.key==='Escape'&&search.escape()){e.preventDefault();return}

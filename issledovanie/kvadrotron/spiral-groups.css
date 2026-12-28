@@ -1,20 +1,24 @@
 /* Compact Romb-2 controls for the Spiral dialog. */
 #spiral.sp-zen #sp-groups,
-#spiral.sp-wide #sp-groups .sp-group-slot:is([data-name=source],[data-name=serp],[data-name=find]){display:none}
-#spiral header{padding:4px 6px;gap:3px 6px}
-#spiral header [data-close],#spiral #sp-groups .sp-home{
- height:24px;min-width:0;padding:0 8px;font:600 11px/1 system-ui;white-space:nowrap
-}
-#spiral header strong{font-size:13px;color:#c8edf9}
+#spiral.sp-wide #sp-groups .sp-group-slot:is([data-name=source],[data-name=find]){display:none}
+/* Only the controls intercept input. All space between them belongs to the fields. */
+#spiral header{padding:0;border:0;background:transparent;gap:0;pointer-events:none}
+#spiral :is(#sp-find,#sp-edit,.sp-button-group){pointer-events:auto}
+#spiral #sp-edit{padding:6px;background:#122331}
+#spiral .sp-group-slot:has(>.sp-button-group[data-free]){display:contents}
+#spiral #sp-groups [data-name=main] .zgh-title{left:20px;right:20px;font-size:10px;letter-spacing:0;text-transform:none}
+#spiral #sp-groups [data-name=main] small{font-size:9px;font-weight:500}
+#spiral.sp-wide #sp-list-main :is([data-close],#sp-fold-source),
+#spiral:not(.sp-wide) #sp-list-main :is([data-wide-fit],[data-wide-native],[data-wide-exit]){display:none}
 #spiral #sp-groups{
  display:flex;flex:1 1 auto;min-width:0;max-width:100%;padding:0;margin:0;border:0;align-items:center;justify-content:center;
- flex-wrap:wrap;gap:2px;background:#122331;box-sizing:border-box
+ flex-wrap:wrap;gap:2px;background:transparent;box-sizing:border-box;pointer-events:none
 }
-#spiral.sp-wide #sp-groups{padding:3px;background:#0e1c28}
+
 #spiral .sp-group-slot{width:120px;height:24px}
 #spiral .sp-button-group{position:relative;width:120px;z-index:4;--gz-bg:#101c27}
 #spiral .sp-button-group[data-free]{position:fixed}
-#spiral .sp-button-group .zgh-head{touch-action:none;user-select:none;--button-font:700 12px/1.2 system-ui}
+#spiral .sp-button-group .zgh-head{background:#102331;touch-action:none;user-select:none;--button-font:700 12px/1.2 system-ui}
 #spiral .sp-button-group .zgh-title{text-transform:lowercase}
 #spiral .sp-button-group .zgh-head:hover,#spiral .sp-button-group .zgh-head:focus-visible,
 #spiral .sp-button-group.expanded .zgh-head{background:color-mix(in srgb,var(--c) 16%,#0c1b29)}
@@ -43,8 +47,6 @@
 }
 #spiral #sp-groups .sp-group-list input[type=number]{height:24px;padding:0 3px;font:600 12px/1 monospace}
 #spiral #sp-groups .sp-group-list input[type=range]{height:24px;width:100%;margin:0;flex:none}
-#spiral .sp-screen-nav button{height:24px;min-width:28px;font-size:12px;padding:0 5px}
-#spiral .sp-screen-nav [data-wide-exit]{min-width:80px}
 #spiral #sp-groups #sp-list-screen button.gz-hx{text-transform:none}
 #spiral :is(#sp-find,#sp-edit){order:4}
 @media(max-width:740px){

@@ -422,7 +422,10 @@ function createSpiralSearch(dialog,host){
  }
  // Each lane searches one field or one reading. The first round runs
  // concurrently. Later pair directions skip every row already accepted.
- function searchRounds(){
+ function searchRounds(path=settings.mode){
+  // Finish the four straight directions before starting either spiral.
+  // Both passes share the same frame, excluded rows and saved result.
+  if(path==='combined')return searchRounds('all').concat(searchRounds('spiral'));
   const {target:id,pairMode:mode}=settings;
   const every=id==='every',mixed=every||mode==='all';
   const first=[],rest=[];
@@ -432,7 +435,7 @@ function createSpiralSearch(dialog,host){
   }else if(hasPair(id)){
    if(mode==='pair'||mode==='all'){
     const dirs={all:[0,2,1,-1],row:[0],col:[2],diag:[1],antidiag:[-1]};
-    const tasks=(spiralModes[settings.mode]?[null]:dirs[settings.mode]).map(dir=>({field:3,reading:'pair',dir}));
+    const tasks=(spiralModes[path]?[null]:dirs[path]).map(dir=>({field:3,reading:'pair',dir}));
     first.push(tasks.shift());rest.push(...tasks);
    }
    if(every||mode==='all'||mode==='separate'){
@@ -442,6 +445,7 @@ function createSpiralSearch(dialog,host){
    if(every)first.push({field:4},{field:0});
   }else if(id==='all')first.push({field:1},{field:2},{field:4});
   else first.push({field:Number(id)});
+  for(const task of [...first,...rest])task.mode=path;
   return mixed?[first,...rest.map(task=>[task])]:[...first,...rest].map(task=>[task]);
  }
  function scan(){
@@ -457,7 +461,7 @@ function createSpiralSearch(dialog,host){
    const excluded=new Set(pass.seen),found=[],rounds=searchRounds();
    const label=(settings.target==='every'?' · Все поля':'')+
     (hasPair(settings.target)?' · A+B '+readings[settings.emptyAB?'empty':settings.pairMode]:'')+
-    (settings.emptySource?' · Источник без 0':'')+(spiralModes[settings.mode]?' · '+direction.selectedOptions[0].text:'');
+    (settings.emptySource?' · Источник без 0':'')+(settings.mode==='combined'||spiralModes[settings.mode]?' · '+direction.selectedOptions[0].text:'');
    while(workers.length>rounds[0].length)workers.pop().terminate();
    const query={...settings,mode:'row'};
    let sources;
@@ -474,11 +478,11 @@ function createSpiralSearch(dialog,host){
     let remaining=tasks.length;
     const where=settings.target==='every'?'Все поля':'Все чтения A+B';
     message('Кадр '+step+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
-    tasks.forEach(({field,reading,dir},lane)=>{
+    tasks.forEach(({field,reading,dir,mode},lane)=>{
      const engine=workers[lane]??=new Worker(workerURL);
      if(field===3&&reading!=='empty')sources??=[host.plane(1),host.plane(2)];
      // Never transfer a shared buffer needed for decoding paired positions.
-     const route=spiralModes[settings.mode],paired=reading==='pair';
+     const route=spiralModes[mode],paired=reading==='pair';
      const grid=paired?sources[0]:field===3&&reading!=='empty'?logic(...sources,reading):host.plane(field);
      const {width,height,values,scale,decode}=route?spiralLines(field,grid,paired?sources[1]:null,route):
       paired?pairLines(...sources,dir):grid;
@@ -497,7 +501,7 @@ function createSpiralSearch(dialog,host){
       }catch(error){fail(error)}
      };
      engine.onerror=e=>{if(workers[lane]===engine)fail(Error(e.message||'Не удалось загрузить поиск Ромба‑2'))};
-     engine.postMessage({width,height,values,settings:decode?query:settings,skip,includeUnmasked:settings.unmasked},[values.buffer]);
+     engine.postMessage({width,height,values,settings:decode?query:{...settings,mode},skip,includeUnmasked:settings.unmasked},[values.buffer]);
     });
    }
    next();
