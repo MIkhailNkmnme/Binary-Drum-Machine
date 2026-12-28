@@ -98,7 +98,7 @@ const SpiralEnclosures=(()=>{
   ctx.restore();
  }
 
- const max=524288;
+ const max=1568771; // 512 rows, frame 1023, reflected about the last row.
  function rangesOf(text){
   if(!text.trim())return [];
   const entries=text.trim().replace(/\s*(?:[-–—−]|\.\.)\s*/g,'-').split(/[\s,;]+/);
@@ -200,7 +200,7 @@ const SpiralEnclosures=(()=>{
    size.setAttribute('aria-invalid',String(!next));amount.setAttribute('aria-invalid',String(!valid));
    error.hidden=!!next&&valid;
    if(!error.hidden){
-    error.textContent=(!valid?'Угловых прорех от 0 до 524288.':'Размеры от 1 до 524288, например 2, 5–8, 12.')+' Пока действует предыдущий фильтр.';
+    error.textContent=(!valid?'Угловых прорех от 0 до 1568771.':'Размеры от 1 до 1568771, например 2, 5–8, 12.')+' Пока действует предыдущий фильтр.';
     return;
    }
    ranges=next;limit=n;

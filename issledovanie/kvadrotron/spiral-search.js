@@ -279,7 +279,7 @@ function createSpiralSearch(dialog,host){
   xy.textContent=hit.c/hit.scale+','+hit.r+(hit.layers?.[0]||'');
   frame.textContent='к'+step;
   badge.append(field,xy,frame,method(hit));
-  badge.title='Кадр '+step+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
+  badge.title=(pass?.state[0]==='pend'?'Маятник '+pass.state[5]+' · Спираль ':'Кадр ')+step+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
    ' · X '+hit.c/hit.scale+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'')+
    ' · '+arrows[hit.dir]+' '+hit.variantLabel+(settings.rowReverseMask?' · маска реверса':'')+
    (settings.skipFirstBit?' · без 1-го бита':'');

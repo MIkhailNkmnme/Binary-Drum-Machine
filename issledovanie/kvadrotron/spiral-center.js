@@ -155,9 +155,10 @@ function mountSpiralCenter(dialog,button,host){
   if(u>=4){ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1,Math.floor(u/16));ctx.strokeRect(m+1,m+1,u-2,u-2)}
   canvas.setAttribute('aria-label',title(op)+' · кадр '+item.step+' · '+w+' на '+w);
  }
+ const position=item=>item.pend?'М '+item.pend.frame+' · Спираль '+item.step:'Кадр '+item.step;
  function display(item){
   sync();
-  el('frame').textContent=(past?'История · ':'')+'Кадр '+item.step+' · '+item.w+' × '+item.w;
+  el('frame').textContent=(past?'История · ':'')+position(item)+' · '+item.w+' × '+item.w;
   const info=(r,i)=>i+' · '+r.bit+' · контур '+r.border+' кл. · внутри '+(r.total-r.border);
   el('first').textContent=item.rings.length?info(item.rings[0],'Ближний'):'Нет замкнутого контура';
   el('second').textContent=item.rings[1]?info(item.rings[1],'Следующий'):item.rings.length?'Следующего нет':'';
@@ -251,22 +252,22 @@ function mountSpiralCenter(dialog,button,host){
   current.saved.add(key);writes++;
   try{
    const db=await connect();
-   current.id??=read(db.transaction('sources','readwrite').objectStore('sources').add(current.input));
-   const input=await current.id;
+   current.store.id??=read(db.transaction('sources','readwrite').objectStore('sources').add(current.input));
+   const input=await current.store.id;
    const tx=db.transaction(['frames','titles'],'readwrite');
    await new Promise((resolve,reject)=>{
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Запись прервана'));
     const added=tx.objectStore('frames').add({...item,input});
     added.onsuccess=()=>{
-     const label='Кадр '+item.step+' · '+title(item.ops[item.source])+' · '+
+     const label=position(item)+' · '+title(item.ops[item.source])+' · '+
       item.rings.map(r=>r.bit+' × '+r.border).join(' / ')+' · №'+added.result;
      tx.objectStore('titles').put(label,added.result);
     };
    });
    if(!past&&!panel.hidden&&page===0)list();
-   if(!past&&!busy&&live===item)message('Сохранён кадр '+item.step+' · '+item.ops.map(title).join(' / '));
+   if(!past&&!busy&&live===item)message('В истории · '+position(item)+' · '+item.ops.map(title).join(' / '));
   }catch(e){
-   current.saved.delete(key);current.id=null;record.checked=false;host.stop();
+   current.saved.delete(key);current.store.id=null;record.checked=false;host.stop();
    message('Кадр не сохранён · '+e.message,true);
   }finally{writes--}
  }
@@ -324,7 +325,7 @@ function mountSpiralCenter(dialog,button,host){
  }
  async function toFiles(files,item,input,folder,sourceFile){
   const canvas=document.createElement('canvas'),digit=n=>n<0?'.':String(n);
-  const info={frame:item.step,field:title(item.ops[item.source]),rule:item.rule,motion:item.motion,
+  const info={frame:item.step,pendulum:item.pend,field:title(item.ops[item.source]),rule:item.rule,motion:item.motion,
    source:sourceFile,sourceKind:input.state[0],bitCount:input.state[2],side:item.n,center:(item.n-1)/2,
    topLeft:[item.offset,item.offset],cropWidth:item.w,coordinates:'X вправо, Y вниз, от нуля',
    windows:item.ops.map(title),empty:'.',pair:'A+B записано парами AB',rings:item.rings,
@@ -385,7 +386,7 @@ function mountSpiralCenter(dialog,button,host){
    }
    await finish();
    clearVolumes();
-   const base=all?'spiral-center-history':'spiral-center-'+item.step;
+   const base=all?'spiral-center-history':'spiral-center-'+(item.pend?'m'+item.pend.frame+'-':'')+item.step;
    links.forEach((a,i)=>{
     a.download=base+(links.length>1?'-'+(i+1):'')+'.zip';
     a.textContent='↓ ZIP '+(i+1);
@@ -451,17 +452,29 @@ function mountSpiralCenter(dialog,button,host){
   }
   show(false);
  }
+ // A source tick changes the stream. Reuse the stored ID and set of hits
+ // on a subsequent lap, keeping only the live source text in memory.
+ const pendSources=new Map();
  function render(fields,slots,step,motion,side){
   if(!active())return;
   if(geometry!==slots){
-   geometry=slots;series={input:host.input(),saved:new Set()};lastKey='';
+   geometry=slots;lastKey='';
+   const input=host.input(),[kind,rows,count,,,frame,direction,shape]=input.state;
+   let store={saved:new Set()},pend;
+   if(kind==='pend'){
+    const id=[rows,count,frame,direction,shape].join('/');
+    if(!pendSources.has(id))pendSources.set(id,store);
+    store=pendSources.get(id);
+    pend={rows,frame,direction,shape,columnStep:frame===1?2:1};
+   }
+   series={input,store,pend,saved:store.saved};
   }
   const choices=ops();
   const key=[step,motion,source,rule.value,...choices].join('/');
   if(key!==lastKey){
    lastKey=key;
    const result=analyze(host.plane(1).values,host.plane(2).values,side,choices[source],rule.value);
-   live={...result,step,motion,source,rule:rule.value,ops:choices};
+   live={...result,step,motion,source,rule:rule.value,ops:choices,pend:series.pend};
    display(live);
    if(!busy&&!note.hasAttribute('data-error')){
     message(!live.rings.length?'Контур не найден. Перейдите к соседнему кадру или смените поле поиска.':

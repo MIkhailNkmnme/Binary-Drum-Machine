@@ -1,0 +1,38 @@
+/* Independent source transport. It travels with the fullscreen view. */
+#spiral #sp-pendulum{
+ --accent:#8bf3cf;--head:calc(var(--sp-top,0px) + 4px);
+ position:absolute;z-index:5;left:var(--spm-x,min(46px,max(0px,100% - 300px)));
+ top:var(--spm-y,calc(var(--head) + 44px));width:min(300px,100%);
+ max-height:calc(100% - var(--head) - 44px);overflow:auto;box-sizing:border-box;
+ border:1px solid #40716c;background:#091923f5;box-shadow:0 4px 16px #0005;
+ color:#dbe7f0;font:600 12px/1.2 system-ui;scrollbar-width:thin;overscroll-behavior:contain
+}
+#spiral #sp-pendulum[data-placed]{max-height:calc(100% - var(--head))}
+#spiral #sp-pendulum :is(.spm-head,.spm-body>div,label){
+ display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between
+}
+#spiral #sp-pendulum .spm-head{padding:2px 4px;background:#16303a;cursor:grab;touch-action:none;user-select:none}
+#spiral #sp-pendulum .spm-body{padding:5px;display:grid;gap:4px}
+#spiral #sp-pendulum[data-fold] .spm-body{display:none}
+#spiral #sp-pendulum :is(button,select,input[type=number]){
+ color:#e2f4ff;background:#102533;border:1px solid #446780;border-radius:3px;
+ font:600 12px/1 system-ui;min-width:24px;height:25px;box-sizing:border-box;padding:0 5px
+}
+#spiral #sp-pendulum button:is(:hover,:focus-visible),#spiral #sp-pendulum select:hover{border-color:var(--accent)}
+#spiral #sp-pendulum button[aria-pressed=true]{background:var(--accent);border:2px solid var(--accent);color:#09212c}
+#spiral #sp-pendulum button:active{border-width:3px}
+#spiral #sp-pendulum input[type=number]{width:49px;padding:0 2px;font-variant-numeric:tabular-nums}
+#spiral #sp-pendulum input[type=range]{accent-color:var(--accent);margin:0;width:100%;min-width:0;height:14px}
+#spiral #sp-pendulum [data-m=drag]{cursor:grab;color:var(--accent);border:0;background:none}
+#spiral #sp-pendulum [data-m=status]{font-size:11px;font-variant-numeric:tabular-nums}
+#spiral #sp-pendulum [data-m=total]{min-width:41px;text-align:right}
+#spiral #sp-pendulum :is([data-m=prev],[data-m=next]){font-size:19px;width:28px}
+#spiral #sp-pendulum [data-m=play]{min-width:70px}
+#spiral #sp-pendulum [data-m=both]{min-width:93px}
+#spiral #sp-pendulum :is([data-m=both],[data-m=rhomb])[aria-pressed=false]{border-color:#418b7b;color:var(--accent)}
+@media(max-width:300px){
+ #spiral #sp-pendulum .spm-body>div{flex-wrap:wrap}
+}
+#spiral .sp-view:has(#sp-window-keys[data-edge=top]):has(#sp-single:not([hidden])) #sp-pendulum:not([data-placed]){
+ top:calc(var(--head) + 72px);max-height:calc(100% - var(--head) - 72px)
+}

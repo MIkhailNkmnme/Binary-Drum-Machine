@@ -15,7 +15,7 @@ const kvSpiral=(()=>{
  const back=byId('romb-step-back'),next=byId('romb-step'),minus=byId('romb-step-minus'),plus=byId('romb-step-plus');
  const controls=player.mountControls({byId,draftTwo:false,modern:true});
  slider.min=0;slider.setAttribute('aria-label','Сдвиг по битам');
- strideInput.maxLength=6;strideInput.setAttribute('aria-label','Битов за шаг');
+ strideInput.maxLength=7;strideInput.setAttribute('aria-label','Битов за шаг');
  const editor=get('sequence'),edit=dialog.querySelector('#sp-edit');
  const choices=[...dialog.querySelectorAll('[data-source]')];
  const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
@@ -44,7 +44,8 @@ const kvSpiral=(()=>{
  let custom=['1001100'];
  try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
  let source,rows,bits,starts,rowByBit,width,axis,count,side,slots,positions,step,motion,focused=-1;
- let timer=null,pending=false,hover=null,returnHash='';
+ let timer=null,pending=false,spiralDue=false,hover=null,returnHash='';
+ let sourceGap=1,pendLimit;
 
  // В развёртке −1 строка i содержит i следов и конечный 0.
  // Нечётные идут влево от X=0, чётные вправо. Читаем слева направо.
@@ -73,7 +74,7 @@ const kvSpiral=(()=>{
    if(!row)continue;
    if(/[^01]/.test(row))throw Error('Строка '+(i+1)+' · Введите только 0 и 1.');
    total+=row.length;
-   if(total>maxBits)throw Error('Допустимо до 524 288 бит.');
+   if(total>1568771)throw Error('Допустимо до 1 568 771 бита.');
    if(out.length>=2048)throw Error('Допустимо до 2 048 строк.');
    out.push(row);
   }
@@ -96,16 +97,23 @@ const kvSpiral=(()=>{
   const full=compact.map(line=>line.split('').join('0'));
   return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
  }
- function readSource(kind,n,take){
-  setPitch(0,overview);stop();source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
-  const fromTable=tableKinds.has(source);
+ // A moving source replaces the bit stream without resetting the spiral
+ // clock, its zoom or the selected comparison. Advance both in one render.
+ function readSource(kind,n,take,liveStep){
+  if(liveStep===undefined){setPitch(0,overview);pendulum.stopAll()}
+  source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
+  const fromTable=tableKinds.has(source),isPend=source==='pend';
+  pendulum.show(isPend);sourceGap=1;
+  let generated;
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
   size.max=carpet?5:512;
   const dim=number(n,1,+size.max,carpet?3:serpi?32:source==='initial'?8:39);
   size.value=dim;
   get('dimension').hidden=source==='custom'||fromTable;
-  get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'?'До середины':'Рядов';
-  if(source==='triangle')rows=unfold(dim);
+  get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
+  if(isPend){
+   generated=pendulum.read(dim);rows=generated.rows;sourceGap=generated.gap;
+  }else if(source==='triangle')rows=unfold(dim);
   else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
   else if(serpi)rows=sierpinski(source,dim);
   else{
@@ -115,10 +123,10 @@ const kvSpiral=(()=>{
    const wrap=Math.max(64,Math.ceil(Math.sqrt(input.join('').length)));
    rows=input.flatMap(line=>Array.from({length:Math.ceil(line.length/wrap)},(_,i)=>line.slice(i*wrap,(i+1)*wrap)));
   }
-  width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,line.length),0);
+  width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,1+(line.length-1)*sourceGap),0);
   axis=dim%2?dim:dim-1;
   get('custom').setAttribute('aria-pressed',source==='custom');
-  const title='Источник · '+(source==='custom'?'Своя':tableKinds.get(source)||kinds.get(source));
+  const title='Источник · '+(source==='custom'?'Своя':generated?.title||tableKinds.get(source)||kinds.get(source));
   fields[0].button.textContent=title;fields[0].canvas.setAttribute('aria-label',title);
   syncSingle();
   starts=[];let start=0;
@@ -130,7 +138,9 @@ const kvSpiral=(()=>{
   length.max=limit.max=bits.length;
   get('full').firstElementChild.textContent='Все '+bits.length;
   for(const b of choices)b.setAttribute('aria-pressed',b.dataset.source===source);
-  build(number(take,1,bits.length,bits.length));
+  const used=number(take,1,bits.length,bits.length);
+  if(liveStep===undefined)pendLimit=isPend&&used<bits.length?used:undefined;
+  build(used,liveStep??0);
  }
  // Оси экрана: X вправо, Y вниз. Начало (0,0), границы от −r до +r.
  // Отражение относительно диагонали ↘ меняет X и Y местами.
@@ -153,8 +163,11 @@ const kvSpiral=(()=>{
   schedule();
  }
  const hasPairBit=(a,b)=>a>=0&&b>=0&&bits[a]!==bits[b];
- function build(n){
-  stop();hover=null;statsKey='';count=n;
+ function build(n,at){
+  if(at===undefined){
+   pendulum.stopAll();pendLimit=source==='pend'&&n<bits.length?n:undefined;
+  }
+  hover=null;statsKey='';count=n;
   length.value=limit.value=count;
   outputs.balance.replaceChildren(...balance(bits,n).map(text=>{
    const span=document.createElement('span');span.textContent=text;return span;
@@ -178,7 +191,7 @@ const kvSpiral=(()=>{
   slider.max=frame.max=count-1;
   for(const b of [play,back,next,slider,frame,strideInput,...root.querySelectorAll('.romb-frame-zone')])b.disabled=count===1;
   syncStride();
-  move(0);
+  move(at??0);
  }
  function setMotion(value){
   motion=value==='both'?'both':'mirror';
@@ -224,7 +237,7 @@ const kvSpiral=(()=>{
   delay:()=>player.delayAt(speed.valueAsNumber),draw:schedule});
  function setPlaying(on){
   if(typeof timer==='number')clearInterval(timer);
-  timer=null;
+  timer=null;spiralDue=false;
   const hint=(on?'Пауза':'Пуск')+' · Пробел';
   setViewHint(play,hint);
   play.setAttribute('aria-label',on?'Пауза':'Пуск');play.setAttribute('aria-pressed',String(on));
@@ -235,11 +248,14 @@ const kvSpiral=(()=>{
    }else{
     // Only the explicit maximum may advance past a pending drawing.
     timer=setInterval(()=>{
-     if(!document.hidden&&!search.waiting()&&!center.waiting()&&(value===117&&!center.active()||!pending))move(step+stride());
+     if(!canAdvance())return;
+     if(pendulum.running()&&!pendulum.linked()){
+      spiralDue=true;queuePaint();
+     }else if(!pending||value===117&&!center.active()&&!pendulum.running())transportTick();
     },player.delayAt(value));
    }
   }
-  strobe.refresh();center.sync();
+  strobe.refresh();center.sync();pendulum.spiral(on);
  }
  function stop(){setPlaying(false)}
  const up=get('up');
@@ -311,6 +327,7 @@ const kvSpiral=(()=>{
  function positionOverlays(){
   const height=assembly.active()?assembly.tools.offsetHeight:zen?0:(wide?nav:header).offsetHeight;
   view.style.setProperty('--sp-top',height+'px');
+  pendulum.place();
  }
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
  const phaseButtons=[get('phases'),byId('sp-phases')];
@@ -597,7 +614,7 @@ const kvSpiral=(()=>{
  });
  // Use the system double-click interval on desktop. A single mouse click
  // leaves Zen in place. The grip and the controls keep their own gestures.
- const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -652,7 +669,7 @@ const kvSpiral=(()=>{
  const indexA=p=>slots[p]<0?-1:mod(slots[p]+shiftA(),count);
  const indexB=p=>slots[reflect(p)]<0?-1:mod(slots[reflect(p)]-step,count);
  // Левый край задаёт последнее нечётное число, правый — последнее чётное.
- const sourceX=i=>source==='triangle'?axis-(i%2?i:0):(width-rows[i].length)/2;
+ const sourceX=i=>source==='triangle'?axis-(i%2?i:0):(width-1-(rows[i].length-1)*sourceGap)/2;
 
  // Размер задаём в пикселях одной клетки. У четырёх проекций общий
  // центр в координатах решётки. У исходных строк своя система координат.
@@ -1171,7 +1188,7 @@ const kvSpiral=(()=>{
   if(hover){
    for(const id of new Set([a,b]))if(id>=0&&(!emptySource||bits[id]!=='0')){
     const row=starts.findLastIndex(start=>start<=id);
-    mark(fields[0],sourceX(row)+id-starts[row],row);
+    mark(fields[0],sourceX(row)+(id-starts[row])*sourceGap,row);
    }
    const pa=p??positions[mod(selected-shiftA(),count)];
    const pb=p??reflect(positions[mod(selected+step,count)]);
@@ -1200,8 +1217,8 @@ const kvSpiral=(()=>{
   }
   const last=hover;hover=null;
   if(i===0&&rows[y]){
-   const col=Math.floor(x-sourceX(y)),id=starts[y]+col;
-   if(col>=0&&col<rows[y].length&&id<count&&(!emptySource||bits[id]!=='0'))hover={id};
+   const col=Math.floor(x-sourceX(y))/sourceGap,id=starts[y]+col;
+   if(Number.isInteger(col)&&col>=0&&col<rows[y].length&&id<count&&(!emptySource||bits[id]!=='0'))hover={id};
   }else if(i&&x>=0&&x<side&&y>=0&&y<side){
    const p=y*side+Math.floor(x);
    if(i===3&&emptyAB?hasPairBit(indexA(p),indexB(p)):indexA(p)>=0||indexB(p)>=0)hover={p};
@@ -1272,15 +1289,15 @@ const kvSpiral=(()=>{
    rows.forEach((row,y)=>{
     if(!src.dense&&(src.y+y*src.u>=src.H||src.y+(y+1)*src.u<=0))return;
     const left=sourceX(y);
-    const from=src.dense?0:Math.max(0,Math.floor(-src.x/src.u-left));
-    const end=src.dense?row.length:Math.min(row.length,Math.ceil((src.W-src.x)/src.u-left));
+    const from=src.dense?0:Math.max(0,Math.floor((-src.x/src.u-left)/sourceGap));
+    const end=src.dense?row.length:Math.min(row.length,Math.ceil(((src.W-src.x)/src.u-left)/sourceGap));
     for(let x=from;x<end&&starts[y]+x<count;x++){
      if(emptySource&&row[x]==='0')continue;
      const color=rowColors?rowPaint.tone(starts[y]+x,row[x],flip):(row[x]==='1')!==flip?5:4;
      if(src.dense){
-      const pos=2*(y*width+left+x);
+      const pos=2*(y*width+left+x*sourceGap);
       src.pixels[pos]=src.pixels[pos+1]=rgba[color];
-     }else cell(src,left+x,y,ink[color],row[x]);
+     }else cell(src,left+x*sourceGap,y,ink[color],row[x]);
     }
    });
   }
@@ -1386,7 +1403,14 @@ const kvSpiral=(()=>{
   if(paintTicket!==null)return;
   paintTicket=requestAnimationFrame(()=>{
    if(!dialog.open){paintTicket=null;pending=false;return}
-   if(timer==='screen'&&!pending&&!document.hidden&&!search.waiting()&&!center.waiting())move(step+stride());
+   if(!pending&&canAdvance()){
+    // Independent timers may expire in the same display interval. Consume
+    // both requests together so the faster player cannot starve the other.
+    const spiralTick=timer==='screen'||spiralDue;
+    spiralDue=false;
+    if(pendulum.takeTick())pendulum.advance(spiralTick?stride():0);
+    else if(spiralTick)transportTick();
+   }
    paintTicket=null;
    if(pending){pending=false;render()}
    if(timer==='screen')queuePaint();
@@ -1429,6 +1453,7 @@ const kvSpiral=(()=>{
   const state=[source,+size.value,count,motion,step];
   if(source==='custom')state.push(custom.join('.'));
   if(tableKinds.has(source))state.push(tableCode);
+  if(source==='pend')state.push(...pendulum.state());
   return state;
  }
  function save(){
@@ -1452,6 +1477,7 @@ const kvSpiral=(()=>{
   if(src==='custom'&&text){
    try{custom=parseRows(text.replaceAll('.','\n'))}catch{error='В ссылке неверная последовательность.'}
   }
+  if(src==='pend')pendulum.configure(state);
   setMotion(mode);readSource(error?'triangle':src,n,take);move(number(at,0,count-1,0));
   if(!dialog.open){
    dialog.showModal();
@@ -1496,7 +1522,7 @@ const kvSpiral=(()=>{
   edit.hidden=panel!==edit;
   get('custom').setAttribute('aria-expanded',!edit.hidden);
   if(!panel)return;
-  stop();
+  pendulum.stopAll();
   if(panel===edit){
    editor.value=custom.join('\n');check();editor.focus();editor.select();
   }
@@ -1519,6 +1545,15 @@ const kvSpiral=(()=>{
  for(const b of choices)b.onclick=()=>{
   const kind=b.dataset.source;
   showPanel(null);
+  if(kind==='pend'){
+   if(source!=='pend'){
+    const rowsCount=source==='triangle'?rows.length:source==='custom'||tableKinds.has(source)||source==='serp-carpet'?32:+size.value;
+    const previous=step;
+    readSource('pend',rowsCount);move(previous);save();
+   }
+   if(fields[0].section.hidden)showAll();
+   pendulum.expand();return;
+  }
   if(kind===source)return;
   // Для сравнения −1 и сжатого Серпинского оставляем столько же строк.
   const n=kind.startsWith('serp')&&kind!=='serp-carpet'&&source!=='serp-carpet'&&source!=='custom'&&!tableKinds.has(source)
@@ -1528,7 +1563,11 @@ const kvSpiral=(()=>{
  for(const b of dialog.querySelectorAll('[data-motion]'))b.onclick=()=>{
   stop();setMotion(b.dataset.motion);move(step);save();
  };
- size.onchange=()=>{readSource(source,size.value);save()};
+ size.onchange=()=>{
+  if(source==='pend')pendulum.resize(size.valueAsNumber);
+  else{readSource(source,size.value);save()}
+ };
+ for(const field of [size,length])field.onfocus=()=>{if(source==='pend')pausePlayers()};
  length.onchange=()=>{build(number(length.value,1,bits.length,count));save()};
  limit.oninput=()=>build(+limit.value);limit.onchange=save;
  get('full').onclick=()=>{build(bits.length);save()};
@@ -1631,11 +1670,11 @@ const kvSpiral=(()=>{
  dialog.onclose=()=>{
   if(optics.lensVisible)showLens(false);
   details.close();center.close();enclosures.close();assembly.close();
-  strobe.stop();stop();search.close();if(wide)setWide('');save();
+  strobe.stop();pendulum.stopAll();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';
  };
- window.addEventListener('pagehide',()=>{if(dialog.open){strobe.stop();stop();save()}});
+ window.addEventListener('pagehide',()=>{if(dialog.open){strobe.stop();pendulum.stopAll();save()}});
  window.addEventListener('hashchange',()=>{
   if(direct())open();
   else if(dialog.open)dialog.close();
@@ -1664,7 +1703,7 @@ const kvSpiral=(()=>{
    const values=new Int8Array(w*rows.length).fill(-1);
    rows.forEach((row,y)=>{
     const offset=y*w+sourceX(y)*scale;
-    for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')values[offset+x*scale]=+row[x];
+    for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')values[offset+x*scale*sourceGap]=+row[x];
    });
    return {width:w,height:rows.length,values,scale};
   }
@@ -1731,7 +1770,7 @@ const kvSpiral=(()=>{
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold '+Math.max(8,Math.floor(srcUnit*.52))+'px monospace';
   rows.forEach((row,y)=>{
-   for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')cell(maps[0],sourceX(y)+x,y,palette[rowColors?rowPaint.tone(starts[y]+x,row[x],false):4+(+row[x])],row[x]);
+   for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')cell(maps[0],sourceX(y)+x*sourceGap,y,palette[rowColors?rowPaint.tone(starts[y]+x,row[x],false):4+(+row[x])],row[x]);
   });
   ctx.font='bold '+Math.max(8,Math.floor(unit*.52))+'px monospace';
   for(let k=0;k<slots.length;k++){
@@ -1759,6 +1798,25 @@ const kvSpiral=(()=>{
   paint(maps,true);
   return output;
  }
+ function canAdvance(){
+  return dialog.open&&!document.hidden&&!search.waiting()&&!center.waiting();
+ }
+ function transportTick(){
+  if(pendulum.linked())pendulum.advance(stride());
+  else move(step+stride());
+ }
+ function updatePendulum(n,delta){
+  const next=step+delta;
+  readSource('pend',n,pendLimit,next);
+ }
+ function pausePlayers(){
+  if(!timer&&!pendulum.running())return;
+  pendulum.stopAll();save();
+ }
+ const pendulum=mountSpiralPendulum(dialog,{
+  ready:canAdvance,queue:queuePaint,playing:()=>!!timer,
+  start:()=>setPlaying(true),stop,stride,save,update:updatePendulum
+ });
  const groups=mountSpiralGroups(dialog);
  const nav=dialog.querySelector('#sp-groups');
  const overlayObserver=new ResizeObserver(positionOverlays);
@@ -1767,14 +1825,14 @@ const kvSpiral=(()=>{
  overlayObserver.observe(assembly.tools);
  const search=createSpiralSearch(dialog,{plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
-  stop(){if(timer){stop();save()}},
+  stop:pausePlayers,
   restore(state,at){state[4]=at;open(state,true);save()}
  });
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
   input:()=>({state:stateOfFrame(),text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
-  stop(){if(timer){stop();save()}},
+  stop:pausePlayers,
   restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });
  const pixelsObserver=new ResizeObserver(entries=>{

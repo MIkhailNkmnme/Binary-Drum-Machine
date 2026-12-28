@@ -96,7 +96,7 @@
   const {i,j,u,v}=read(selected);
   $('explain').textContent='Клетка ('+(selected%5-2)+', '+(Math.floor(selected/5)-2)+') · Места p = '+small.a[selected]+', q = '+small.b[selected]+
    '. A берёт бит '+i+' ('+u+'), B берёт бит '+j+' ('+v+'). Вместе '+u+v+', XOR = '+(u^v)+'.';
-  $('try').href='../kvadrotron/?v=218#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
+  $('try').href='../kvadrotron/?v=219#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
  }
  for(const div of document.querySelectorAll('.quad h3 + div'))div.onclick=e=>{
   const p=e.target.dataset.place;if(p!==undefined){selected=+p;update()}
@@ -144,7 +144,7 @@
   return count;
  }
  const holeStep=$('holes-step'),holePlay=$('holes-play');
- const holeURL=at=>'../kvadrotron/?v=218&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
+ const holeURL=at=>'../kvadrotron/?v=219&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
  let timer=null;
  function pauseHoles(){
   clearInterval(timer);timer=null;
@@ -236,7 +236,7 @@
   $('enc-explain').textContent='Без прорех '+full.toLocaleString('ru-RU')+(limit?', с прорехами '+corner.toLocaleString('ru-RU'):'')+
    '. Здесь '+(encBit?'12 единиц и прореха справа сверху':'12 нулей и прореха слева сверху')+
    ((exact?limit===1:limit>=1)?'. Область выделена целиком.':'. Выбранное условие исключает эту область.');
-  $('enc-open').href='../kvadrotron/?v=218&wide=a&grid=0&pitch=24&spot='+(encBit?'280,49':'184,221')+
+  $('enc-open').href='../kvadrotron/?v=219&wide=a&grid=0&pitch=24&spot='+(encBit?'280,49':'184,221')+
    '&enclosed='+encBit+(area?'&area=12':'')+'&corner='+limit+(exact?'&rule=exact':'')+'#spiral/serp/512/131328/both/1104';
  }
  $('enc-zero').onclick=()=>{encBit=0;updateEnclosures()};
