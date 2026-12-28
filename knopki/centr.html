@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Центр · 53 кнопки · Витрина v0.003</title>
+<title>Центр · 53 кнопки · Витрина v0.004</title>
 <link rel="stylesheet" href="../_js/grozd.css">
 <style>
 *{box-sizing:border-box}
@@ -76,10 +76,20 @@ footer{border-top:1px solid var(--line);margin-top:30px;line-height:1.6}
   .status{gap:5px;font-size:13px}
 }
 #caption{position:fixed;z-index:10;pointer-events:none;background:#0d1f30;border:1px solid var(--c);color:var(--c);font:600 14px/1.35 "Segoe UI",Arial,sans-serif;padding:6px 12px;max-width:calc(100vw - 16px);overflow-wrap:anywhere;box-shadow:0 4px 14px #0008}
+#reset{min-width:108px;--gz-h:30px;--c:var(--sky);width:auto;justify-content:center;font-size:13px}
+#reset[hidden]{display:none}
+.guide{flex-wrap:wrap;gap:6px}
+.guide #mode-note{flex:1 1 385px}
+[data-mode="d"]{position:relative;isolation:isolate;padding-bottom:96px;overflow:clip}
+[data-mode="d"] h2,[data-mode="d"] .grid button{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;z-index:var(--layer,1)}
+[data-mode="d"] h2{position:relative;translate:var(--dx,0px) var(--dy,0px)}
+[data-mode="d"] h2:focus-visible{outline:1px solid var(--c);outline-offset:-1px}
+[data-mode="d"] :is(h2,.grid button).moving{cursor:grabbing}
+[data-mode="d"] .grid button:focus-visible{z-index:10000}
 </style>
 </head>
 <body>
-<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 03</span></header>
+<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 04</span></header>
 <main>
 <h1>53 кнопки Центра</h1>
 <p>Наведите указатель на значок, чтобы увидеть название. Щелчок выбирает кнопку. «Открыть» ведёт на выбранную страницу в новой вкладке.</p>
@@ -92,7 +102,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;line-height:1.6}
   </div>
   <div class="status"><span id="chosen" aria-live="polite"></span><a id="open" target="_blank" rel="noopener">Открыть ↗</a></div>
 </div>
-<div class="guide"><p id="mode-note"></p><button hidden id="order" class="gz-hx" aria-pressed="false"><span>Порядок 1→</span></button></div>
+<div class="guide"><p id="mode-note"></p><button hidden id="reset" class="gz-hx"><span>На места</span></button><button hidden id="order" class="gz-hx" aria-pressed="false"><span>Порядок 1→</span></button></div>
 <div class="board" id="board"></div>
 </main>
 <div id="caption" aria-hidden="true" hidden></div>
@@ -163,7 +173,7 @@ const titles=['Централь','Знак','Черн'];
 const note={
   a:'Полные названия и отдельный знак у каждой страницы. Подходит для первого знакомства.',
   b:'Две колонки с короткими названиями. Удобно, когда важны и значок, и подпись.',
-  d:'Начните с крупного ромба в центре. Дальше идите по часовой стрелке и вниз к следующей грозди.',
+  d:'Тяните ромб отдельно, а за заголовок — всю группу. Стрелки двигают на 1 пиксель, с Shift — на 10.',
   c:'Компактные ромбы. Выберите любой знак, чтобы увидеть полное название в верхней строке.'
 };
 const board=document.getElementById('board'), chosen=document.getElementById('chosen'), link=document.getElementById('open');
@@ -192,7 +202,129 @@ groups.forEach((group,k)=>{
     };
   });
 });
+// Ручная раскладка живёт только в варианте Г. Смещения отсчитываем от исходной спирали.
+const reset=document.getElementById('reset');
+const layouts=[];
+let drag=null, raised=1, sizeKey='';
+const limit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+function save(){
+  const values={};
+  for(const layout of layouts)for(const item of layout.items){
+    if(item.dx||item.dy)values[item.id]=[item.dx,item.dy];
+  }
+  try{localStorage.setItem(sizeKey,JSON.stringify(values))}catch{}
+}
+function fit(){
+  if(board.dataset.mode!=='d')return;
+  const key='centr.positions.1.'+(matchMedia('(max-width:850px)').matches?'column':'wide');
+  let saved={};
+  if(sizeKey!==key){
+    try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
+  }
+  const area=board.getBoundingClientRect();
+  for(const layout of layouts){
+    const grid=layout.grid.getBoundingClientRect();
+    for(const item of layout.items){
+      const {el}=item;
+      const b=el.getBoundingClientRect();
+      const x=item.head?b.left-area.left-item.dx:grid.left-area.left+item.x-b.width/2;
+      const y=item.head?b.top-area.top-item.dy:grid.top-area.top+item.y-b.height/2;
+      item.left=-x; item.right=area.width-x-b.width;
+      item.top=-y; item.bottom=area.height-y-b.height;
+      if(sizeKey!==key){
+        const [dx,dy]=Array.isArray(saved[item.id])?saved[item.id]:[];
+        item.dx=Number.isFinite(dx)?dx:0;
+        item.dy=Number.isFinite(dy)?dy:0;
+      }
+      item.dx=limit(item.dx,item.left,item.right);
+      item.dy=limit(item.dy,item.top,item.bottom);
+    }
+    layout.paint();
+  }
+  sizeKey=key;
+}
+function move(items,dx,dy){
+  const x=limit(dx,Math.max(...items.map(a=>a.item.left-a.x)),Math.min(...items.map(a=>a.item.right-a.x)));
+  const y=limit(dy,Math.max(...items.map(a=>a.item.top-a.y)),Math.min(...items.map(a=>a.item.bottom-a.y)));
+  for(const a of items){a.item.dx=a.x+x;a.item.dy=a.y+y}
+  items[0].item.layout.paint();
+}
+function startPositions(item){
+  return (item.head?item.layout.items:[item]).map(m=>({item:m,x:m.dx,y:m.dy}));
+}
+function endDrag(cancel){
+  if(!drag)return;
+  const {el,moved,items,pointerId}=drag;
+  drag=null;
+  if(moved){
+    if(cancel)move(items,0,0);else save();
+    // После pointerup браузер может прислать click тому же ромбу.
+    el.dataset.moved='yes';
+  }
+  el.classList.remove('moving');
+  if(el.hasPointerCapture(pointerId))el.releasePointerCapture(pointerId);
+}
+function enableMove(item){
+  const el=item.el;
+  el.addEventListener('pointerdown',e=>{
+    if(board.dataset.mode!=='d'||drag||e.button!==0||!e.isPrimary)return;
+    delete el.dataset.moved;
+    drag={el,items:startPositions(item),pointerId:e.pointerId,x:e.pageX,y:e.pageY,moved:false};
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.pointerId)return;
+    const dx=e.pageX-drag.x,dy=e.pageY-drag.y;
+    if(!drag.moved){
+      if(Math.hypot(dx,dy)<5)return;
+      drag.moved=true;
+      dismiss();
+      el.classList.add('moving');
+      if(!item.head)el.style.setProperty('--layer',++raised);
+    }
+    move(drag.items,dx,dy);
+  });
+  el.addEventListener('click',e=>{
+    if(el.dataset.moved&&e.detail){delete el.dataset.moved;e.preventDefault();e.stopImmediatePropagation()}
+  },true);
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    el.addEventListener(type,e=>{
+      if(drag?.pointerId===e.pointerId)endDrag(type!=='pointerup');
+    });
+  }
+  el.addEventListener('keydown',e=>{
+    const step={ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1]}[e.key];
+    if(!step||drag||board.dataset.mode!=='d'||e.ctrlKey||e.altKey||e.metaKey)return;
+    e.preventDefault();
+    const k=e.shiftKey?10:1;
+    move(startPositions(item),step[0]*k,step[1]*k);
+    save();describe();
+  });
+}
+reset.onclick=()=>{
+  endDrag(true);
+  for(const layout of layouts){
+    for(const item of layout.items){
+      item.dx=item.dy=0;
+      item.el.style.removeProperty('--layer');
+    }
+    layout.paint();
+  }
+  save();dismiss();
+};
+addEventListener('blur',()=>endDrag(true));
+addEventListener('keydown',e=>{if(e.key==='Escape')endDrag(true)});
+addEventListener('resize',()=>{endDrag(true);fit()});
 function spiral(grid){
+  const head=grid.previousElementSibling;
+  const layout={grid,items:[],paint};
+  layouts.push(layout);
+  const items=layout.items;
+  function register(el,x,y){
+    const item={layout,el,x,y,dx:0,dy:0,head:el===head,id:head.firstChild.textContent+'/'+(el.getAttribute('aria-label')||'title')};
+    items.push(item);
+    enableMove(item);
+  }
   const buttons=[...grid.querySelectorAll('button')];
   const turns=Math.ceil(buttons.length/8);
   const strand=document.createElementNS(svgNS,'svg');
@@ -202,12 +334,12 @@ function spiral(grid){
   strand.setAttribute('viewBox','0 0 252 '+height);
   grid.style.setProperty('--height',height+'px');
   grid.prepend(strand);
+  const lines=[];
   let index=0;
   const place=(x,y,core=false)=>{
     const button=buttons[index++];
     button.classList.toggle('core',core);
-    button.style.setProperty('--x',x+'px');
-    button.style.setProperty('--y',y+'px');
+    register(button,x,y);
   };
   const draw=(d,opacity,width)=>{
     const line=document.createElementNS(svgNS,'path');
@@ -216,34 +348,66 @@ function spiral(grid){
     line.setAttribute('opacity',opacity);
     line.setAttribute('stroke-width',width);
     line.setAttribute('fill','none');
-    strand.append(line);
+    strand.append(line);return line;
   };
   for(let turn=0;turn<turns;turn++){
     const n=Math.ceil((buttons.length-index)/(turns-turn))-1;
     const cx=126,cy=106+pitch*turn;
     place(cx,cy,true);
     const arc=n===7?300:290;
-    let path='M'+cx+' '+cy;
+    const start=index-1, samples=[];
     for(let step=0;step<=n*16;step++){
       const t=step/16;
       const radius=t<1 ? 57*t : 57+46*(t-1)/(n-1);
       const angle=(90-arc+arc*(t-1)/(n-1))*Math.PI/180;
       const x=cx+radius*Math.cos(angle),y=cy+radius*Math.sin(angle);
-      path+='L'+x.toFixed(2)+' '+y.toFixed(2);
+      samples.push([x,y,t]);
       if(step && step%16===0)place(x,y);
     }
-    draw(path,.1,6);
-    draw(path,.72,1.6);
+    const glow=draw('',.1,6),curve=draw('',.72,1.6);
+    lines.push(()=>{
+      // Сохраняем исходную кривую. Смещение делят лишь соседние участки.
+      const d=samples.map(([x,y,t],i)=>{
+        const j=Math.min(n-1,Math.floor(t)),a=items[start+j],b=items[start+j+1],f=t-j;
+        const px=x+a.dx*(1-f)+b.dx*f,py=y+a.dy*(1-f)+b.dy*f;
+        return (i?'L':'M')+px.toFixed(2)+' '+py.toFixed(2);
+      }).join('');
+      glow.setAttribute('d',d);curve.setAttribute('d',d);
+    });
     if(turn+1<turns){
       // Направляем стрелку в промежуток между верхними ромбами следующего витка.
       const narrow=Math.ceil((buttons.length-index)/(turns-turn-1))===7;
       const x=narrow?cx-30:cx+5, end=cy+pitch;
       const stem='M'+cx+' '+(cy+103)+'C'+cx+' '+(cy+143)+' '+x+' '+(cy+143)+' '+x+' '+(cy+178)+'Q'+x+' '+(end-48)+' '+cx+' '+end;
-      draw(stem,.11,6);
-      draw(stem,.8,1.6);
-      draw('M'+(x-5)+' '+(cy+182)+'l5 5 5-5',1,1.8);
+      const halo=draw('',.11,6),bridge=draw('',.8,1.6);
+      const arrow=draw('M'+(x-5)+' '+(cy+182)+'l5 5 5-5',1,1.8);
+      lines.push(()=>{
+        const a=items[start+n],b=items[start+n+1];
+        const same=a.dx===b.dx&&a.dy===b.dy;
+        const d=same?stem:'M'+cx+' '+(cy+103)+'L'+(cx+b.dx-a.dx)+' '+(end+b.dy-a.dy);
+        for(const path of [halo,bridge]){
+          path.setAttribute('d',d);
+          path.setAttribute('transform','translate('+a.dx+' '+a.dy+')');
+        }
+        arrow.setAttribute('opacity',same?1:0);
+        arrow.setAttribute('transform','translate('+a.dx+' '+a.dy+')');
+      });
     }
   }
+  register(head,0,0);
+  function paint(){
+    for(const item of items){
+      if(item.head){
+        head.style.setProperty('--dx',item.dx+'px');
+        head.style.setProperty('--dy',item.dy+'px');
+      }else{
+        item.el.style.setProperty('--x',item.x+item.dx+'px');
+        item.el.style.setProperty('--y',item.y+item.dy+'px');
+      }
+    }
+    for(const update of lines)update();
+  }
+  paint();
 }
 const order=document.getElementById('order');
 order.onclick=()=>{
@@ -257,7 +421,7 @@ let hovered=null,focused=null;
 function describe(){
   const target=hovered||focused;
   caption.hidden=true;
-  if(!target||board.dataset.mode==='a')return;
+  if(drag?.moved||!target||board.dataset.mode==='a')return;
   const area=target.getBoundingClientRect();
   const top=document.querySelector('.bar').getBoundingClientRect().bottom;
   if(area.bottom<=top||area.top>=innerHeight)return;
@@ -294,11 +458,15 @@ addEventListener('blur',dismiss);
 function show(){
   dismiss();
   const mode=Object.hasOwn(note,location.hash.slice(1))?location.hash.slice(1):'d';
+  endDrag(true);
   board.dataset.mode=mode;
+  reset.hidden=mode!=='d';
+  for(const h of board.querySelectorAll('h2'))h.tabIndex=mode==='d'?0:-1;
   order.hidden=mode!=='d';
   for(const s of switches)s.setAttribute('aria-pressed',String(s.dataset.view===mode));
   for(const item of controls)item.label.textContent=mode==='a'?item.name:item.short;
   document.getElementById('mode-note').textContent=note[mode];
+  fit();
 }
 for(const s of switches)s.onclick=()=>{location.hash=s.dataset.view};
 addEventListener('hashchange',show);
