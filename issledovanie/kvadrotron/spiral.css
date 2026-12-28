@@ -255,6 +255,7 @@
  position:absolute;top:3px;left:3px;z-index:1;width:auto;min-width:0;max-width:95%;
  font-size:11px;height:20px;padding:0 6px;opacity:.86;border:0;background:#0b1721cc
 }
+#spiral .sp-panes section:not(:hover)>button:not(:focus-visible){opacity:0;pointer-events:none}
 #spiral.sp-wide .sp-panes canvas{touch-action:none}
 @media(max-width:790px){
  #spiral .sp-wide-label{display:none}
