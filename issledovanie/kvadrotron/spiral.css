@@ -288,8 +288,7 @@
 }
 
 #spiral.sp-zen .sp-panes.four:not(.single){
- width:min(100vw,100vh);height:min(100vw,100vh);
- width:min(100vw,100dvh);height:min(100vw,100dvh);place-self:center
+ width:100%;height:100%
 }
 #spiral.sp-zen .sp-view{cursor:default}
 
@@ -297,7 +296,6 @@
 #spiral .sp-screen [data-phases][aria-pressed=true]{background:var(--c)}
 #spiral .sp-screen [data-phases][aria-pressed=true]::before{background:#143b36;inset:2px}
 
-#spiral.sp-zen .sp-panes.four.sides:not(.single){width:100%;height:100%}
 #spiral.sp-wide .sp-panes.sides{background:#0b1721;gap:0}
 
 #spiral.sp-zen #sp-transport[data-floating]{width:min(100%,clamp(268px,(100vw - 100dvh)/2,448px))}
@@ -311,7 +309,6 @@
  #spiral .sp-panes:not(.single,.four) section:not(:first-child) button{top:3px}
 }
 
-#spiral.sp-zen .sp-panes.four.many:not(.single){width:100%;height:100%}
 #spiral .sp-panes.many{background:#0b1721;gap:0}
 
 #spiral #sp-find{

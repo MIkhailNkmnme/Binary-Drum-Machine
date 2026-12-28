@@ -19,6 +19,7 @@ const kvSpiral=(()=>{
  const editor=get('sequence'),edit=dialog.querySelector('#sp-edit'),presets=dialog.querySelector('#sp-serpi');
  const choices=[...dialog.querySelectorAll('[data-source]')];
  const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
+ kinds.set('initial','Начальная'); // Existing links and saved frames only.
  const tableKinds=new Map([['table-rows','Таблица · горизонтали →'],['table-diagonal','Таблица · диагонали ↗']]);
  let tableLine='',tableCode='';
  const colors=['#526977','#ff8fb6','#62d4ff','#ffdb75'];
@@ -523,6 +524,14 @@ const kvSpiral=(()=>{
  // центр в координатах решётки. У исходных строк своя система координат.
  const viewCenter=[.5,.5],sourceCenter=[.5,.5];
  const centerOf=f=>f===fields[0]?sourceCenter:viewCenter;
+ // In four-pane Zen each camera starts at the same inside corner.
+ // A deliberate drag may inspect the outer cells until the next zoom.
+ const zenInset=[0,0];
+ const outward=()=>zen&&focused===-1&&(wide==='four'||sideLayout());
+ function cornerOrigin(span,length,end,inset){
+  const shift=Math.min(inset,Math.max(0,length-span));
+  return end?span-length+shift:-shift;
+ }
  // Screen coordinates below are canvas backing pixels, including on
  // fractional-DPR displays. Only the overview may reduce a spiral below 1:1.
  let pitch=0,overview=false;
@@ -541,6 +550,7 @@ const kvSpiral=(()=>{
   return Math.min(0,Math.max(span-length,span/2-center*length));
  }
  function setPitch(value,all=false){
+  zenInset.fill(0);
   if(overview!==all&&dialog.open){
    const url=new URL(location.href);
    if(all||levels.length)url.searchParams.set('overview',all?'1':'0');else url.searchParams.delete('overview');
@@ -580,6 +590,11 @@ const kvSpiral=(()=>{
   if(!f.u||!delta)return;
   const u=pitch||f.u;
   const next=Math.max(1,Math.min(96,delta>0?Math.floor(u)+1:Math.ceil(u)-1));
+  if(outward()){
+   if(delta<0&&u<=1&&rawFit(f)<1){setPitch(0,true);return}
+   if(next!==u||overview)setPitch(next);
+   return;
+  }
   if(next===u&&!overview)return;
   const center=centerOf(f);
   const anchor=u===f.u?[(point[0]-f.x)/u+f.dx,(point[1]-f.y)/u+f.dy]:
@@ -618,7 +633,7 @@ const kvSpiral=(()=>{
   }
   function begin(){
    const g=gesture();
-   drag=g&&{...g,u:f.u,anchor:[(g.point[0]-f.x)/f.u+f.dx,(g.point[1]-f.y)/f.u+f.dy]};
+   drag=g&&{...g,u:f.u,inset:zenInset.slice(),anchor:[(g.point[0]-f.x)/f.u+f.dx,(g.point[1]-f.y)/f.u+f.dy]};
   }
   c.onpointerdown=e=>{
    if(e.button!==0||!f.u||contacts.size>=2)return;
@@ -630,6 +645,14 @@ const kvSpiral=(()=>{
    contacts.set(e.pointerId,pointer(f,e));
    if(contacts.size===1&&f.u<=rawFit(f))return;
    const g=gesture();
+   if(outward()){
+    if(contacts.size===2){setPitch(drag.u*g.gap/drag.gap);return}
+    const dx=(g.point[0]-drag.point[0])*(i===1||i===3?1:-1);
+    const dy=(g.point[1]-drag.point[1])*(i<=2?1:-1);
+    zenInset[0]=Math.max(0,Math.min(f.cols*f.u-f.W,Math.round(drag.inset[0]+dx)));
+    zenInset[1]=Math.max(0,Math.min(f.rows*f.u-f.H,Math.round(drag.inset[1]+dy)));
+    schedule();return;
+   }
    resizeAt(f,drag.u*g.gap/drag.gap,drag.anchor,g.point);
   };
   c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
@@ -801,6 +824,11 @@ const kvSpiral=(()=>{
   if(box.blocks&&wide==='four'&&!pitch){
    if(box.cols*u<=W)field.x=(box.left?W-box.cols*u:0)+box.dx*u;
    if(box.rows*u<=H)field.y=(box.top?H-box.rows*u:0)+box.dy*u;
+  }
+  if(outward()&&field!==fields[0]){
+   const i=fields.indexOf(field);
+   field.x=cornerOrigin(W,box.cols*u,i===1||i===3,zenInset[0])+box.dx*u;
+   field.y=cornerOrigin(H,box.rows*u,i<=2,zenInset[1])+box.dy*u;
   }
   mountTiles(field,box);
   field.dense=u<6;

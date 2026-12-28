@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.204</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.205</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=204">
-  <script defer src="catalog.js?v=204"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=205">
+  <script defer src="catalog.js?v=205"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,29 +28,29 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=204">
-  <script defer src="stream.js?v=204"></script>
-  <script defer src="kvadrotron.js?v=204"></script>
-  <script defer src="panels.js?v=204"></script>
+  <link rel="stylesheet" href="stream.css?v=205">
+  <script defer src="stream.js?v=205"></script>
+  <script defer src="kvadrotron.js?v=205"></script>
+  <script defer src="panels.js?v=205"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <script defer src="../../_js/group-header.js?v=2"></script>
-  <link rel="stylesheet" href="spiral.css?v=204">
-  <link rel="stylesheet" href="spiral-groups.css?v=204">
-  <script defer src="spiral-groups.js?v=204"></script>
+  <link rel="stylesheet" href="spiral.css?v=205">
+  <link rel="stylesheet" href="spiral-groups.css?v=205">
+  <script defer src="spiral-groups.js?v=205"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=204"></script>
-  <script defer src="spiral-strobe.js?v=204"></script>
-  <link rel="stylesheet" href="spiral-info.css?v=204" id="sp-info-style">
-  <script defer src="spiral-info.js?v=204"></script>
-  <link rel="stylesheet" href="spiral-assembly.css?v=204">
-  <script defer src="spiral-assembly.js?v=204"></script>
-  <script defer src="spiral.js?v=204"></script>
+  <script defer src="spiral-search.js?v=205"></script>
+  <script defer src="spiral-strobe.js?v=205"></script>
+  <link rel="stylesheet" href="spiral-info.css?v=205" id="sp-info-style">
+  <script defer src="spiral-info.js?v=205"></script>
+  <link rel="stylesheet" href="spiral-assembly.css?v=205">
+  <script defer src="spiral-assembly.js?v=205"></script>
+  <script defer src="spiral.js?v=205"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.204</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.205</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -923,11 +923,10 @@
   <button type="button" data-up aria-label="В начало Спирали" title="Вверх к кнопкам · Home" hidden>↑</button>
   <header>
     <button data-close title="Вернуться в Кватроскоп I">← Кватроскоп</button>
-    <strong>Спираль <small>v0.204</small></strong>
+    <strong>Спираль <small>v0.205</small></strong>
     <button type="button" id="sp-fold-source" aria-controls="sp-source-pane" aria-expanded="true" aria-label="Свернуть источник">◀ Источник</button>
     <div role="group" aria-label="Источник">
       <button data-source="triangle" title="Шкала Excel · Полная развёртка −1 от 0 до последнего числа">Треугольник −1</button>
-      <button data-source="initial" title="Начальная последовательность Маятника">Начальная</button>
       <button class="gz-hx" data-custom aria-expanded="false" aria-controls="sp-edit" title="Ввести свою последовательность из нулей и единиц"><span>Своя</span></button>
       <button class="gz-hx" data-serpi aria-expanded="false" aria-controls="sp-serpi" title="Заготовки Серпинского"><span>Серпи ▾</span></button>
     </div>
@@ -1103,7 +1102,7 @@
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=204">
+        <link rel="stylesheet" href="stream.css?v=205">
         <button type="button" id="sp-fold" aria-expanded="true" aria-label="Свернуть плеер">▼</button>
         <div id="sp-compare" role="group" aria-label="Раскраска спиралей">
           <div id="sp-levels" role="group" aria-label="Фазы на каждую спираль">
