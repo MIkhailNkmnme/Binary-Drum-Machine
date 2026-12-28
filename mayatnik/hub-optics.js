@@ -20,7 +20,7 @@ window.HubOptics = function (options) {
   // Only the Hub scene is a full-viewport, same-origin frame with this rail.
   const hubFrame=window.frameElement?.id==="hubRhombSceneFrame" ? window.frameElement : null;
   const hubButton=hubFrame?.ownerDocument.querySelector('[data-hub-view="lens"]');
-  const sizeKey=hubButton ? "zerk-hub-lens-diameter" : "zerk-lens-diameter";
+  const sizeKey=options.sizeKey ?? (hubButton ? "zerk-hub-lens-diameter" : "zerk-lens-diameter");
   let preferredSize=hubButton ? 446 : 321;
   let docked=!!hubButton, autoAim=docked;
   if (docked) zoom=2;
@@ -577,6 +577,7 @@ window.HubOptics = function (options) {
   let plane, snapshot, sampled=false;
   return {
     show,
+    refresh:render,
     capture() {
       return {visible:!!lens,zoom,pinned,diameter:preferredSize,center:cx==null ? null : [cx/innerWidth,cy/innerHeight],
         aim:aim ? [aim.x/innerWidth,aim.y/innerHeight] : null};

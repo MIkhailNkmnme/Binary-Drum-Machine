@@ -267,7 +267,7 @@
 
 
 #spiral .sp-view>.sp-zoom{
- --edge:min(40px,calc((100dvh - 10px)/6));--length:calc(6*var(--edge) + 10px);
+ --edge:min(40px,calc((100dvh - 12px)/7));--length:calc(7*var(--edge) + 12px);
  position:absolute;z-index:5;left:calc((100% - var(--edge))*var(--zen-x,1));top:calc((100% - var(--length))*var(--zen-y,.5));
  display:flex;flex-flow:column nowrap;gap:2px;touch-action:none;user-select:none;cursor:grab;
  opacity:.6
@@ -290,7 +290,29 @@
 #spiral .sp-zoom button[aria-pressed=true]{background:#123d49}
 #spiral .sp-zoom button:enabled:hover{background:#214b62;border-color:currentColor}
 #spiral .sp-zoom button:disabled{opacity:.45;cursor:grab}
+#spiral .sp-zoom button[data-larger]{--key-bg:#1262c9;--key-border:#76bfff}
+#spiral .sp-zoom button[data-smaller]{--key-bg:#c22b42;--key-border:#ff8791}
+#spiral .sp-zoom button:is([data-larger],[data-smaller]){
+ color:white;background:var(--key-bg);border-color:var(--key-border)
+}
+#spiral .sp-zoom button:is([data-larger],[data-smaller]):enabled:hover{background:var(--key-bg);filter:brightness(1.25)}
+#spiral .sp-zoom button[data-lens]{color:#8af7ff;border-color:#64daea}
+#spiral .sp-zoom button[data-lens][aria-pressed=true]{background:#8af7ff;color:#07212b}
 #spiral.sp-assembling .sp-view>.sp-zoom{display:none}
+#spiral #hub-bit-lens{
+ position:fixed;z-index:65;translate:-50% -50%;touch-action:none;user-select:none;
+ cursor:grab;image-rendering:pixelated;outline:none
+}
+#spiral #hub-bit-lens:active{cursor:grabbing}
+#spiral #hub-bit-lens[data-resize-axis=x]{cursor:ew-resize}
+#spiral #hub-bit-lens[data-resize-axis=y]{cursor:ns-resize}
+#spiral #hub-lens-scale{
+ position:fixed;z-index:67;translate:-50% 0;pointer-events:none;user-select:none;
+ padding:1px 5px;color:#a6efff;background:#081723;font:bold 12px/15px monospace;white-space:nowrap
+}
+html.hub-lens-pinned #spiral #hub-lens-scale{color:#ffcd79}
+html.hub-lens-active #spiral .sp-view>.sp-zoom{z-index:68}
+html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:crosshair}
 #spiral #sp-transport[data-floating]{
  position:absolute;z-index:4;cursor:auto;max-height:calc(100% - var(--sp-top,0px));overflow:auto;scrollbar-width:thin;
  width:min(448px,100%);

@@ -207,6 +207,8 @@ const kvSpiral=(()=>{
   const value=speed.valueAsNumber,delay=player.delayAt(value);
   speedText.textContent=value===117?'Макс':value===116?'Экран':delay+' мс';
   maxSpeed.setAttribute('aria-pressed',String(value===117));
+  speed.toggleAttribute('data-screen',value===116);
+  speed.toggleAttribute('data-max',value===117);
   speed.setAttribute('aria-valuetext',speedText.textContent);
   const x=player.syncSliderOutline(controls.speedDecoration,speed.clientWidth,100*player.speedPosition(value));
   speed.style.setProperty('--speed-thumb-shift',(x-player.sliderThumbX(speed.clientWidth,100*value/117))+'px');
@@ -275,6 +277,7 @@ const kvSpiral=(()=>{
  const outputs=Object.fromEntries(['current','balance','offsets','info','stats'].map(name=>[name,get(name)]));
  const header=dialog.querySelector('header');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
+  if(assembly.active()&&optics.lensVisible)showLens(false);
   hover=null;positionOverlays();schedule();
  });
  function positionOverlays(){
@@ -564,7 +567,7 @@ const kvSpiral=(()=>{
  });
  // Use the system double-click interval on desktop. A single mouse click
  // leaves Zen in place. The grip and the controls keep their own gestures.
- const onField=e=>!e.target.closest('#sp-transport,#sp-details-panel,#sp-assembly,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-details-panel,#sp-assembly,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -637,6 +640,40 @@ const kvSpiral=(()=>{
  // fractional-DPR displays. Only the overview may reduce a spiral below 1:1.
  let pitch=0,overview=false;
  const activeField=()=>fields[focused<0?1:focused];
+ // Read only the visible raster of the selected pane, including search and phase overlays.
+ const lensButton=get('lens');
+ function canvasAt(x,y){
+  let nearest=null,distance=Infinity;
+  for(const {section,canvas} of fields){
+   if(section.hidden)continue;
+   const r=canvas.getBoundingClientRect();
+   if(!r.width||!r.height)continue;
+   if(x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom)return canvas;
+   const d=Math.max(0,r.left-x,x-r.right)+Math.max(0,r.top-y,y-r.bottom);
+   if(d<distance){nearest=canvas;distance=d}
+  }
+  return nearest;
+ }
+ const optics=window.HubOptics({
+  host:view,canvas:fields[1].canvas,secondary:'.sp-panes section',
+  phaseCanvasAt:canvasAt,singleLens:true,redraw:schedule,
+  sizeKey:key+':lens-size',digitMinScale:Infinity
+ });
+ optics.setVoidColor('#0b1721');
+ function showLens(open){
+  lensButton.setAttribute('aria-pressed',String(open));
+  if(open){
+   const anchor=lensButton.getBoundingClientRect(),source=activeField().canvas.getBoundingClientRect();
+   const radius=Math.min(optics.capture().diameter,innerWidth,innerHeight)/2;
+   const cx=anchor.left>innerWidth/2?anchor.left-6-radius:anchor.right+6+radius;
+   const within=(p,span)=>Math.max(radius,Math.min(span-radius,p))/span;
+   optics.restore({center:[within(cx,innerWidth),within(anchor.top+anchor.height/2,innerHeight)],
+    aim:[(source.left+source.width/2)/innerWidth,(source.top+source.height/2)/innerHeight]});
+  }
+  optics.show(open);
+  if(!open&&dialog.open&&!assembly.active())lensButton.focus({preventScroll:true});
+ }
+ lensButton.onclick=()=>showLens(!optics.lensVisible);
  const zenScale=byId('sp-zen-scale');
  const rawFit=f=>Math.min(f.W/f.cols,f.H/f.rows);
  function fitSize(f){
@@ -957,6 +994,24 @@ const kvSpiral=(()=>{
    ctx.font='bold '+Math.min(32,Math.max(8,Math.floor(u*.52)))+'px monospace';
   }
  }
+ // The origin of the spiral is the middle cell of its odd square.
+ // A subgrid can have even dimensions. Its centre then lies on a cell boundary.
+ function drawCentre({ctx,x,y,u,W,H},cols,rows){
+  if(!cols||!rows||u<6)return;
+  const cx=x+cols*u/2,cy=y+rows*u/2;
+  if(cx+u<0||cy+u<0||cx-u>W||cy-u>H)return;
+  ctx.save();ctx.beginPath();
+  if(cols%2&&rows%2){
+   ctx.rect(cx-u/2,cy-u/2,u,u);
+  }else{
+   const arm=Math.min(9,u*.45);
+   ctx.moveTo(cx-arm,cy);ctx.lineTo(cx+arm,cy);
+   ctx.moveTo(cx,cy-arm);ctx.lineTo(cx,cy+arm);
+  }
+  ctx.strokeStyle='#07121c';ctx.lineWidth=u>=12?4:2;ctx.stroke();
+  ctx.strokeStyle='#ffed50';ctx.lineWidth=u>=12?2:1;ctx.stroke();
+  ctx.restore();
+ }
  function flush(field){
   if(field.section.hidden||!field.dense||field.u<=0)return;
   const {ctx,layer,image,x,y,u}=field;
@@ -1222,7 +1277,12 @@ const kvSpiral=(()=>{
   syncScale();
   for(const field of fields)flush(field);
   search.paint(fields);
+  for(const f of [A,B,both,xor])if(!f.section.hidden&&f.u>=6){
+   if(!f.noBase)drawCentre(f,side,side);
+   if(f.corners)for(const tile of f.corners)drawCentre(tile,tile.cols,tile.rows);
+  }
   highlight();
+  if(optics.lensVisible)optics.refresh();
  }
  // A screen tick advances at most once. First paint any outstanding
  // manual change or search result, and never catch up missed intervals.
@@ -1378,8 +1438,29 @@ const kvSpiral=(()=>{
   syncSpeed();
   if(timer)setPlaying(true);else strobe.refresh();
  }
- // Romb-2's shared track uses 117 for a second click at the right tip.
- // Spiral reserves that mode for the separate maximum button.
+ // Only a press that starts on the end grip can toggle the fastest mode.
+ // Capture before the range handler changes the speed on the first press.
+ let tipPress=null;
+ speed.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  const r=speed.getBoundingClientRect();
+  const thumbWidth=parseFloat(getComputedStyle(speed).getPropertyValue('--slider-thumb-width'));
+  if(speed.valueAsNumber>=116&&e.clientX>=r.right-thumbWidth*r.width/speed.clientWidth)
+   tipPress={id:e.pointerId,x:e.clientX,y:e.clientY};
+ },true);
+ speed.addEventListener('pointermove',e=>{
+  if(tipPress?.id===e.pointerId&&Math.hypot(e.clientX-tipPress.x,e.clientY-tipPress.y)>3)
+   tipPress=null;
+ });
+ speed.addEventListener('pointerup',e=>{
+  if(tipPress?.id!==e.pointerId)return;
+  const click=Math.hypot(e.clientX-tipPress.x,e.clientY-tipPress.y)<=3;
+  tipPress=null;
+  if(click&&speed.valueAsNumber>=116)maxSpeed.click();
+ });
+ for(const name of ['pointercancel','lostpointercapture'])speed.addEventListener(name,e=>{
+  if(tipPress?.id===e.pointerId)tipPress=null;
+ });
  speed.oninput=()=>{
   if(speed.valueAsNumber>116)speed.value='116';
   changeSpeed();
@@ -1396,11 +1477,13 @@ const kvSpiral=(()=>{
   e.stopPropagation();
   const target=e.composedPath()[0];
   if(e.defaultPrevented)return;
+  if(e.key==='Escape'&&optics.lensVisible){e.preventDefault();showLens(false);return}
   if(e.key==='Escape'&&details.visible()){e.preventDefault();details.close();return}
   if(e.key==='Escape'&&assembly.active()){e.preventDefault();assembly.toggle();return}
   if(e.key==='Escape'&&!zen&&groups.escape()){e.preventDefault();return}
   if(target.closest('.zgh-head')&&e.key!=='Escape')return;
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
+   if(e.code==='KeyL'&&!assembly.active()){e.preventDefault();if(!e.repeat)lensButton.click();return}
    if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setCompare(compare==='off'?'prev':compare==='prev'?'zero':'off');return}
    if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)setPitch(0,!overview);return}
    if(layoutKeys[e.code]){
@@ -1433,6 +1516,7 @@ const kvSpiral=(()=>{
  };
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
+  if(optics.lensVisible)showLens(false);
   details.close();assembly.close();
   strobe.stop();stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);

@@ -103,7 +103,6 @@
  width:9ch;border:1px solid var(--line);padding:4px;color:var(--cyan);
  background:var(--bg);text-align:center;font:600 13px monospace
 }
-#sp-player #romb-step-size{width:6.5ch}
 #sp-player button{cursor:pointer}
 #sp-player button:disabled{opacity:.5;cursor:default}
 @media(max-width:620px){
@@ -126,7 +125,7 @@
 /* A two-row player fits in the side margin of a wide Zen view. */
 #sp-grip{display:none}
 :host([data-floating]) #sp-player{
- display:grid;grid-template-columns:30px 72px 50px minmax(0,1fr) auto;
+ display:grid;grid-template-columns:30px 72px 74px minmax(0,1fr) auto;
  padding:3px 6px 3px 3px;gap:0 4px;border:1px solid #497186;
  background:#091823f5;box-shadow:0 3px 14px #0006
 }
@@ -146,10 +145,11 @@
  :host([data-floating]) #sp-player .romb-frame-speed{margin-left:0}
 }
 
-@container (max-width:400px){
- :host([data-floating]) #sp-player{grid-template-columns:26px 72px 50px minmax(0,1fr)}
+@container (max-width:430px){
+ :host([data-floating]) #sp-player{grid-template-columns:26px 72px 74px minmax(0,1fr)}
  :host([data-floating]) #sp-player #sp-grip{grid-row:1/4}
  :host([data-floating]) #sp-player label{grid-area:1/4;justify-self:end}
+ :host([data-floating]) #sp-player input[data-step]{width:8ch;box-sizing:border-box;padding-inline:2px}
  :host([data-floating]) #sp-player .romb-frame-speed{grid-area:2/2/3/-1;position:relative;margin-left:65px}
  :host([data-floating]) #sp-player .romb-frame-speed::before{
   content:"Скорость";position:absolute;right:calc(100% + 5px);top:50%;transform:translateY(-50%);color:#a5f69c
@@ -274,7 +274,28 @@
 :host([data-moving]) :is(#sp-player,#sp-compare) *{cursor:grabbing!important}
 
 
-/* The Spiral player reserves the end of the slider for screen updates. */
+/* Spiral step count. The two triangle targets span the height of the input. */
+#sp-player .romb-step-count{
+ width:74px;grid-template-columns:14px minmax(0,1fr) 14px;grid-template-rows:30px;align-items:center
+}
+#sp-player #romb-step-size{grid-area:1/2;width:100%;min-width:0;box-sizing:border-box;font:700 11px monospace}
+#sp-player :is(#romb-step-minus,#romb-step-plus){width:14px;height:30px;align-self:center}
+#sp-player #romb-step-minus{grid-area:1/1}
+#sp-player #romb-step-plus{grid-area:1/3}
+#sp-player :is(#romb-step-minus,#romb-step-plus)::before{
+ inset:3px 1px;width:auto;height:auto;transform:none
+}
+#sp-player #romb-step-minus::before{clip-path:polygon(0 50%,100% 0,100% 100%)}
+#sp-player #romb-step-plus::before{clip-path:polygon(0 0,100% 50%,0 100%)}
+#sp-player #romb-speed:is([data-screen],[data-max]){
+ --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cpath d='M12 1 23 14 12 27 1 14Z' fill='%2388db72' stroke='%23e8fff0'/%3E%3Cpath d='M12 8 17 14 12 20 7 14Z' fill='%230d2530'/%3E%3C/svg%3E")
+}
+#sp-player #romb-speed[data-max]{
+ --slider-thumb-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cpath d='M12 1 23 14 12 27 1 14Z' fill='%23ffda75' stroke='%23ffffdb'/%3E%3Cpath d='M7 10 12 14 7 18ZM12 10 17 14 12 18Z' fill='%230d2530'/%3E%3C/svg%3E")
+}
+#sp-player #romb-speed:is([data-screen],[data-max])::-webkit-slider-thumb{background-size:24px 28px!important}
+#sp-player #romb-speed:is([data-screen],[data-max])::-moz-range-thumb{background-size:24px 28px!important}
+
 :host([data-floating]) #sp-player .romb-frame-speed{
  position:relative;margin-left:62px
 }
