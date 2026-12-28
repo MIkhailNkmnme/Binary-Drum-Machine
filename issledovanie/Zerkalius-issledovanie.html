@@ -1,3 +1,4 @@
+<!-- v0.355 · 29.12.2026 · Анимации статей с основного домена, резерв с медиасервера. -->
 <!-- v0.354 · 29.12.2026 · Борт-журнал в Черновиках Хаба. При прокрутке вверх видна иллюстрация нижней публикации. -->
 <!-- v0.353 · 29.12.2026 · Оформление в стиле атласа. Настройка шрифта. -->
 <!-- v0.352 · 29.12.2026 · Ручной разбор ноябрьских поправок борт-журнала. -->
@@ -230,10 +231,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.354</title>
+<title>Zerkalius Исследования · v0.355</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
+<script>
+// Устанавливаем обработчик до загрузки первых GIF. Запасной адрес добавляет сборщик Pages.
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.gifBackup) return;
+  const backup = img.dataset.gifBackup;
+  delete img.dataset.gifBackup;
+  img.src = backup;
+}, true);
+</script>
 <script defer src="pendulum-music/page.js?v=1"></script>
 </head>
 <body>
@@ -241,7 +252,7 @@
 <header class="reader-head">
   <div class="research-home"><a href="../">← Хаб</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 29.12.2026　 /　 v0.354</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 29.12.2026　 /　 v0.355</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -670,7 +681,7 @@
 <b>чистый цикл: проход 193 = проход 65</b>, символ в символ. Если заменить нули единицами, цикл 128 идёт сразу.</p>
 <figure><img src="cikl-list.png" alt="16 кадров цикла через каждые 8 проходов" loading="lazy" decoding="async" width="2106" height="1198">
 <figcaption>Цикл по 8 проходов: внешний контур не меняется, внутри «дышит» вложенный треугольник, плотность волнами.</figcaption></figure>
-<figure><img src="cikl.gif" alt="Весь цикл из 128 проходов, анимация" loading="lazy" decoding="async" width="771" height="384">
+<figure><img src="cikl.gif?v=355" alt="Весь цикл из 128 проходов, анимация" loading="eager" decoding="async" width="771" height="384">
 <figcaption>Весь цикл, 128 проходов по кругу (0,35 с на проход). Собрать такой же в Code — 🎞 GIF под Аниматрицей.</figcaption></figure>
 
 <h2 id="r2"><span class="n">1.3</span>Почему 128</h2>
@@ -726,8 +737,8 @@ k = 90, k−1 = <code>1011001</code> → сдвиги 0, 2, 4, 6, 32, 34, 36, 38
 2688 (21 место × 128 проходов), <b>разных 1541</b>: 1206 встречаются один раз, 130 — по 4, 128 — по 6, два почти пустых —
 по 20. Верхний ромб (строки 0–32) повторяется через <b>64</b> прохода, у него 64 разных кадра.</p>
 <div class="two">
-  <figure><img src="romby-film.gif" alt="21 ромб прохода 155 подряд" loading="lazy" decoding="async" width="330" height="330"><figcaption>21 ромб прохода 155 подряд, как кадры.</figcaption></figure>
-  <figure><img src="romb-verhniy-64.gif" alt="Верхний ромб за 64 прохода" loading="lazy" decoding="async" width="330" height="330"><figcaption>Верхний ромб за свой цикл в 64 прохода.</figcaption></figure>
+  <figure><img src="romby-film.gif?v=355" alt="21 ромб прохода 155 подряд" loading="eager" decoding="async" width="330" height="330"><figcaption>21 ромб прохода 155 подряд, как кадры.</figcaption></figure>
+  <figure><img src="romb-verhniy-64.gif?v=355" alt="Верхний ромб за 64 прохода" loading="eager" decoding="async" width="330" height="330"><figcaption>Верхний ромб за свой цикл в 64 прохода.</figcaption></figure>
 </div>
 <figure><img src="romby-nalozhenie.png" alt="Все ромбы прохода 155 наложены" loading="lazy" decoding="async" width="330" height="330">
 <figcaption>Все 21 ромб прохода 155 наложены: жёлтое — единица во всех, тёмное — пусто во всех, фиолетовое — разнится.</figcaption></figure>

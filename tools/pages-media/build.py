@@ -71,6 +71,7 @@ MEDIA_CATALOGS = (
 
 
 def media_links(output, records):
+    mirrored = set()
     files = {'/' + item['path']: item['url'] for item in records}
 
     def resolve(page, value):
@@ -122,7 +123,15 @@ def media_links(output, records):
         page = path.relative_to(output).as_posix()
         def replace_link(match):
             prefix, quote, value = match.groups()
-            return prefix + quote + resolve(page, value) + quote
+            remote = resolve(page, value)
+            # The long research page should still animate without the media host.
+            # Keep its embedded GIFs on Pages and retain the verified R2 link for retry.
+            if page == 'issledovanie/Zerkalius-issledovanie.html' and prefix == 'src=' and remote != value:
+                source = urlsplit(urljoin('/' + page, value)).path
+                if source.endswith('.gif') and source in files:
+                    mirrored.add(source[1:])
+                    return match[0] + ' data-gif-backup=' + quote + files[source] + quote
+            return prefix + quote + remote + quote
         original = path.read_text(encoding='utf-8')
         html = attr.sub(replace_link, original)
         panel = 'mayatnik-template-panel.js?v=' in html
@@ -140,6 +149,7 @@ def media_links(output, records):
     text = css.read_text(encoding='utf-8')
     sprite = resolve('issledovanie/image-journal/style.css', 'xoroxorius-frames.gif')
     css.write_text(text.replace('url("xoroxorius-frames.gif")', f'url("{sprite}")'), encoding='utf-8')
+    return mirrored
 
 
 def site_icons(output):
@@ -261,7 +271,11 @@ def main():
             target.write_text(html[:start] + css + markup, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
-    media_links(output, manifest['files'])
+    for name in media_links(output, manifest['files']):
+        target = output / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / name, target)
+        excluded.pop(name)
     draft = output / 'mayatnik/romb-2.html'
     template = (output / 'mayatnik/romb.html').read_text(encoding='utf-8')
     html = template.replace('<html lang="ru">', '<html lang="ru" class="romb-draft-two">', 1)
