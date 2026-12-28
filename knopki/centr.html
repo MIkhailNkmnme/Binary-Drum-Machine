@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Центр · 53 кнопки · Витрина v0.001</title>
+<link rel="stylesheet" href="../_js/grozd.css">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--sky:#80d5ff;--mint:#75ebc3;--dim:#afc2d1;--line:#293e51;--bg:#09131e;--gz-h:36px;--gz-n:13px;--c:var(--sky)}
+body{background:var(--bg);color:#edf4f8;font:16px/1.5 "Segoe UI",Arial,sans-serif;margin:0}
+main,header,footer{width:min(1100px,93%);margin:auto}
+header,footer,.bar,.status,.switch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header,footer{padding:18px 0;color:var(--dim);font:600 13px Consolas,monospace;letter-spacing:.05em}
+header{border-bottom:1px solid var(--line)}
+a{color:var(--sky);text-decoration:none}a:hover{text-decoration:underline}
+h1{font:700 clamp(30px,4.4vw,56px)/1.12 "Segoe UI",Arial,sans-serif;letter-spacing:-.035em;margin:18px 0 8px;color:#f6f5ef}
+p{color:var(--dim);margin:8px 0 20px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-block:1px solid var(--line);padding:12px 0}
+.switch{gap:2px;display:grid;grid-template-columns:repeat(3,1fr)}
+.switch button{min-width:125px;justify-content:center}
+.status{font-size:15px;gap:14px}
+#chosen{color:var(--c);font-weight:600}
+#open{white-space:nowrap}
+#open:focus-visible{outline:2px solid var(--sky)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;align-items:start}
+section{min-width:0}
+section:nth-child(1){--c:#ffad69}section:nth-child(2){--c:#5ce8dc}section:nth-child(3){--c:#c6a9ff}
+h2{color:var(--c);display:flex;align-items:center;gap:12px;margin:16px 0 10px;font-size:21px}
+h2::before{content:"";border-top:10px solid var(--c);border-inline:10px solid transparent}
+h2 small{font:14px Consolas,monospace;color:var(--dim);margin-left:auto}
+.grid{display:grid;gap:2px;grid-template-columns:minmax(0,1fr);align-items:start;padding:3px 0;background:linear-gradient(90deg,transparent 9px,color-mix(in srgb,var(--c) 7%,#08121b) 9px calc(100% - 9px),transparent calc(100% - 9px))}
+button.gz-hx{width:100%;font:600 14px/1.2 "Segoe UI",Arial,sans-serif;gap:11px;--rim:1px}
+body button.gz-hx:not(.gz-on):not(.gz-head){background:color-mix(in srgb,var(--c) 42%,#07121e)}
+body button.gz-hx:not(.gz-on):not(.gz-head):is(:hover,:focus-visible,[aria-pressed=true]){background:var(--c);outline:none}
+button.gz-hx[aria-pressed=true]{--rim:2px}
+body button.gz-hx:not(.gz-on):not(.gz-head):active{--rim:3px;background:var(--c)}
+body button.gz-hx:not(.gz-on):not(.gz-head)::before{inset:var(--rim);background:linear-gradient(180deg,#20374a,#0d1b29 46%,#102031 65%,#1b3247)}
+body button.gz-hx:not(.gz-on):not(.gz-head)[aria-pressed=true]::before{background:linear-gradient(#223e52,color-mix(in srgb,var(--c) 15%,#09131d),#223e52)}
+.glyph{width:23px;height:23px;flex:none;color:var(--c);stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#mode-note{font-size:14px;margin:14px 0 0}
+[data-mode="a"] .grid button{padding-left:18px}
+[data-mode="a"] .grid button::after{content:attr(data-index);position:absolute;right:20px;color:var(--dim);font:12px Consolas,monospace}
+[data-mode="b"] .grid{grid-template-columns:repeat(2,minmax(0,1fr));--gz-h:32px}
+[data-mode="b"] .grid button{gap:6px;--gz-n:10px;font-size:13px}
+[data-mode="b"] .glyph{width:19px;height:19px}
+[data-mode="c"] .grid{grid-template-columns:repeat(4,1fr);gap:6px;justify-items:center;background:none}
+[data-mode="c"] .grid button{width:min(62px,100%);height:auto;aspect-ratio:1;padding:0;justify-content:center;--gz-n:50%}
+[data-mode="c"] .grid button::before{clip-path:inherit;inset:calc(1.42 * var(--rim))!important}
+[data-mode="c"] .glyph{width:40%;height:40%}
+[data-mode="c"] .grid button span{display:none}
+footer{border-top:1px solid var(--line);margin-top:30px;line-height:1.6}
+@media(max-width:1030px){.board{gap:15px}[data-mode="b"] .grid button{font-size:12px;padding-inline:9px;gap:4px}[data-mode="a"] .grid button::after{display:none}.grid button{font-size:13px}}
+@media(max-width:850px){.board{grid-template-columns:1fr;gap:0}section{max-width:460px;width:100%;margin:auto}[data-mode="b"] .grid{grid-template-columns:1fr 1fr}.switch,.status{width:100%}.switch button.gz-hx{min-width:0;font-size:12px;padding:0 8px;--gz-n:8px}.switch{display:grid;grid-template-columns:repeat(3,1fr)}.bar{padding:8px 0}.status{font-size:14px}.grid button{font-size:14px}}
+@media(max-width:360px){[data-mode="b"] .grid button{gap:3px;font-size:11px;padding-inline:9px}.switch button{font-size:11px}}
+</style>
+</head>
+<body>
+<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 01</span></header>
+<main>
+<h1>53 кнопки Центра</h1>
+<p>Сравните три вида меню. Щелчок выбирает кнопку. «Открыть» ведёт на выбранную страницу в новой вкладке.</p>
+<div class="bar">
+  <div class="switch" role="group" aria-label="Вариант меню">
+    <button class="gz-hx" data-view="a"><span>А · Список</span></button>
+    <button class="gz-hx" data-view="b"><span>Б · Парами</span></button>
+    <button class="gz-hx" data-view="c"><span>В · Ромбы</span></button>
+  </div>
+  <div class="status"><span id="chosen" aria-live="polite"></span><a id="open" target="_blank" rel="noopener">Открыть ↗</a></div>
+</div>
+<p id="mode-note"></p>
+<div class="board" id="board"></div>
+</main>
+<footer><span>Макет · Центр v0.727 · 29.12.2026</span><a href="../issledovanie/Zerkalius-issledovanie.html?v=356">Исследования ↗</a></footer>
+<script>
+const groups = [
+[
+["Ромбовый Маятник", "mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoxMDI0LCJmYWN0b3IiOjIsInN0ZXAiOjE2LCJzcGVlZCI6MTE2LCJ2ZXJ0aWNhbE1vdGlvbiI6Im9mZiIsImhhbHZlcyI6eyJ4IjoidG9nZXRoZXIiLCJ5IjoidG9nZXRoZXIifSwiaG9yaXpvbnRhbE1vdGlvbiI6Imlud2FyZCIsImhlaWdodEZhY3RvciI6MSwiaGVpZ2h0RnJhY3Rpb24iOnsibnVtZXJhdG9yIjozLCJkZW5vbWluYXRvciI6Miwic3VidHJhY3RPbmUiOmZhbHNlfSwiam9pbnRSb3V0ZSI6ImN3IiwicmVtZW1iZXJlZE1vZGVzIjp7IngiOiJpbndhcmQiLCJ5IjoicGVuZHVsdW0ifSwiY29tYmluYXRpb24iOiJvdmVybGF5IiwiZmxpcFNlY29uZCI6ZmFsc2UsInBhdHRlcm5BcmVhIjoiY29ybmVycyIsInBhdHRlcm5QYWxldHRlIjpbIiNmZjAwMDAiLCIjMTExODE0Il0sInBhdHRlcm5Ta2lwUm93cyI6MiwiYWxsb3dSZWR1Y2VkWm9vbSI6ZmFsc2UsImdpZkZ1bGxDeWNsZSI6ZmFsc2UsImdpZlJhbmdlIjpbMCwxMjAxXSwiZ2lmQ3JvcCI6eyJlbmFibGVkIjpmYWxzZSwiYXJlYSI6eyJsZWZ0Ijo1MTAsInRvcCI6MCwicmlnaHQiOjE1MjgsImJvdHRvbSI6NTEwfX0sImNvaW5HaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJhcmVhIjpudWxsfSwid3JhcCI6dHJ1ZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOmZhbHNlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOnRydWUsInBhdHRlcm5Pbmx5IjpmYWxzZSwicGF0dGVybkV4Y2x1ZGVUb3AiOnRydWUsInBhdHRlcm5TaWRlQ29sdW1ucyI6dHJ1ZSwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwiYnVpbGRBbmQiOmZhbHNlLCJsb3dlclBhaXJYb3IiOnRydWV9LCJmcmFtZSI6MSwibGFwIjowLCJyb3V0ZXMiOltbWzAsdHJ1ZV1dLFtbMCxmYWxzZV1dLFtbMCxmYWxzZV1dXSwiY2FtZXJhcyI6W3sieCI6OTk0LjMzNTkxMDc5NzExOTEsInkiOjUxMi4zMDQ2ODc1LCJzY2FsZSI6MX0seyJ4Ijo1MTEuNSwieSI6NTEyLCJzY2FsZSI6bnVsbH1dLCJzY3JvbGxUb3AiOjU2LjY1NTczODgzMDU2NjQwNiwicGhhc2UiOnsiZmFjdG9yIjowLCJwYWdlIjoxfX0", "Ромб", "M12 2 22 12 12 22 2 12Z M5 12Q8 6 12 12T19 12"],
+["Черновик 2", "mayatnik/romb-2.html", "Ромб 2", "M9 4 17 12 9 20 1 12Z M14 8Q14 4 18 4T21 9L15 16H22"],
+["Маятник 3D", "3d.html", "3D", "M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22"],
+["Квадротрон", "issledovanie/kvadrotron.html?v=1", "Квадротрон", "M12 2 22 12 12 22 2 12ZM12 7 17 12 12 17 7 12ZM12 2V7M2 12H7M17 12H22M12 17V22"],
+["Спираль", "issledovanie/kvadrotron/?v=214#spiral/serp/512/131328/both/3505", "Спираль", "M22 21H3V3H21V17H7V7H17V13H11V11"],
+["Спираль 0", "issledovanie/spiral-0/#spiral/serp/512/131328/both/3505", "Спираль 0", "M13 19H2V4H18V10H7V14H10M19 13a3 4 0 1 0 .01 0"],
+["Плеер", "player.html", "Плеер", "M5 3 20 12 5 21Z"],
+["Плеер Ромба", "universal-player.html", "Плеер ◇", "M12 2 22 12 12 22 2 12ZM10 8 16 12 10 16Z"],
+["Битполевой", "constructor/", "Поле", "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM17.5 14V21M14 17.5H21"],
+["Фрактальный Маятник", "mayatnik/romb.html#romb=eyJ2ZXJzaW9uIjoyLCJzZXR0aW5ncyI6eyJyb3dzIjoyMDQ4LCJmYWN0b3IiOjIsInN0ZXAiOjEsInNwZWVkIjo0MCwidmVydGljYWxNb3Rpb24iOiJvZmYiLCJoYWx2ZXMiOnsieCI6InRvZ2V0aGVyIiwieSI6InRvZ2V0aGVyIn0sImhvcml6b250YWxNb3Rpb24iOiJzeW5jIiwiaGVpZ2h0RmFjdG9yIjoyLCJ3aWR0aEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImhlaWdodEZyYWN0aW9uIjp7Im51bWVyYXRvciI6MywiZGVub21pbmF0b3IiOjIsInN1YnRyYWN0T25lIjpmYWxzZX0sImpvaW50Um91dGUiOiJjdyIsInJlbWVtYmVyZWRNb2RlcyI6eyJ4Ijoic3luYyIsInkiOiJwZW5kdWx1bSJ9LCJjb21iaW5hdGlvbiI6Im9mZiIsImZsaXBTZWNvbmQiOmZhbHNlLCJwYXR0ZXJuQXJlYSI6InNpZGVzIiwicGF0dGVyblBhbGV0dGUiOlsiI2ZmMDAwMCIsIiMzNjM1MmQiXSwicGF0dGVyblRoaXJkTW9kZSI6ZmFsc2UsInBhdHRlcm5Gb3VydGhNb2RlIjpmYWxzZSwicGF0dGVybkF4aXNDb2xvciI6IiNjM2IxMDYiLCJwYXR0ZXJuRm91cnRoQ29sb3IiOiIjZmY4YzgwIiwiYXhpc1NlYXJjaCI6eyJtaW5pbXVtIjoxNiwia2luZHMiOjcsImRpcmVjdGlvbnMiOjd9LCJzZXF1ZW5jZVNlYXJjaCI6eyJlbmFibGVkIjpmYWxzZSwibW9kZSI6ImFsbCIsImludmVyc2UiOmZhbHNlLCJyZXZlcnNlIjpmYWxzZSwiaGFsZiI6ZmFsc2UsInJvd1JldmVyc2VNYXNrIjpmYWxzZSwic2tpcFNwYWNlcyI6ZmFsc2UsImRlbnNlIjpmYWxzZSwiZXZlcnlGcmFtZSI6ZmFsc2UsInJvd3MiOm51bGx9LCJhZGphY2VudEZpbGxDb2xvciI6IiMwMDAwMDAiLCJiaXRQYWxldHRlIjpbIiMyMTYyN2UiLCIjZTFmMmVjIl0sImFyZWFGaWxsVGhyZXNob2xkIjoxMSwiYXJlYUZpbGxQYWxldHRlIjoibW9ubyIsInRyYW5zaXRpb25QYWxldHRlIjpbIiNhNTUzODMiLCIjZmZlMTg0Il0sInBhdHRlcm5Ta2lwUm93cyI6OSwidHJhbnNpdGlvbkxldmVscyI6MiwiY2VsbENvbnRvdXJCaXRzIjozLCJjb250b3VyRmlsbEJpdHMiOjMsImNvbnRvdXJGaWxsQ29sb3JzIjoxNSwiY29udG91ckZpbGxPbmx5IjpmYWxzZSwiY29udG91clBhbGV0dGVPcGVuIjpmYWxzZSwiY29udG91clBhbGV0dGUiOlsiI2EwMGMxOCIsIiMxNTc3MmQiLCIjMTczZmFjIiwiIzI5MjkyOSJdLCJzaG93RGlhZ29uYWxGaWxsIjpmYWxzZSwiZGlhZ29uYWxQYWxldHRlIjpbIiMyNDY0ODIiLCIjOTk2MDFiIl0sImZpZWxkQmFja2dyb3VuZCI6ImJsYWNrIiwic2hvd1ZlcnRleEZsYXNoIjpmYWxzZSwic2hvd1ZlcnRleE91dGxpbmUiOmZhbHNlLCJzaG93RnJhY3RhbEZyYW1lcyI6ZmFsc2UsInN0cm9iZUVuYWJsZWQiOmZhbHNlLCJzdHJvYmVCaXRzIjp0cnVlLCJzdHJvYmVQYWludCI6dHJ1ZSwic3Ryb2JlTnVtZXJhdG9yIjoxLCJzdHJvYmVEZW5vbWluYXRvciI6MSwiYWxsb3dSZWR1Y2VkWm9vbSI6ZmFsc2UsInBsYWluUmVkdWNlZFpvb20iOmZhbHNlLCJzaG93T3ZlcnZpZXciOmZhbHNlLCJzaG93Qml0RGlnaXRzIjpmYWxzZSwic2hvd0JpdENvbnRvdXJzIjpmYWxzZSwic2hvd0NlbGxDb250b3VycyI6ZmFsc2UsInNob3dDb250b3VyRmlsbCI6ZmFsc2UsImdpZkZ1bGxDeWNsZSI6ZmFsc2UsImdpZlJhbmdlIjpbMCw0MDk1XSwidmlkZW9HdWlkZXMiOltdLCJnaWZDcm9wIjp7ImVuYWJsZWQiOmZhbHNlLCJsb2NrZWQiOmZhbHNlLCJhcmVhIjpudWxsLCJmb3JtYXQiOiIifSwiY29pbkdpZkNyb3AiOnsiZW5hYmxlZCI6ZmFsc2UsImxvY2tlZCI6ZmFsc2UsImFyZWEiOm51bGwsImZvcm1hdCI6IiJ9LCJ3cmFwIjpmYWxzZSwid3JhcFkiOmZhbHNlLCJqb2luTGVmdCI6ZmFsc2UsImpvaW5SaWdodCI6ZmFsc2UsInJldmVyc2VBdENvbnRhY3QiOmZhbHNlLCJtYXJrUmVwZWF0cyI6ZmFsc2UsInBhdHRlcm5Db2xvcnMiOnRydWUsInBhdHRlcm5Pbmx5IjpmYWxzZSwicGF0dGVyblRyYW5zaXRpb25zIjpmYWxzZSwibGFyZ2VBcmVhRmlsbCI6ZmFsc2UsInNob3dGcmFtZUluZm8iOmZhbHNlLCJwYXR0ZXJuRXhjbHVkZVRvcCI6ZmFsc2UsInBhdHRlcm5TaWRlQ29sdW1ucyI6ZmFsc2UsImFkamFjZW50RmlsbCI6ZmFsc2UsInNlYXJjaEF4ZXMiOmZhbHNlLCJjb3JuZXJQaGFzZXMiOmZhbHNlLCJjb3JuZXJHcmlkIjpmYWxzZSwiY291bnRlclN0ZXAiOmZhbHNlLCJzcXVhcmUiOmZhbHNlLCJjb2luU3F1YXJlIjpmYWxzZSwidHJpYW5nbGVPbmx5IjpmYWxzZSwidHJpYW5nbGVTaWRlIjoiYm90aCIsInNpbmdsZU1pZGRsZVJvdyI6ZmFsc2UsImxvd2VyUGFpclhvciI6dHJ1ZSwiemVyb0JvdHRvbVRpcCI6ZmFsc2UsImFsdGVybmF0ZVhvciI6ZmFsc2UsImJ1aWxkTW9kZSI6InhvciIsInZlcnRleFJvdXRlIjoibG93ZXIiLCJ2ZXJ0ZXhBbnRpc3RlcCI6ZmFsc2UsInZlcnRleEJvdGhTaWRlcyI6ZmFsc2UsImZyYWN0YWxVcHBlciI6dHJ1ZSwiZnJhY3RhbFJob21icyI6dHJ1ZSwiZnJhY3RhbExldmVsIjozLCJmcmFjdGFsRmxhc2giOmZhbHNlLCJidWlsZEFuZCI6ZmFsc2V9LCJmcmFtZSI6MTIwNSwibGFwIjowLCJyb3V0ZXMiOltbWzAsZmFsc2VdXSxbWzAsZmFsc2VdXSxbWzAsZmFsc2VdXV0sImNhbWVyYXMiOlt7IngiOjEwODgsInkiOjUxMiwic2NhbGUiOjF9LHsieCI6MTAyMy41LCJ5Ijo1NzYsInNjYWxlIjpudWxsfV0sInNjcm9sbFRvcCI6MjE0LCJwaGFzZSI6eyJmYWN0b3IiOjAsInBhZ2UiOjF9fQ", "Фрактал", "M12 2 22 12 12 22 2 12ZM12 2V22M2 12H22M7 7 17 17M7 17 17 7"],
+["Треугольник", "Zerkalius-treugolnik.html", "Треугольник", "M12 3 22 20H2ZM7 11.5H17L12 20Z"],
+["Зазеркалиус", "zazerkalius/Zerkalius-zazerkalius.html", "Зазеркалиус", "M12 2V22M3 5 9 12 3 19ZM21 5 15 12 21 19Z"],
+["Музыка и голоса", "music/", "Музыка", "M8 17V6L20 3V14M8 10 20 7M8 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+["Глсъ", "voice/", "Глсъ", "M3 10V14M7 6V18M12 3V21M17 7V17M21 10V14"]
+],
+[
+["Обои", "oboi/Zerkalius-oboi.html", "Обои", "M2 4H22V20H2ZM2 17 9 10 15 16 18 13 22 17M16 8h1"],
+["Обои 4K", "issledovanie/desktop-wallpapers/", "4К", "M2 7V3H9M15 3H22V7M2 17V21H9M15 21H22V17M7 8 4 13H10M9 9V16M14 8V16M19 8 14 12 19 16"],
+["Исследование", "issledovanie/Zerkalius-issledovanie.html", "Исследов.", "M16 10A7 7 0 1 1 2 10 7 7 0 0 1 16 10M14 15 21 22M5 11 8 8 10 12 13 9"],
+["Журнал картинок", "issledovanie/image-journal/", "Картинки", "M6 3H22V17H6ZM6 14 12 8 16 12 18 10 22 14M2 7V21H18"],
+["Ромбъ 4K ↗", "https://youtu.be/R9zr-kg9gkM", "Ромбъ 4К", "M3 6H13M3 6V21H19V12M13 2H22V11M22 2 12 12M9 10 5 14 10 19 14 15"],
+["Вольфрам", "issledovanie/wolfram-nks/", "Вольфрам", "M12 2 21 8 18 19 6 19 3 8ZM3 8H21L6 19 12 2 18 19Z"],
+["Зеркалиус · Вольфрам", "wolfram/", "Зерк. · W", "M1 6 6 19 12 8 18 19 23 6M12 2V5M12 14V22"],
+["Блог", "blog/", "Блог", "M4 17 5 12 16 2 22 8 11 18 4 19ZM13 5 19 11M3 22H21"],
+["Редакторам", "redaktoram/", "Редакторам", "M3 3H16V8M3 3V21H12M7 8H12M7 12H10M12 19 13 15 20 8 23 11 16 18Z"],
+["Сравнение", "sravnenie/Zerkalius-sravnenie.html", "Сравнить", "M2 5H10V19H2ZM14 5H22V19H14ZM5 12H19M8 9 5 12 8 15M16 9 19 12 16 15"],
+["Битмультфильмы", "rezultaty/Zerkalius-rezultaty.html", "Фильмы", "M2 4H22V20H2ZM6 4V20M18 4V20M2 9H6M18 9H22M2 15H6M18 15H22M10 9 15 12 10 15Z"],
+["Музыкальный ковёр", "mayatnik/music-carpet/", "Муз. ковёр", "M2 4H21V19H2ZM2 9H21M2 14H21M7 4V19M12 4V19M17 4V19M2 21V22M8 21V22M15 21V22M21 21V22"],
+["Просмотр GIF", "prosmotr/Zerkalius-prosmotr.html", "GIF", "M2 12Q12-2 22 12 12 26 2 12ZM10 9 15 12 10 15Z"],
+["Битотека", "bitoteka/", "Битотека", "M3 4H8V20H3ZM12 4V20M16 5 21 19M3 8H8M3 16H8"],
+["АзъБукъ", "Zerkalius-azbuk.html", "АзъБукъ", "M1 19 6 5 11 19M3 14H9M21 5H14V19H18Q22 19 22 15T18 11H14"]
+],
+[
+["Код", "Zerkalius-code.html", "Код", "M7 6 1 12 7 18M17 6 23 12 17 18M14 3 10 21"],
+["Борт-журнал", "Zerkalius-dnevnik.html", "Борт-журнал", "M4 2H21V22H4ZM8 2V22M2 7H5M2 12H5M2 17H5M12 8H18M12 12H18"],
+["Зеркль", "Zazerkalius-zerkal.html", "Зеркль", "M11 3a8 8 0 1 0 .1 0M8 11 13 6M10 15 16 9M11 19V22M7 22H15"],
+["Зеркалиус", "zazerkalius/Zerkalius-zazerkalius.html#zerkalius", "Зеркалиус", "M12 2 20 9 12 22 4 9ZM4 9H20M12 2 9 9 12 22 15 9Z"],
+["Генезис", "Zerkalius-genezis.html", "Генезис", "M12 21V13M12 13Q2 14 3 4 12 4 12 13ZM12 16Q12 7 21 7 22 16 12 16Z"],
+["Ядро GPU + синт", "Zerkalius-gpu.html", "GPU + синт", "M5 5H19V19H5ZM8 2V5M12 2V5M16 2V5M8 19V22M12 19V22M16 19V22M2 8H5M2 16H5M19 8H22M19 16H22M7 13 10 10 13 14 17 10"],
+["Модуль сетки", "Zerkalius-grid-module.html", "Модуль", "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z"],
+["Кубиты", "Zerkalius-kubits.html", "Кубиты", "M5 5C11-1 25 14 19 19S-1 11 5 5ZM19 5C25 11 10 25 5 19S12-1 19 5ZM12 11V13"],
+["Слои сгиба", "fold-layers/Zerkalius-layers.html", "Слои сгиба", "M2 8 12 3 22 8 12 13ZM2 12 12 17 22 12M2 16 12 21 22 16"],
+["ASCII-арт", "Zerkalius-ascii-art.html", "ASCII", "M4 3H2V21H4M20 3H22V21H20M7 9H17M7 15H17M11 6 9 18M15 6 13 18"],
+["Бирамида", "oktaedr/Zerkalius-oktaedr.html", "Бирамида", "M12 2 22 12 12 22 2 12ZM2 12 12 15 22 12 12 9ZM12 2V9M12 15V22"],
+["Обои Lively", "lively/Zerkalius-lively.html", "Lively", "M2 4H22V18H2ZM2 12Q6 5 12 12T22 12M12 18V21M7 21H17"],
+["Хаб с конусом", "Zerkalius-hub-konus.html", "Конус", "M3 17 12 2 21 17M3 17a9 4 0 1 0 18 0 9 4 0 1 0-18 0M12 2V17"],
+["Пирамида", "oktaedr/Zerkalius-piramida.html", "Пирамида", "M12 2 2 18 15 22 22 16ZM12 2 15 22M2 18 10 14 22 16"],
+["Синхрофазотрон", "sinhrofazotron/Zerkalius-sinhrofazotron.html", "Синхрофаз.", "M2 12C2 2 8 4 12 12S22 22 22 12 16 2 12 12 2 22 2 12ZM3 6 7 4 6 8"],
+["Маятник", "mayatnik/Zerkalius-mayatnik.html", "Маятник", "M4 3H20M12 3 7 16M10 18a3 3 0 1 0-6 0 3 3 0 1 0 6 0M13 20Q19 19 21 14M17 14H21V18"],
+["Маятник · Синтез", "mayatnik/Zerkalius-mayatnik-synthesis.html", "Синтез", "M2 12H6L9 4 13 20 17 8 19 12H22"],
+["Шаблоны Маятника", "mayatnik/Zerkalius-mayatnik-shablony.html", "Шаблоны", "M3 4H18V18H3ZM6 15 11 7 15 15ZM7 21H21V8"],
+["Сетки", "setka/Zerkalius-setka.html", "Сетки", "M3 3H21V21H3ZM9 3V21M15 3V21M3 9H21M3 15H21"],
+["Матрёшки", "matryoshki/Zerkalius-matryoshki.html", "Матрёшки", "M12 2C6 2 7 9 5 12Q-1 22 12 22T19 12C17 9 18 2 12 2ZM12 10Q7 13 9 18H15Q17 13 12 10Z"],
+["Синхроромб", "sinhroromb/Zerkalius-sinhroromb.html", "Синхроромб", "M1 12 8 4 15 12 8 20ZM9 12 16 4 23 12 16 20Z"],
+["Оси XOR", "kraftwerk/glyphen/", "Оси XOR", "M12 2V22M2 12H22M5 5 19 19M19 5 5 19"],
+["Стенд", "stend/Zerkalius-stend.html", "Стенд", "M2 4H22V17H2ZM7 22 12 17 17 22M6 13V10M11 13V7M16 13V9"],
+["Bit-Byte", "bit-byte/", "Bit-Byte", "M2 5H22V19H2ZM7 5V19M12 5V19M17 5V19M2 12H22M4.5 8V9M14.5 15V16"]
+]
+];
+const titles=['Централь','Знак','Черн'];
+const note={
+  a:'Полные названия и отдельный знак у каждой страницы. Подходит для первого знакомства.',
+  b:'Две колонки с короткими названиями. Удобно, когда важны и значок, и подпись.',
+  c:'Компактные ромбы. Выберите любой знак, чтобы увидеть полное название в верхней строке.'
+};
+const board=document.getElementById('board'), chosen=document.getElementById('chosen'), link=document.getElementById('open');
+const switches=[...document.querySelectorAll('[data-view]')];
+let active;
+const controls=[];
+const svgNS='http://www.w3.org/2000/svg';
+groups.forEach((group,k)=>{
+  const section=document.createElement('section'), head=document.createElement('h2'), count=document.createElement('small');
+  head.textContent=titles[k];count.textContent=group.length;head.append(count);
+  const grid=document.createElement('div');grid.className='grid';
+  section.append(head,grid);board.append(section);
+  group.forEach(([name,url,short,path],i)=>{
+    const button=document.createElement('button'), label=document.createElement('span');
+    button.className='gz-hx';button.dataset.index=String(i+1).padStart(2,'0');
+    button.setAttribute('aria-label',name);button.setAttribute('aria-pressed','false');
+    const svg=document.createElementNS(svgNS,'svg'),symbol=document.createElementNS(svgNS,'path');
+    svg.setAttribute('class','glyph');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    symbol.setAttribute('d',path);svg.append(symbol);button.append(svg,label);grid.append(button);
+    controls.push({label,name,short,button});
+    button.onclick=()=>{
+      if(active)active.setAttribute('aria-pressed','false');
+      active=button;button.setAttribute('aria-pressed','true');
+      chosen.textContent=name;chosen.style.setProperty('--c',getComputedStyle(section).getPropertyValue('--c'));
+      link.href=new URL(url,new URL('../',location.href)).href;
+    };
+  });
+});
+function show(){
+  const mode=Object.hasOwn(note,location.hash.slice(1))?location.hash.slice(1):'b';
+  board.dataset.mode=mode;
+  for(const s of switches)s.setAttribute('aria-pressed',String(s.dataset.view===mode));
+  for(const item of controls)item.label.textContent=mode==='a'?item.name:item.short;
+  document.getElementById('mode-note').textContent=note[mode];
+}
+for(const s of switches)s.onclick=()=>{location.hash=s.dataset.view};
+addEventListener('hashchange',show);
+show();controls[4].button.click();
+</script>
+</body></html>
