@@ -219,7 +219,7 @@ const kvSpiral=(()=>{
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);
   fields.forEach(({section,button},k)=>{
-   section.hidden=wide==='four'?k===0:i!==-1&&k!==i;
+   section.hidden=wide==='four'||wide==='sides'?k===0:i!==-1&&k!==i;
    button.title=i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле';
    button.setAttribute('aria-expanded',i===k);
   });
@@ -232,6 +232,7 @@ const kvSpiral=(()=>{
  const phaseButtons=[get('phases'),byId('sp-phases')];
  let phases=false;
  function setPhases(on,update=true){
+  if(update&&wide==='sides')setWide('four',false,true,zen);
   phases=on;
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(on));
   if(!update)return;
@@ -240,7 +241,7 @@ const kvSpiral=(()=>{
   history.replaceState(history.state,'',url);
   setPitch(0,overview);save();
  }
- for(const b of phaseButtons)b.onclick=()=>setPhases(!phases);
+ for(const b of phaseButtons)b.onclick=()=>setPhases(wide==='sides'||!phases);
  let wide='',nativeOpen=false,zen=false;
  // The player has its own shadow root. Keep accessible names in both modes.
  const hiddenHints=new Map();
@@ -292,6 +293,14 @@ const kvSpiral=(()=>{
    get('wide-native').title='Браузер разрешил только размер окна';
   });
  }
+ const fold=byId('sp-fold');
+ function compactPlayer(compact){
+  bar.toggleAttribute('data-compact',compact);
+  fold.textContent=compact?'▲':'▼';
+  fold.setAttribute('aria-expanded',String(!compact));
+  fold.setAttribute('aria-label',compact?'Развернуть плеер':'Свернуть плеер');
+ }
+ fold.onclick=()=>compactPlayer(!bar.hasAttribute('data-compact'));
  function setWide(name,fullscreen=false,update=true,clean=false){
   cancelTouch();
   wide=wideButtons.some(b=>b.dataset.wide===name)?name:'';
@@ -300,12 +309,17 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-zen',zen);
   syncZenHints();
   bar.toggleAttribute('data-floating',zen);
+  bar.toggleAttribute('data-side-player',zen&&wide==='sides');
+  compactPlayer(zen&&wide==='sides');
   groups.wide(!!wide);
   get('zen').setAttribute('aria-pressed',String(zen));
-  panes.classList.toggle('four',wide==='four');
+  panes.classList.toggle('four',wide==='four'||wide==='sides');
+  panes.classList.toggle('sides',wide==='sides');
+  byId('sp-sides').setAttribute('aria-pressed',String(wide==='sides'));
+  for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&wide!=='sides'));
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
-  const index=wide&&wide!=='four'?viewNames.indexOf(wide):-1;
+  const index=wide?viewNames.indexOf(wide):-1;
   if(zen||!wide||index!==focused||!update)setPitch(0,overview);
   focus(index);
   if(wide&&fullscreen)native();
@@ -317,7 +331,14 @@ const kvSpiral=(()=>{
    history.replaceState(history.state,'',url);save();
   }
  }
- for(const button of wideButtons)button.onclick=()=>setWide(button.dataset.wide,true);
+ function toggleSides(){
+  if(wide==='sides'){setWide('four',false,true,zen);return}
+  if(!zen)beforeZen={wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice()};
+  setPitch(0,true);
+  setWide('sides',true,true,true);
+ }
+ byId('sp-sides').onclick=toggleSides;
+ for(const button of wideButtons)button.onclick=button.dataset.wide==='sides'?toggleSides:()=>setWide(button.dataset.wide,true);
  let beforeZen=null;
  function toggleZen(){
   if(!zen){
@@ -461,8 +482,8 @@ const kvSpiral=(()=>{
   const next=Math.max(1,Math.min(96,delta>0?Math.floor(u)+1:Math.ceil(u)-1));
   if(next===u&&!overview)return;
   const center=centerOf(f);
-  const anchor=[(point[0]-origin(f.W,f.cols,u,center[0]))/u,
-                (point[1]-origin(f.H,f.rows,u,center[1]))/u];
+  const anchor=u===f.u?[(point[0]-f.x)/u+f.dx,(point[1]-f.y)/u+f.dy]:
+   [(point[0]-origin(f.W,f.cols,u,center[0]))/u,(point[1]-origin(f.H,f.rows,u,center[1]))/u];
   resizeAt(f,next,anchor,point);
  }
  function zoomBy(delta){
@@ -538,13 +559,21 @@ const kvSpiral=(()=>{
   const rows=W>=H?Math.max(short,Math.min(long,Math.floor(long*H/W)))|1:long;
   return {cols,rows,dx:(cols-w)/2,dy:(rows-h)/2};
  }
+ // One pane contains a complete square and its four parity tiles.
+ // The left panes put their square on the right edge, the right panes
+ // on the left edge. The two rows meet at the horizontal centre line.
+ function sideBox(i){
+  const left=i===1||i===3,top=i<=2;
+  return {cols:2*side+4,rows:side+2,dx:left?side+4:0,dy:top?2:0,
+   left,top,tilesX:left?0:side+2};
+ }
  function corners(f,box){
-  if(!box.dx)return null;
+  if(!box.dx&&box.tilesX===undefined)return null;
   return [0,1,2,3].map(id=>{
    const rx=id&1,ry=id>>1,cols=(side+1-rx)>>1,rows=(side+1-ry)>>1;
+   const x=box.tilesX===undefined?(rx?box.cols-cols:0):box.tilesX+rx*(((side+1)>>1)+2);
    return {rx,ry,cols,rows,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
-    x:f.x+((rx?box.cols-cols:0)-box.dx)*f.u,
-    y:f.y+((ry?box.rows-rows:0)-box.dy)*f.u};
+    x:f.x+(x-box.dx)*f.u,y:f.y+((ry?box.rows-rows:0)-box.dy)*f.u};
   });
  }
  // When the viewport has one spare pixel, keep it in the right/bottom
@@ -556,12 +585,17 @@ const kvSpiral=(()=>{
   const H=field.H=field.deviceHeight||Math.max(1,Math.round(rect.height*ratio));
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   ctx.clearRect(0,0,W,H);
-  const box=phaseBox(w,h,W,H,phases&&field!==fields[0]);
+  const box=wide==='sides'&&field!==fields[0]?sideBox(fields.indexOf(field)):
+   phaseBox(w,h,W,H,phases&&field!==fields[0]);
   field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
   const u=field.u=pitch||fitSize(field),center=centerOf(field);
   const align=Number.isInteger(u)?Math.floor:x=>x;
   field.x=align(origin(W,box.cols,u,center[0]))+box.dx*u;
   field.y=align(origin(H,box.rows,u,center[1]))+box.dy*u;
+  if(box.tilesX!==undefined){
+   if(box.cols*u<=W)field.x=box.left?W-side*u:0;
+   if(box.rows*u<=H)field.y=box.top?H-side*u:0;
+  }
   field.corners=corners(field,box);
   field.dense=u<6;
   if(field.dense){
@@ -610,7 +644,7 @@ const kvSpiral=(()=>{
    }
   }
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
-  for(const q of field.corners)ctx.drawImage(field.atlas,q.rx*half,q.ry*half,q.cols,q.rows,q.x,q.y,q.cols*u,q.rows*u);
+  for(const q of field.corners)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.rx*half,q.ry*half,q.cols,q.rows,q.x,q.y,q.cols*u,q.rows*u);
  }
  function cell(field,x,y,color,text,outline=false){
   const {ctx,u}=field;
@@ -970,7 +1004,8 @@ const kvSpiral=(()=>{
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
    if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setCompare(compare==='off'?'prev':compare==='prev'?'zero':'off');return}
    if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)setPitch(0,!overview);return}
-   if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(!phases);return}
+   if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)toggleSides();return}
+   if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(wide==='sides'||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
    if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups')){e.preventDefault();if(!e.repeat)play.click();return}
   }
@@ -1052,7 +1087,7 @@ const kvSpiral=(()=>{
  // Source pitch is even so a half-cell origin is an integer pixel.
  function image(title,at,paint){
   const output=document.createElement('canvas'),ctx=output.getContext('2d');
-  const box=phaseBox(side,side,1,1,phases);
+  const box=wide==='sides'?sideBox(1):phaseBox(side,side,1,1,phases);
   const unit=Math.max(phases?2:4,Math.min(24,Math.floor(1500/box.cols)));
   const srcUnit=2*Math.max(1,Math.min(12,Math.floor(1700/Math.max(width,rows.length)/2)));
   const col=Math.max(360,box.cols*unit+24),first=Math.max(360,width*srcUnit+24);
@@ -1072,8 +1107,9 @@ const kvSpiral=(()=>{
    ctx.fillStyle='#122331';ctx.fillRect(x+1,y,i?col-2:first-2,32);
    ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
    ctx.fillText(f.button.textContent,x+12,y+22,(i?col:first)-24);
-   const map={ctx,u,x:x+12+(i?box.dx*u:0),y:y+44+(i?box.dy*u:0),W:output.width,H:output.height,section:{hidden:false}};
-   if(i)map.corners=corners(map,box);
+   const layout=wide==='sides'&&i?sideBox(i):box;
+   const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false}};
+   if(i)map.corners=corners(map,layout);
    return map;
   });
   ctx.textAlign='center';ctx.textBaseline='middle';

@@ -311,3 +311,11 @@
 #spiral .sp-screen [data-phases]{--c:#8fffc4;color:var(--c)}
 #spiral .sp-screen [data-phases][aria-pressed=true]{background:var(--c)}
 #spiral .sp-screen [data-phases][aria-pressed=true]::before{background:#143b36;inset:2px}
+
+#spiral.sp-zen .sp-panes.four.sides:not(.single){width:100%;height:100%}
+#spiral.sp-wide .sp-panes.sides{background:#0b1721;gap:0}
+
+#spiral.sp-zen:has(.sp-panes.sides) #sp-transport[data-compact]{
+ width:min(100%,265px);bottom:max(2px,env(safe-area-inset-bottom))
+}
+#spiral.sp-zen .sp-panes.four.sides:not(.single){height:calc(100% - 40px);align-self:start}

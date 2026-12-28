@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.196</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.197</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=196">
-  <script defer src="catalog.js?v=196"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=197">
+  <script defer src="catalog.js?v=197"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,25 +28,25 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=196">
-  <script defer src="stream.js?v=196"></script>
-  <script defer src="kvadrotron.js?v=196"></script>
-  <script defer src="panels.js?v=196"></script>
+  <link rel="stylesheet" href="stream.css?v=197">
+  <script defer src="stream.js?v=197"></script>
+  <script defer src="kvadrotron.js?v=197"></script>
+  <script defer src="panels.js?v=197"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <script defer src="../../_js/group-header.js?v=2"></script>
-  <link rel="stylesheet" href="spiral.css?v=196">
-  <link rel="stylesheet" href="spiral-groups.css?v=196">
-  <script defer src="spiral-groups.js?v=196"></script>
+  <link rel="stylesheet" href="spiral.css?v=197">
+  <link rel="stylesheet" href="spiral-groups.css?v=197">
+  <script defer src="spiral-groups.js?v=197"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=196"></script>
-  <script defer src="spiral-strobe.js?v=196"></script>
-  <script defer src="spiral.js?v=196"></script>
+  <script defer src="spiral-search.js?v=197"></script>
+  <script defer src="spiral-strobe.js?v=197"></script>
+  <script defer src="spiral.js?v=197"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.196</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.197</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -1046,6 +1046,7 @@
       <button type="button" class="gz-hx" data-wide="ab" title="A + B вместе на весь экран" aria-label="A + B вместе на весь экран"><span>⛶ A+B</span></button>
       <button type="button" class="gz-hx" data-wide="xor" title="XOR на весь экран" aria-label="XOR на весь экран"><span>⛶ XOR</span></button>
       <button type="button" class="gz-hx" data-wide="four" title="Все четыре спирали на весь экран без источника" aria-label="Все четыре спирали на весь экран"><span>⛶ Все 4</span></button>
+      <button type="button" class="gz-hx" data-wide="sides" title="Четыре спирали в центре, по восемь фаз слева и справа · G" aria-label="8 + 4 + 8 на весь экран"><span>8 + 4 + 8</span></button>
       <button type="button" class="gz-hx" data-phases aria-pressed="false" title="Четыре фазы по углам каждого поля, исходная спираль в центре · F"><span>▦ Фазы</span></button>
       <button type="button" class="gz-hx" data-zen aria-pressed="false" aria-label="Дзен с подвижным плеером" title="Дзен на всё окно · Клик колёсиком или Z включает и выключает. Двойной щелчок по полю · Пуск или пауза."><span>◇ Дзен</span></button>
       <div class="sp-screen-nav" role="group" aria-label="Управление на весь экран">
@@ -1058,8 +1059,10 @@
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=196">
+        <link rel="stylesheet" href="stream.css?v=197">
+        <button type="button" id="sp-fold" aria-expanded="false" aria-label="Развернуть плеер">▲</button>
         <div id="sp-compare" role="group" aria-label="Раскраска спиралей">
+          <button type="button" id="sp-sides" aria-pressed="false" aria-label="8 + 4 + 8 на весь экран" title="Четыре спирали в центре и по восемь фаз с боков · G">8+4+8</button>
           <span>Раскраска</span>
           <button type="button" data-compare="off" aria-pressed="true" title="Исходные цвета · C">Обычная</button>
           <button type="button" data-compare="prev" aria-pressed="false" title="Сравнить с предыдущим кадром цикла · C">С пред.</button>
