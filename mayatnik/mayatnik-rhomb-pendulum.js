@@ -1545,7 +1545,7 @@
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
   const bitCenterMinScale = 8;
   const digitMinScale = 8;
-  const maxPixelScale = draftTwo && mainTab ? 16 : Infinity;
+  const maxPixelScale = draftTwo && mainTab ? 24 : Infinity;
   const bitCenterHoleSide = 1 / 4;
   // Сетка четвертей в Ромбе‑2 по-прежнему доступна с 10×.
   const bitGridMinScale = autoBitDigits ? 10 : 4 / bitCenterHoleSide;
