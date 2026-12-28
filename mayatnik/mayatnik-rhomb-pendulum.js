@@ -1675,7 +1675,7 @@
   let coinFrameInfo, recording;
   let liveRecorder;
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
-  let cellSound, kvGrid, gridSearchSource=null;
+  let cellSound, kvGrid, mirrorJoin, gridSearchSource=null;
   let field, depth, frame, column, branches, routeWrap;
   let fieldMask, maskRun=0;
   let builder, beforeBuilder, builderCamera, pendingBuilderScroll;
@@ -5945,7 +5945,7 @@
 
   function needsPreviousRows() {
     return !privateRunDepth && !fieldWave?.values &&
-      ((rowFill === "previous" && rowVisibility !== "all") ||
+      (mirrorJoin?.needsPrevious || (rowFill === "previous" && rowVisibility !== "all") ||
        (boardPrevious && boardVisibility !== "all") ||
        (columnParity !== "all" && columnAction === "previous"));
   }
@@ -11159,6 +11159,9 @@
       fieldTurn?.begin();
       if (!hubScene) hubOptics?.beginFrame();
       const maskView=paintScene();
+      if (mirrorJoin && !privateRunDepth && !fieldResize && !pending) {
+        mirrorJoin.paint(field,frame,recordedFrameDifference());
+      }
       fieldMask?.paint(context,maskView);
       fieldTurn?.finish();
       // Wave, phases and rotated views may bypass the ordinary field bit plane.
@@ -19140,6 +19143,7 @@
     controls.querySelector(".romb-zoom-group")?.remove();
     controls.querySelector("#romb-field-view-group")?.remove();
     controls.querySelector("#romb-kvadroskop")?.remove();
+    controls.querySelector("#romb-join-group")?.remove();
     controls.querySelector("#romb-book-group")?.remove();
     controls.querySelector("#romb-cell-contours")?.remove();
     controls.querySelector("#romb-cell-contour-filter")?.remove();
@@ -30806,6 +30810,19 @@
     if (draftTwo && mainTab && !scenePlayer && !inline && !hubScene && !hubFour && window.RhombKvadroskop) {
       kvGrid=window.RhombKvadroskop.mount({anchor:byId("romb-field-view-group"),storageKey,
         demo:kvDemo,selection:kvSelection,redraw,getDepth:()=>depth,getFrame:()=>frame});
+    }
+    if (draftTwo && mainTab && !scenePlayer && !inline && !hubScene && !hubFour && !variantPane && !ringComparisonPane && window.RhombMirrorJoin) {
+      mirrorJoin=window.RhombMirrorJoin.mount({
+        anchor:byId("romb-kvadroskop") || byId("romb-field-view-group"), storageKey, query, redraw,
+        preparePrevious(){
+          if (!recordedFrameDifference() && frame>0 && frame!==differenceAnchor &&
+              seekTarget==null && !pending && !fieldWave?.values) {
+            seek(frame,undefined,true);
+            finishStepBeforePainting=pending!==0;
+          }
+          redraw();
+        }
+      });
     }
     moveZoomToView(byId("romb-field-view-group"));
     if (draftTwo && mainTab && !scenePlayer && !inline) {
