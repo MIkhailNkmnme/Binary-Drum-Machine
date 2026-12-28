@@ -223,7 +223,7 @@ window.RhombKvadroskop = (() => {
     projections(c,grid,u,ratio,roomX,roomY);
   }
 
-  function mount({group,storageKey,demo,popup,redraw,selection}) {
+  function mount({anchor,storageKey,demo,redraw,selection}) {
     const sizes=selection?.sizes||standard;
     const key=storageKey+".kvadroskop";
     let saved;
@@ -246,11 +246,20 @@ window.RhombKvadroskop = (() => {
     }
     if (imported&&!saved) boards=commonBoard()||3;
     let grid,buffer;
-    const picker=document.createElement("details");
-    picker.id="romb-kvadroskop";picker.className="romb-route-picker";
-    picker.innerHTML='<summary class="gz-hx" data-user-label aria-label="Сетка Кватроскопа и логические операции" title="Наложить Кватроскоп от верхней вершины ромба"><span class="gz-nm">Кватроскоп</span><span class="gz-ic" aria-hidden="true">⌄</span></summary>'+
-      '<div class="romb-route-options" role="group" aria-label="Кватроскоп"></div>';
-    const summary=picker.firstElementChild, list=picker.lastElementChild;
+    const group=document.createElement("div");
+    group.id="romb-kvadroskop";
+    group.className="romb-control-group romb-view-group";
+    group.dataset.rombGroup="kvadroskop";
+    group.setAttribute("role","group");
+    group.setAttribute("aria-label","Кватроскоп · Сетка и логические операции");
+    const heading=document.createElement("div");
+    heading.className="romb-group-title";
+    heading.dataset.icon="▦";
+    heading.textContent="Кватроскоп";
+    const list=document.createElement("div");
+    list.className="romb-kv-buttons";
+    list.toggleAttribute("data-transfer",!!selection);
+    group.append(heading,list);
     const controls=[],levelButtons=[];
     function button(label,description,pressed,action) {
       const b=document.createElement("button");
@@ -265,8 +274,6 @@ window.RhombKvadroskop = (() => {
       };
     }
     function sync() {
-      summary.setAttribute("aria-pressed",String(!!mode));
-      summary.firstElementChild.textContent=mode && mode!=="Сетка"?"Кватроскоп "+mode:"Кватроскоп";
       for (const {b,pressed} of controls) b.setAttribute("aria-pressed",String(pressed()));
       if (selection) levelButtons.forEach((b,i)=>{
         const label=sizes[i]+"×"+sizes[i];
@@ -279,7 +286,7 @@ window.RhombKvadroskop = (() => {
     button("Выкл","Убрать Кватроскоп и вернуть исходный кадр",()=>!mode,()=>{mode=""});
     for (const value of modes) button(value,value==="Сетка"?"Рамки, биты и обе проекции":value+" битов кадра и сетки без подписей",
       ()=>mode===value,()=>{mode=value});
-    for (const b of [1,2,3]) button(b===3?"Обе":"Шахматка "+b,b===3?"Обе шахматки":"Только шахматка "+b,
+    for (const b of [1,2,3]) button(b===3?"Обе":"Ш"+b,b===3?"Обе шахматки":"Только шахматка "+b,
       ()=>commonBoard()===b,()=>{
         boards=b;masks=masks.map(m=>m?b:0);grid=null;mode||="Сетка";
       });
@@ -287,7 +294,7 @@ window.RhombKvadroskop = (() => {
       masks=masks.map(m=>m||boards);grid=null;mode||="Сетка";
     });
     for (const [i,s] of sizes.entries()) {
-      button(s+"×"+s,"Рамки "+s+"×"+s,()=>!!masks[i],()=>{
+      button(String(s),"Рамки "+s+"×"+s,()=>!!masks[i],()=>{
         if (activeBoards().length===1&&masks[i]&&mode) {mode="";return}
         if (!mode) masks.fill(0);
         masks[i]=masks[i]?0:boards;
@@ -307,7 +314,8 @@ window.RhombKvadroskop = (() => {
         list.lastElementChild.style.gridColumn="1/-1";
       }
     }
-    group.append(picker);sync();popup(picker,summary,list,{pause:()=>{}});
+    anchor.after(group);
+    sync();
     return {
       get active(){return !!mode},
       paint(c,{field,depth,point,raster,origin,scale,ratio,square,ink}) {

@@ -13,6 +13,7 @@
     ["vertical", [-4, 0, true]], ["pendulum-route", [-3, 0, true]],
     ["size", [-2, 0, true]], ["assemblies", [-1, 0, true]],
     ["boundaries", [0, -1, false]], ["serp", [-4, -1, true]], ["view", [-3, -1, true]],
+    ["kvadroskop", [-3, -2, false]],
     ["animatrix", [-2, -1, true]], ["book", [-1, -1, false]],
     ["fractal", [-1, -2, false]], ["axis-search", [-1, -3, false]],
     ["simple-ink", [-1, -4, false]], ["pigment", [-1, -5, false]]
@@ -45,6 +46,10 @@
     if (byId.has("thinning") && byId.has("view") && !savedOrder.has("thinning")) {
       order.splice(order.indexOf("thinning"), 1);
       order.splice(order.indexOf("view") + 1, 0, "thinning");
+    }
+    if (byId.has("kvadroskop") && byId.has("view") && !savedOrder.has("kvadroskop")) {
+      order.splice(order.indexOf("kvadroskop"), 1);
+      order.splice(order.indexOf("view") + 1, 0, "kvadroskop");
     }
     const draft = (key === "romb-groups-draft-two" || key === "romb-groups-salut") && tabGrid;
     const closeLoose = key === "romb-groups-draft-two" && tabGrid;

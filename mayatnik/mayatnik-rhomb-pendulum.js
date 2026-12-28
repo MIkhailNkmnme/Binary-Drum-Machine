@@ -1545,9 +1545,10 @@
   const formatter = new Intl.NumberFormat("ru", {maximumFractionDigits: 2});
   const bitCenterMinScale = 8;
   const digitMinScale = 8;
-  const maxPixelScale = draftTwo && mainTab ? 10 : Infinity;
+  const maxPixelScale = draftTwo && mainTab ? 16 : Infinity;
   const bitCenterHoleSide = 1 / 4;
-  const bitGridMinScale = Math.min(maxPixelScale, 4 / bitCenterHoleSide);
+  // Сетка четвертей в Ромбе‑2 по-прежнему доступна с 10×.
+  const bitGridMinScale = autoBitDigits ? 10 : 4 / bitCenterHoleSide;
   const contourMinScale = 2;
   const digitRows = [
     [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -7817,6 +7818,7 @@
         readout.firstElementChild.textContent = numerator;
         readout.lastElementChild.textContent = denominator;
         readout.toggleAttribute("data-unity", fraction === "1/1");
+        readout.toggleAttribute("data-whole", denominator === "1");
         readout.toggleAttribute("data-wide", Math.max(numerator.length, denominator.length) > 4);
         readout.setAttribute("aria-label", description);
       }
@@ -23716,6 +23718,7 @@
     // A direction, palette or search filter can be remembered while its effect is off.
     return {
       animatrix:!!fieldWave?.values,
+      kvadroskop:!!kvGrid?.active,
       // Selected channels alone do not run the strobe. Both parity halves
       // pressed means every row or cell is visible, with no thinning.
       strobe:strobeFrameMode === "off" ? strobeActive() && (strobeAuto || strobe.manual) : strobeBits || strobePaint,
@@ -30781,8 +30784,8 @@
       }
     }
     if (draftTwo && mainTab && !scenePlayer && !inline && !hubScene && !hubFour && window.RhombKvadroskop) {
-      kvGrid=window.RhombKvadroskop.mount({group:byId("romb-field-view-group"),storageKey,
-        demo:kvDemo, selection:kvSelection, popup:mountPickerPopup,redraw});
+      kvGrid=window.RhombKvadroskop.mount({anchor:byId("romb-field-view-group"),storageKey,
+        demo:kvDemo,selection:kvSelection,redraw});
     }
     moveZoomToView(byId("romb-field-view-group"));
     if (draftTwo && mainTab && !scenePlayer && !inline) {

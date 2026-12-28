@@ -1725,7 +1725,18 @@ html.romb-draft-two[data-romb-button-height] #romb-controls > .romb-control-grou
   }
 
   #rhomb-pendulum .romb-group-panel .gz-pair > button.gz-half { height:var(--serp-height); min-height:0; }
-  #rhomb-pendulum #romb-zoom-readout[data-unity] > span { visibility:hidden; }
+  #rhomb-pendulum #romb-zoom-readout[data-unity] > span,
+  #rhomb-pendulum #romb-zoom-readout[data-whole] > span:last-child { visibility:hidden; }
+  #rhomb-pendulum #romb-kvadroskop .romb-kv-buttons {
+    display:grid; width:100%; grid-template-columns:repeat(6,minmax(0,1fr)); gap:var(--serp-gap);
+    & > button.gz-hx {
+      grid-column:span 2; width:100%; min-width:0; justify-content:center; padding-inline:0;
+    }
+    & > button:nth-child(-n+2) { grid-column:span 3; }
+    & > button:nth-child(6) { color:#acd1ff; }
+    & > button:nth-child(7) { color:#a9ead5; }
+    & > button:nth-child(9), &[data-transfer] > button:nth-child(n+10) { grid-column:1/-1; }
+  }
   #rhomb-pendulum #romb-hub-brand-anchor .romb-diamond-count > :is(label[for="romb-step-size"],#romb-step-size) {
     touch-action:none; cursor:ew-resize;
   }
