@@ -200,7 +200,8 @@ const kvSpiral=(()=>{
  observer.observe(slider);observer.observe(speed);
  function setPlaying(on){
   clearInterval(timer);timer=null;
-  play.title=(on?'Пауза':'Пуск')+' · Пробел';
+  const hint=(on?'Пауза':'Пуск')+' · Пробел';
+  if(zen)hiddenHints.set(play,hint);else play.title=hint;
   play.setAttribute('aria-label',on?'Пауза':'Пуск');play.setAttribute('aria-pressed',String(on));
   if(on)timer=setInterval(()=>{
    if(!document.hidden&&!search.waiting())move(step+stride());
@@ -238,6 +239,19 @@ const kvSpiral=(()=>{
  }
  for(const b of phaseButtons)b.onclick=()=>setPhases(!phases);
  let wide='',nativeOpen=false,zen=false;
+ // The player has its own shadow root. Keep accessible names in both modes.
+ const hiddenHints=new Map();
+ function syncZenHints(){
+  if(zen){
+   for(const node of [...panes.querySelectorAll('canvas[title]'),...root.querySelectorAll('[title]')]){
+    hiddenHints.set(node,node.title);
+    node.removeAttribute('title');
+   }
+  }else{
+   for(const [node,hint] of hiddenHints)node.title=hint;
+   hiddenHints.clear();
+  }
+ }
  // Save a fraction of the available horizontal travel so resizing cannot
  // strand the player off screen. Moving the grip never pans the bit field.
  const grip=byId('sp-grip'),dockKey=key+':player-x';
@@ -281,6 +295,7 @@ const kvSpiral=(()=>{
   zen=!!wide&&clean;
   dialog.classList.toggle('sp-wide',!!wide);
   dialog.classList.toggle('sp-zen',zen);
+  syncZenHints();
   bar.toggleAttribute('data-floating',zen);
   groups.wide(!!wide);
   get('zen').setAttribute('aria-pressed',String(zen));
