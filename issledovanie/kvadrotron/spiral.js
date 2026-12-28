@@ -280,6 +280,8 @@ const kvSpiral=(()=>{
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);syncSingle();
   const four=wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1);
   panes.classList.toggle('four',four);
+  const selectedView=wide||(i>0?viewNames[i]:four?'four':'');
+  for(const button of wideButtons)button.setAttribute('aria-pressed',String(selectedView===button.dataset.wide));
   const collapsed=sourceHidden&&i!==0;
   sourceFold.firstElementChild.textContent=collapsed?'▶ Источник':'◀ Источник';
   sourceFold.setAttribute('aria-expanded',String(!collapsed));
@@ -487,7 +489,6 @@ const kvSpiral=(()=>{
   panes.classList.toggle('sides',sideLayout());
   if(update&&sideLayout())setLevels([]);else syncLevels();
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&!sideLayout()));
-  for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const index=wide?viewNames.indexOf(wide):-1;
   if(zen||!wide||index!==focused||!update)setPitch(0,overview);
@@ -539,6 +540,7 @@ const kvSpiral=(()=>{
  let zenX=1,zenY=.5,zenDrag=null,movedZen=false;
  function placeZen(y,remember=false){
   zenY=Number.isFinite(y)?Math.min(1,Math.max(0,y)):.5;
+  zenDock.dataset.edge=zenX<.5?'left':'right';
   zenDock.style.setProperty('--zen-x',zenX);
   zenDock.style.setProperty('--zen-y',zenY);
   if(remember)try{
@@ -1602,7 +1604,7 @@ const kvSpiral=(()=>{
    }
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(sideLayout()||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups')){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}

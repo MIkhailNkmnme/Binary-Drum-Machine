@@ -133,13 +133,14 @@ function mountSpiralGroups(dialog){
  const sourceGroup=group('source','источник','#8ce2ff',[...source.querySelectorAll('[data-source],[data-custom]')]);
  group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]')]);
  group('move','движение','#ff9fad',[...motion.children]);
- group('screen','экран','#94c4ff',all('[data-wide]'));
+ const screenMenu=group('screen','экран','#94c4ff',[...screen.querySelectorAll('[data-keys],[data-wide]')]);
+ const resetKeys=mountSpiralWindowKeys(q('#sp-window-keys'),screenMenu,save);
  group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
- home.innerHTML='<span>↺ на места</span>';home.title='Вернуть все группы наверх и свернуть списки';
+ home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, свернуть списки и поставить кнопки окон слева';
  home.onclick=()=>{
   for(const g of groups){
    delete g.state.pos;g.state.pin=false;g.state.open=false;
@@ -147,7 +148,7 @@ function mountSpiralGroups(dialog){
    if(!g.find)g.open=false;
    sync(g);
   }
-  save();
+  resetKeys();
  };
  wideNav.remove();
  dialog.addEventListener('pointerdown',e=>{
@@ -176,4 +177,82 @@ function mountSpiralGroups(dialog){
    if(!g)return false;
    choose(g,false);g.ui.head.focus({preventScroll:true});return true;
   }};
+}
+
+// The same five controls stay inside the view when it enters native fullscreen.
+function mountSpiralWindowKeys(keys,menu,save){
+ 'use strict';
+ const track=keys.parentElement,choices=[...menu.body.querySelectorAll('[data-keys]')];
+ const clamp=n=>Math.max(0,Math.min(1,n));
+ const pref=menu.state,query=new URLSearchParams(location.search).get('screenKeys');
+ const valid=value=>choices.some(button=>button.dataset.keys===value);
+ let edge=valid(query)?query:valid(pref.edge)?pref.edge:'left';
+ let positions={left:pref.left??.5,top:pref.top??.5};
+ let drag=null,moved=false;
+ function show(){
+  keys.hidden=edge==='off';
+  keys.dataset.edge=edge;
+  keys.style.setProperty('--pos',positions[edge]??.5);
+  for(const b of choices)b.setAttribute('aria-pressed',String(edge===b.dataset.keys));
+ }
+ function remember(){
+  Object.assign(pref,positions,{edge});save();
+  const url=new URL(location.href);
+  if(url.searchParams.has('screenKeys')){
+   url.searchParams.set('screenKeys',edge);
+   history.replaceState(history.state,'',url);
+  }
+ }
+ for(const b of choices)b.onclick=()=>{edge=b.dataset.keys;show();remember()};
+ const along=()=>edge==='top'?'x':'y';
+ const span=box=>edge==='top'?box.width:box.height;
+ keys.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary||drag)return;
+  const box=keys.getBoundingClientRect(),axis=along();
+  moved=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge,positions:{...positions},
+   grab:(e[axis==='x'?'clientX':'clientY']-box[axis])/span(box)};
+  e.target.setPointerCapture(e.pointerId);
+ };
+ keys.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
+  moved=true;keys.dataset.drag='';
+  const area=track.getBoundingClientRect(),at={x:e.clientX-area.left,y:e.clientY-area.top};
+  // Keep the grabbed square under the pointer, even when the row turns.
+  const side=at.y+12<at.x?'top':at.x+12<at.y?'left':edge;
+  if(side!==edge){edge=side;show()}
+  const length=span(keys.getBoundingClientRect()),room=span(area)-length;
+  if(room>0)positions[edge]=clamp((at[along()]-drag.grab*length)/room);
+  show();
+ };
+ function finish(e){
+  if(drag?.id!==e.pointerId)return;
+  if(e.type==='pointercancel'){
+   edge=drag.edge;positions=drag.positions;show();
+  }else if(moved)remember();
+  drag=null;delete keys.dataset.drag;
+ }
+ keys.onpointerup=keys.onpointercancel=keys.onlostpointercapture=finish;
+ keys.addEventListener('click',e=>{
+  if(moved&&e.detail){e.preventDefault();e.stopPropagation()}
+  moved=false;
+ },true);
+ keys.onkeydown=e=>{
+  if(drag||e.altKey||e.ctrlKey||e.metaKey||!e.key.startsWith('Arrow'))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.shiftKey){
+   if(e.key==='ArrowLeft')edge='left';
+   else if(e.key==='ArrowUp')edge='top';
+   else return;
+  }else{
+   const delta=edge==='top'?(e.key==='ArrowRight')-(e.key==='ArrowLeft'):(e.key==='ArrowDown')-(e.key==='ArrowUp');
+   const room=span(track.getBoundingClientRect())-span(keys.getBoundingClientRect());
+   if(!delta||room<=0)return;
+   positions[edge]=clamp(positions[edge]+delta*12/room);
+  }
+  show();remember();
+ };
+ show();
+ return ()=>{edge='left';positions={left:.5,top:.5};show();remember()};
 }

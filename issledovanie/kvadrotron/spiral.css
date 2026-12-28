@@ -255,10 +255,6 @@
  box-sizing:border-box;min-width:0;width:86px;height:24px;padding:0 7px;
  --gz-bg:#1b2430;user-select:none;font:600 12px/1 system-ui;white-space:nowrap
 }
-#spiral .sp-screen [data-wide=a]{--c:var(--a)}
-#spiral .sp-screen [data-wide=b]{--c:var(--b)}
-#spiral .sp-screen [data-wide=ab]{--c:var(--ab)}
-#spiral .sp-screen [data-wide=xor]{--c:#cbb1ff}
 #spiral .sp-screen [data-wide]{color:var(--c)}
 #spiral .sp-screen [data-wide][aria-pressed=true]{background:var(--c)}
 #spiral .sp-screen [data-wide][aria-pressed=true]::before{background:#132633;inset:2px}
@@ -287,6 +283,48 @@
  #spiral .sp-screen .gz-hx{width:58px;padding:0 3px;font-size:11px}
 }
 
+
+
+/* The window selector and the zoom column share the edges of the view. */
+#spiral .sp-window-track{
+ position:absolute;inset:calc(var(--sp-top,0px) + 4px) 42px 0 0;z-index:5;
+ container-type:size;pointer-events:none
+}
+/* Switching fields must leave the buttons under the pointer. */
+#spiral .sp-window-track:has(>[data-edge=top])~#sp-single:not([hidden]){top:calc(var(--sp-top,0px) + 48px)}
+#spiral .sp-window-track:has(>[data-edge=left])~#sp-single:not([hidden]){
+ left:var(--single-left,46px);max-width:calc(100% - var(--single-left,46px) - 4px)
+}
+#spiral .sp-view:has(>.sp-zoom[data-edge=left]){--single-left:88px}
+#spiral .sp-view:has(>.sp-zoom[data-edge=left]) .sp-window-track{left:42px;right:0}
+#spiral:is(.sp-assembling,.sp-zen) .sp-window-track,#spiral #sp-window-keys[hidden]{display:none}
+#spiral #sp-window-keys{
+ --edge:min(40px,calc((100cqh - 8px)/5));--length:calc(5*var(--edge) + 8px);
+ position:absolute;left:0;top:calc((100% - var(--length))*var(--pos,.5));
+ display:flex;flex-flow:column nowrap;gap:2px;pointer-events:auto;touch-action:none;user-select:none;
+ opacity:.78
+}
+#spiral #sp-window-keys[data-edge=top]{
+ --edge:min(40px,calc((100cqw - 8px)/5));flex-direction:row;
+ top:0;left:calc((100% - var(--length))*var(--pos,.5))
+}
+#spiral #sp-window-keys:is(:hover,:focus-within,[data-drag]){opacity:1}
+#spiral #sp-window-keys button{
+ --ink:#8ff0cb;flex:none;position:relative;display:grid;place-items:center;padding:0;
+ width:var(--edge);height:var(--edge);min-width:0;border:1px solid color-mix(in srgb,var(--ink) 60%,#172633);
+ border-radius:0;background:#09202f;color:var(--ink);font:700 min(12px,calc(var(--edge)*.3))/1 system-ui;
+ white-space:nowrap;touch-action:none;cursor:grab
+}
+#spiral #sp-window-keys [data-wide=a]{--ink:var(--a);font-size:min(17px,calc(var(--edge)*.45))}
+#spiral #sp-window-keys [data-wide=b]{--ink:var(--b);font-size:min(17px,calc(var(--edge)*.45))}
+#spiral #sp-window-keys [data-wide=ab]{--ink:var(--ab)}
+#spiral #sp-window-keys [data-wide=xor]{--ink:#cbb1ff}
+#spiral #sp-window-keys [data-wide=four]{font-size:min(11px,calc(var(--edge)*.28))}
+#spiral #sp-window-keys button:is(:hover,:focus-visible){border-color:currentColor;background:#21455a}
+#spiral #sp-window-keys button[aria-pressed=true]{border:2px solid var(--ink);color:#071923;background:var(--ink)}
+#spiral #sp-window-keys button:active{border-width:3px}
+#spiral #sp-window-keys[data-drag] button{cursor:grabbing}
+html.hub-lens-active #spiral .sp-window-track{z-index:68}
 
 #spiral .sp-view>.sp-zoom{
  --edge:min(40px,calc((100dvh - 12px)/7));--length:calc(7*var(--edge) + 12px);
