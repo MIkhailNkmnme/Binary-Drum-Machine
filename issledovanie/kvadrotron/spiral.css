@@ -154,7 +154,7 @@
 #spiral #sp-words[aria-invalid=true]{border-color:#ff8fb6}
 #spiral #sp-find select{min-width:0;max-width:100%;height:24px;color:#d8edfb;background:#132635;border:1px solid #496980;font:inherit}
 #spiral #sp-find .sp-hits select,#spiral #sp-result{flex:1 1 0;width:0;text-overflow:ellipsis}
-#spiral #sp-result{color:#85ffaf}
+#spiral #sp-remaining,#spiral #sp-result{color:#85ffaf}
 #spiral #sp-storage{color:#a8c6d9;font-size:11px}
 #spiral #sp-find .error{color:#ff96b0}
 #spiral #sp-find #sp-png{color:#ffdb75}
