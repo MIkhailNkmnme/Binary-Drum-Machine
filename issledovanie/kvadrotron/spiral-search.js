@@ -547,8 +547,8 @@ function createSpiralSearch(dialog,host){
      ctx.lineWidth=exporting&&u<6?1:selected?Math.max(2,Math.min(4,u/5)):Math.max(1,Math.min(3,u/6));
      for(let [x,y,layer] of cells){
       if(f!==field){
-       if((x&1)!==f.rx||(y&1)!==f.ry)continue;
-       x>>=1;y>>=1;
+       if(x%f.nx!==f.rx||y%f.ny!==f.ry)continue;
+       x=Math.floor(x/f.nx);y=Math.floor(y/f.ny);
       }
       const w=layer?u/2:u;
       const l=f.x+x*u+(layer==='B'?w:0),t=f.y+y*u;

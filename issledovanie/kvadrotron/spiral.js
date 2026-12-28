@@ -219,7 +219,7 @@ const kvSpiral=(()=>{
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);
   fields.forEach(({section,button},k)=>{
-   section.hidden=wide==='four'||wide==='sides'?k===0:i!==-1&&k!==i;
+   section.hidden=wide==='four'||sideLayout()?k===0:i!==-1&&k!==i;
    button.title=i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле';
    button.setAttribute('aria-expanded',i===k);
   });
@@ -232,7 +232,7 @@ const kvSpiral=(()=>{
  const phaseButtons=[get('phases'),byId('sp-phases')];
  let phases=false;
  function setPhases(on,update=true){
-  if(update&&wide==='sides')setWide('four',false,true,zen);
+  if(update&&sideLayout())setWide('four',false,true,zen);
   phases=on;
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(on));
   if(!update)return;
@@ -241,8 +241,11 @@ const kvSpiral=(()=>{
   history.replaceState(history.state,'',url);
   setPitch(0,overview);save();
  }
- for(const b of phaseButtons)b.onclick=()=>setPhases(wide==='sides'||!phases);
+ for(const b of phaseButtons)b.onclick=()=>setPhases(sideLayout()||!phases);
  let wide='',nativeOpen=false,zen=false;
+ const layouts={sides:[2,2],sides64:[4,4],sides128:[4,8]};
+ const layoutKeys={KeyG:'sides',KeyH:'sides64',KeyJ:'sides128'};
+ const sideLayout=(name=wide)=>Object.hasOwn(layouts,name);
  // The player has its own shadow root. Keep accessible names in both modes.
  const hiddenHints=new Map();
  function syncZenHints(){
@@ -309,19 +312,20 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-zen',zen);
   syncZenHints();
   bar.toggleAttribute('data-floating',zen);
-  bar.toggleAttribute('data-side-player',zen&&wide==='sides');
-  compactPlayer(zen&&wide==='sides');
+  bar.toggleAttribute('data-side-player',zen&&sideLayout());
+  compactPlayer(zen&&sideLayout());
   groups.wide(!!wide);
   get('zen').setAttribute('aria-pressed',String(zen));
-  panes.classList.toggle('four',wide==='four'||wide==='sides');
-  panes.classList.toggle('sides',wide==='sides');
-  byId('sp-sides').setAttribute('aria-pressed',String(wide==='sides'));
-  for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&wide!=='sides'));
+  panes.classList.toggle('four',wide==='four'||sideLayout());
+  panes.classList.toggle('sides',sideLayout());
+  for(const name of Object.keys(layouts))byId('sp-'+name).setAttribute('aria-pressed',String(wide===name));
+  for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&!sideLayout()));
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const index=wide?viewNames.indexOf(wide):-1;
   if(zen||!wide||index!==focused||!update)setPitch(0,overview);
   focus(index);
+  if(zen&&update)(sideLayout()?fold:play).focus({preventScroll:true});
   if(wide&&fullscreen)native();
   if(!wide&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   if(update){
@@ -331,14 +335,17 @@ const kvSpiral=(()=>{
    history.replaceState(history.state,'',url);save();
   }
  }
- function toggleSides(){
-  if(wide==='sides'){setWide('four',false,true,zen);return}
+ function toggleSides(name){
+  if(wide===name){setWide('four',false,true,zen);return}
   if(!zen)beforeZen={wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice()};
   setPitch(0,true);
-  setWide('sides',true,true,true);
+  setWide(name,true,true,true);
  }
- byId('sp-sides').onclick=toggleSides;
- for(const button of wideButtons)button.onclick=button.dataset.wide==='sides'?toggleSides:()=>setWide(button.dataset.wide,true);
+ for(const name of Object.keys(layouts))byId('sp-'+name).onclick=()=>toggleSides(name);
+ for(const button of wideButtons){
+  const name=button.dataset.wide;
+  button.onclick=()=>sideLayout(name)?toggleSides(name):setWide(name,true);
+ }
  let beforeZen=null;
  function toggleZen(){
   if(!zen){
@@ -559,21 +566,42 @@ const kvSpiral=(()=>{
   const rows=W>=H?Math.max(short,Math.min(long,Math.floor(long*H/W)))|1:long;
   return {cols,rows,dx:(cols-w)/2,dy:(rows-h)/2};
  }
- // One pane contains a complete square and its four parity tiles.
- // The left panes put their square on the right edge, the right panes
- // on the left edge. The two rows meet at the horizontal centre line.
+ // A second split stays inside its parent tile. For four residues this
+ // gives 0,2,1,3; for eight it gives 0,4,2,6,1,5,3,7.
+ function offset(r,n){return r*Math.floor(side/n)+Math.min(r,side%n)}
+ function phaseAxis(n){
+  const starts=[];
+  let span=0;
+  function place(r,stride){
+   if(stride===n){
+    starts[r]=span;
+    span+=offset(r+1,n)-offset(r,n);
+    return;
+   }
+   place(r,2*stride);
+   span+=stride===1?(n===2?2:3):stride===2&&n>4?2:1;
+   place(r+stride,2*stride);
+  }
+  place(0,1);
+  return {starts,span};
+ }
  function sideBox(i){
+  const [nx,ny]=layouts[wide],horizontal=phaseAxis(nx),vertical=phaseAxis(ny);
   const left=i===1||i===3,top=i<=2;
-  return {cols:2*side+4,rows:side+2,dx:left?side+4:0,dy:top?2:0,
-   left,top,tilesX:left?0:side+2};
+  return {cols:side+horizontal.span+2,rows:vertical.span,dx:left?horizontal.span+2:0,
+   dy:top?vertical.span-side:0,left,top,nx,ny,tilesX:left?0:side+2,
+   xs:horizontal.starts,ys:vertical.starts};
  }
  function corners(f,box){
   if(!box.dx&&box.tilesX===undefined)return null;
-  return [0,1,2,3].map(id=>{
-   const rx=id&1,ry=id>>1,cols=(side+1-rx)>>1,rows=(side+1-ry)>>1;
-   const x=box.tilesX===undefined?(rx?box.cols-cols:0):box.tilesX+rx*(((side+1)>>1)+2);
-   return {rx,ry,cols,rows,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
-    x:f.x+(x-box.dx)*f.u,y:f.y+((ry?box.rows-rows:0)-box.dy)*f.u};
+  const {nx=2,ny=2}=box;
+  return Array.from({length:nx*ny},(_,id)=>{
+   const rx=id%nx,ry=Math.floor(id/nx),sx=offset(rx,nx),sy=offset(ry,ny);
+   const cols=offset(rx+1,nx)-sx,rows=offset(ry+1,ny)-sy;
+   const x=box.xs?box.tilesX+box.xs[rx]:(rx?box.cols-cols:0);
+   const y=box.ys?box.ys[ry]:(ry?box.rows-rows:0);
+   return {rx,ry,nx,ny,sx,sy,cols,rows,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
+    x:f.x+(x-box.dx)*f.u,y:f.y+(y-box.dy)*f.u};
   });
  }
  // When the viewport has one spare pixel, keep it in the right/bottom
@@ -585,7 +613,7 @@ const kvSpiral=(()=>{
   const H=field.H=field.deviceHeight||Math.max(1,Math.round(rect.height*ratio));
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   ctx.clearRect(0,0,W,H);
-  const box=wide==='sides'&&field!==fields[0]?sideBox(fields.indexOf(field)):
+  const box=sideLayout()&&field!==fields[0]?sideBox(fields.indexOf(field)):
    phaseBox(w,h,W,H,phases&&field!==fields[0]);
   field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
   const u=field.u=pitch||fitSize(field),center=centerOf(field);
@@ -626,30 +654,36 @@ const kvSpiral=(()=>{
   ctx.imageSmoothingEnabled=u<1;
   ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,layer.height*u);
   if(!field.corners)return;
-  // Pack exact original pixels, including transparent holes, before any
-  // display scaling. Each source index is visited once across the four tiles.
-  const half=(side+1)>>1;
+  // Pack the full lattice, including transparent holes, before scaling.
+  const {nx,ny}=field.corners[0];
   for(const q of field.corners){
    for(let r=0;r<q.rows;r++){
-    let p=(2*r+q.ry)*side+q.rx,dst=(r+q.ry*half)*side+q.rx*half;
-    for(let c=0;c<q.cols;c++,p+=2)field.packed[dst++]=field.pixels[p];
+    let p=(ny*r+q.ry)*side+q.rx,dst=(r+q.sy)*side+q.sx;
+    for(let c=0;c<q.cols;c++,p+=nx)field.packed[dst++]=field.pixels[p];
    }
   }
-  // Read the four packed rectangles back in the original order. A blank
-  // pixel is part of the lattice, so the comparison covers every position.
+  // Invert the mapping independently for every cell of the original.
+  if(field.backX?.length!==side||field.phaseX!==nx||field.phaseY!==ny){
+   const axis=n=>Int32Array.from({length:side},(_,i)=>offset(i%n,n)+Math.floor(i/n));
+   field.phaseX=nx;field.phaseY=ny;
+   field.backX=axis(nx);field.backY=axis(ny);
+  }
   for(let y=0,k=0;y<side;y++){
-   const row=((y>>1)+(y&1)*half)*side;
+   const row=field.backY[y]*side;
    for(let x=0;x<side;x++,k++){
-    if(field.packed[row+(x>>1)+(x&1)*half]!==field.pixels[k])throw Error('Ошибка сборки фаз в клетке '+x+', '+y);
+    if(field.packed[row+field.backX[x]]!==field.pixels[k])throw Error('Ошибка сборки фаз в клетке '+x+', '+y);
    }
   }
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
-  for(const q of field.corners)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.rx*half,q.ry*half,q.cols,q.rows,q.x,q.y,q.cols*u,q.rows*u);
+  for(const q of field.corners)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx,q.sy,q.cols,q.rows,q.x,q.y,q.cols*u,q.rows*u);
  }
  function cell(field,x,y,color,text,outline=false){
   const {ctx,u}=field;
   if(u<=0)return;
-  if(field.corners)cell(field.corners[(x&1)+2*(y&1)],x>>1,y>>1,color,text,outline);
+  if(field.corners){
+   const {nx,ny}=field.corners[0];
+   cell(field.corners[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline);
+  }
   if(field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
@@ -712,7 +746,7 @@ const kvSpiral=(()=>{
   let x=(px-field.x)/field.u,y=Math.floor((py-field.y)/field.u);
   if(field.corners)for(const q of field.corners){
    const col=Math.floor((px-q.x)/q.u),row=Math.floor((py-q.y)/q.u);
-   if(col>=0&&col<q.cols&&row>=0&&row<q.rows){x=2*col+q.rx;y=2*row+q.ry;break}
+   if(col>=0&&col<q.cols&&row>=0&&row<q.rows){x=q.nx*col+q.rx;y=q.ny*row+q.ry;break}
   }
   const last=hover;hover=null;
   if(i===0&&rows[y]){
@@ -1004,8 +1038,10 @@ const kvSpiral=(()=>{
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
    if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setCompare(compare==='off'?'prev':compare==='prev'?'zero':'off');return}
    if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)setPitch(0,!overview);return}
-   if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)toggleSides();return}
-   if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(wide==='sides'||!phases);return}
+   if(layoutKeys[e.code]){
+    e.preventDefault();if(!e.repeat)toggleSides(layoutKeys[e.code]);return;
+   }
+   if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(sideLayout()||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
    if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups')){e.preventDefault();if(!e.repeat)play.click();return}
   }
@@ -1087,7 +1123,7 @@ const kvSpiral=(()=>{
  // Source pitch is even so a half-cell origin is an integer pixel.
  function image(title,at,paint){
   const output=document.createElement('canvas'),ctx=output.getContext('2d');
-  const box=wide==='sides'?sideBox(1):phaseBox(side,side,1,1,phases);
+  const box=sideLayout()?sideBox(1):phaseBox(side,side,1,1,phases);
   const unit=Math.max(phases?2:4,Math.min(24,Math.floor(1500/box.cols)));
   const srcUnit=2*Math.max(1,Math.min(12,Math.floor(1700/Math.max(width,rows.length)/2)));
   const col=Math.max(360,box.cols*unit+24),first=Math.max(360,width*srcUnit+24);
@@ -1107,7 +1143,7 @@ const kvSpiral=(()=>{
    ctx.fillStyle='#122331';ctx.fillRect(x+1,y,i?col-2:first-2,32);
    ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
    ctx.fillText(f.button.textContent,x+12,y+22,(i?col:first)-24);
-   const layout=wide==='sides'&&i?sideBox(i):box;
+   const layout=sideLayout()&&i?sideBox(i):box;
    const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false}};
    if(i)map.corners=corners(map,layout);
    return map;
