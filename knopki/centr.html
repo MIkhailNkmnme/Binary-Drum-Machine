@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Центр · 53 кнопки · Витрина v0.001</title>
+<title>Центр · 53 кнопки · Витрина v0.002</title>
 <link rel="stylesheet" href="../_js/grozd.css">
 <style>
 *{box-sizing:border-box}
@@ -52,22 +52,46 @@ footer{border-top:1px solid var(--line);margin-top:30px;line-height:1.6}
 @media(max-width:1030px){.board{gap:15px}[data-mode="b"] .grid button{font-size:12px;padding-inline:9px;gap:4px}[data-mode="a"] .grid button::after{display:none}.grid button{font-size:13px}}
 @media(max-width:850px){.board{grid-template-columns:1fr;gap:0}section{max-width:460px;width:100%;margin:auto}[data-mode="b"] .grid{grid-template-columns:1fr 1fr}.switch,.status{width:100%}.switch button.gz-hx{min-width:0;font-size:12px;padding:0 8px;--gz-n:8px}.switch{display:grid;grid-template-columns:repeat(3,1fr)}.bar{padding:8px 0}.status{font-size:14px}.grid button{font-size:14px}}
 @media(max-width:360px){[data-mode="b"] .grid button{gap:3px;font-size:11px;padding-inline:9px}.switch button{font-size:11px}}
+/* Г · Кнопки одной грозди идут по часовой стрелке, затем вниз к следующей. */
+.switch{grid-template-columns:repeat(4,1fr)}
+#order{width:auto;min-width:120px;justify-content:center;font-size:13px;--c:var(--mint);--gz-h:30px}
+#order[hidden],.strand{display:none}
+.guide{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.guide #mode-note{margin:0}
+[data-mode="d"] h2{max-width:260px;margin-inline:auto}
+[data-mode="d"] .grid{position:relative;width:252px;max-width:100%;margin:auto;height:var(--height);display:block;background:none;padding:0}
+[data-mode="d"] .strand{display:block;position:absolute;inset:0;color:var(--c);width:100%;height:100%;pointer-events:none;overflow:visible}
+[data-mode="d"] .grid button{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:54px;height:54px;justify-content:center;padding:0;--gz-n:50%}
+[data-mode="d"] .grid button.core{width:68px;height:68px}
+[data-mode="d"] .grid button::before{clip-path:inherit;inset:calc(1.42 * var(--rim))!important}
+[data-mode="d"] .grid button.core::before{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 20%,#0b1929),#0e1926 60%,#284459)}
+[data-mode="d"] .glyph{width:42%;height:42%}
+[data-mode="d"] .grid button span,[data-mode="d"].numbers .glyph{display:none}
+[data-mode="d"].numbers .grid button::after{content:attr(data-index);position:relative;font:600 16px Consolas,monospace;color:var(--c)}
+[data-mode="d"] .grid button.core::after{font-size:19px}
+@media(max-width:950px){.switch,.status{width:100%}.switch button.gz-hx{min-width:0}}
+@media(max-width:550px){
+  .switch{grid-template-columns:repeat(2,minmax(0,1fr));--gz-h:30px}
+  .guide{flex-wrap:wrap}
+  .status{gap:5px;font-size:13px}
+}
 </style>
 </head>
 <body>
-<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 01</span></header>
+<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 02</span></header>
 <main>
 <h1>53 кнопки Центра</h1>
-<p>Сравните три вида меню. Щелчок выбирает кнопку. «Открыть» ведёт на выбранную страницу в новой вкладке.</p>
+<p>Сравните четыре вида меню. Щелчок выбирает кнопку. «Открыть» ведёт на выбранную страницу в новой вкладке.</p>
 <div class="bar">
   <div class="switch" role="group" aria-label="Вариант меню">
     <button class="gz-hx" data-view="a"><span>А · Список</span></button>
     <button class="gz-hx" data-view="b"><span>Б · Парами</span></button>
     <button class="gz-hx" data-view="c"><span>В · Ромбы</span></button>
+    <button class="gz-hx" data-view="d"><span>Г · Спираль</span></button>
   </div>
   <div class="status"><span id="chosen" aria-live="polite"></span><a id="open" target="_blank" rel="noopener">Открыть ↗</a></div>
 </div>
-<p id="mode-note"></p>
+<div class="guide"><p id="mode-note"></p><button hidden id="order" class="gz-hx" aria-pressed="false"><span>Порядок 1→</span></button></div>
 <div class="board" id="board"></div>
 </main>
 <footer><span>Макет · Центр v0.727 · 29.12.2026</span><a href="../issledovanie/Zerkalius-issledovanie.html?v=356">Исследования ↗</a></footer>
@@ -137,6 +161,7 @@ const titles=['Централь','Знак','Черн'];
 const note={
   a:'Полные названия и отдельный знак у каждой страницы. Подходит для первого знакомства.',
   b:'Две колонки с короткими названиями. Удобно, когда важны и значок, и подпись.',
+  d:'Начните с крупного ромба в центре. Дальше идите по часовой стрелке и вниз к следующей грозди.',
   c:'Компактные ромбы. Выберите любой знак, чтобы увидеть полное название в верхней строке.'
 };
 const board=document.getElementById('board'), chosen=document.getElementById('chosen'), link=document.getElementById('open');
@@ -165,9 +190,70 @@ groups.forEach((group,k)=>{
     };
   });
 });
+function spiral(grid){
+  const buttons=[...grid.querySelectorAll('button')];
+  const turns=Math.ceil(buttons.length/8);
+  const strand=document.createElementNS(svgNS,'svg');
+  strand.classList.add('strand');
+  strand.setAttribute('aria-hidden','true');
+  const pitch=254, height=pitch*(turns-1)+238;
+  strand.setAttribute('viewBox','0 0 252 '+height);
+  grid.style.setProperty('--height',height+'px');
+  grid.prepend(strand);
+  let index=0;
+  const place=(x,y,core=false)=>{
+    const button=buttons[index++];
+    button.classList.toggle('core',core);
+    button.style.setProperty('--x',x+'px');
+    button.style.setProperty('--y',y+'px');
+  };
+  const draw=(d,opacity,width)=>{
+    const line=document.createElementNS(svgNS,'path');
+    line.setAttribute('d',d);
+    line.setAttribute('stroke','currentColor');
+    line.setAttribute('opacity',opacity);
+    line.setAttribute('stroke-width',width);
+    line.setAttribute('fill','none');
+    strand.append(line);
+  };
+  for(let turn=0;turn<turns;turn++){
+    const n=Math.ceil((buttons.length-index)/(turns-turn))-1;
+    const cx=126,cy=106+pitch*turn;
+    place(cx,cy,true);
+    const arc=n===7?300:290;
+    let path='M'+cx+' '+cy;
+    for(let step=0;step<=n*16;step++){
+      const t=step/16;
+      const radius=t<1 ? 57*t : 57+46*(t-1)/(n-1);
+      const angle=(90-arc+arc*(t-1)/(n-1))*Math.PI/180;
+      const x=cx+radius*Math.cos(angle),y=cy+radius*Math.sin(angle);
+      path+='L'+x.toFixed(2)+' '+y.toFixed(2);
+      if(step && step%16===0)place(x,y);
+    }
+    draw(path,.1,6);
+    draw(path,.72,1.6);
+    if(turn+1<turns){
+      // Направляем стрелку в промежуток между верхними ромбами следующего витка.
+      const narrow=Math.ceil((buttons.length-index)/(turns-turn-1))===7;
+      const x=narrow?cx-30:cx+5, end=cy+pitch;
+      const stem='M'+cx+' '+(cy+103)+'C'+cx+' '+(cy+143)+' '+x+' '+(cy+143)+' '+x+' '+(cy+178)+'Q'+x+' '+(end-48)+' '+cx+' '+end;
+      draw(stem,.11,6);
+      draw(stem,.8,1.6);
+      draw('M'+(x-5)+' '+(cy+182)+'l5 5 5-5',1,1.8);
+    }
+  }
+}
+const order=document.getElementById('order');
+order.onclick=()=>{
+  const numbered=board.classList.toggle('numbers');
+  order.setAttribute('aria-pressed',String(numbered));
+  order.firstElementChild.textContent=numbered?'Значки':'Порядок 1→';
+};
+for(const grid of board.querySelectorAll('.grid'))spiral(grid);
 function show(){
-  const mode=Object.hasOwn(note,location.hash.slice(1))?location.hash.slice(1):'b';
+  const mode=Object.hasOwn(note,location.hash.slice(1))?location.hash.slice(1):'d';
   board.dataset.mode=mode;
+  order.hidden=mode!=='d';
   for(const s of switches)s.setAttribute('aria-pressed',String(s.dataset.view===mode));
   for(const item of controls)item.label.textContent=mode==='a'?item.name:item.short;
   document.getElementById('mode-note').textContent=note[mode];
