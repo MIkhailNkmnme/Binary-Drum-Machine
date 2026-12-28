@@ -228,7 +228,7 @@
       bridge.setAttribute("d",path.getAttribute("d"));
       paint();
     }
-    return {panel,column,head,fit,start};
+    return {panel,column,head,fit,start,height};
   }
 
   function arrange(rail,layouts) {
@@ -236,8 +236,13 @@
     const open=layouts.filter(l=>l.panel.open);
     if (!open.length) return;
     const origin=rail.getBoundingClientRect().left;
-    const available=innerWidth-origin-6;
-    const width=Math.min(218,Math.floor(available/open.length));
+    const available=innerWidth-origin-(innerWidth<720?54:6);
+    // Высоту сверяем с самой длинной открытой ветвью. В низком окне
+    // сохраняем доступный размер кнопок и прокручиваем ветви по отдельности.
+    const tallest=Math.max(...open.map(l=>l.height));
+    const room=rail.clientHeight-open[0].head.offsetHeight;
+    const byHeight=Math.max(156,Math.floor((room-(open.length===1?14:54))*span/tallest));
+    const width=Math.min(218,byHeight,Math.floor(available/open.length));
     let edge=0, gap=6;
     const offsets=open.map(({head},index)=>{
       const rect=head.getBoundingClientRect(), x=rect.left-origin;

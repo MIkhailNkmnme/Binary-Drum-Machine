@@ -69,6 +69,8 @@ body.hubShardUI #hubSidebarMenu.hubRailReady .hubRailWindow > :is(.mainrow,.row,
   display:block!important; position:relative; box-sizing:border-box;
   width:100%!important; max-width:none!important; margin:0; padding:0;
   overflow:visible; pointer-events:auto; user-select:none; touch-action:auto;
+  background:linear-gradient(to bottom,transparent,#081420f5 14px,#081420f5 calc(100% - 12px),transparent);
+  border-radius:14px;
 }
 #hubSidebarMenu.hubRailReady .hubRailStrand {
   position:absolute; display:block; inset:0; width:100%; height:100%;
