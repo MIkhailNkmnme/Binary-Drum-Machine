@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.188</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.189</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=188">
-  <script defer src="catalog.js?v=188"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=189">
+  <script defer src="catalog.js?v=189"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,20 +28,20 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=188">
-  <script defer src="stream.js?v=188"></script>
-  <script defer src="kvadrotron.js?v=188"></script>
-  <script defer src="panels.js?v=188"></script>
-  <link rel="stylesheet" href="spiral.css?v=188">
+  <link rel="stylesheet" href="stream.css?v=189">
+  <script defer src="stream.js?v=189"></script>
+  <script defer src="kvadrotron.js?v=189"></script>
+  <script defer src="panels.js?v=189"></script>
+  <link rel="stylesheet" href="spiral.css?v=189">
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=188"></script>
-  <script defer src="spiral.js?v=188"></script>
+  <script defer src="spiral-search.js?v=189"></script>
+  <script defer src="spiral.js?v=189"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.188</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.189</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -1031,7 +1031,7 @@
       <button type="button" class="gz-hx" data-wide="ab" title="A + B вместе на весь экран" aria-label="A + B вместе на весь экран"><span>⛶ A+B</span></button>
       <button type="button" class="gz-hx" data-wide="xor" title="XOR на весь экран" aria-label="XOR на весь экран"><span>⛶ XOR</span></button>
       <button type="button" class="gz-hx" data-wide="four" title="Все четыре спирали на весь экран без источника" aria-label="Все четыре спирали на весь экран"><span>⛶ Все 4</span></button>
-      <button type="button" class="gz-hx" data-zen aria-pressed="false" aria-label="Дзен без панелей" title="Дзен на всё окно · Клик колёсиком или Z включает и выключает. Касание вернёт кнопки."><span>◇ Дзен</span></button>
+      <button type="button" class="gz-hx" data-zen aria-pressed="false" aria-label="Дзен с подвижным плеером" title="Дзен на всё окно · Клик колёсиком или Z включает и выключает. Касание вернёт кнопки."><span>◇ Дзен</span></button>
       <div class="sp-screen-nav" role="group" aria-label="Управление на весь экран">
         <button type="button" data-wide-fit title="Вписать все биты" aria-label="Вписать все биты">Вписать</button>
         <button type="button" data-wide-native title="Развернуть на весь экран монитора" aria-label="Развернуть на весь экран монитора">⛶</button>
@@ -1042,8 +1042,9 @@
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=188">
+        <link rel="stylesheet" href="stream.css?v=189">
         <div id="sp-player">
+          <div id="sp-grip" tabindex="0" role="slider" aria-label="Положение плеера" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Перетащите плеер влево или вправо · Двойной щелчок вернёт в центр"><span aria-hidden="true">↔</span></div>
           <label>Кадр <input data-step type="number" min="0" aria-label="Кадр спирали"></label>
         </div>
       </template>

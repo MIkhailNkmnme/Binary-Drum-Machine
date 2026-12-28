@@ -242,8 +242,14 @@
 
 
 #spiral .sp-screen [data-zen]{color:#99f2ca;--c:#99f2ca}
-#spiral.sp-zen .sp-view{grid-template-rows:minmax(0,1fr)}
-#spiral.sp-zen #sp-transport,#spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
+#spiral.sp-zen .sp-view{position:relative;grid-template-rows:minmax(0,1fr)}
+#spiral.sp-zen #sp-transport{
+ position:absolute;z-index:4;bottom:max(6px,env(safe-area-inset-bottom));cursor:auto;
+ width:min(448px,100%);width:min(100%,clamp(268px,(100vw - 100dvh)/2,448px));
+ container-type:inline-size;box-sizing:border-box;padding:0 6px;
+ left:var(--player-x,0%);transform:translateX(calc(-1 * var(--player-x,0%)))
+}
+#spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
 #spiral.sp-zen .sp-panes{gap:0;background:#0b1721}
 #spiral.sp-zen .sp-panes canvas{cursor:none}
 @media(max-width:450px){

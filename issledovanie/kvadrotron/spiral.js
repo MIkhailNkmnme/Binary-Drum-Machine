@@ -226,6 +226,37 @@ const kvSpiral=(()=>{
  const view=dialog.querySelector('.sp-view'),viewNames=['','a','b','ab','xor'];
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
  let wide='',nativeOpen=false,zen=false;
+ // Save a fraction of the available horizontal travel so resizing cannot
+ // strand the player off screen. Moving the grip never pans the bit field.
+ const grip=byId('sp-grip'),dockKey=key+':player-x';
+ let dock=0,drag=null;
+ function positionPlayer(value,remember=false){
+  dock=Math.min(1,Math.max(0,Number.isFinite(value)?value:0));
+  bar.style.setProperty('--player-x',100*dock+'%');
+  grip.setAttribute('aria-valuenow',String(Math.round(dock*100)));
+  if(remember)try{localStorage.setItem(dockKey,String(dock))}catch{}
+ }
+ try{positionPlayer(Number(localStorage.getItem(dockKey)))}catch{}
+ grip.onpointerdown=e=>{
+  if(!zen||e.button!==0||drag)return;
+  drag={id:e.pointerId,x:e.clientX,start:dock};
+  grip.setPointerCapture(e.pointerId);
+ };
+ grip.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const travel=view.clientWidth-bar.offsetWidth;
+  if(travel>0)positionPlayer(drag.start+(e.clientX-drag.x)/travel);
+ };
+ grip.onlostpointercapture=e=>{
+  if(drag?.id!==e.pointerId)return;
+  drag=null;positionPlayer(dock,true);
+ };
+ grip.ondblclick=()=>positionPlayer(.5,true);
+ grip.onkeydown=e=>{
+  const move={ArrowLeft:dock-.05,ArrowRight:dock+.05,Home:0,End:1,Enter:.5};
+  if(!Object.hasOwn(move,e.key))return;
+  e.preventDefault();e.stopPropagation();positionPlayer(move[e.key],true);
+ };
  function native(){
   if(document.fullscreenElement||!document.fullscreenEnabled||!view.requestFullscreen)return;
   view.requestFullscreen({navigationUI:'hide'}).catch(()=>{
@@ -237,6 +268,7 @@ const kvSpiral=(()=>{
   zen=!!wide&&clean;
   dialog.classList.toggle('sp-wide',!!wide);
   dialog.classList.toggle('sp-zen',zen);
+  bar.toggleAttribute('data-floating',zen);
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('four',wide==='four');
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
