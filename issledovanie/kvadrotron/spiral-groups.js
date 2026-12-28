@@ -133,7 +133,7 @@ function mountSpiralGroups(dialog){
  group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]')]);
  group('move','движение','#ff9fad',[...motion.children]);
  group('screen','экран','#94c4ff',all('[data-wide]'));
- group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-view-source'),q('#sp-view-ab')]);
+ group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-row-colors'),q('#sp-view-source'),q('#sp-view-ab')]);
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;

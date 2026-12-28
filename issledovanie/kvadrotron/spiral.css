@@ -344,8 +344,22 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral :is(header,.sp-view>#sp-groups){
  position:absolute;inset:0 0 auto;z-index:6;box-sizing:border-box
 }
-#spiral .sp-panes section:nth-child(-n+3) button,
-#spiral .sp-panes.single section button{top:calc(var(--sp-top,0px) + 3px)}
+#spiral .sp-panes section:nth-child(-n+3) button{top:calc(var(--sp-top,0px) + 3px)}
+#spiral .sp-panes.single section button,#spiral:is(.sp-zen,.sp-assembling) #sp-single:not([hidden]){display:none}
+#spiral #sp-single:not([hidden]){
+ position:absolute;top:calc(var(--sp-top,0px) + 4px);left:4px;z-index:3;display:flex;align-items:center;
+ gap:6px;max-width:calc(100% - 8px);font:600 12px/1 system-ui
+}
+#spiral #sp-single>span{
+ padding:0 9px;line-height:24px;background:#0a1927f5;box-shadow:inset 3px 0 var(--tint);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+#spiral #sp-single b{color:var(--tint)}
+#spiral #sp-single button{
+ --c:#92e8ff;--gz-bg:#102638;flex:none;width:120px;height:24px;justify-content:center;
+ border:0;background:var(--c);color:var(--c);font:700 13px/1 system-ui
+}
+#spiral #sp-single button:is(:hover,:focus-visible)::before{inset:2px;background:#194269}
 @media(max-width:740px) and (min-height:531px),(max-width:539px){
  #spiral .sp-panes:not(.single,.four) section:not(:first-child) button{top:3px}
 }

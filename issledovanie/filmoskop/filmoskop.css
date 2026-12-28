@@ -10,8 +10,10 @@ body{margin:0;background:#080e17;color:#e8edf4}
  border-color:#26333e;flex-wrap:nowrap
 }
 #kv-show h1{display:flex;align-items:center;gap:.4em;white-space:nowrap;text-transform:none;letter-spacing:-.02em;font:bold clamp(15px,1.5vw,21px)/1.2 system-ui,sans-serif}
-#kv-show h1 svg{width:2em;margin-right:.28em}
-#kv-show h1 span{color:var(--ice);font-weight:500}
+#kv-show h1 a{display:flex;flex:none;padding:0;margin-right:.28em;font:inherit}
+#kv-show h1 a:is(:hover,:focus-visible){outline:2px solid var(--ice);outline-offset:3px}
+#kv-show h1 svg{width:2em}
+#kv-show h1 span span{color:var(--ice);font-weight:500}
 #kv-show nav{display:flex;gap:clamp(12px,3vw,42px)}
 #kv-show a{font-size:14px;text-decoration:none;color:#b8c7d5}
 #kv-show a:hover{color:var(--ice);text-decoration:underline}
@@ -52,7 +54,7 @@ body{margin:0;background:#080e17;color:#e8edf4}
 #kv-show [data-music]{font-size:19px}
 @media(max-width:850px){
  #kv-show nav a:first-child{display:none}
- #kv-show:not([data-poster]) h1{display:none}
+ #kv-show:not([data-poster]) h1>span{display:none}
  #kv-show[data-poster] main{grid-template-columns:45% 55%}
  #kv-show button.gz-hx{padding:0 14px}
 }
