@@ -723,9 +723,28 @@ const kvSpiral=(()=>{
  lensButton.onclick=()=>showLens(!optics.lensVisible);
  const zenScale=byId('sp-zen-scale');
  const rawFit=f=>Math.min(f.W/f.cols,f.H/f.rows);
+ // Keep the centred source within the visible space between the two players.
+ // The pitch is only for the overview. No cell or centre is moved in the grid.
+ const sourceTools=[dialog.querySelector('#sp-pendulum'),bar,dialog.querySelector('#sp-window-keys'),zenDock];
+ function sourceOverview(field,fit){
+  if(source!=='pend'||!overview)return fit;
+  const area=field.canvas.getBoundingClientRect();
+  if(!area.width||!area.height)return fit;
+  const cx=area.left+area.width/2,cy=area.top+area.height/2;
+  let available=fit;
+  for(const tool of sourceTools){
+   const r=tool.getBoundingClientRect();
+   if(!r.width||!r.height||r.right<=area.left||r.left>=area.right||r.top>=area.bottom||r.bottom<=area.top)continue;
+   const dx=Math.max(r.left-cx,cx-r.right)-6,dy=Math.max(r.top-cy,cy-r.bottom)-6;
+   const pitch=Math.max(2*dx*field.W/(area.width*field.cols),2*dy*field.H/(area.height*field.rows));
+   // A floating panel dragged over the centre cannot be cleared by zooming.
+   if(pitch>=fit/3)available=Math.min(available,pitch);
+  }
+  return available;
+ }
  function fitSize(f){
   const fit=rawFit(f);
-  if(f===fields[0])return fit;
+  if(f===fields[0])return sourceOverview(f,fit);
   if(overview&&(fit<1||levels.length))return fit;
   return Math.min(96,Math.max(1,Math.floor(fit)));
  }
@@ -1835,6 +1854,8 @@ const kvSpiral=(()=>{
   stop:pausePlayers,
   restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });
+ const sourceToolsObserver=new ResizeObserver(()=>{if(source==='pend'&&overview&&!pitch)schedule()});
+ for(const tool of sourceTools)sourceToolsObserver.observe(tool);
  const pixelsObserver=new ResizeObserver(entries=>{
   for(const entry of entries){
    const field=fields.find(f=>f.canvas===entry.target);

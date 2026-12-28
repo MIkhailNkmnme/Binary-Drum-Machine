@@ -1,6 +1,6 @@
 // Move the live controls, leaving workers, playback and state in the opener.
+'use strict';
 function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked}){
- 'use strict';
  const slot=document.createComment('Спираль · '+title);
  panel.before(slot);
  let popup=null,doc=null,watch=null;

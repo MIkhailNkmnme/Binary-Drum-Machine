@@ -7,6 +7,9 @@
  border:1px solid #40716c;background:#091923f5;box-shadow:0 4px 16px #0005;
  color:#dbe7f0;font:600 12px/1.2 system-ui;scrollbar-width:thin;overscroll-behavior:contain
 }
+#spiral .sp-view:not(:has(#sp-window-keys[data-edge=top],#sp-single:not([hidden]))) #sp-pendulum:not([data-placed]){
+ top:var(--head);max-height:calc(100% - var(--head))
+}
 #spiral #sp-pendulum[data-placed]{max-height:calc(100% - var(--head))}
 #spiral #sp-pendulum :is(.spm-head,.spm-body>div,label){
  display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between
