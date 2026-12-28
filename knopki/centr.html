@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Центр · 53 кнопки · Витрина v0.002</title>
+<title>Центр · 53 кнопки · Витрина v0.003</title>
 <link rel="stylesheet" href="../_js/grozd.css">
 <style>
 *{box-sizing:border-box}
@@ -75,13 +75,14 @@ footer{border-top:1px solid var(--line);margin-top:30px;line-height:1.6}
   .guide{flex-wrap:wrap}
   .status{gap:5px;font-size:13px}
 }
+#caption{position:fixed;z-index:10;pointer-events:none;background:#0d1f30;border:1px solid var(--c);color:var(--c);font:600 14px/1.35 "Segoe UI",Arial,sans-serif;padding:6px 12px;max-width:calc(100vw - 16px);overflow-wrap:anywhere;box-shadow:0 4px 14px #0008}
 </style>
 </head>
 <body>
-<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 02</span></header>
+<header><a href="../">← Центр</a><span>ZERKALIUS　 /　 ВИТРИНА 03</span></header>
 <main>
 <h1>53 кнопки Центра</h1>
-<p>Сравните четыре вида меню. Щелчок выбирает кнопку. «Открыть» ведёт на выбранную страницу в новой вкладке.</p>
+<p>Наведите указатель на значок, чтобы увидеть название. Щелчок выбирает кнопку. «Открыть» ведёт на выбранную страницу в новой вкладке.</p>
 <div class="bar">
   <div class="switch" role="group" aria-label="Вариант меню">
     <button class="gz-hx" data-view="a"><span>А · Список</span></button>
@@ -94,6 +95,7 @@ footer{border-top:1px solid var(--line);margin-top:30px;line-height:1.6}
 <div class="guide"><p id="mode-note"></p><button hidden id="order" class="gz-hx" aria-pressed="false"><span>Порядок 1→</span></button></div>
 <div class="board" id="board"></div>
 </main>
+<div id="caption" aria-hidden="true" hidden></div>
 <footer><span>Макет · Центр v0.727 · 29.12.2026</span><a href="../issledovanie/Zerkalius-issledovanie.html?v=356">Исследования ↗</a></footer>
 <script>
 const groups = [
@@ -250,7 +252,47 @@ order.onclick=()=>{
   order.firstElementChild.textContent=numbered?'Значки':'Порядок 1→';
 };
 for(const grid of board.querySelectorAll('.grid'))spiral(grid);
+const caption=document.getElementById('caption');
+let hovered=null,focused=null;
+function describe(){
+  const target=hovered||focused;
+  caption.hidden=true;
+  if(!target||board.dataset.mode==='a')return;
+  const area=target.getBoundingClientRect();
+  const top=document.querySelector('.bar').getBoundingClientRect().bottom;
+  if(area.bottom<=top||area.top>=innerHeight)return;
+  caption.textContent=target.getAttribute('aria-label');
+  caption.style.setProperty('--c',getComputedStyle(target).getPropertyValue('--c'));
+  caption.hidden=false;
+  const w=caption.offsetWidth,h=caption.offsetHeight;
+  let x=area.right+8,y=area.top+(area.height-h)/2;
+  if(x+w>innerWidth-8)x=area.left-w-8;
+  if(x<8){
+    x=Math.min(innerWidth-w-8,Math.max(8,area.left+(area.width-w)/2));
+    y=area.top-h-6>=top?area.top-h-6:area.bottom+6;
+  }
+  caption.style.left=x+'px';
+  caption.style.top=Math.max(top+3,Math.min(y,innerHeight-h-8))+'px';
+}
+for(const {button} of controls){
+  button.addEventListener('pointerenter',e=>{
+    if(e.pointerType!=='touch'){hovered=button;describe()}
+  });
+  button.addEventListener('pointerleave',()=>{
+    if(hovered===button){hovered=null;describe()}
+  });
+  button.addEventListener('focus',()=>{
+    if(button.matches(':focus-visible')){focused=button;describe()}
+  });
+  button.addEventListener('blur',()=>{focused=null;describe()});
+}
+function dismiss(){hovered=null;focused=null;caption.hidden=true}
+addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()});
+addEventListener('resize',dismiss);
+addEventListener('scroll',describe,{passive:true});
+addEventListener('blur',dismiss);
 function show(){
+  dismiss();
   const mode=Object.hasOwn(note,location.hash.slice(1))?location.hash.slice(1):'d';
   board.dataset.mode=mode;
   order.hidden=mode!=='d';
