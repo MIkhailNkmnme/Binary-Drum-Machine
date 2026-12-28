@@ -1,3 +1,4 @@
+<!-- v0.353 · 29.12.2026 · Оформление в стиле атласа. Настройка шрифта. -->
 <!-- v0.352 · 29.12.2026 · Ручной разбор ноябрьских поправок борт-журнала. -->
 <!-- v0.351 · 29.12.2026 · Атлас методов исследования битовых полей. -->
 <!-- v0.350 · 28.12.2026 · Цифра и ячейка. Все комбинации 2×2 и 3×3. -->
@@ -228,189 +229,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.352</title>
-<style>
-  :root{ --bg:#12141a; --panel:#1a1d26; --line:#2b3040; --fg:#d8dce6; --dim:#7d8598;
-    --up:#7cd4ff; --dn:#ffcf6b; --mem:#ff5d5d; --pink:#ff8a8a; --gold:#ffcc00; }
-  html,body{ margin:0; background:var(--bg); color:var(--fg);
-    font-family:"Segoe UI", Inter, system-ui, sans-serif; }
-  .xorrom-study a{color:var(--up)}
-  .xorrom-study a:hover{color:var(--gold)}
-  .excel-examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,450px),1fr));gap:14px;margin:16px 0}
-  .excel-example{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0;display:flex;flex-direction:column}
-  .excel-example h3{margin:0 0 4px}
-  .excel-example figure{margin:10px 0}
-  .excel-example img{width:100%;box-sizing:border-box}
-  .excel-example .excel-open{margin-top:auto;padding-top:5px}
-  .wrap{ max-width:1100px; margin:0 auto; padding:30px 22px 80px; }
-  h1{ margin:0 0 4px; font-size:26px; font-weight:300; letter-spacing:6px; }
-  .sub{ font-size:12.5px; color:var(--dim); letter-spacing:.3px; margin:0 0 22px; }
-  .sub a{ color:var(--up); }
-  h2{ margin:34px 0 8px; font-size:17px; font-weight:600; color:var(--gold); letter-spacing:.3px;
-    border-top:1px solid var(--line); padding-top:20px; }
-  h2 .n{ color:var(--dim); font-weight:400; margin-right:8px; }
-  p, li{ font-size:14px; line-height:1.6; opacity:.93; margin:6px 0; }
-  ul{ margin:6px 0 6px 20px; padding:0; }
-  b{ color:#fff; font-weight:600; }
-  code{ font-family:Consolas, monospace; font-size:12.5px; color:var(--up); background:var(--panel);
-    border:1px solid var(--line); border-radius:3px; padding:1px 5px; }
-  figure{ margin:14px 0 6px; }
-  figure img{ display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:4px;
-    background:#000; }
-  /* v0.002: без image-rendering:pixelated. Оно хорошо при УВЕЛИЧЕНИИ, а здесь широкие листы (128 кадров — 2128 px)
-     браузер УЖИМАЕТ до ширины страницы: без сглаживания он выбрасывает целые ряды пикселей, тонкие линии слипаются
-     в белые квадраты-блоки (муар), которых в самой картинке нет. */
-  figcaption{ font-size:12px; color:var(--dim); margin-top:5px; }
-  /* v0.004: щелчок по картинке — просмотр в полный размер (1:1) и крупнее (×2, ×4) поверх страницы. При увеличении
-     сглаживание выключено — там оно и нужно: каждый символ виден чётким квадратом. */
-  figure img{ cursor:zoom-in; }
-  #viewer{ position:fixed; inset:0; z-index:50; display:none; background:rgba(5,7,11,.94); overflow:auto; }
-  #viewer.on{ display:block; }
-  #viewer .bar{ position:sticky; top:0; left:0; display:flex; gap:6px; align-items:center; padding:8px 12px;
-    background:rgba(18,20,26,.96); border-bottom:1px solid var(--line); z-index:1; }
-  #viewer .bar button{ background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:3px;
-    padding:3px 10px; font:13px Consolas, monospace; cursor:pointer; }
-  #viewer .bar button.act, #viewer .bar button:hover{ border-color:var(--gold); color:var(--gold); }
-  #viewer .bar .nm{ color:var(--dim); font-size:12px; margin-left:8px; }
-  #viewer .img{ padding:14px; }
-  #viewer img{ display:block; max-width:none; }
-  #viewer img.up{ image-rendering:pixelated; }
-  .two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
-  .key{ background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--gold);
-    border-radius:0 4px 4px 0; padding:10px 14px; margin:12px 0; }
-  .epigraph{ margin:18px 0 16px; padding:12px 16px; border-left:3px solid var(--gold);
-    background:var(--panel); color:#fff; font-size:18px; line-height:1.45; letter-spacing:.2px; }
-  .epigraph span{ display:block; }
-  .epigraph .q{ color:var(--gold); }
-  table{ border-collapse:collapse; margin:8px 0; font-size:13.5px; }
-  td, th{ border-bottom:1px solid var(--line); padding:4px 14px 4px 0; text-align:left; }
-  th{ color:var(--dim); font-weight:400; }
-  @media (max-width:760px){ .two{ grid-template-columns:1fr; } h1{ font-size:21px; letter-spacing:3px; }
-    .epigraph{font-size:16px;padding:10px 12px} }
-  pre{ background:var(--panel); border:1px solid var(--line); padding:8px 10px; overflow-x:auto; color:var(--gold); }
-  #toc{ margin:18px 0 10px; font-size:12px; line-height:1.45; }
-  #toc :is(li,p){ font-size:inherit; line-height:inherit; }
-  #toc h3{ margin:16px 0 4px; font-size:13px; font-weight:600; color:var(--gold); }
-  #toc h3 a{ color:inherit; text-decoration:none; }
-  #toc a{ color:var(--up); text-underline-offset:.15em; }
-  #toc a:is(:hover,:focus-visible){ color:var(--gold); text-decoration:underline; }
-  #toc :is(ul,ol){ margin-block:4px 0; }
-  #toc li{ margin:2px 0; scroll-margin-top:12px; }
-  #kvadrotron-pyramids [data-kv-examples]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px 18px;margin:10px 0}
-  #kvadrotron-pyramids [data-kv-examples] strong{display:block;color:var(--gold);padding:5px 0}
-  #kvadrotron-pyramids [data-kv-examples] a{display:block;padding:7px 0;border-top:1px solid var(--line)}
-  #toc .tema-note{ color:var(--dim); margin:0 0 4px; }
-  h2.toc-h{ border-top:0; padding-top:0; margin:0; font-size:15px; }
-  .toc{ border-top:1px solid var(--line); margin-top:14px; }
-  .tema ol{ list-style:none; padding:0; }
-  .tema li i{ font-style:normal; color:var(--dim); display:inline-block; min-width:30px; }
-  h2[id]{ scroll-margin-top:12px; }
-  #toTop{ position:fixed; right:14px; bottom:14px; z-index:40; background:var(--panel); color:var(--dim); text-decoration:none;
-    border:1px solid var(--line); border-radius:4px; padding:4px 10px; font-size:12px; }
-  #toTop:hover{ color:var(--gold); border-color:var(--gold); }
-  /* Дата напротив первой строки, справа крупный просмотр выбранной публикации. */
-  .novoe{ position:relative; display:grid; grid-template-columns:minmax(0,1fr) 30%; gap:30px; align-items:start; margin:18px 0; }
-  /* v0.068: горизонтальная линия продолжается в прямоугольник на 5 px снаружи медиа. */
-  .nv-connector{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; color:var(--up); }
-  .nv-connector[hidden]{ display:none; }
-  .novoe .nv-h{ margin:0 0 4px; border:0; padding:0; }
-  .novoe ol{ list-style:none; margin:0; padding:0; }
-  .novoe li{
-    --thumb:60px; --gap:12px;
-    display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:var(--gap); align-items:start;
-    position:relative; padding:6px 0 6px calc(var(--thumb) + var(--gap)); min-height:calc(var(--thumb) * .65);
-    margin:0; font-size:13px; line-height:20px; border-bottom:1px solid var(--line);
-  }
-  .nv-title{ overflow-wrap:anywhere; }
-  .nv-thumb{ position:absolute; left:0; top:6px; width:var(--thumb); height:auto; aspect-ratio:60 / 39;
-    object-fit:contain; background:#080a0e; border-radius:3px; }
-  .novoe li:is(:hover,:focus-within) .nv-thumb{ outline:1px solid var(--up); }
-  .novoe li a{ color:var(--up); }
-  .novoe time{ font-size:12px; color:#acb5c6; white-space:nowrap; font-variant-numeric:tabular-nums; text-align:right; }
-  #toc time{ color:var(--dim); font-size:12px; white-space:nowrap; margin-inline-start:.4em; }
-  .toc-heading{ display:flex; flex-wrap:wrap; gap:8px 18px; align-items:baseline; }
-  .toc-heading p{ margin:0; }
-  .nv-pic img{ display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:4px; background:#000; }
-  .nv-pic:hover img{ border-color:var(--gold); }
-
-  /* v0.053: полоса малых картинок в подвале — «Битмультфильмы» и борт-журнал. */
-  .polosa{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
-  .pl{ display:block; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 7px; text-decoration:none; }
-  .pl:hover{ border-color:var(--gold); }
-  .pl b{ display:block; color:var(--gold); font-size:13px; margin-bottom:4px; }
-  .pl span{ display:flex; gap:3px; }
-  .pl img{ display:block; height:72px; width:auto; aspect-ratio:8/5; object-fit:cover; border:1px solid var(--line); border-radius:3px; background:#000; }
-  .pl img.lg{ aspect-ratio:5/4; object-fit:contain; }
-  /* v0.054: заголовки-ссылки подчёркиваются при наведении. */
-  .pl:hover b, .novoe li a:hover{ text-decoration:underline; }
-  .novoe li a, .sub a{ text-decoration:none; } .sub a:hover{ text-decoration:underline; }
-  /* v0.055: ссылки на разделы в тексте «Коротко». */
-  .key a{ color:var(--up); text-decoration:none; } .key a:hover{ text-decoration:underline; }
-  /* v0.056: заголовки тем в тексте, разделы сгруппированы по темам оглавления. */
-  h2.tb{ margin:56px 0 4px; font-size:23px; font-weight:400; letter-spacing:1px; color:var(--gold);
-    border-top:3px solid var(--gold); padding-top:16px; scroll-margin-top:12px; }
-  h2.tb a{ color:inherit; text-decoration:none; } h2.tb a:hover{ text-decoration:underline; }
-  h2.tb span{ display:block; font-size:13px; color:var(--dim); letter-spacing:.3px; margin-top:3px; }
-  .tn{ font-style:normal; color:var(--dim); font-weight:400; margin-right:8px; }
-  h2.tb + h2{ border-top:0; margin-top:14px; }
-  /* v0.057: пояснение и полоса картинок — один блок, картинки по центру ширины. */
-  .intro{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin:32px 0 0; }
-  .intro .sub{ margin:0 0 10px; }
-  .intro .polosa{ justify-content:center; gap:22px; margin:0; }
-  .intro .pl{ background:none; border:0; padding:0; text-align:center; }
-  .intro .pl b{ text-align:center; }
-  .intro .pl span{ justify-content:center; }
-  .intro .pl:hover img{ border-color:var(--gold); }
-  .nv-pic{ position:sticky; top:18px; justify-self:center; width:100%; display:block; aspect-ratio:1400 / 880; }
-  .nv-pic img{ width:100%; height:100%; object-fit:contain; box-sizing:border-box; }
-  .nv-image-link{ display:block; width:100%; height:100%; }
-  .nv-video{ display:block; width:100%; height:100%; object-fit:contain; box-sizing:border-box; border:1px solid var(--line); border-radius:4px; background:#000; }
-  .nv-pic [hidden]{ display:none!important; }
-  /* v0.059: полоса кнопок просмотра прозрачная, кнопки крупнее и заметнее. */
-  #viewer .bar{ background:transparent; border-bottom:0; padding:12px 14px; gap:10px; pointer-events:none; }
-  #viewer .bar button{ pointer-events:auto; font-size:17px; padding:9px 18px; border-radius:6px; border:2px solid #4a5168;
-    background:rgba(26,29,38,.88); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.6); }
-  #viewer .bar button.act, #viewer .bar button:hover{ border-color:var(--gold); color:var(--gold); background:rgba(26,29,38,.95); }
-  #viewer .bar .nm{ pointer-events:auto; font-size:13px; color:var(--fg); text-shadow:0 1px 3px #000, 0 0 6px #000; }
-  @media (max-width:760px){
-    .novoe{ grid-template-columns:minmax(0,1fr); gap:12px; }
-    .novoe li{ --thumb:44px; --gap:8px; }
-    .novoe time{ font-size:11px; }
-    .nv-connector{ display:none; }
-    .nv-pic{ position:static; max-width:340px; }
-  }
-  /* v0.061: телефон — ничего не шире экрана. */
-  @media (max-width:560px){
-    .wrap{ padding:22px 14px 70px; }
-    h1{ font-size:17px; letter-spacing:2px; white-space:nowrap; }
-    .intro{ padding:10px 12px; }
-    .intro .polosa{ gap:14px; }
-    .intro .pl:first-child{ width:100%; }
-    .intro .pl:first-child span{ display:grid; grid-template-columns:1fr 1fr; gap:4px; }
-    .intro .pl:first-child img{ width:100%; height:auto; }
-    .nv-pic{ width:100%; } .nv-pic img{ box-sizing:border-box; }
-    table{ display:block; max-width:100%; overflow-x:auto; }
-    td, th{ padding-right:10px; }
-    figure img{ max-width:100% !important; }
-    #viewer .bar{ flex-wrap:wrap; padding:8px; gap:6px; }
-    #viewer .bar button{ font-size:15px; padding:7px 12px; }
-  }
-</style>
+<title>Zerkalius Исследования · v0.353</title>
+<link rel="stylesheet" href="research.css?v=353">
+<link rel="stylesheet" href="research-type.css?v=1">
+<script src="research-type.js?v=1"></script>
 <script defer src="pendulum-music/page.js?v=1"></script>
 </head>
 <body>
 <div class="wrap">
-<h1>zerkalius · исследование</h1>
+<header class="reader-head">
+  <div class="research-home"><a href="../">← Хаб</a></div>
+  <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
+  <span class="reader-stamp">ZERKALIUS　 /　 29.12.2026　 /　 v0.353</span>
+  <div class="reader-size" role="group" aria-label="Размер текста">
+    <button type="button" aria-label="Уменьшить шрифт">А−</button>
+    <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
+    <button type="button" aria-label="Увеличить шрифт">А+</button>
+  </div>
+</header>
+<main>
+<div class="research-intro">
+  <div>
+    <small>Зеркалиус　 /　 Исследования</small>
+    <h1>Исследования<br>битовых полей</h1>
+    <p>Как из одной единицы вырастает треугольник? Что меняется, когда те же биты укладывают по спирали, отражают или разбирают на фазы?</p>
+    <a class="go" href="bitfield-atlas/?v=3">Открыть атлас методов ↗</a>
+  </div>
+  <div class="cover">
+    <img src="research-cover.svg" width="600" height="390" alt="Восемь строк треугольника Серпинского и те же биты, уложенные по спирали из центра">
+    <p>Те же 36 битов в двух укладках. Клетки без цифр пусты.</p>
+  </div>
+</div>
 <nav class="research-jumps" aria-label="Навигация по Исследованиям">
   <a href="#recent">Новые публикации</a>
   <a href="#toc">Оглавление</a>
-  <a href="bitfield-atlas/?v=2">Методы</a>
+  <a href="#chapters">Восемь тем</a>
+  <a href="bitfield-atlas/?v=3">Методы</a>
+  <a href="bitfield-atlas/?v=3#words">Словарь</a>
   <a href="image-journal/">Журнал картинок</a>
+  <a href="../Zerkalius-dnevnik.html">Борт-журнал</a>
 </nav>
 <section class="novoe" id="recent" aria-labelledby="recent-title">
-  <div><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
+  <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><span class="nv-title"><a href="bitfield-atlas/?v=2"><img class="nv-thumb" src="bitfield-atlas/cover.svg" width="60" height="39" decoding="async" alt="">Как исследовать битовые поля · Атлас методов</a> · <a href="bitfield-atlas/?v=2#numbers">Статистика</a> · <a href="bitfield-atlas/?v=2#changes">Поправки</a></span> <time datetime="2026-12-29">29.12.2026</time></li>
+    <li><span class="nv-title"><a href="bitfield-atlas/?v=3"><img class="nv-thumb" src="bitfield-atlas/cover.svg" width="60" height="39" decoding="async" alt="">Как исследовать битовые поля · Атлас методов</a> · <a href="bitfield-atlas/?v=3#numbers">Статистика</a> · <a href="bitfield-atlas/?v=3#changes">Поправки</a></span> <time datetime="2026-12-29">29.12.2026</time></li>
     <li><span class="nv-title"><a href="digit-cells/?v=2#atlas"><img class="nv-thumb" src="digit-cells/atlas.svg" width="60" height="39" decoding="async" alt="">Цифра и ячейка · Все блоки 2×2 и 3×3 · Поле ×3 и лупа ×2</a></span> <time datetime="2026-12-28">28.12.2026</time></li>
     <li><span class="nv-title"><a href="spiral-512/?v=29"><img class="nv-thumb" src="spiral-512/frame-3505.png" width="60" height="39" decoding="async" alt="">Как строятся четыре спирали · Схемы и пошаговый разбор</a> · <a href="kvadrotron/?v=213&amp;wide=four#spiral/serp/512/131328/both/3505">Четыре спирали · 512 рядов · Кадр 3505</a> · <a href="kvadrotron/?v=213&amp;find=1#spiral/serp/512/131328/both/0">Поиск Ромба‑2 и найденные кадры</a></span> <time datetime="2026-12-28">28.12.2026</time></li>
     <li><span class="nv-title"><a href="filmoskop/?v=4#nine"><img class="nv-thumb" src="kvadrotron/thumbs/nine.svg" width="60" height="39" decoding="async" alt="">9 ромбов по кругу</a> · Премьера на YouTube · <a href="https://youtu.be/dprZ0KqhHyE">Цвет</a> · <a href="https://youtu.be/Q9qIHyRMB1g">Оттенки серого</a></span> <time datetime="2026-12-27">27.12.2026</time></li>
@@ -505,21 +367,23 @@
     <li><span class="nv-title"><a href="#mayatnik-boka"><img class="nv-thumb" src="mayatnik-boka-povtor.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.5. Маятник: одинаковые узоры по бокам по всей длине</a></span> <time datetime="2026-10-20">20.10.2026</time></li>
     <li><span class="nv-title"><a href="#mayatnik-zerkala"><img class="nv-thumb" src="mayatnik-podsvetka-2.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a></span> <time datetime="2026-10-17">17.10.2026</time></li>
   </ol></div>
-  <div class="nv-pic"><a class="nv-image-link" href="bitfield-atlas/?v=2"><img src="bitfield-atlas/cover.svg" alt="Атлас методов · Четыре пары, два результата XOR"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
+  <div class="nv-pic"><a class="nv-image-link" href="bitfield-atlas/?v=3"><img src="bitfield-atlas/cover.svg" alt="Атлас методов · Четыре пары, два результата XOR"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
 </section>
 
 <nav id="toc" aria-labelledby="toc-title">
+<small>02　 /　 По направлениям</small>
 <div class="toc-heading">
   <h2 class="toc-h" id="toc-title">Оглавление</h2>
-  <p class="sub">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+  <p class="sub">Обновлено <time datetime="2026-12-29">29.12.2026</time></p>
 </div>
+<div class="group-jumps"><a href="#research-rhombs">Маятник и ромбы</a><a href="#research-rules">Клеточные правила и масштаб</a><a href="#research-music">Музыка и глифы</a><a href="#research-journal">Журнал и оформление</a><a href="#research-pendulum">Материалы о Маятнике</a></div>
 <div class="publication-groups">
   <section>
-    <h3>Маятник и ромбы</h3>
+    <h3 id="research-rhombs">Маятник и ромбы</h3>
     <ul>
     <li><b><a href="../mayatnik/scale-atlases/">Атласы масштабов Маятника</a></b>. Точные фазы уменьшения, выбор кадра и размера, сборка из разных кадров.</li>
     <li><b>Фигуры центральной оси</b> · <a href="../mayatnik/axis-1024/">1024</a> · <a href="../mayatnik/axis-2048/">2048</a> · <a href="../mayatnik/axis-4096/">4096</a>. Крупные фигуры, исходные кадры и архивы полных расчётов.</li>
-    <li><b><a href="romb-montage-sierpinski/">Ромбомонтаж киноленты Серпинского</a></b>. Кадр4099 повторяет3: точный период4096, исходная сцена и видео полного цикла.</li>
+    <li><b><a href="romb-montage-sierpinski/">Ромбомонтаж киноленты Серпинского</a></b>. Кадр 4099 повторяет кадр 3. Точный период 4096, исходная сцена и видео полного цикла.</li>
     <li><b><a href="romb-fountain/">Ромбовый Фонтан</a></b>. Сохранённая сцена на 1024 строки: начало и период цикла, история разворота, воспроизводимый расчёт.</li>
     <li id="rhomb-release">
   <b><a href="../mayatnik/romb.html">Ромбовый Маятник</a></b>. Поле от 8 до 4096 строк, две ветви и два режима края. Шаг в обе стороны, скорость, масштаб, переход к кадру и разворот при касании. «Повторы» окрашивают совпадающие области. Два ромба можно совместить по центрам, отразить вторую сторону и сравнить наложением, XOR или AND.<br>
@@ -658,7 +522,7 @@
     <li id="fold-10466"><b><a href="binary-puzzle/fold-10466/">Серп 2+4 · Два слоя кадра −10 466</a></b> <time datetime="2026-12-23">23.12.2026</time>. Шестой разряд, предыдущий кадр и встречный обход. Карты различий для повторной пары фаз.</li>
     <li id="three-serps-9216"><b><a href="binary-puzzle/three-serps-9216/">Начало пазла · Три серпа</a></b> <time datetime="2026-12-23">23.12.2026</time>. Сравнение трёх записей от 0 до −9216 через каждые 1024 шага. Любой из 30 кадров можно открыть в Ромбе‑2 или посмотреть с этого места на YouTube. <a href="../rezultaty/Zerkalius-rezultaty.html#three-serps-9216">Все три фильма</a> · <a href="binary-puzzle/#three-1049">Сборка по уровням</a>.</li>
     <li id="binary-puzzle"><b><a href="binary-puzzle/">Бинарный пазл · Два обхода и сборка фаз</a></b> <time datetime="2026-12-23">23.12.2026</time>. Карта различий, точный цикл поля и восстановление 4, 16 и 64 фаз с образцом и по истории роста. <a href="binary-puzzle/copies-1049/#outside">Копии снаружи</a> · <a href="binary-puzzle/copies-1049/#inside">До центра и миникарта</a>. <a href="binary-puzzle/rules.html">Правила полос и стыков · −4112</a>. <a href="binary-puzzle/phase256.html">Уровень 256</a> · <a href="binary-puzzle/axis.html">Белая ось и половинки</a>. <a href="https://youtu.be/uLW4ONMzoZs">Фильм</a>.</li>
-    <li id="bitfield-atlas"><a href="bitfield-atlas/?v=2">Как исследовать битовые поля · Атлас методов</a> <time datetime="2026-12-29">29.12.2026</time>. Словарь, направления, проверка выводов, разбор поправок и статистика дневника, журнала и истории Git.</li>
+    <li id="bitfield-atlas"><a href="bitfield-atlas/?v=3">Как исследовать битовые поля · Атлас методов</a> <time datetime="2026-12-29">29.12.2026</time>. Словарь, направления, проверка выводов, разбор поправок и статистика дневника, журнала и истории Git.</li>
     <li id="digit-cells"><a href="digit-cells/?v=2#atlas">Цифра и ячейка · Все блоки 2×2 и 3×3 · Поле ×3 и лупа ×2</a> · 28.12.2026 · <b><a href="digit-cells/">Цифра и ячейка · 0 и 1</a></b> <time datetime="2026-12-23">23.12.2026</time>. Что меняется при смене цифры и фона. Карта квадратов и сравнение соседей при масштабе от 1 до 32.</li>
     <li id="serp-grid"><b><a href="serp-grid/">Сетка «Серп» · к центру и от центра</a></b> <time datetime="2026-12-23">23.12.2026</time>. Почему срезы 70 и 64 дают разное число вершин. Интерактивное сравнение и доказательство условия автошага.</li>
     <li id="even-wave-235"><b><a href="even-wave-235/">Бит-маятник · Чётные уровни на кадре 235</a></b> <time datetime="2026-12-21">21.12.2026</time>. Как вертикальный ход и XOR оставляют след в клетке. Цвета 35 видимых уровней, таблица и исходная сцена.</li>
@@ -696,7 +560,7 @@
     </ul>
   </section>
   <section>
-    <h3>Клеточные правила и масштаб</h3>
+    <h3 id="research-rules">Клеточные правила и масштаб</h3>
     <ul>
     <li><b>Стивен Вольфрам · Простые программы.</b> <a href="wolfram-nks/">Глава 2 по-русски и лаборатория правил 254, 250, 90, 30 и 110</a>. Полный перевод с оригинальными рисунками, примечаниями и PDF. Первые опыты: запуск, шаги и изменение таблицы правила.</li>
     <li><b>Зеркалиус · Вольфрам.</b> <a href="../wolfram/">Конусная лаборатория: правила 0–255, память XOR и порядок прохода</a>. Статьи: <a href="../wolfram/mayatnik.html">Маятник и его алгоритмы</a>, <a href="../wolfram/animatrix.html">Две Аниматрицы: Code и Маятник/Excel, отдельное сравнение с Вольфрамом</a>. <a href="wolfram-nks/xor-pendulum-comparison.html">Поиск XOR-маятника во всей книге</a>. <a href="wolfram-nks/experiments.html">Опыты Зеркалиуса по Вольфраму</a>. <a href="wolfram-nks/chapter-2-ru-print.pdf">Глава 2 для печати: только русский текст и рисунки</a>.</li>
@@ -706,7 +570,7 @@
     </ul>
   </section>
   <section>
-    <h3>Музыка и глифы</h3>
+    <h3 id="research-music">Музыка и глифы</h3>
     <ul>
     <li><b>Музыка, голоса и видео.</b> <a href="../redaktoram/#music">Все разделы и способы создания</a> · <a href="../redaktoram/#voices">Подробно о трёх голосовых движках</a> · <a href="../redaktoram/#sound">Правило: всё с нуля</a>.</li>
     <li><b>АвториФматор.</b> <a href="autorifmator/">Текущий курс и замороженные этапы</a>.</li>
@@ -722,7 +586,7 @@
     </ul>
   </section>
   <section>
-    <h3>Журнал и оформление</h3>
+    <h3 id="research-journal">Журнал и оформление</h3>
     <ul>
     <li><b><a href="image-journal/">Журнал картинок</a></b>. Кадры и иллюстрации с источниками и способами построения.<br><b><a href="image-journal/#central-axis-templates">Построение выделением шаблонов по центральной оси</a></b> · GIF из Маятника, 512 строк.</li>
     <li><b>Живые обои для компьютера.</b> <a href="desktop-wallpapers/">Маятники, Зеркалиусы и ромбы в 4K</a>. Девять широких работ с видео и PNG для рабочего стола.</li>
@@ -731,7 +595,7 @@
   </section>
 </div>
 <section>
-  <h3>Материалы о Маятнике</h3>
+  <h3 id="research-pendulum">Материалы о Маятнике</h3>
   <ul>
   <li><a href="mayatnik-64/">Маятник на 64 строках</a></li>
   <li><a href="mayatnik-64/#animatrix">Аниматрица с примерами</a></li>
@@ -739,6 +603,10 @@
   <li><a href="../mayatnik/Zerkalius-mayatnik-synthesis.html">Маятник · Синтез</a></li>
   </ul>
 </section>
+<div id="chapters">
+  <small>03　 /　 Разборы и опыты</small>
+  <h2>Восемь тем</h2>
+</div>
 <div class="toc">
 <section class="tema">
   <h3><a href="#tema-1"><i class="tn">1</i>Цикл Аниматрицы</a></h3>
@@ -861,7 +729,7 @@ k = 90, k−1 = <code>1011001</code> → сдвиги 0, 2, 4, 6, 32, 34, 36, 38
   <figure><img src="romby-film.gif" alt="21 ромб прохода 155 подряд" loading="lazy" decoding="async" width="330" height="330"><figcaption>21 ромб прохода 155 подряд, как кадры.</figcaption></figure>
   <figure><img src="romb-verhniy-64.gif" alt="Верхний ромб за 64 прохода" loading="lazy" decoding="async" width="330" height="330"><figcaption>Верхний ромб за свой цикл в 64 прохода.</figcaption></figure>
 </div>
-<figure><img src="romby-nalozhenie.png" alt="Все ромбы прохода 155 наложены" style="max-width:340px" loading="lazy" decoding="async" width="330" height="330">
+<figure><img src="romby-nalozhenie.png" alt="Все ромбы прохода 155 наложены" loading="lazy" decoding="async" width="330" height="330">
 <figcaption>Все 21 ромб прохода 155 наложены: жёлтое — единица во всех, тёмное — пусто во всех, фиолетовое — разнится.</figcaption></figure>
 
 <h2 id="r8"><span class="n">2.4</span>Близнецы</h2>
@@ -1915,7 +1783,7 @@ Gaussian Blur радиусом 2 <b>экранных</b> пикселя, кор�
 Картина повторяется заливкой: от столба якоря вниз заливаются области «1», которые его касаются (это «Центр краской»), и так же от столбов через <b>N/8</b> от оси.
 На 512 строках шаг 64, на 2048 строках так же хорошо работает 128. Полоса «1» снаружи шума не заливается. Совпадение с картинкой страницы проверено на глаз, кадр 50 на 512 строках.</p>
 <figure><img src="mayatnik-podsvetka-2.png" alt="Маятник 512, кадр 50: жёлтые тотемы и красный центр" loading="lazy" decoding="async" width="1503" height="761"><figcaption>Снимок пользователя: 512 строк, кадр 50, масштаб 2×.</figcaption></figure>
-<figure><img src="mayatnik-podsvetka-1.png" alt="Тот же кадр крупнее" style="max-width:500px" loading="lazy" decoding="async" width="499" height="250"><figcaption>Тот же кадр, другой участок.</figcaption></figure>
+<figure><img src="mayatnik-podsvetka-1.png" alt="Тот же кадр крупнее" loading="lazy" decoding="async" width="499" height="250"><figcaption>Тот же кадр, другой участок.</figcaption></figure>
 <h3>Зеркало в каждом чёрном треугольнике</h3>
 <p>«Это зеркало в чёрный треугольник», «в каждом чёрном сверху надо зеркало». Чёрный треугольник находится сам: это ровные куски строк (все биты одинаковые) среди шума.
 Кусок считается, если он не короче 12 бит или ровно на бит с каждой стороны уже такого же куска над ним; так треугольник сужается к острию.
@@ -2233,7 +2101,7 @@ const result = A.analyze(f, {minHeight: 4});
 <p><a href="../mayatnik/Zerkalius-mayatnik.html?v=987#s=1.7d3RcxzHccfx_2XzigdTsZwyqvywkeVEFTt27CROJZUHiDiRiElAAY6iGJX-9xQIyaJomHd7dz3TvfN5cfnLH5d7sz0909Pb2_pm-mo6f3I2XWyn82k6m_40nX_05Kdn0932YruZzr-ZLq6vXl5sb6--_u31dL69fbU5--GP_nDz6vbp27_11eb27urm-u0_9frqcvt8Ov_4yZOz6fnm6tnz7XT-0cc_u7_u6fOb23v4-Gx6fXN7eXd_6cuby810Pt1evJ7OpsuL7cV0Ps3zPH92_z-f3P_P_AxjjPFh_PPN39589jrP78EYY4wxxmPzD_HpL5_83ebZ__T-PRhjjDHGeGz-IT79-yf_-au752_13_3H9mef_CbF78MYY4wxxmPxo_nTd-JT7_8xxhhjjHFLfjR_-o___qc_vvn0rX75x99__tm_zN7_Y4wxxhjjJvxo_nRXfOr9P8YYY4wxDuJd9aePxqfvxK_e_2OMMcYY41Py_vWnC_RE48MYY4wxxrV4__rTBbr3_xhjjDHG-EDev_70sPjU-3-MMcYYY7yE968_PSw-9f0_xhhjjDFewvvXlx6bP_X9P8YYY4wx3s0H9T89KH_6-L_v_T_GGGOMMX6Xj-1_un_-dFd86v0_xhhjjDE-Zf_TmOt7Px-MMcYYY9yWQ_qfhug5nhfGGGOMMY7lkP6nIbr3_xhjjDHGI3BI_9Po-NT7f4wxxhjj1XJI_9Po-NT3_xhjjDHGq-WQ_qcN86e-_8cYY4wxXheH9D9tmD_d1d-q9_PFGGOMMcbLOKT_acP86f79V3M8b4wxxhhj_GEO6V_apf50we9P9PwxxhhjjPGPOaR_ae_60wV67-ePMcYYY4x_zCH5z5D3_zHxr_f_GGOMMca5OCT_GfL9f0z9q-__McYYY4xzcUj_0wX1qyH1pwfFp77_xxhjjDHOwCH9TxfUf4bUnx6bP_X9P8YYY4xxNw7pf7og_ix5_0T2wxhjjDFeG4f0P12Qf61-_972wxhjjDFeG4f0Px3y-hz2xBhjjDGuziH9T0fXE9kXY4wxxrgat_vvPw2ke_-PMcYYY3wwt_vvPw2k-_4fY4wxxvhgDul_Orq-q341kf0xxhhjjLNxSP_T0fUF9au97Y8xxhhjnI1D-o-Orh_UfzXHfMAYY4wx7s0h_Ud7x4e99WP7ryaaHxhjjDHGrTmkf2jv-LC3fsL-q73nB8YYY4xxaw7p_9k7Puyth_RXzTFfMMYYY4yjOST_Ofr7_5Dxe_-PMcYY4zE4JP85-vf_IeP3_T_GGGOMx-CQ_qcL6i9TxpcN608Pik99_48xxhjjFXNI_9MF9ZUp48uG9afH5k99_48xxhjjtXFI_9OD-n8mii-79D-Nef695xfGGGOM8VIO6X96bP_P3vFl7_6nIc8_x3zDGGOMMd7FIf1PQ65PFH827H8acn2i-Ycxxhhj_D6H9D8N0RPFn136n8bovecfxhhjjPH7XCf-K_T-v1D-1_t_jDHGGGfjOvWfhb7_L5T_9f0_xhhjjLNxnfrPBfWXveO_Qv1fd9m_9_zEGGOM8Xhcp_5zQX1l7_ivUP_X_e2fY75ijDHGeP0c0n-zd_1p7_ivUP_Xg-yfaP5ijDHGeH0c0n-zd_1p7_xvof6vx9q_9_zFGGOM8fo4pP9m7_rT3vWfhfq_ns7-OeYzxhhjjOtzSH_N3vWnves_C_V_DbF_ovmNMcYY43ocEv-ExH8x8a_xx46_9_zGGGOMcT0OyX-G5P9i8p_G32r8OeY7xhhjjPNzSP1jSP1nTP2r8XcYf6L5jzHGGON8HFL_GFL_GVP_avx9x997_mOMMcY4H4f0Pw3p_-n-675_Dn_AGGOMcX8O6X8a0v_T_Ye5fyL_wBhjjHHP-DS6f6frXb_8-t7-gTHGGOOe8WlMf1E6_TR6Dn_BGGOMccv4tOF__5NOP6Z_QSL_wRhjjHFkfNrnv_9Opx_Tv6C3_2CMMcY4Mj6N_u8f0eknik99_48xxhivmnv_99_p9JP3f03kXxhjjDE-Jj49Yf9LOr1R_nRXf6ve_oUxxhjjY-LTE_a_TBnf0Gvrx_ZfzeFvGGOMMV4Sn56wf2XK-IZeWz9h_9VE_ocxxhjjD8WnJ-xfmTK-odfWY_qr9vY_jDHGGH8oPj1hfOH9P71n_ekC3ft_jDHGOB-H5D99_0_vWX96UHzq_T_GGGOchUP6ny6oX80T_9Bz6zH1z7vmf2__xBhjjEfkkP6nC-r_8sQ_9Nx6TP3z_vM_h79ijDHGI3BI_9MF8af3__ST15-GzD_v_zHGGOP28ekJ-58uyL_6_p9-8vrTkPnn-3-MMca4fXx6WP1ou-t7x0f0NPFpl_m36_oc_owxxhivgUP6n4boveMjepr4NOX89P4fY4wxPn182jv-OGH9IX2FeiH7e_-PMcYYnyg-zb7_-_5_bL2Q_X3_jzHGGJ8oPs1e_xnT_5JeRS9k_131q4n8H2OMMc7Ideo_Y_pf0qvohey_oH61t_9jjDHGGTmk_2nv-sOU-V_6MPY_qP9qjvUAY4wxzsAh_U971x-mzP_Sh7H_sf1XE60PGGOMcQ8O6R_Zu_5wwe_PE3_RV2P_E_Zf7b0-YIwxxj04pP9j7_rDBXqe-Iu-GvuH9FfNsV5gjDHGLTgk_xmy_8fEv97_V9EL2T96_idaPzDGGOMIDsl_htT_xeS_Un7_Ta9t_4bzv_f6gTHGGEdwSP_TkPq_mPrXOv1fR9cL2b_L_M-xnmCMMcan4JD-pyH1fzH1r3X6v46uF7J_7_mfaH3BGGOMD-GQ_qcH9X9c0f3pfetPe9s_0f17ry8YY4zxIRzS__TY_o_V758yvquuF7J_yvvnWG8wxhjjfTik_-no16eM76rrheyf_fpE6w_GGGP8GIf0Px1dTxnfVdcT2XdFeu_1B2OMMX6M5f8CdO__-9af0g_4PizHeoQxxhjP8n_h8an4v0P9acrfn1P3_T_GGOOMrP9nq_yp-L9Z_WnK359T3-X_vdcnjDHGY7L-n63yp_J_zepPU_7-nPr-_p9jvcIYYzwG6__Zt_5U_B9Qfyr-Py5_uuv5J1q_MMYYr5P1_-xbfyr_F1B_Kv9_XP50wfPvvX5hjDFeJ-v_2bf-VP1vQP2p-t-T1Z_u__xzrGcYY4zXwfp_9q0_Vf8bUH-q_jeg_nSBnmh9wxhjXJND4p_R9_-Q8Y8e_8eMf_T4P9r_e69vGGOMa3JI_nP0_F_I-EfP_8WMf_T8fzv_z7HeYYwxrsEh9Y-j1_-FjH_0-t-Y8Y9e_9vF_xOtfxhjjHNySP3j6PV_IeMfvf43Zvyj1__29v_e6x_GGOOcHNL_dPT-nyHjH73_Z-_5t874v_f88_4fY4zxYxzS_3T0_p8h4x-9_2fv-bfO_H_v-ef7f4wxxo9xSP_T0ft_pnx-1eP_nM-vevyf8vl5_48xxsNzSP_D0ft_pnx-1fN_OZ9f9fx_yufn-3-MMR6e68R_hfb_QvEf-7N_OfsnWj8xxhjHcJ38T6H8X6H8L_uzf2X7914_McYYx3Cd-s9C9X-F6j_Zn_3XYf8c6ynGGOPTcJ36z0L1f4XqP9mf_Vdn_0TrK8YY48O4Tv_HQv0_C_V_ZX_2X7P9e6-vGGOMD-M6_R8L9f8s1P-V_dl_DPvnWG8xxhjvx3X6Pxbq_1mo_yv7s_9w9k-0_mKMMX6c6_R_LNT_s1D_V_Zn_5Ht33v9xRhj_DiH7H8h-3_M_mf8xm_8xp9lPcYYY_zAIfmPkPxPTP7L-I3f-I3f-3-MMc7FIfVvIfV_MfVvxm_8xm_8f-33916fMcZ4VA6pfwup_4upfzN-4zd-49_97-dYrzHGeBQO6X8Y0v_R_d3f_d0_wf0Trd8YY7xWDul_GNL_0f3d3_3dP9f9e6_fGGO8Vg7pf-h617ve9UNdn2M9xxjjtXBI_0M6nU4fVU-0vmOMcVU-9vtXOp1Opz-ef-29vmOMcVU-9vtXOp1Op--qf82x3mOMcRUO6X9Ip9Ppo-q76lcTrf8YY5yVQ_of0ul0-qj6gvrV3us_xhhn5ZD-g3Q6nT6qflD_1Rz7AcYYZ-GQ_oO99wc6nU5PEJ8e1H810f6AMcb949MF9VOPrq-J9gc6nU5PEJ8etH56_48xxjH9_3rvD3Q6nZ4gPj3d-ppjv8AY4_bxaXT-INH-QafT6U3zp8f--97_Y4zH4pD8p-__6XT6qHrI-uf7f4zxWBzS_3RB_VXK_YVOp9NTrX-76ldz7CcYY3z6-PSE_U8X1Fel3F_odDr9pPnTY9e_BfWrifYXjDE-Pj497Py-f_7g8X_f-386nb4qPWT9O2z97b2_YIzx8fHpCfufHtv_r_f-QqfT6SfNnx67_h27_ubYbzDGeHl8uuv8f1j_vtNdn2j_odPp9EX5097rp_f_GONaHNL_NERPtP_Q6XT6ovxl7_XT9_8Y41pcJ_7z_p9OpxfQC73_8f4fY5yV69R_-v6fTqcX0Au9__H9P8Y4K9ep_1xQf5Vo_afT6YPphfo_71r_W-9HGGP8l_Fp9vrPBfVVidZ_Op0-mF6o__P-63-f_QljPC6H9N9rmD_dP3-RaP-i0-nr1Qv1fz5o_W-4P2GMx-WQ_nsN86f75y8S7V90On29eqH-z8eu_633K4zxOBzSf69h_vTY359yf6PT6XX1Qv2fT7f-t9mvMMbjcEh_vYb502N_f8r9jU6n19UL9X8OWf8b7l8Y4_VyyPoXEv_FxL_e_9PpdOtfzPij9y-M8Xo5JP8Zcv6PyX_2rv-i0-kr00df_3z_jzE-aXx6wvN_SP1nTP1r7_ovOp2-Mn309W_X-AP3M4zxejik_imk_jOm_rV3_RedTl-ZPvr6t2D80fsbxrguh_Q_Den_V-j-dDp9XL33-lPy_jH7G8a4Lof0Pw3p_1fo_r33Rzqd3k_vvf5Uv3_gfocxrsMh_U9Hv773_kin0_vpvdefFV1_6v0OY1yHQ_rfja733h_pdHo_vff6s0o9Zv_DGOdl-b9W-ZNEv49Op_P_Urr3_xiPxvJ_rfIniX4fnU7n_6V03_9jPBrr_9kqfyL-p9OH0Pl_bHz6ju79P8brZf0_W-VPfP9Ppw-h8_9m-VPf_2O8Xtb_s1X-5PHrxf90-sp0_t8sf7rr-R-7P2KMM8Sn-n_G5k927U_ifzp9FTr_b5Y_3f_5n2a_xBj3iE93nf_1_zwuf3Js_8BE46PT6fw_Qf70oP3riP0SY9wjPtX_MzZ_cuzzTTQ-Op3O_xPkT499vsfunxjjFvFpdP6g9_rWO38Skz9IOX46fWSd_zfLnx7773v_j3FeDsl_jn7-Dxm_-l86vYTO_5vlT08Xn3r_j3E2Dql_Gr3_X8j41f_S6SV0_t8sf3rs-Hftf0v3U4xxRHx6wvqn0fv_hYxf_S-dXkLn_83yp8eOf__977D9FWN8ivj0sPPr_vmDBefXlOvjsfmTY8cf8_zpdDr_z6_33n-8_8e4NYf0Px29_1_I-GOef8rnR6dX1vl_s_xp7-e_dL_FGB8Sn-46f56w_9xB1_deH4_Nn_R-fiuK_-n0zDr_b5Y_7f38vP_HuEV8GtNfbsj-fymf30D1v3Q6_1-Z_-d8fr7_x7hFfNp7_Tns_Jzn99XM_9axP51eROf_1n_v_zGOyZ_29u8F5-c8v29X_iTR73t0f8pufzq9iM7_rf--_8c4Jn-a0v8L9f8rVP9Vx_50ehGd_1v_P2T_D-zHGOPH4tPs9Z-F-v8Vqv-qY386vYjO_63_e9p_1_6M8cgc0n-v4fl5__Nr7_PzgvxF7_xJSvvT6UV0_m_9X2z_x_dnjEfmkP57Dc_P-59fe5-fF-QveudPUtqfTi-i83_r_zH2_8B-jfFIHNI_ruH5OWX_v0L9X-vYn04vovN_6_-J7P_-fo3xSBzS_63h-Tll_79C_V_r2J9OL6Lzf-v_ye3_-P6N8Zo5ZP0L8f-Y9c_4q4yfTi-i83_jjxz_O_s3xmvmkPNvyPk_5vxr_FXGT6cX0fm_8Tca__v7OcZr4pD6p5D6n5j6J-OvMn46vYjO_42_-fgf9vM5WXyB8cnzp8ee_0Lqf2Lqn4y_yvjp9CI6_zf-nuN_Z3_HuDKH9L8L6f_n_mPfn04voq_S_9y_4v3nZPEGxkfnTxec3_Y_Py44v7q_-2eOP-j0xfmz6v7n_rXv_7Dfz8niD4wX509D-ve53vX5-j_S6W3yp739x_Wu9_4f1-KQ_nd0-sn1RPEHnb44f9rbf-h03__jWmz_p9fQvf-nF9Hl_-lFdO__cWZW_0evofv-n15El_-nF9F9_48zs_o_eg09pv8hnd4mf-r8T8-n79r_52TxCh6L1f_Ra-gx_Q_p9Db5U_l_ej59__1_njPEK3gsDum_Rqc3yp_un7_q_fvpw-j6_9KL6Aft_3Oe-AWvm0P6ryXyP_pa9Jj-g3nGR1-Nrv8vvYh-7P4_J4tn8Lo4pP9aIv-jr0WP6R-YZ3z01ej6_9KL6Kfb_-c5QzyD18Uh_dUS-R99LXpM_78846OvRtf_l15ED9n_5zzxDa7NIeuf_Z_eKH8akj9IOX56GT1k_XP-pzfKn55w_s_J4h1ci0Pyn87_9Eb505D8Qcrx08voIeuf_D-9Uf40ZP7Pc4Z4B9fikPon9X_0RvnTY_d_9X_0NvnTY9c_9f_0RvnT6P1_zhP_4NwcUv-k_o_eKH967Plf_R-9Tf702PVP_T-9Uf604f4_J4uHcC4O6X-q_x-9Uf603fyz_9OPyR81nH_O__Rj8qdd1t95zhAP4Vwc0v9U_z96o_xpu_kn_08_Jn_UcP7J_9OPyZ_2Xn_nPPERzhKf7jr_xPSfVP9HPyZ_mnL-pnx-9L7505zzN-Xzo_fNnyaav3OyeAknyJ-G9O_T_49--vxpnvlp_6d_KH-UaH46_9M_lL9MND-9_x-b68R_9v-x9UL2t_-PrReyf531nz62_b3_H5Hr5H-c_8fWC9lf_n9svZD966z_9LHt7_v_EblO_af6v7H1QvZX_ze2Xsj-ddZ_-tj237X-z3OGeAr3qj9NND_V_w2oF7K_-r-x9UL2r7P-08e2_4L1f84TX-FW9ae993_9_8bWC9lf_9-x9UL2r7P-08e2_2Hr_5ws3sJR9ae9z__6_42tF7K__r9j64XsX2f9p49t_2PX_3nOEG_hqPrT3vV_-v-NrReyv_6_Y-uF7F9n_aePbf8Trv9znvgLn6r-tHf9n_5_Y-uF7K__79h6IfvXWf_pY9s_Zv2fk8Vj-ND602PzBzHnp5DzY6L1g17Q_oXmP71V_jSn_evMf3qz_GlK-0fP_3nOEI_hQ-tPj80fxJyfQs6PidYPekH7F5r_9Fb505z2rzP_6c3ypynt33D-z3nis9E5pP4ppP4vpv6ld_0XfYX2LzT_6a3ypzntX2f-05vlT1Pav8_8n5PFa6NxSP1TSP1fTP1L7_ov-grtX2j-01vlT3Pav878pzfLn6a0f-_5P88Z4rXROKT_WUj_v0L3pzfLn6a0f6H701vlT3Pav8796c3ypyntn-j-c574be0c0v8spP9fofsnWn_Woxeyf6H757HvivRC9q9z_0T2XZFex_457z8ni-fWxiH9z0a_PtH6sx69kP0LXZ_HvivSC9m_zvWJ7LsivY79s18_zxniubVxSP-z0fVE68969ET2XZGex74r0hPZdz16IvuuSM9j3xXpc574rjrz_1b5k0S_r6Qu_m-WP0n0-0rq_J__F9H5f6z_z8nivWos_9cqf5Lo95XU5f-a5U8S_b6SOv_n_0V0_t_K_-c5Q7xXjdX_tMqf8P-I_In9PyB_wv_5fzqd__P_Ivou_5_zxH_ZWf1Pq_OT839E_sT5PyB_wv_5fzqd__P_IvoC_5-TxYPZWP_PVuenBefX3r8_pa7_Z7P8Cf_n_-l0_s__i-gH-f88Z4gHs7H-n63OTwvOr71_f0pd_89m-RP-z__T6fyf_xfRj_X_OU982Jv1_2x1ftL_LyJ_ov9nQP6E__P_dDr_5_9F9BP6_5wsXmzN-n-2Oj_p_xeRP9H_MyB_wv_5fzqd__P_InqI_89zhnixNYesf6P7f8j4R_f_mPGPvv_zf_5fQ-f__L-IHu3_c574MZpDzj-jn_9Dxj_6-T9m_KOf__k__6-h83_-X0Rv6P9zsnjy1BxS_zR6_U_I-Eev_4kZ_-j1f_yf_9fQ-T__L6J38f95zhBPnppD6p9Gr_8JGf_o9T8x4x-9_o__8_8aOv_n_0X03v4_54kvj-WQ_mej9_8LGf_o_f96z7917v-95x__5__8n_9nfT7V_X9OFm8u5ZD-Z6P3_wsZ_-j9_3rPv3We_3vPP_7P__k__-f_0c9_njPEm0s5pP_Z6P3_Uj6_6v6f8_lV3_9TPj_-z__5P_9P8HxW6f9znvhzF4f0Pxu9_1_K51f9_J_z-VU__6d8fvyf__N__s__w_U5WTz6PtexfyH_L7T-sz_7sz_7Z_197M_-7N_C_vOcIR59n-uc_wqd_wud_9if_dmf_dmf_dmf_ee08Wn2-L9Q_U-h-i_2Z3_2Z3_2Z3_2Z__3f_-cJj7NXv9RqP6nUP0X-7M_-7M_-7M_-7P_X__989w3Pj3s_NL7_LT_-aX3-WnB-aX3-Yn92Z_92Z_92Z_92f_95z_3iE-z93-L6b_W7vy04PzS-_zE_uzP_uzP_uzP_uz_gec_N4tPd8X_ves_YvqHtTs_Hfv7G56f2J_92Z_92Z_92Z_99_r98xwbn2bv_1ao_1-h_m_sz_7sz_7sz_7sz_4n-f1zRHwafX6IOT-FnB-M3_iN3_iN3_iN3_iN_-DxzyeLT084_pD4P-b8Y_zGb_zGb_zGb_zGb_xR45_n4-LTE8b_IfUfMfUvxm_8xm_8xm_8xm_8xt9g_PMh8ekJ6x9C6j9i6l-M3_iN3_iN3_iN3_iNv-34573j08Pi9_3j5wXxu_u7v_u7v_u7v_u7v_sPcP95_nB8uuv-C-L_BfG3-7u_-7u_-7u_-7u_-7t_eP9T17ve9a53vetd73rXu_7A6_evP6DT6XQ6nU6n01vpv_jF9O3ZdHG7ubibzv_rm-nr6fwnZ9Obt__7-upy-3w6__jJk7Pp-ebq2fPtdP7Rxz_79r_vr7i-enmxvb36-g83r26fbv7p6vpyOp-evthcXE_vqPOLZze3V9vnL-_Fmy_f_P7m9d27-r9evby6fjadT7fvCb-8ut083V7dXE_n0-XN6x_9o5-8efpiczedP3n_z35zc7mZzqer6y-urq-2m3ev-dXtxcvNby4ehvfDVTcvbl7d3r295vnm9mr77iWfXj7bPPyF7_7dp88vrp9t3v8rv7t4sdluNz_-hz_9-unmxcPFn7y96u631y_eTOfb21ebdx_e9uLZs83t5vIfbq8u_0L99KubF68ensGTs4cndP_8z6a77ebL7___y4ff9uXm-vL309n0-f3D3Lz8cvtmOpu-utq8ns6nz6-298_2_25u7s3wxdtRfnH19Se3N3d3f3HTT76z0q8v3ty82k7n08ur29ub20-_3m6uL6dH_uK_XV9tHww4nU13m_99tbl-upm_3NwP7vZeudtsLt-T_njx4k_T-RcXL-42Z9PV9Veb2-13M-i73_rwZ5vL9_7S_Gp7894fvTXsdH796sWLs-nLi6vr7Wd3Ny8utpvLn_z5b_7oj5_8-I8_vX9W_3w_uz9_mArfi1fbT26-vLo33Ht_9uZhyt9PiFe3t5vr-8f5vXI_1PPpyQ9_8nbCn__tR3_-g19vvtq8eJi83_3JwzSZzqe_-elPL3_-xRf3Drm9ubn_S998ezY9_X6O_gAPj-Ge3w7hYfTf_j8">Открыть «Копии XOR» · 256 исходных строк · ось 215</a></p>
 </section>
 
-<h2 class="tema-title" id="tema-8">8. Музыка из битов</h2>
+<h2 class="tema-title" id="tema-8"><a href="#toc"><i class="tn">8</i>Музыка из битов</a></h2>
 <p><a href="#pendulum-scores">Новое: два видео Синтеза и сравнение мелодий с основой без поля</a>.</p>
 <h2 id="xorrom-music-carpet"><span class="n">8.1</span>Xorrom: от битового поля к музыке</h2>
 <p class="sub"><b>03.11.2026 · воспроизводимый опыт</b> · Маятник 0.868 · Музыкальный ковёр 0.002</p>
@@ -3366,6 +3234,7 @@ const result = A.analyze(f, {minHeight: 4});
 
 </section>
 
+</main>
 <footer class="intro" id="research-footer">
 <p class="sub">Щелчок по картинке — в полный размер (и ×2, ×4). Цикл Аниматрицы в <a href="../Zerkalius-code.html">Zerkalius Code</a> на сцене «1» — что нашлось, 2026-09-24.
 Кратко то же — в <a href="../Zerkalius-dnevnik.html">борт-журнале</a> (v0.089, запись после Code 35.55, и словарь).
@@ -3377,7 +3246,7 @@ const result = A.analyze(f, {minHeight: 4});
 </div>
 </footer>
 </div>
-<div id="viewer"><div class="bar">
+<div id="viewer" role="dialog" aria-modal="true" aria-label="Просмотр иллюстрации"><div class="bar">
   <button data-z="1" class="act">1:1</button><button data-z="2">×2</button><button data-z="4">×4</button>
   <button data-close>✕ закрыть</button><span class="nm"></span>
 </div><div class="img"><img alt=""></div></div>
@@ -3386,6 +3255,10 @@ const result = A.analyze(f, {minHeight: 4});
 // Esc, ✕ или щелчок по фону — закрыть. Колесо и полосы прокрутки двигают картинку, если она больше окна.
 (function () {
   const v = document.getElementById('viewer'), img = v.querySelector('.img img'), nm = v.querySelector('.nm');
+  const topLink = document.getElementById('toTop');
+  const showTop = () => topLink.classList.toggle('visible',scrollY > innerHeight);
+  window.addEventListener('scroll',showTop,{passive:true});
+  showTop();
   let z = 1;
   const apply = () => {
     if (!img.naturalWidth) return;
@@ -3407,8 +3280,8 @@ const result = A.analyze(f, {minHeight: 4});
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && v.classList.contains('on')) close(); });
 })();
 </script>
-<a id="toTop" href="#toc" title="К оглавлению">↑ Оглавление</a>
 <script src="research-news-preview.js?v=202"></script>
+<script>window.zerkHubSlot = ".research-home";</script>
 <script src="../_js/hub-link.js?v=6"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
