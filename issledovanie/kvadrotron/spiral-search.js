@@ -393,23 +393,29 @@ function createSpiralSearch(dialog,host){
   function draw(hit,selected){
    const cells=points(hit);
    for(const i of hit.field===1||hit.field===2?[hit.field,3]:[hit.field]){
-    const f=fields[i];if(f.section.hidden)continue;
-    const {ctx,u}=f;
-    ctx.save();ctx.strokeStyle=selected?'#fff':'#67ff80';
-    ctx.lineWidth=exporting&&u<6?1:selected?Math.max(2,Math.min(4,u/5)):Math.max(1,Math.min(3,u/6));
-    for(const [x,y] of cells){
-     const l=f.x+x*u,t=f.y+y*u;
-     if(l+u<0||l>=f.W||t+u<0||t>=f.H)continue;
-     if(u<6&&!exporting){
-      const size=Math.max(selected?4:2,u);
-      ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(u-size)/2,t+(u-size)/2,size,size);
-     }else{
-      const pad=ctx.lineWidth/2;
-      ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,u,u);
-      ctx.strokeRect(l+pad,t+pad,u-2*pad,u-2*pad);
+    const field=fields[i];if(field.section.hidden)continue;
+    for(const f of field.corners?[field,...field.corners]:[field]){
+     const {ctx,u}=f;
+     ctx.save();ctx.strokeStyle=selected?'#fff':'#67ff80';
+     ctx.lineWidth=exporting&&u<6?1:selected?Math.max(2,Math.min(4,u/5)):Math.max(1,Math.min(3,u/6));
+     for(let [x,y] of cells){
+      if(f!==field){
+       if((x&1)!==f.rx||(y&1)!==f.ry)continue;
+       x>>=1;y>>=1;
+      }
+      const l=f.x+x*u,t=f.y+y*u;
+      if(l+u<0||l>=f.W||t+u<0||t>=f.H)continue;
+      if(u<6&&!exporting){
+       const size=Math.max(selected?4:2,u);
+       ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(u-size)/2,t+(u-size)/2,size,size);
+      }else{
+       const pad=ctx.lineWidth/2;
+       ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,u,u);
+       ctx.strokeRect(l+pad,t+pad,u-2*pad,u-2*pad);
+      }
      }
+     ctx.restore();
     }
-    ctx.restore();
    }
   }
   hits.forEach((hit,i)=>{if(i!==chosen)draw(hit,false)});

@@ -156,3 +156,11 @@
  }
  :host([data-floating]) #sp-player .romb-frame-scrubber{grid-area:3/2/4/-1}
 }
+
+#sp-phases{display:none}
+:host([data-floating]) #sp-player #sp-phases{
+ display:block;grid-area:1/1;align-self:start;height:30px;padding:0;color:#a4efff;
+ background:#142e3e;border:1px solid #315467;font:20px/1 system-ui
+}
+:host([data-floating]) #sp-player #sp-phases[aria-pressed=true]{background:#185644;color:#adffce;border-color:#68f4b4}
+:host([data-floating]) #sp-player #sp-grip{margin-top:33px}

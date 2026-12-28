@@ -252,7 +252,7 @@
 #spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
 #spiral.sp-zen .sp-panes{gap:0;background:#0b1721}
 @media(max-width:450px){
- #spiral .sp-screen>.gz-hx{width:calc((100% - 10px)/6);font-size:11px;padding:0 2px}
+ #spiral .sp-screen>.gz-hx{width:calc((100% - 12px)/7);font-size:11px;padding:0 2px}
 }
 
 #spiral.sp-zen .sp-panes.four:not(.single){
@@ -260,3 +260,7 @@
  width:min(100vw,100dvh);height:min(100vw,100dvh);place-self:center
 }
 #spiral.sp-zen .sp-view{cursor:default}
+
+#spiral .sp-screen [data-phases]{--c:#8fffc4;color:var(--c)}
+#spiral .sp-screen [data-phases][aria-pressed=true]{background:var(--c)}
+#spiral .sp-screen [data-phases][aria-pressed=true]::before{background:#143b36;inset:2px}
