@@ -1,7 +1,4 @@
 /* Compact Romb-2 controls for the Spiral dialog. */
-#spiral .sp-view{grid-template-rows:minmax(0,1fr) auto}
-#spiral.sp-wide .sp-view{grid-template-rows:auto minmax(0,1fr) auto}
-#spiral.sp-zen .sp-view{grid-template-rows:minmax(0,1fr)}
 #spiral.sp-zen #sp-groups,
 #spiral.sp-wide #sp-groups .sp-group-slot:is([data-name=source],[data-name=serp],[data-name=find]){display:none}
 #spiral header{padding:4px 6px;gap:3px 6px}
@@ -46,16 +43,12 @@
 }
 #spiral #sp-groups .sp-group-list input[type=number]{height:24px;padding:0 3px;font:600 12px/1 monospace}
 #spiral #sp-groups .sp-group-list input[type=range]{height:24px;width:100%;margin:0;flex:none}
-#spiral .sp-tools{gap:3px 18px;padding:3px 7px;background:#0b1822;font-size:12px;justify-content:center}
-#spiral .sp-tools [data-balance]{flex:0 1 auto}
 #spiral .sp-screen-nav button{height:24px;min-width:28px;font-size:12px;padding:0 5px}
 #spiral .sp-screen-nav [data-wide-exit]{min-width:80px}
 #spiral #sp-groups #sp-list-screen button.gz-hx{text-transform:none}
 #spiral :is(#sp-find,#sp-edit){order:4}
 @media(max-width:740px){
  #spiral #sp-groups{flex-basis:100%}
- #spiral .sp-tools{font-size:11px}
- #spiral .sp-tools [data-offsets]{min-width:0}
 }
 
 #spiral #sp-find .sp-options .sp-find-row:first-child{gap:3px 5px}

@@ -229,13 +229,13 @@
 #sp-compare [id^="sp-sides"][aria-pressed=true]{color:#211b2f;background:#cbb1ff}
 @container (max-width:340px){#sp-compare>span{display:none}}
 
-/* Keep the lower phases visible when all twenty squares share the window. */
+/* Fold the floating player in every layout. */
 #sp-fold{display:none}
-:host([data-side-player]) #sp-fold{
+:host([data-floating]) #sp-fold{
  display:block;position:absolute;right:10px;top:3px;z-index:1;cursor:pointer;
  width:28px;height:24px;color:#aceaff;background:#142e3e;border:1px solid #497186
 }
-:host([data-side-player]) #sp-compare{padding-right:36px}
+:host([data-floating]) #sp-compare{padding-right:36px}
 :host([data-compact]) #sp-fold{top:50%;transform:translateY(-50%)}
 :host([data-compact]) #sp-compare,
 :host([data-compact]) #sp-player :is(.romb-step-count,.romb-frame-speed,.romb-frame-scrubber,#sp-phases,#sp-zen-scale,#romb-strobe-group){display:none}
@@ -248,3 +248,8 @@
 @container (max-width:310px){
  :host([data-floating]) #sp-compare button{font-size:10px;padding:0 3px}
 }
+
+:host([data-floating]) #sp-compare>span{display:none}
+:host([data-floating]) #sp-compare button{padding-inline:4px}
+:host([data-floating]) #sp-details{color:#8fefce;border-color:#559686}
+:host([data-floating]) #sp-details[aria-pressed=true]{color:#0b1721;background:#8fefce}

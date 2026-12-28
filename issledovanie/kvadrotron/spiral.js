@@ -142,7 +142,7 @@ const kvSpiral=(()=>{
  function build(n){
   stop();hover=null;statsKey='';count=n;
   length.value=limit.value=count;
-  get('balance').replaceChildren(...balance(bits,n).map(text=>{
+  outputs.balance.replaceChildren(...balance(bits,n).map(text=>{
    const span=document.createElement('span');span.textContent=text;return span;
   }));
   const r=Math.ceil((Math.sqrt(n)-1)/2);
@@ -171,7 +171,7 @@ const kvSpiral=(()=>{
   step=mod(value,count);
   slider.value=frame.value=step;
   syncTrack();
-  get('offsets').textContent='A '+(motion==='both'&&step?'−'+step:'0')+' · B +'+step+' бит';
+  outputs.offsets.textContent='A '+(motion==='both'&&step?'−'+step:'0')+' · B +'+step+' бит';
   search.changed();schedule();
  }
  const maxStride=()=>Math.max(1,count-1);
@@ -228,6 +228,13 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view'),viewNames=['','a','b','ab','xor'];
+ const details=mountSpiralInfo(view,byId('sp-details'));
+ const outputs=Object.fromEntries(['current','balance','offsets','info','stats'].map(name=>[name,get(name)]));
+ const header=dialog.querySelector('header');
+ function positionOverlays(){
+  const height=zen?0:(wide?nav:header).offsetHeight;
+  view.style.setProperty('--sp-top',height+'px');
+ }
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
  const phaseButtons=[get('phases'),byId('sp-phases')];
  let phases=false;
@@ -262,30 +269,37 @@ const kvSpiral=(()=>{
  // Save a fraction of the available horizontal travel so resizing cannot
  // strand the player off screen. Moving the grip never pans the bit field.
  const grip=byId('sp-grip'),dockKey=key+':player-x';
- let dock=0,drag=null;
- function positionPlayer(value,remember=false){
+ let dock=0,dockY=1,drag=null;
+ function positionPlayer(value,remember=false,y=dockY){
+  dockY=Math.max(0,Math.min(1,Number.isFinite(y)?y:1));
+  bar.style.setProperty('--player-y',dockY);
   dock=Math.min(1,Math.max(0,Number.isFinite(value)?value:0));
   bar.style.setProperty('--player-x',100*dock+'%');
   grip.setAttribute('aria-valuenow',String(Math.round(dock*100)));
-  if(remember)try{localStorage.setItem(dockKey,String(dock))}catch{}
+  if(remember)try{localStorage.setItem(dockKey,String(dock));localStorage.setItem(dockKey+":y",String(dockY))}catch{}
  }
- try{positionPlayer(Number(localStorage.getItem(dockKey)))}catch{}
+ try{positionPlayer(Number(localStorage.getItem(dockKey)),false,Number(localStorage.getItem(dockKey+":y")??1))}catch{}
  grip.onpointerdown=e=>{
-  if(!zen||e.button!==0||drag)return;
-  drag={id:e.pointerId,x:e.clientX,start:dock};
+  if(e.button!==0||drag)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:dock,startY:dockY};
   grip.setPointerCapture(e.pointerId);
  };
  grip.onpointermove=e=>{
   if(drag?.id!==e.pointerId)return;
   const travel=view.clientWidth-bar.offsetWidth;
-  if(travel>0)positionPlayer(drag.start+(e.clientX-drag.x)/travel);
+  const vertical=view.clientHeight-parseFloat(view.style.getPropertyValue('--sp-top'))-4-bar.offsetHeight;
+  positionPlayer(travel>0?drag.start+(e.clientX-drag.x)/travel:dock,false,
+   vertical>0?drag.startY+(e.clientY-drag.y)/vertical:dockY);
  };
  grip.onlostpointercapture=e=>{
   if(drag?.id!==e.pointerId)return;
   drag=null;positionPlayer(dock,true);
  };
- grip.ondblclick=()=>positionPlayer(.5,true);
+ grip.ondblclick=()=>positionPlayer(.5,true,1);
  grip.onkeydown=e=>{
+  if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+   e.preventDefault();e.stopPropagation();positionPlayer(dock,true,dockY+(e.key==='ArrowUp'?-.05:.05));return;
+  }
   const move={ArrowLeft:dock-.05,ArrowRight:dock+.05,Home:0,End:1,Enter:.5};
   if(!Object.hasOwn(move,e.key))return;
   e.preventDefault();e.stopPropagation();positionPlayer(move[e.key],true);
@@ -311,10 +325,9 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-wide',!!wide);
   dialog.classList.toggle('sp-zen',zen);
   syncZenHints();
-  bar.toggleAttribute('data-floating',zen);
-  bar.toggleAttribute('data-side-player',zen&&sideLayout());
+  bar.toggleAttribute('data-floating',true);
   compactPlayer(zen&&sideLayout());
-  groups.wide(!!wide);
+  groups.wide(!!wide);positionOverlays();
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('four',wide==='four'||sideLayout());
   panes.classList.toggle('sides',sideLayout());
@@ -372,7 +385,7 @@ const kvSpiral=(()=>{
  });
  // Use the system double-click interval on desktop. A single mouse click
  // leaves Zen in place. The grip and the controls keep their own gestures.
- const onField=e=>!e.target.closest('#sp-transport,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#sp-transport,#sp-details-panel,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -735,13 +748,13 @@ const kvSpiral=(()=>{
    }
   }
   const label=i=>i<0?'пусто':'№'+(i+1)+' = '+bits[i];
-  get('info').textContent=selected!==undefined?'Исходный бит '+label(selected):
+  outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
    p!==undefined?'A '+label(a)+'   ·   B '+label(b)+'   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Заголовок разворачивает вид';
  }
  function inspect(i,e){
   const field=fields[i];
-  if(zen||!field.u||field.u<=0||pending)return;
+  if((zen&&!details.visible())||!field.u||field.u<=0||pending)return;
   const [px,py]=pointer(field,e);
   let x=(px-field.x)/field.u,y=Math.floor((py-field.y)/field.u);
   if(field.corners)for(const q of field.corners){
@@ -841,7 +854,8 @@ const kvSpiral=(()=>{
    }
    const pairs=!step&&same+diff>diagonal?
     'Совпало пар ↘ '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
-   get('stats').textContent=changes?
+   outputs.current.textContent='Кадр '+(changes?ref+' → ':'')+step;
+   outputs.stats.textContent=changes?
     'Изменилось · A '+changedA+' из '+count+' · B '+changedB+' из '+count+' · XOR '+changedXor+' из '+(same+diff):
     pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
    statsKey=key;
@@ -1033,6 +1047,7 @@ const kvSpiral=(()=>{
   e.stopPropagation();
   const target=e.composedPath()[0];
   if(e.defaultPrevented)return;
+  if(e.key==='Escape'&&details.visible()){e.preventDefault();details.close();return}
   if(e.key==='Escape'&&!zen&&groups.escape()){e.preventDefault();return}
   if(target.closest('.zgh-head')&&e.key!=='Escape')return;
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
@@ -1068,6 +1083,7 @@ const kvSpiral=(()=>{
  };
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
+  details.close();
   strobe.stop();stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';
@@ -1168,6 +1184,10 @@ const kvSpiral=(()=>{
   return output;
  }
  const groups=mountSpiralGroups(dialog);
+ const nav=dialog.querySelector('#sp-groups');
+ const overlayObserver=new ResizeObserver(positionOverlays);
+ overlayObserver.observe(header);
+ overlayObserver.observe(nav);
  const search=createSpiralSearch(dialog,{plane,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop(){if(timer){stop();save()}},
