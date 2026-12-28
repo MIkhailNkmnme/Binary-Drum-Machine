@@ -4,7 +4,7 @@ function createSpiralSearch(dialog,host){
  const workerURL=new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
  const el=name=>dialog.querySelector('#sp-'+name);
  const toggle=el('find-toggle'),panel=el('find'),words=el('words'),run=el('run');
- const direction=el('direction'),target=el('target'),pause=el('pause-hit');
+ const pairMode=el('pair-mode'),direction=el('direction'),target=el('target'),pause=el('pause-hit');
  const flags=[...panel.querySelectorAll('[data-flag]')];
  const skip=flags.find(node=>node.dataset.flag==='skipFirstBit');
  const result=el('result'),list=el('hit'),locate=el('locate'),png=el('png');
@@ -89,15 +89,16 @@ function createSpiralSearch(dialog,host){
  }
 
  function prefs(){
-  return {text:words.value,target:target.value,mode:direction.value,pause:pause.checked,
+  return {text:words.value,target:target.value,pairMode:target.value==='3'?pairMode.value:undefined,mode:direction.value,pause:pause.checked,
    ...Object.fromEntries(flags.map(node=>[node.dataset.flag,node.checked]))};
  }
  function apply(p){
+  pairMode.value=p.pairMode||'pair';pairMode.hidden=p.target!=='3';
   words.value=p.text;presets();target.value=p.target;direction.value=p.mode;pause.checked=p.pause;
   for(const node of flags)node.checked=!!p[node.dataset.flag];
  }
  function remember(){
-  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),default90:true,enabled:!!settings,open:!panel.hidden}))}catch{}
+  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),default90:true,combined:true,enabled:!!settings,open:!panel.hidden}))}catch{}
  }
  function message(text,error=false){
   result.classList.toggle('error',error);result.textContent=text;
@@ -155,7 +156,7 @@ function createSpiralSearch(dialog,host){
  function describe(hit){
   const x=hit.c/hit.scale;
   return labels[hit.field]+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
-   ' · '+hit.variantLabel+' · X '+x+', Y '+hit.r;
+   ' · '+hit.variantLabel+' · X '+x+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'');
  }
  // Coordinates in the source can have a half-cell X. Only the integer
  // doubled lattice is packed in that case. A missing cell is always -1.
@@ -163,7 +164,7 @@ function createSpiralSearch(dialog,host){
   const out=[];
   for(let i=0;i<hit.n;i++){
    const p=hit.cells?hit.cells[i]:hit.start+i*hit.step;
-   out.push([(p%hit.width)/hit.scale,Math.floor(p/hit.width)]);
+   out.push([(p%hit.width)/hit.scale,Math.floor(p/hit.width),hit.layers?.[i]]);
   }
   return out;
  }
@@ -190,6 +191,39 @@ function createSpiralSearch(dialog,host){
   host.stop();worker?.terminate();worker=null;disable();
   message('Поиск прерван · '+error.message,true);expand(true);
  }
+ // Flatten one family of lines at a time. The worker searches rows only,
+ // so a match never wraps from the end of one line into the next.
+ function pairLines(a,b,dir){
+  const n=a.width,width=n*2,height=Math.abs(dir)===1?n*2-1:n;
+  const values=new Int8Array(width*height).fill(-1);
+  const cell=new Int32Array(width*height).fill(-1);
+  for(let y=0,k=0;y<n;y++)for(let x=0;x<n;x++,k++){
+   const line=dir===0?y:dir===2?x:dir===1?y-x+n-1:x+y;
+   const at=line*width+2*(dir===0?x:y);
+   values[at]=a.values[k];values[at+1]=b.values[k];
+   cell[at]=cell[at+1]=k;
+  }
+  function decode(hit){
+   const cells=[],layers=[];
+   for(let i=0;i<hit.n;i++){
+    const pos=hit.cells?hit.cells[i]:hit.start+i*hit.step;
+    const k=cell[pos],layer=pos&1;
+    if(k<0||(layer?b:a).values[k]!==Number(hit.text[i]))throw Error('Нарушен порядок битов A+B');
+    cells.push(k);layers.push(layer?'B':'A');
+   }
+   const start=cells[0];
+   return {...hit,field:3,width:n,scale:1,dir,cells,start,step:null,layers:layers.join(''),c:start%n,r:Math.floor(start/n)};
+  }
+  return {width,height,values,decode};
+ }
+ function logic(a,b,mode){
+  const values=new Int8Array(a.values.length).fill(-1);
+  for(let i=0;i<values.length;i++){
+   const x=a.values[i],y=b.values[i];
+   if(x>=0&&y>=0)values[i]=mode==='or'?(x|y):(x&y);
+  }
+  return {...a,values};
+ }
  function scan(){
   queued=0;
   if(!dialog.open||!settings)return;
@@ -202,7 +236,13 @@ function createSpiralSearch(dialog,host){
    if(saved||pass.seen.size===pass.total){display(saved||[],step,true);return}
    // Commit a whole frame at once. A cancelled scan must not lose rows.
    const excluded=new Set(pass.seen);
-   const queue=settings.target==='all'?[1,2,4]:[Number(settings.target)];
+   const combined=settings.target==='3',paired=combined&&settings.pairMode==='pair';
+   const dirs={all:[0,2,1,-1],row:[0],col:[2],diag:[1],antidiag:[-1]};
+   const queue=paired?dirs[settings.mode].slice():settings.target==='all'?[1,2,4]:
+    combined&&settings.pairMode==='separate'?[1,2]:[Number(settings.target)];
+   const sources=combined&&settings.pairMode!=='separate'?[host.plane(1),host.plane(2)]:null;
+   const query=paired?{...settings,mode:'row'}:settings;
+   const modeLabel=combined?' · '+pairMode.selectedOptions[0].textContent:'';
    const found=[];
    const engine=(worker??=new Worker(workerURL));
    function next(){
@@ -211,10 +251,12 @@ function createSpiralSearch(dialog,host){
       pass.seen=excluded;pass.frames.set(step,found);rememberPass();
      }
      display(found,step);
-     if(found.length)saveFrame(state,title,step,found);
+     if(found.length)saveFrame(state,title+modeLabel,step,found);
      return;
     }
-    const field=queue.shift(),{width,height,values,scale}=host.plane(field);
+    const id=queue.shift(),field=paired?3:id;
+    const {width,height,values,scale,decode}=paired?pairLines(...sources,id):
+     field===3?logic(...sources,settings.pairMode):host.plane(field);
     message('Кадр '+step+' · Поиск '+labels[field]+'…');
     engine.onmessage=({data})=>{
      if(worker!==engine||data.progress)return;
@@ -223,13 +265,13 @@ function createSpiralSearch(dialog,host){
       for(const hit of data.result.found){
        if(excluded.has(hit.i))continue;
        excluded.add(hit.i);
-       found.push({...hit,field,width,scale});
+       found.push(decode?decode(hit):{...hit,field,width,scale});
       }
       next();
      }catch(error){fail(error)}
     };
     engine.onerror=e=>{if(worker===engine)fail(Error(e.message||'Не удалось загрузить поиск Ромба‑2'))};
-    engine.postMessage({width,height,values,settings,skip:[...excluded],includeUnmasked:settings.unmasked},[values.buffer]);
+    engine.postMessage({width,height,values,settings:query,skip:[...excluded],includeUnmasked:settings.unmasked},[values.buffer]);
    }
    next();
   }catch(error){fail(error)}
@@ -285,10 +327,10 @@ function createSpiralSearch(dialog,host){
  // Store only the properties needed for exact replay. Masked paths retain
  // every actual coordinate instead of assuming a fixed stride over holes.
  function pack(h){
-  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale];
+  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers];
  }
- function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale]){
-  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,n:text.length,c:start%width,r:Math.floor(start/width)};
+ function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers]){
+  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,n:text.length,c:start%width,r:Math.floor(start/width)};
  }
  async function saveFrame(state,title,step,found){
   const signature=JSON.stringify([state,{...settings,pause:pause.checked,once:true,first:pass.first}]);
@@ -398,20 +440,21 @@ function createSpiralSearch(dialog,host){
      const {ctx,u}=f;
      ctx.save();ctx.strokeStyle=selected?'#fff':'#67ff80';
      ctx.lineWidth=exporting&&u<6?1:selected?Math.max(2,Math.min(4,u/5)):Math.max(1,Math.min(3,u/6));
-     for(let [x,y] of cells){
+     for(let [x,y,layer] of cells){
       if(f!==field){
        if((x&1)!==f.rx||(y&1)!==f.ry)continue;
        x>>=1;y>>=1;
       }
-      const l=f.x+x*u,t=f.y+y*u;
+      const w=layer?u/2:u;
+      const l=f.x+x*u+(layer==='B'?w:0),t=f.y+y*u;
       if(l+u<0||l>=f.W||t+u<0||t>=f.H)continue;
       if(u<6&&!exporting){
        const size=Math.max(selected?4:2,u);
-       ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(u-size)/2,t+(u-size)/2,size,size);
+       ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(w-size)/2,t+(u-size)/2,size,size);
       }else{
-       const pad=ctx.lineWidth/2;
-       ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,u,u);
-       ctx.strokeRect(l+pad,t+pad,u-2*pad,u-2*pad);
+       const pad=Math.min(w/4,ctx.lineWidth/2);
+       ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,w,u);
+       ctx.strokeRect(l+pad,t+pad,w-2*pad,u-2*pad);
       }
      }
      ctx.restore();
@@ -451,7 +494,12 @@ function createSpiralSearch(dialog,host){
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();start()}
  };
  pause.onchange=remember;
- for(const control of [...flags,target,direction])control.onchange=()=>{
+ for(const control of [...flags,target,direction,pairMode])control.onchange=()=>{
+  pairMode.hidden=target.value!=='3';
+  if(control===target||control===pairMode){
+   const url=new URL(location.href);
+   if(url.searchParams.get('field')==='ab'){url.searchParams.delete('field');history.replaceState(history.state,'',url)}
+  }
   clearMarks();if(settings)start();else remember();
  };
  function opened(){
@@ -461,7 +509,12 @@ function createSpiralSearch(dialog,host){
    try{saved=JSON.parse(localStorage.getItem(prefKey))}catch{}
    // Upgrade the previous built-in default once, preserving hand-entered lists.
    if(saved&&!saved.default90&&saved.text===initial){saved.text=rule90;saved.skipFirstBit=false}
+   if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
    if(saved)apply(saved);
+   const params=new URLSearchParams(location.search);
+   if(params.get('field')==='ab'){
+    target.value='3';pairMode.hidden=false;pairMode.value='pair';
+   }
    resume();
    const direct=new URLSearchParams(location.search).get('find')==='1';
    expand(direct||!!saved?.open);
@@ -470,5 +523,5 @@ function createSpiralSearch(dialog,host){
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
   close(){restoring++;cancel();worker?.terminate();worker=null},
-  escape(){if(panel.hidden)return false;expand(false);toggle.focus();return true}};
+  escape(){if(panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
 }

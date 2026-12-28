@@ -124,7 +124,7 @@ const kvSpiral=(()=>{
   for(const row of rows){starts.push(start);start+=row.length}
   bits=rows.join('');
   length.max=limit.max=bits.length;
-  get('full').textContent='Все '+bits.length;
+  get('full').firstElementChild.textContent='Все '+bits.length;
   for(const b of choices)b.setAttribute('aria-pressed',b.dataset.source===source);
   build(number(take,1,bits.length,bits.length));
  }
@@ -282,6 +282,7 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-wide',!!wide);
   dialog.classList.toggle('sp-zen',zen);
   bar.toggleAttribute('data-floating',zen);
+  groups.wide(!!wide);
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('four',wide==='four');
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
@@ -400,7 +401,7 @@ const kvSpiral=(()=>{
   hover=null;
   if(!pitch){viewCenter.fill(.5);sourceCenter.fill(.5)}
   panes.classList.toggle('zoomed',pitch>0);
-  get('fit').textContent=pitch?+pitch.toFixed(2)+' пикс.':'Вписано';
+  get('fit').firstElementChild.textContent=pitch?+pitch.toFixed(2)+' пикс.':'Вписано';
   get('smaller').disabled=!pitch;
   get('larger').disabled=pitch>=96;
   schedule();
@@ -803,7 +804,7 @@ const kvSpiral=(()=>{
  }
  get('custom').onclick=()=>showPanel(edit.hidden?edit:null);
  get('serpi').onclick=()=>showPanel(presets.hidden?presets:null);
- get('cancel').onclick=()=>{showPanel(null);get('custom').focus()};
+ get('cancel').onclick=()=>{showPanel(null);groups.focusSource()};
  editor.oninput=check;
  get('import').onclick=()=>{
   editor.value=tableKinds.has(source)?tableLine:(source==='custom'?custom:rows).join('\n');check();editor.focus();
@@ -815,7 +816,7 @@ const kvSpiral=(()=>{
   const value=check();if(!value)return;
   custom=value;
   try{localStorage.setItem(customKey,custom.join('\n'))}catch{}
-  showPanel(null);readSource('custom',1);save();get('custom').focus();
+  showPanel(null);readSource('custom',1);save();groups.focusSource();
  };
  for(const b of choices)b.onclick=()=>{
   const kind=b.dataset.source;
@@ -850,10 +851,13 @@ const kvSpiral=(()=>{
  dialog.onkeydown=e=>{
   e.stopPropagation();
   const target=e.composedPath()[0];
+  if(e.defaultPrevented)return;
+  if(e.key==='Escape'&&!zen&&groups.escape()){e.preventDefault();return}
+  if(target.closest('.zgh-head')&&e.key!=='Escape')return;
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find')){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
@@ -968,6 +972,7 @@ const kvSpiral=(()=>{
   paint(maps,true);
   return output;
  }
+ const groups=mountSpiralGroups(dialog);
  const search=createSpiralSearch(dialog,{plane,snapshot,reveal,image,draw:schedule,
   rule90:()=>sierpinski('serp90',256),
   stop(){if(timer){stop();save()}},
