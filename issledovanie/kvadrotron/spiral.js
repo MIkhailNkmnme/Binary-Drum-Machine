@@ -145,7 +145,7 @@ const kvSpiral=(()=>{
  }
  let mirroredPath,sourcePaths,emptySource=false,emptyAB=false;
  function setEmpties(src,pair){
-  if(src!==emptySource)sourcePaths={};
+  if(src!==emptySource){sourcePaths={};enclosures.sourceChanged()}
   emptySource=src;emptyAB=pair;hover=null;
   const label=pair?'A + B · 01=0, 10=1':'A + B · Вместе';
   fields[3].button.textContent=label;fields[3].canvas.setAttribute('aria-label',label);
@@ -298,8 +298,11 @@ const kvSpiral=(()=>{
  const details=mountSpiralInfo(view,byId('sp-details'));
  const outputs=Object.fromEntries(['current','balance','offsets','info','stats'].map(name=>[name,get(name)]));
  const header=dialog.querySelector('header');
+ const enclosures=SpiralEnclosures.mount(root,plane,schedule);
+ const enclosureKey=()=>[step,motion,emptySource,emptyAB].join('/');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
   if(assembly.active()&&optics.lensVisible)showLens(false);
+  enclosures.hide(assembly.active());
   hover=null;syncSingle();positionOverlays();schedule();
  });
  function positionOverlays(){
@@ -1361,6 +1364,7 @@ const kvSpiral=(()=>{
   }
   syncScale();
   for(const field of fields)flush(field);
+  enclosures.render(fields,slots,enclosureKey(),!emptyAB);
   search.paint(fields);
   for(const f of [A,B,both,xor])if(!f.section.hidden&&f.u>=6){
    if(!f.noBase)drawCentre(f,side,side);
@@ -1453,6 +1457,7 @@ const kvSpiral=(()=>{
   if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
   setCellGrid(grid!=='0');
   setCompare(params.get('compare'),false);
+  enclosures.load(params);
   setPitch(0,params.get('overview')==='1');
   const requested=(params.get('levels')||'').split(',').map(Number);
   levels=counts.filter(n=>requested.includes(n));
@@ -1461,7 +1466,13 @@ const kvSpiral=(()=>{
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,false,params.get('zen')==='1');
   assembly.load(params,side);
   const initialPitch=Number(params.get('pitch'));
-  if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96)setPitch(initialPitch);
+  if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96){
+   setPitch(initialPitch);
+   const spot=params.get('spot')?.match(/^(\d+),(\d+)$/);
+   if(spot&&+spot[1]<side&&+spot[2]<side&&!sideLayout()&&!phases&&!levels.length){
+    viewCenter[0]=(+spot[1]+.5)/side;viewCenter[1]=(+spot[2]+.5)/side;
+   }
+  }
   if(!restoring)search.opened();
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
@@ -1737,6 +1748,7 @@ const kvSpiral=(()=>{
     cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
    }else if(!emptyAB&&(a>=0||b>=0))cell(maps[3],x,y,colors[comparing?mask:(a<0?1:2)],u??v,true);
   }
+  enclosures.render(maps,slots,enclosureKey(),!emptyAB,true);
   paint(maps,true);
   return output;
  }

@@ -96,7 +96,7 @@
   const {i,j,u,v}=read(selected);
   $('explain').textContent='Клетка ('+(selected%5-2)+', '+(Math.floor(selected/5)-2)+') · Места p = '+small.a[selected]+', q = '+small.b[selected]+
    '. A берёт бит '+i+' ('+u+'), B берёт бит '+j+' ('+v+'). Вместе '+u+v+', XOR = '+(u^v)+'.';
-  $('try').href='../kvadrotron/?v=214#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
+  $('try').href='../kvadrotron/?v=215#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
  }
  for(const div of document.querySelectorAll('.quad h3 + div'))div.onclick=e=>{
   const p=e.target.dataset.place;if(p!==undefined){selected=+p;update()}
@@ -144,7 +144,7 @@
   return count;
  }
  const holeStep=$('holes-step'),holePlay=$('holes-play');
- const holeURL=at=>'../kvadrotron/?v=214&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
+ const holeURL=at=>'../kvadrotron/?v=215&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
  let timer=null;
  function pauseHoles(){
   clearInterval(timer);timer=null;
@@ -201,4 +201,46 @@
  };
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseHoles()});
  showHoles(494);
+ // Same binary scan as the player. Crop only after classifying the full frame.
+ const encValues=Int8Array.from(large.a,k=>k<0?-1:Number(stream[(k+1104)%stream.length]));
+ const encGrid={values:encValues,width:large.side,height:large.side,scale:1};
+ const encColors=['#ffae38','#fb65d2'];
+ function enclosureDiagram(id,scan,x0,y0,w,h,unit,cut){
+  const marked=new Set(scan.points);
+  let image='';
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const p=(y0+y)*large.side+x0+x,bit=encValues[p];
+   const color=marked.has(p)?encColors[bit]:bit?blue:grey;
+   const left=x*unit,top=y*unit;
+   image+='<rect x="'+left+'" y="'+top+'" width="'+unit+'" height="'+unit+'" fill="'+color+'"/>';
+   if(!cut)continue;
+   const cx=left+unit/2,cy=top+unit/2;
+   image+='<text x="'+cx+'" y="'+(cy+7)+'" font-size="22" font-weight="bold" text-anchor="middle" fill="'+(color===grey?'white':'#041521')+'">'+bit+'</text>';
+   if(x===cut[0]&&y===cut[1])image+='<circle cx="'+cx+'" cy="'+cy+'" r="17" fill="none" stroke="white" stroke-width="3"/>';
+  }
+  svg(id,w*unit,h*unit,'Кадр 1104 · фрагмент A от X '+x0+', Y '+y0,image);
+ }
+ const encCorner=$('enc-corner'),encDozen=$('enc-dozen');
+ let encBit=0;
+ function updateEnclosures(){
+  const allow=encCorner.checked,area=encDozen.checked?12:0;
+  const result=SpiralEnclosures.scan(encGrid,1<<encBit,allow,area);
+  const {full,corner,cells}=result.totals[encBit];
+  const [x,y,w,h,cut]=encBit?[275,47,11,5,[10,1]]:[180,220,9,4,[0,0]];
+  enclosureDiagram('enc-map',result,x,y,w,h,44,cut);
+  $('enc-zero').setAttribute('aria-pressed',String(!encBit));
+  $('enc-one').setAttribute('aria-pressed',String(!!encBit));
+  $('enc-caption').textContent='A · X '+x+'–'+(x+w-1)+', Y '+y+'–'+(y+h-1)+'. Белое кольцо отмечает внешнюю клетку у прорехи.';
+  $('enc-total').textContent='Весь кадр · областей '+(full+corner).toLocaleString('ru-RU')+' · клеток '+cells.toLocaleString('ru-RU');
+  $('enc-explain').textContent='Без прорех '+full.toLocaleString('ru-RU')+(allow?', с одной прорехой '+corner.toLocaleString('ru-RU'):'')+
+   '. Здесь '+(encBit?'12 единиц и прореха справа сверху':'12 нулей и прореха слева сверху')+
+   (allow?'. Область выделена целиком.':'. Строгое окружение не замыкается.');
+  $('enc-open').href='../kvadrotron/?v=215&wide=a&grid=0&pitch=24&spot='+(encBit?'280,49':'184,221')+
+   '&enclosed='+encBit+(area?'&area=12':'')+(allow?'':'&corner=0')+'#spiral/serp/512/131328/both/1104';
+ }
+ $('enc-zero').onclick=()=>{encBit=0;updateEnclosures()};
+ $('enc-one').onclick=()=>{encBit=1;updateEnclosures()};
+ encCorner.onchange=encDozen.onchange=updateEnclosures;
+ updateEnclosures();
+ enclosureDiagram('enc-strip',SpiralEnclosures.scan(encGrid,1,true,12),143,219,86,6,12);
 })();
