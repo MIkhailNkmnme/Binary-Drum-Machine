@@ -5,7 +5,8 @@ function mountSpiralGroups(dialog){
  const header=q('header'),view=q('.sp-view'),search=q('#sp-find'),toggle=q('#sp-find-toggle');
  const nav=document.createElement('div'),home=document.createElement('button');
  nav.id='sp-groups';nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Группы Спирали');
- header.insertBefore(nav,search);
+ header.insertBefore(nav,toggle);
+ const detached=()=>search.ownerDocument!==document;
  const storageKey='kvadrotron:spiral:groups:v1';
  let state={},layer=5,drag=null;
  try{state=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
@@ -29,8 +30,8 @@ function mountSpiralGroups(dialog){
  }
  function sync(g){
   if(g.find){
-   g.open=!search.hidden;
-   g.ui.title.textContent='поиск'+(toggle.dataset.total?' '+toggle.dataset.total:'');
+   g.open=!search.hidden&&!detached();
+   g.ui.title.textContent=(detached()?'поиск ↗':'поиск')+(toggle.dataset.total?' '+toggle.dataset.total:'');
    g.box.classList.toggle('active',toggle.classList.contains('on'));
   }else g.body.hidden=!g.open;
   g.ui.sync({open:g.open,pinned:!!g.state.pin});
@@ -49,7 +50,7 @@ function mountSpiralGroups(dialog){
  }
  function choose(g,open){
   if(open){closeLoose(g);g.box.style.zIndex=++layer}
-  if(g.find){if(open===search.hidden)toggle.click()}
+  if(g.find){if(detached()||open===search.hidden)toggle.click()}
   else g.open=open;
   g.state.open=open;sync(g);save();
  }
@@ -142,7 +143,7 @@ function mountSpiralGroups(dialog){
  home.onclick=()=>{
   for(const g of groups){
    delete g.state.pos;g.state.pin=false;g.state.open=false;
-   if(g.find&&!search.hidden)toggle.click();
+   if(g.find&&!search.hidden&&!detached())toggle.click();
    if(!g.find)g.open=false;
    sync(g);
   }
@@ -164,7 +165,7 @@ function mountSpiralGroups(dialog){
   closeLoose();
   if(active){
    if(nav.parentElement!==view)view.prepend(nav);
-  }else if(nav.parentElement!==header)header.insertBefore(nav,search);
+  }else if(nav.parentElement!==header)header.insertBefore(nav,toggle);
   layout();
  }
  new ResizeObserver(layout).observe(dialog);

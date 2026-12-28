@@ -400,6 +400,16 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  color:#a0e6ff;background:transparent;touch-action:none
 }
 #spiral #sp-find-handle span{flex:1;font-weight:600}
+#spiral #sp-find #sp-find-handle{flex-wrap:wrap}
+#spiral #sp-window-note{flex-basis:100%;padding:3px;color:#ffdb75}
+#spiral #sp-find-handle #sp-find-window{font:600 11px/1 system-ui;color:#9fe7ff;border-color:#49809c;padding:0 7px}
+#spiral #sp-find-window:is(:hover,:focus-visible){background:#24485c}
+#spiral.sp-window #sp-find{
+ inset:0!important;width:100%!important;height:100%!important;max-height:none;min-height:0;min-width:0;
+ cursor:auto;border:0;box-shadow:none
+}
+#spiral.sp-window #sp-find :is(#sp-find-resize,#sp-find-home,#sp-find-hide){display:none}
+@media(max-width:385px){#spiral #sp-find-handle small{display:none}}
 #spiral #sp-find-handle button{min-width:28px;height:22px;padding:0 4px;font:16px/1 system-ui}
 #spiral #sp-find.moving{cursor:grabbing}
 #spiral #sp-find textarea{user-select:text;cursor:text}

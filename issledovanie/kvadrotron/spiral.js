@@ -382,13 +382,15 @@ const kvSpiral=(()=>{
    }else for(const node of record.addedNodes)suppressHints(node);
   }
  });
+ // Both panels can move to another document while their controls stay live.
+ const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),byId('sp-surround')];
  function syncViewHints(){
   hintsObserver.disconnect();
   const show=hintsEnabled&&!zen;
   hintsButton.setAttribute('aria-pressed',String(hintsEnabled));
   hintsButton.firstElementChild.textContent=hintsEnabled?'Подсказки · вкл':'Подсказки · выкл';
   dialog.classList.toggle('sp-hints',show);
-  for(const scope of [dialog,root]){
+  for(const scope of hintScopes){
    if(show){
     for(const node of scope.querySelectorAll('[data-sp-hint]'))setViewHint(node,node.getAttribute('data-sp-hint'));
    }else{
@@ -1364,7 +1366,7 @@ const kvSpiral=(()=>{
   }
   syncScale();
   for(const field of fields)flush(field);
-  enclosures.render(fields,slots,enclosureKey(),!emptyAB);
+  enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
   search.paint(fields);
   for(const f of [A,B,both,xor])if(!f.section.hidden&&f.u>=6){
    if(!f.noBase)drawCentre(f,side,side);
@@ -1623,7 +1625,7 @@ const kvSpiral=(()=>{
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
   if(optics.lensVisible)showLens(false);
-  details.close();assembly.close();
+  details.close();enclosures.close();assembly.close();
   strobe.stop();stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';

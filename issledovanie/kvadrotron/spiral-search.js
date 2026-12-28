@@ -34,6 +34,8 @@ function createSpiralSearch(dialog,host){
  // The search is a floating tool window, independent of the player.
  const handle=el('find-handle'),home=el('find-home'),positionKey=prefKey+':position';
  const grip=el('find-resize'),sizeKey=prefKey+':size';
+ const popButton=el('find-window'),windowNote=el('window-note'),body=el('find-body');
+ const detached=()=>panel.ownerDocument!==document;
  let pos=[.5,0],drag=null,sizing=null;
  function setSize(w,h){
   panel.style.width=w+'px';panel.style.height=h+'px';
@@ -51,7 +53,7 @@ function createSpiralSearch(dialog,host){
   return {top,w:Math.max(0,innerWidth-panel.offsetWidth),h:Math.max(0,innerHeight-panel.offsetHeight-top)};
  }
  function place(){
-  if(panel.hidden||!dialog.open)return;
+  if(detached()||panel.hidden||!dialog.open)return;
   const {top,w,h}=limits();
   panel.style.left=w*pos[0]+'px';panel.style.top=top+h*pos[1]+'px';
  }
@@ -90,14 +92,14 @@ function createSpiralSearch(dialog,host){
   resizeWindow(panel.getBoundingClientRect(),...delta);saveSize();
  };
  home.onclick=()=>{
-  pos=[.5,0];panel.style.width=panel.style.height='';el('find-body').scrollTop=0;
+  pos=[.5,0];panel.style.width=panel.style.height='';body.scrollTop=0;
   try{localStorage.removeItem(sizeKey)}catch{}
   place();savePosition();
  };
- handle.ondblclick=e=>{if(!e.target.closest('button'))home.click()};
+ handle.ondblclick=e=>{if(!detached()&&!e.target.closest('button'))home.click()};
  el('find-hide').onclick=()=>toggle.click();
  panel.addEventListener('pointerdown',e=>{
-  if(drag||sizing||e.button!==0||!e.isPrimary||e.target.closest('button,select,input,label,textarea,#sp-full-list,.sp-word-editor'))return;
+  if(detached()||drag||sizing||e.button!==0||!e.isPrimary||e.target.closest('button,select,input,label,textarea,#sp-full-list,.sp-word-editor'))return;
   hideMenu();
   const box=panel.getBoundingClientRect();
   drag={id:e.pointerId,x:e.clientX-box.left,y:e.clientY-box.top};
@@ -207,7 +209,7 @@ function createSpiralSearch(dialog,host){
  sequences.onclick=()=>{
   if(!menu.hidden){hideMenu();return}
   menu.hidden=false;sequences.setAttribute('aria-expanded','true');
-  const rect=sequences.getBoundingClientRect(),below=innerHeight-rect.bottom;
+  const rect=sequences.getBoundingClientRect(),below=panel.ownerDocument.defaultView.innerHeight-rect.bottom;
   const above=below<menu.scrollHeight+12&&rect.top>below;
   menu.classList.toggle('above',above);
   menu.style.maxHeight=Math.max(72,(above?rect.top:below)-12)+'px';
@@ -325,6 +327,35 @@ function createSpiralSearch(dialog,host){
   if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();resizeList(false)}
  };
  full.oncancel=e=>{e.preventDefault();resizeList(false)};
+ let scroll,windowTracker;
+ const toolWindow=mountSpiralWindow(panel,{
+  title:'Поиск',bodyId:'spiral',styles:['grozd.css','spiral.css','spiral-groups.css'],
+  before(){
+   resizeList(false);hideMenu();windowTracker?.disconnect();windowTracker=null;
+   scroll=[words.scrollTop,words.scrollLeft,body.scrollTop];
+   drag=sizing=null;panel.classList.remove('moving');
+  },
+  after(win){
+   popButton.textContent=win?'↙ В Спираль':'↗ Окно';
+   popButton.setAttribute('aria-label',win?'Вернуть поиск в Спираль':'Открыть поиск в отдельном окне');
+   popButton.title=popButton.getAttribute('aria-label');
+   toggle.setAttribute('aria-expanded',String(!win&&!panel.hidden));
+   if(win){
+    win.document.addEventListener('pointerdown',dismissMenu,true);
+    win.document.addEventListener('focusin',dismissMenu);
+    windowTracker=new win.ResizeObserver(sizeMarks);windowTracker.observe(words);
+   }else place();
+   words.scrollTop=scroll[0];words.scrollLeft=scroll[1];body.scrollTop=scroll[2];
+   sizeMarks();
+   if(dialog.open&&!panel.hidden)popButton.focus({preventScroll:true});
+  },
+  blocked(){windowNote.hidden=false}
+ });
+ popButton.onclick=()=>{
+  windowNote.hidden=true;
+  if(toolWindow.active())toolWindow.dock();
+  else toolWindow.open(Math.max(420,panel.offsetWidth),Math.max(420,panel.offsetHeight));
+ };
  function pointToRow(index){
   marks.querySelector('.picked')?.classList.remove('picked');
   const mark=marked.get(index);if(!mark)return;
@@ -355,7 +386,8 @@ function createSpiralSearch(dialog,host){
   storage.classList.toggle('error',error);storage.textContent=text;
  }
  function expand(show){
-  if(!show){resizeList(false);hideMenu()}
+  if(detached()){if(show)toolWindow.focus();return}
+  if(!show){resizeList(false);hideMenu();windowNote.hidden=true}
   panel.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
   if(show){place();page(0)}
   remember();
@@ -822,7 +854,7 @@ function createSpiralSearch(dialog,host){
    },'image/png');
   }catch(error){storageNote('PNG · '+error.message,true)}
  };
- toggle.onclick=()=>expand(panel.hidden);
+ toggle.onclick=()=>{if(!toolWindow.focus())expand(panel.hidden)};
  run.onclick=()=>{if(settings){host.stop();disable()}else start()};
  el('restart').onclick=()=>{host.stop();start(true)};
  words.oninput=()=>{
@@ -882,6 +914,6 @@ function createSpiralSearch(dialog,host){
   }else changed();
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
-  close(){resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
-  escape(){if(panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
+  close(){toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
+  escape(){if(detached()||panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
 }
