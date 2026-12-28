@@ -162,6 +162,8 @@ function kvStreamLayer(source,{size,boards,mask,boxes},toBit){
 }
 
 function kvStream(dialog){
+ const template=dialog.querySelector('#kv-player-template');
+ if(template)template.before(template.content.cloneNode(true));
  const byId=id=>document.getElementById(id),player=window.RhombTransport;
  const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d');
  const nav=dialog.querySelector('nav'),lengthInput=byId('stream-length'),loop=byId('stream-loop');

@@ -5,7 +5,17 @@ const kvSpiral=(()=>{
  const get=name=>dialog.querySelector('[data-'+name+']');
  const panes=dialog.querySelector('.sp-panes');
  const size=get('size'),length=get('length'),limit=get('length-slider');
- const frame=get('step'),slider=get('slider'),play=get('play');
+ // Keep the shared Romb-2 control IDs local to this player.
+ const bar=dialog.querySelector('#sp-transport'),root=bar.attachShadow({mode:'open'});
+ root.append(bar.querySelector('template').content.cloneNode(true));
+ root.getElementById('sp-player').prepend(document.getElementById('kv-player-template').content.cloneNode(true));
+ const byId=id=>root.getElementById(id),player=window.RhombTransport;
+ const frame=root.querySelector('[data-step]'),slider=byId('romb-frame-slider'),play=byId('romb-play');
+ const speed=byId('romb-speed'),speedText=byId('romb-speed-value'),strideInput=byId('romb-step-size');
+ const back=byId('romb-step-back'),next=byId('romb-step'),minus=byId('romb-step-minus'),plus=byId('romb-step-plus');
+ const controls=player.mountControls({byId,draftTwo:false,modern:true});
+ slider.min=0;slider.setAttribute('aria-label','Сдвиг по битам');
+ strideInput.maxLength=6;strideInput.setAttribute('aria-label','Битов за шаг');
  const editor=get('sequence'),edit=dialog.querySelector('#sp-edit'),presets=dialog.querySelector('#sp-serpi');
  const choices=[...dialog.querySelectorAll('[data-source]')];
  const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
@@ -149,7 +159,8 @@ const kvSpiral=(()=>{
    }
   }
   slider.max=frame.max=count-1;
-  for(const b of [play,get('back'),get('next'),slider,frame,get('wide-back'),get('wide-play'),get('wide-next')])b.disabled=count===1;
+  for(const b of [play,back,next,slider,frame,strideInput,...root.querySelectorAll('.romb-frame-zone')])b.disabled=count===1;
+  syncStride();
   move(0);
  }
  function setMotion(value){
@@ -159,14 +170,43 @@ const kvSpiral=(()=>{
  function move(value){
   step=mod(value,count);
   slider.value=frame.value=step;
-  get('wide-step').textContent='Шаг '+step;
+  syncTrack();
   get('offsets').textContent='A '+(motion==='both'&&step?'−'+step:'0')+' · B +'+step+' бит';
   search.changed();schedule();
  }
- function stop(){
-  clearInterval(timer);timer=null;play.textContent='▶';play.title='Пуск';
-  play.setAttribute('aria-label',play.title);play.setAttribute('aria-pressed',false);syncWidePlay();
+ const maxStride=()=>Math.max(1,count-1);
+ const stride=()=>number(strideInput.value,1,maxStride(),1);
+ player.mountStepEditor(strideInput,minus,plus,true,stride,maxStride);
+ strideInput.title='Битов за шаг · Колёсико или ↑ ↓';
+ minus.title='Уменьшить шаг на один бит';plus.title='Увеличить шаг на один бит';
+ for(const b of [minus,plus])b.setAttribute('aria-label',b.title);
+ player.bindSpeed(speed,speedText,true,null,true);
+ function syncStride(){
+  strideInput.value=stride();minus.disabled=stride()===1;plus.disabled=stride()===maxStride();
  }
+ function syncTrack(){
+  if(!count)return;
+  byId('romb-frame-inline-value').textContent=step+' / '+(count-1);
+  player.syncSliderOutline(controls.frameDecoration,slider.clientWidth,100*step/maxStride());
+ }
+ function syncSpeed(){
+  const value=speed.valueAsNumber,delay=player.delayAt(value);
+  speedText.textContent=delay?delay+' мс':'Макс';
+  speed.setAttribute('aria-valuetext',speedText.textContent);
+  const x=player.syncSliderOutline(controls.speedDecoration,speed.clientWidth,100*player.speedPosition(value));
+  speed.style.setProperty('--speed-thumb-shift',(x-player.sliderThumbX(speed.clientWidth,100*value/117))+'px');
+ }
+ const observer=new ResizeObserver(()=>{syncTrack();syncSpeed()});
+ observer.observe(slider);observer.observe(speed);
+ function setPlaying(on){
+  clearInterval(timer);timer=null;
+  play.title=(on?'Пауза':'Пуск')+' · Пробел';
+  play.setAttribute('aria-label',on?'Пауза':'Пуск');play.setAttribute('aria-pressed',String(on));
+  if(on)timer=setInterval(()=>{
+   if(!document.hidden&&!search.waiting())move(step+stride());
+  },player.delayAt(speed.valueAsNumber));
+ }
+ function stop(){setPlaying(false)}
  const up=get('up');
  function toTop(){dialog.scrollTop=dialog.scrollLeft=0;up.hidden=true}
  up.onclick=()=>{toTop();get('close').focus({preventScroll:true})};
@@ -186,12 +226,6 @@ const kvSpiral=(()=>{
  const view=dialog.querySelector('.sp-view'),viewNames=['','a','b','ab','xor'];
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
  let wide='',nativeOpen=false,zen=false;
- function syncWidePlay(){
-  const button=get('wide-play');
-  button.textContent=play.textContent;button.title=play.title;
-  button.setAttribute('aria-label',play.title);
-  button.setAttribute('aria-pressed',String(!!timer));
- }
  function native(){
   if(document.fullscreenElement||!document.fullscreenEnabled||!view.requestFullscreen)return;
   view.requestFullscreen({navigationUI:'hide'}).catch(()=>{
@@ -238,11 +272,11 @@ const kvSpiral=(()=>{
  get('zen').onclick=toggleZen;
  // Middle click toggles once, before the browser can start auto-scrolling.
  dialog.addEventListener('mousedown',e=>{
-  if(e.button!==1||e.target.closest('input,textarea,select,a'))return;
+  if(e.button!==1||e.composedPath()[0].closest('input,textarea,select,a'))return;
   e.preventDefault();e.stopPropagation();toggleZen();
  },true);
  dialog.addEventListener('auxclick',e=>{
-  if(e.button===1&&!e.target.closest('input,textarea,select,a'))e.preventDefault();
+  if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
  // A pan or a two-finger gesture must not bring back the panels.
  let tap=null;
@@ -263,9 +297,6 @@ const kvSpiral=(()=>{
  get('wide-native').onclick=native;
  get('wide-exit').onclick=()=>setWide('');
  get('wide-fit').onclick=()=>setPitch(0);
- get('wide-back').onclick=()=>get('back').click();
- get('wide-next').onclick=()=>get('next').click();
- get('wide-play').onclick=()=>play.click();
  document.addEventListener('fullscreenchange',()=>{
   const active=document.fullscreenElement===view;
   get('wide-native').hidden=active||!document.fullscreenEnabled;
@@ -677,22 +708,25 @@ const kvSpiral=(()=>{
  limit.oninput=()=>build(+limit.value);limit.onchange=save;
  get('full').onclick=()=>{build(bits.length);save()};
  get('all').onclick=()=>focus(-1);
+ frame.onfocus=()=>{if(timer){stop();save()}};
  frame.onchange=()=>{stop();move(number(frame.value,0,count-1,step));save()};
  slider.oninput=()=>{stop();move(+slider.value)};slider.onchange=save;
  function jump(to){stop();move(to);save()}
- get('reset').onclick=()=>jump(0);
- get('back').onclick=()=>jump(step-1);
- get('next').onclick=()=>jump(step+1);
- play.onclick=()=>{
-  if(timer){stop();save();return}
-  play.textContent='Ⅱ';play.title='Пауза';play.setAttribute('aria-label',play.title);play.setAttribute('aria-pressed',true);
-  timer=setInterval(()=>{if(!document.hidden&&!search.waiting())move(step+1)},300);syncWidePlay();
- };
+ byId('romb-reset').onclick=()=>jump(0);
+ back.onclick=()=>jump(step-stride());
+ next.onclick=()=>jump(step+stride());
+ play.onclick=()=>{if(timer){stop();save()}else setPlaying(true)};
+ speed.oninput=()=>{syncSpeed();if(timer)setPlaying(true)};
+ strideInput.onchange=syncStride;
+ for(const input of [strideInput,frame]){
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
+ }
  dialog.onkeydown=e=>{
   e.stopPropagation();
-  if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest('input,textarea,select')){
+  const target=e.composedPath()[0];
+  if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if(zen&&e.code==='Space'){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
@@ -705,10 +739,10 @@ const kvSpiral=(()=>{
    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();get('apply').click()}
    return;
   }
-  if(e.target.tagName==='INPUT')return;
+  if(target.matches('input,textarea,select'))return;
   if(e.key==='Home'){e.preventDefault();toTop();return}
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-   e.preventDefault();jump(step+(e.key==='ArrowRight'?1:-1));
+   e.preventDefault();jump(step+(e.key==='ArrowRight'?stride():-stride()));
   }
  };
  document.getElementById('spiral-open').onclick=()=>{

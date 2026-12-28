@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.185</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.186</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=185">
-  <script defer src="catalog.js?v=185"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=186">
+  <script defer src="catalog.js?v=186"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,20 +28,20 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=185">
-  <script defer src="stream.js?v=185"></script>
-  <script defer src="kvadrotron.js?v=185"></script>
-  <script defer src="panels.js?v=185"></script>
-  <link rel="stylesheet" href="spiral.css?v=185">
+  <link rel="stylesheet" href="stream.css?v=186">
+  <script defer src="stream.js?v=186"></script>
+  <script defer src="kvadrotron.js?v=186"></script>
+  <script defer src="panels.js?v=186"></script>
+  <link rel="stylesheet" href="spiral.css?v=186">
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=185"></script>
-  <script defer src="spiral.js?v=185"></script>
+  <script defer src="spiral-search.js?v=186"></script>
+  <script defer src="spiral.js?v=186"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.185</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.186</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -1006,14 +1006,6 @@
       <button data-motion="mirror" title="A на месте, B на один бит вперёд по зеркальной спирали">Только B</button>
       <button data-motion="both" title="A на один бит назад, B на один бит вперёд по их путям">Навстречу</button>
     </div>
-    <div role="group" aria-label="Вращение битов">
-      <button data-reset aria-label="Сбросить сдвиг" title="Сбросить сдвиг">↺</button>
-      <button data-back aria-label="Шаг назад" title="Шаг назад">−</button>
-      <button data-play title="Пуск">▶</button>
-      <button data-next aria-label="Шаг вперёд" title="Шаг вперёд">+</button>
-    </div>
-    <label>Шаг <input data-step type="number" min="0"></label>
-    <input data-slider type="range" min="0" aria-label="Сдвиг по битам">
     <output data-offsets></output>
     <div class="sp-zoom" role="group" aria-label="Масштаб Спирали">
       <button data-smaller aria-label="Уменьшить масштаб" title="Уменьшить вдвое">−</button>
@@ -1033,16 +1025,21 @@
       <button type="button" class="gz-hx" data-wide="four" title="Все четыре спирали на весь экран без источника" aria-label="Все четыре спирали на весь экран"><span>⛶ Все 4</span></button>
       <button type="button" class="gz-hx" data-zen aria-pressed="false" aria-label="Дзен без панелей" title="Дзен на всё окно · Клик колёсиком или Z включает и выключает. Касание вернёт кнопки."><span>◇ Дзен</span></button>
       <div class="sp-screen-nav" role="group" aria-label="Управление на весь экран">
-        <button type="button" data-wide-back aria-label="Предыдущий шаг" title="Предыдущий шаг">−</button>
-        <button type="button" data-wide-play aria-label="Пуск" title="Пуск">▶</button>
-        <button type="button" data-wide-next aria-label="Следующий шаг" title="Следующий шаг">+</button>
-        <output data-wide-step></output>
         <button type="button" data-wide-fit title="Вписать все биты" aria-label="Вписать все биты">Вписать</button>
         <button type="button" data-wide-native title="Развернуть на весь экран монитора" aria-label="Развернуть на весь экран монитора">⛶</button>
         <button type="button" class="gz-hx" data-wide-exit title="Вернуться к панелям Спирали · Esc"><span>↩ Назад</span></button>
       </div>
     </div>
     <div class="sp-panes"></div>
+    <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
+      <template>
+        <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
+        <link rel="stylesheet" href="stream.css?v=186">
+        <div id="sp-player">
+          <label>Кадр <input data-step type="number" min="0" aria-label="Кадр спирали"></label>
+        </div>
+      </template>
+    </div>
   </div>
   <footer>
     <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Контур · один слой</div>
@@ -1077,6 +1074,7 @@
       <button id="stream-loop" aria-pressed="false" title="Повторить после выхода последнего кадра">↻ Цикл</button>
       <span>Выход <b id="stream-out"></b></span>
     </div>
+    <template id="kv-player-template">
     <div id="romb-frame-control" class="romb-frame-control">
       <div class="romb-play-reset">
         <button id="romb-play" aria-pressed="false" aria-keyshortcuts="Space"></button>
@@ -1099,6 +1097,7 @@
         <div class="value-control"><input id="romb-speed" type="range" min="0" max="117" value="36" aria-label="Скорость воспроизведения"></div>
       </div>
     </div>
+    </template>
   </footer>
 </dialog>
 <dialog id="kv-levels" aria-label="Девять уровней ромба">

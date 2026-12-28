@@ -178,8 +178,9 @@
 #spiral #sp-find select option{font:13px/1.3 monospace}
 
 /* One shared camera and transport for the four projections. */
+#spiral #sp-transport{display:block;min-width:0}
 #spiral .sp-view{
- min-height:0;min-width:0;display:grid;grid-template: auto minmax(0,1fr)/minmax(0,1fr);
+ min-height:0;min-width:0;display:grid;grid-template: auto minmax(0,1fr) auto/minmax(0,1fr);
  background:#0b1721;color:#deedf8
 }
 #spiral .sp-screen{
@@ -200,7 +201,6 @@
 #spiral .sp-screen [data-wide][aria-pressed=true]::before{background:#132633;inset:2px}
 #spiral .sp-screen-nav{margin-left:6px;justify-content:center}
 #spiral .sp-screen-nav button{height:24px;min-width:28px;font-size:12px;padding:0 5px}
-#spiral [data-wide-step]{min-width:82px;text-align:center;color:var(--ab)}
 #spiral:not(.sp-wide) .sp-screen-nav,#spiral.sp-wide :is(header,.sp-tools,footer,.sp-wide-label,[data-up]){display:none}
 #spiral.sp-wide[open]{display:block;overflow:hidden}
 #spiral.sp-wide .sp-view,#spiral .sp-view:fullscreen{width:100%;height:100%;margin:0;padding:0}
@@ -220,13 +220,12 @@
 }
 @media(max-width:370px){
  #spiral .sp-screen .gz-hx{width:58px;padding:0 3px;font-size:11px}
- #spiral [data-wide-step]{min-width:68px;font-size:11px}
 }
 
 
 #spiral .sp-screen [data-zen]{color:#99f2ca;--c:#99f2ca}
 #spiral.sp-zen .sp-view{grid-template-rows:minmax(0,1fr)}
-#spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
+#spiral.sp-zen #sp-transport,#spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
 #spiral.sp-zen .sp-panes{gap:0;background:#0b1721}
 #spiral.sp-zen .sp-panes canvas{cursor:none}
 @media(max-width:450px){

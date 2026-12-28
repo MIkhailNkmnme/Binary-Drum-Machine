@@ -45,19 +45,19 @@
 #kv-stream .stream-settings{color:#a8c8d9;gap:10px;white-space:nowrap}
 #stream-out{display:inline-block;min-width:6ch;color:#a5f3df;font-family:monospace}
 #kv-stream #stream-length{box-sizing:border-box;margin:0;width:70px;padding:0 3px;text-align:center;color:white;cursor:text}
-#kv-stream #romb-frame-control{flex:1 1 460px;max-width:830px;gap:6px}
-#kv-stream .romb-play-reset{gap:0}
-#kv-stream .romb-frame-speed{flex:0 0 clamp(84px,16vw,164px)}
-#kv-stream .romb-frame-scrubber{grid-template-columns:36px minmax(0,1fr) 36px;min-width:0;flex:1}
-#kv-stream .romb-frame-scrubber>.romb-frame-track{grid-column:2}
-#kv-stream :is(#romb-step-back,#romb-step){display:grid!important;grid-row:1}
-#kv-stream #romb-step-back{grid-column:1}
-#kv-stream #romb-step{grid-column:3}
-#kv-stream .romb-slider-value{left:50%;right:auto;transform:translate(-50%,-50%);z-index:4;top:50%;background:#050c12c9;font:600 11px/14px monospace;border-color:#618094}
-#kv-stream #romb-speed-value{color:#a5f69c}
-#kv-stream input[type=range]::-webkit-slider-thumb{appearance:none;height:28px;margin-top:-11px}
-#kv-stream .romb-step-count button{height:14px}
-#kv-stream .romb-step-count{grid-template-rows:14px 18px 14px}
+:is(#kv-stream,#sp-player) #romb-frame-control{flex:1 1 460px;max-width:830px;gap:6px}
+:is(#kv-stream,#sp-player) .romb-play-reset{gap:0}
+:is(#kv-stream,#sp-player) .romb-frame-speed{flex:0 0 clamp(84px,16vw,164px)}
+:is(#kv-stream,#sp-player) .romb-frame-scrubber{grid-template-columns:36px minmax(0,1fr) 36px;min-width:0;flex:1}
+:is(#kv-stream,#sp-player) .romb-frame-scrubber>.romb-frame-track{grid-column:2}
+:is(#kv-stream,#sp-player) :is(#romb-step-back,#romb-step){display:grid!important;grid-row:1}
+:is(#kv-stream,#sp-player) #romb-step-back{grid-column:1}
+:is(#kv-stream,#sp-player) #romb-step{grid-column:3}
+:is(#kv-stream,#sp-player) .romb-slider-value{left:50%;right:auto;transform:translate(-50%,-50%);z-index:4;top:50%;background:#050c12c9;font:600 11px/14px monospace;border-color:#618094}
+:is(#kv-stream,#sp-player) #romb-speed-value{color:#a5f69c}
+:is(#kv-stream,#sp-player) input[type=range]::-webkit-slider-thumb{appearance:none;height:28px;margin-top:-11px}
+:is(#kv-stream,#sp-player) .romb-step-count button{height:14px}
+:is(#kv-stream,#sp-player) .romb-step-count{grid-template-rows:14px 18px 14px}
 @media(max-width:720px){
  #kv-stream nav button{flex-direction:column;height:37px;gap:1px}
  #kv-stream nav span{font-size:10px}
@@ -88,4 +88,30 @@
  #kv-stream .stream-tools{gap:6px}
  #kv-stream .stream-tools button{padding:0 4px;font-size:10px}
  #kv-stream nav span{font-size:9px}
+}
+
+/* The spiral uses a separate instance of the same transport in a shadow root. */
+#sp-player{
+ --line:#345064;--cyan:#70e8ee;--gz-bg:#0d1924;--text:#e0efef;--bg:#101820;
+ color:var(--text);color-scheme:dark;background:#0e1c28;border-top:1px solid var(--line);
+ font:600 12px/1.25 system-ui;padding:2px 6px;gap:10px;min-width:0;justify-content:center
+}
+#sp-player,#sp-player #romb-frame-control,#sp-player .romb-play-reset{display:flex;align-items:center}
+#sp-player #romb-frame-control{min-width:0}
+#sp-player label{display:flex;align-items:center;gap:5px;color:#a7bece}
+#sp-player input[data-step]{
+ width:9ch;border:1px solid var(--line);padding:4px;color:var(--cyan);
+ background:var(--bg);text-align:center;font:600 13px monospace
+}
+#sp-player #romb-step-size{width:6.5ch}
+#sp-player button{cursor:pointer}
+#sp-player button:disabled{opacity:.5;cursor:default}
+@media(max-width:620px){
+ #sp-player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 4px}
+ #sp-player #romb-frame-control{display:contents}
+ #sp-player .romb-play-reset{grid-area:1/1;justify-self:start}
+ #sp-player .romb-step-count{grid-area:1/1;justify-self:start;margin-left:76px}
+ #sp-player .romb-frame-speed{grid-area:1/1;min-width:0;margin-left:138px}
+ #sp-player label{grid-area:1/2;font-size:0;gap:0}
+ #sp-player .romb-frame-scrubber{grid-area:2/1/3/-1}
 }
