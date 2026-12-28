@@ -264,6 +264,7 @@ const kvSpiral=(()=>{
   });
  }
  function setWide(name,fullscreen=false,update=true,clean=false){
+  cancelTouch();
   wide=wideButtons.some(b=>b.dataset.wide===name)?name:'';
   zen=!!wide&&clean;
   dialog.classList.toggle('sp-wide',!!wide);
@@ -310,20 +311,42 @@ const kvSpiral=(()=>{
  dialog.addEventListener('auxclick',e=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
- // A pan or a two-finger gesture must not bring back the panels.
- let tap=null;
+ // Use the system double-click interval on desktop. A single mouse click
+ // leaves Zen in place. The grip and the controls keep their own gestures.
+ const onField=e=>!e.target.closest('#sp-transport,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
- panes.addEventListener('pointerdown',e=>{
-  fingers.add(e.pointerId);
-  tap=zen&&fingers.size===1&&e.button===0?[e.clientX,e.clientY]:null;
- },true);
- panes.addEventListener('pointermove',e=>{
-  if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>5)tap=null;
+ function cancelTouch(){
+  clearTimeout(touchExit);touchExit=0;lastTap=null;
+ }
+ view.addEventListener('dblclick',e=>{
+  if(e.button!==0||ignoreDouble||!onField(e))return;
+  e.preventDefault();e.stopPropagation();play.click();
  });
- panes.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);tap=null});
- panes.addEventListener('pointerup',e=>{
+ view.addEventListener('pointerdown',e=>{
+  if(!onField(e)||e.button!==0){cancelTouch();tap=null;ignoreDouble=true;return}
+  fingers.add(e.pointerId);
+  ignoreDouble=e.pointerType==='touch'||fingers.size!==1;
+  tap=fingers.size===1?[e.clientX,e.clientY]:null;
+  clearTimeout(touchExit);
+  if(!tap||e.pointerType!=='touch')cancelTouch();
+ },true);
+ view.addEventListener('pointermove',e=>{
+  if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>5){
+   tap=null;ignoreDouble=true;cancelTouch();
+  }
+ });
+ view.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);tap=null;cancelTouch()});
+ view.addEventListener('pointerup',e=>{
   fingers.delete(e.pointerId);
-  if(zen&&tap&&!fingers.size&&e.button===0)toggleZen();
+  if(tap&&!fingers.size&&e.pointerType==='touch'){
+   if(lastTap&&e.timeStamp-lastTap.time<=400&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=24){
+    cancelTouch();play.click();
+   }else{
+    lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY};
+    touchExit=setTimeout(()=>{cancelTouch();if(dialog.open&&zen)toggleZen()},400);
+   }
+  }
   tap=null;
  });
  get('wide-native').onclick=native;
@@ -399,7 +422,7 @@ const kvSpiral=(()=>{
  get('smaller').onclick=()=>zoomBy(.5);
  for(const [i,f] of fields.entries()){
   const c=f.canvas,contacts=new Map();
-  c.title='Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
+  c.title='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на всё окно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
   c.addEventListener('wheel',e=>{
    if(!e.ctrlKey&&!pitch&&dialog.scrollHeight>dialog.clientHeight+2)return;
    e.preventDefault();
