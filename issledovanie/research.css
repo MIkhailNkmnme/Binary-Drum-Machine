@@ -54,8 +54,8 @@ pre{max-width:100%;overflow:auto;border:1px solid var(--line);padding:16px;borde
 .novoe time{text-align:right}
 .novoe li a{text-decoration:none}
 .novoe li a:first-child{font-weight:600}
-.novoe li:is(:hover,:focus-within) .nv-thumb{border-color:var(--mint)}
-.novoe li:is(:hover,:focus-within) a:first-child{color:var(--mint)}
+.novoe li.is-preview .nv-thumb{border-color:var(--mint)}
+.novoe li.is-preview a:first-child{color:var(--mint)}
 .novoe li a:hover{text-decoration:underline}
 .nv-pic{position:sticky;top:94px;margin-top:calc(2rem + 5vw);width:100%;aspect-ratio:60/39}
 .nv-image-link,.nv-pic img,.nv-video{display:block;width:100%;height:100%}

@@ -36,7 +36,40 @@
   let resizeFrame = 0;
   const scheduleConnector = () => { cancelAnimationFrame(resizeFrame); resizeFrame = requestAnimationFrame(updateConnector); };
   window.addEventListener('resize', scheduleConnector);
-  window.addEventListener('scroll', scheduleConnector, {passive:true});
+  const header = document.querySelector('.reader-head');
+  let previousY = window.scrollY;
+  let scrollFrame = 0;
+  function previewLastVisible() {
+    scrollFrame = 0;
+    const bottom = window.innerHeight;
+    const top = Math.max(0, header?.getBoundingClientRect().bottom || 0);
+    const area = news.getBoundingClientRect();
+    if (area.bottom <= top || area.top >= bottom || !preview.offsetWidth) return;
+    // Проверяем текст названия. Видимой кромки миниатюры или отступа недостаточно.
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const title = rows[i].querySelector('.nv-title');
+      if (!title) continue;
+      const rect = title.getBoundingClientRect();
+      if (rect.bottom <= top) break;
+      if (rect.top >= bottom) continue;
+      const visible = Math.min(bottom,rect.bottom) - Math.max(top,rect.top);
+      const lineHeight = parseFloat(getComputedStyle(title).lineHeight) || rect.height;
+      if (visible >= Math.min(lineHeight,rect.height) * .75) {
+        show(title.querySelector('a'));
+        break;
+      }
+    }
+  }
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (y < previousY && !scrollFrame) scrollFrame = requestAnimationFrame(previewLastVisible);
+    if (y > previousY && scrollFrame) {
+      cancelAnimationFrame(scrollFrame);
+      scrollFrame = 0;
+    }
+    previousY = y;
+    scheduleConnector();
+  }, {passive:true});
   if (typeof ResizeObserver === 'function') new ResizeObserver(scheduleConnector).observe(news);
   document.fonts?.ready.then(scheduleConnector);
   function firstMedia(link) {
@@ -54,7 +87,9 @@
   }
   function show(link) {
     if (!link || activeLink === link) return;
+    activeLink?.closest('li')?.classList.remove('is-preview');
     activeLink = link;
+    link.closest('li').classList.add('is-preview');
     const thumb = link.closest('li').querySelector('.nv-thumb');
     const source = firstMedia(link);
     const label = link.textContent.trim();
@@ -99,9 +134,11 @@
   for (const row of rows) {
     const first = row.querySelector('a');
     if (!first) continue;
-    row.addEventListener('pointerenter', () => show(first));
+    // Неподвижный указатель при прокрутке тоже вызывает pointerenter.
+    row.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch') show(e.target.closest('a') || first);
+    });
     for (const link of row.querySelectorAll('a')) {
-      link.addEventListener('pointerenter', () => show(link));
       link.addEventListener('focus', () => show(link));
     }
   }
