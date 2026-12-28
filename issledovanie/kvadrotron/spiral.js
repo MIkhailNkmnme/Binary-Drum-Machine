@@ -262,18 +262,19 @@ const kvSpiral=(()=>{
  function toTop(){dialog.scrollTop=dialog.scrollLeft=0;up.hidden=true}
  up.onclick=()=>{toTop();groups.focusMain()};
  dialog.onscroll=()=>{up.hidden=dialog.scrollTop<12};
- const fieldHelp='Двойной щелчок · Пуск или пауза. Клик колёсиком · Дзен на весь экран и обратно. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
+ const fieldHelp='Двойной щелчок · Пуск или пауза. Колёсико · На весь экран с кнопками, затем скрыть кнопки. Esc · Выход. Вращение колеса или два пальца меняют масштаб. Потяните для сдвига.';
  const sourceFold=dialog.querySelector('#sp-fold-source');
  fields[0].section.id='sp-source-pane';
  let sourceHidden=new URLSearchParams(location.search).get('sourceHidden')==='1';
  function foldSource(hide){
+  if(wide)setWide('');
   sourceHidden=hide;
   const url=new URL(location.href);
   if(hide)url.searchParams.set('sourceHidden','1');else url.searchParams.delete('sourceHidden');
   history.replaceState(history.state,'',url);
   focus(-1);
  }
- sourceFold.onclick=()=>foldSource(focused===0||!sourceHidden);
+ sourceFold.onclick=()=>foldSource(!fields[0].section.hidden);
  const singleBar=dialog.querySelector('#sp-single');
  const currentPane=byId('sp-current-pane'),miniPane=byId('sp-mini-pane');
  function syncSingle(){
@@ -291,17 +292,23 @@ const kvSpiral=(()=>{
   singleBar.querySelector('b').textContent=button.textContent;
   singleBar.style.setProperty('--tint',button.style.getPropertyValue('--tint'));
  }
- function focus(i){
+ function focus(i,update=true){
+  if(update&&!wide&&dialog.open){
+   const url=new URL(location.href);
+   if(i>0)url.searchParams.set('pane',viewNames[i]);else url.searchParams.delete('pane');
+   if(url.href!==location.href)history.replaceState(history.state,'',url);
+  }
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);syncSingle();
   const four=wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1);
   panes.classList.toggle('four',four);
   const selectedView=wide||(i>0?viewNames[i]:four?'four':'');
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(selectedView===button.dataset.wide));
-  const collapsed=sourceHidden&&i!==0;
-  sourceFold.firstElementChild.textContent=collapsed?'▶ Источник':'◀ Источник';
+  const collapsed=four||i>0;
+  sourceFold.textContent=collapsed?'▶ Исх':'◀ Исх';
   sourceFold.setAttribute('aria-expanded',String(!collapsed));
-  sourceFold.setAttribute('aria-label',collapsed?'Показать источник':'Свернуть источник');
+  sourceFold.setAttribute('aria-label',collapsed?'Показать источник и четыре спирали':'Свернуть источник');
+  setViewHint(sourceFold,sourceFold.getAttribute('aria-label'));
   fields.forEach(({section,button,canvas},k)=>{
    section.hidden=four?k===0:i!==-1&&k!==i;
    setViewHint(button,i===k?(wide?'Показать все четыре спирали':'Показать все виды'):'Развернуть на всё поле');
@@ -502,17 +509,17 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-zen',zen);
   bar.toggleAttribute('data-floating',true);
   groups.wide(!!wide);syncViewHints();positionOverlays();
-  get('zen').setAttribute('aria-pressed',String(zen));
+  syncZenButton();
   panes.classList.toggle('sides',sideLayout());
   if(update&&sideLayout())setLevels([]);else syncLevels();
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&!sideLayout()));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const index=wide?viewNames.indexOf(wide):-1;
   if(zen||!wide||index!==focused||!update)setPitch(0,overview);
-  focus(index);
+  focus(index,update);
   if(zen&&update)(bar.hasAttribute('data-compact')?fold:play).focus({preventScroll:true});
   if(wide&&fullscreen)native();
-  if(!wide&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
+  if(!wide&&!screenMode&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   if(update){
    const url=new URL(location.href);
    if(wide)url.searchParams.set('wide',wide);else url.searchParams.delete('wide');
@@ -528,17 +535,51 @@ const kvSpiral=(()=>{
  }
  for(const button of wideButtons){
   const name=button.dataset.wide;
-  button.onclick=()=>sideLayout(name)?toggleSides(name):setWide(name,true);
+  button.onclick=()=>{
+   if(sideLayout(name)){toggleSides(name);return}
+   // Pane selection does not change the browser's screen mode or either clock.
+   if(wide)setWide('');
+   if(name==='four')foldSource(true);
+   else focus(viewNames.indexOf(name));
+  };
  }
  let beforeZen=null;
  function zenState(){
   return {wide,focused,pitch,overview,view:viewCenter.slice(),source:sourceCenter.slice(),
    native:document.fullscreenElement===view,assembly:assembly.active()};
  }
- function toggleZen(fullscreen=false){
+ // Manual Zen changes the chrome only. The pane, camera and two clocks
+ // keep their positions. Wide phase layouts retain their own return state.
+ let screenMode=0;
+ function syncZenButton(){
+  const text=zen?'Вернуться из Дзена':screenMode||document.fullscreenElement===view?
+   'Дзен · Скрыть все кнопки. Щелчок по полю вернёт их. Esc · Выход':'Дзен · На весь экран с кнопками';
+  zenButton.setAttribute('aria-pressed',String(zen||!!screenMode));
+  zenButton.setAttribute('aria-label',text);
+  setViewHint(zenButton,text);
+ }
+ function screenStage(mode){
+  cancelTouch();
+  screenMode=mode;
+  if(mode===2){
+   if(optics.lensVisible)showLens(false);
+   view.focus({preventScroll:true});
+  }
+  dialog.classList.toggle('sp-clean',mode===2);
+  syncZenButton();schedule();
+ }
+ function leaveScreenMode(){
+  screenStage(0);
+  if(document.fullscreenElement===view){
+   nativeOpen=false;
+   document.exitFullscreen().catch(()=>{});
+  }
+ }
+ function toggleZen(){
   if(!zen){
-   beforeZen=zenState();
-   setWide(wide||viewNames[focused]||'four',fullscreen,true,true);
+   if(!screenMode&&document.fullscreenElement!==view){
+    screenStage(1);native();
+   }else screenStage(screenMode===2?1:2);
    return;
   }
   const prior=beforeZen;
@@ -607,13 +648,12 @@ const kvSpiral=(()=>{
  // Middle click toggles once, before the browser can start auto-scrolling.
  dialog.addEventListener('pointerdown',e=>{
   if(e.button!==1||e.composedPath()[0].closest('input,textarea,select,a'))return;
-  e.preventDefault();e.stopPropagation();toggleZen(true);
+  e.preventDefault();e.stopPropagation();toggleZen();
  },true);
  dialog.addEventListener('auxclick',e=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
- // Use the system double-click interval on desktop. A single mouse click
- // leaves Zen in place. The grip and the controls keep their own gestures.
+ // Wait for a possible double click (play/pause) before restoring the controls.
  const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
@@ -622,7 +662,7 @@ const kvSpiral=(()=>{
  }
  view.addEventListener('dblclick',e=>{
   if(e.button!==0||ignoreDouble||!onField(e))return;
-  e.preventDefault();e.stopPropagation();play.click();
+  cancelTouch();e.preventDefault();e.stopPropagation();play.click();
  });
  view.addEventListener('pointerdown',e=>{
   if(!onField(e)||e.button!==0){cancelTouch();tap=null;ignoreDouble=true;return}
@@ -640,30 +680,37 @@ const kvSpiral=(()=>{
  view.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);tap=null;cancelTouch()});
  view.addEventListener('pointerup',e=>{
   fingers.delete(e.pointerId);
+  if(tap&&!fingers.size&&screenMode===2&&e.pointerType!=='touch'){
+   touchExit=setTimeout(()=>{if(dialog.open&&screenMode===2)screenStage(1)},400);
+  }
   if(tap&&!fingers.size&&e.pointerType==='touch'){
    if(lastTap&&e.timeStamp-lastTap.time<=400&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<=24){
     cancelTouch();play.click();
    }else{
     lastTap={time:e.timeStamp,x:e.clientX,y:e.clientY};
-    touchExit=setTimeout(()=>{cancelTouch();if(dialog.open&&zen)toggleZen()},400);
+    touchExit=setTimeout(()=>{cancelTouch();if(dialog.open&&(zen||screenMode===2))toggleZen()},400);
    }
   }
   tap=null;
  });
  get('wide-native').onclick=native;
- get('wide-exit').onclick=()=>setWide('');
+ get('wide-exit').onclick=()=>{if(screenMode)leaveScreenMode();setWide('')};
  get('wide-fit').onclick=()=>setPitch(0,true);
  document.addEventListener('fullscreenchange',()=>{
   const active=document.fullscreenElement===view;
   get('wide-native').hidden=active||!document.fullscreenEnabled;
-  if(nativeOpen&&!active&&wide&&dialog.open){
+  if(nativeOpen&&!active&&screenMode)screenStage(0);
+  else if(nativeOpen&&!active&&wide&&dialog.open){
    if(zen&&beforeZen&&!beforeZen.native)toggleZen();else setWide('');
   }
-  zenButton.setAttribute('aria-label',active?'Дзен · полный экран':'Дзен');
+  syncZenButton();
   nativeOpen=active;
   schedule();
  });
- dialog.addEventListener('cancel',e=>{if(wide){e.preventDefault();setWide('')}});
+ dialog.addEventListener('cancel',e=>{
+  if(screenMode){e.preventDefault();leaveScreenMode()}
+  else if(wide){e.preventDefault();setWide('')}
+ });
  const reflect=p=>(p%side)*side+Math.floor(p/side);
  const shiftA=()=>motion==='both'?step:0;
  const indexA=p=>slots[p]<0?-1:mod(slots[p]+shiftA(),count);
@@ -1477,6 +1524,8 @@ const kvSpiral=(()=>{
  }
  function save(){
   const state=stateOfFrame();
+  // A short pendulum frame may temporarily contain fewer bits than the user's cap.
+  if(source==='pend'&&pendLimit&&count===bits.length)state.push(pendLimit);
   try{localStorage.setItem(key,JSON.stringify(state))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
@@ -1497,7 +1546,11 @@ const kvSpiral=(()=>{
    try{custom=parseRows(text.replaceAll('.','\n'))}catch{error='В ссылке неверная последовательность.'}
   }
   if(src==='pend')pendulum.configure(state);
-  setMotion(mode);readSource(error?'triangle':src,n,take);move(number(at,0,count-1,0));
+  setMotion(mode);readSource(error?'triangle':src,n,take);
+  if(source==='pend'&&state[8]!==undefined&&count===bits.length){
+   pendLimit=number(state[8],count,1568771,undefined);
+  }
+  move(number(at,0,count-1,0));
   if(!dialog.open){
    dialog.showModal();
    dialog.dispatchEvent(new Event('spiralopen'));
@@ -1515,6 +1568,8 @@ const kvSpiral=(()=>{
   if(levels.some(n=>n>1)&&!params.has('overview'))setPitch(0,true);
   setPhases(!levels.length&&params.get('phases')==='1',false);
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,false,params.get('zen')==='1');
+  const selected=viewNames.indexOf(params.get('pane'));
+  if(!wide&&selected>0)focus(selected,false);
   assembly.load(params,side);
   const initialPitch=Number(params.get('pitch'));
   if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96){
@@ -1647,6 +1702,7 @@ const kvSpiral=(()=>{
   e.stopPropagation();
   const target=e.composedPath()[0];
   if(e.defaultPrevented)return;
+  if(e.key==='Escape'&&screenMode){e.preventDefault();leaveScreenMode();return}
   if(e.key==='Escape'&&center.escape()){e.preventDefault();return}
   if(e.key==='Escape'&&optics.lensVisible){e.preventDefault();showLens(false);return}
   if(e.key==='Escape'&&details.visible()){e.preventDefault();details.close();return}
@@ -1687,6 +1743,7 @@ const kvSpiral=(()=>{
  };
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
+  if(screenMode)leaveScreenMode();
   if(optics.lensVisible)showLens(false);
   details.close();center.close();enclosures.close();assembly.close();
   strobe.stop();pendulum.stopAll();search.close();if(wide)setWide('');save();
@@ -1740,9 +1797,13 @@ const kvSpiral=(()=>{
  }
  function snapshot(){
   const state=stateOfFrame();
-  state[4]=0; // shared by all matching frames of the same run
+  // Keep the run independent of both clocks. Zero means all available
+  // bits, even when the next pendulum frame has a different length.
+  const frameKey=source==='pend'?state[5]+'/'+step:step;
+  state[4]=0;
+  if(source==='pend'){state[2]=pendLimit??0;state[5]=0}
   const name=fields[0].button.textContent.replace('Источник · ','');
-  return {state,step,title:name+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
+  return {state,step,frameKey,title:name+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
  }
  function reveal(i,points){
   focus(i);
@@ -1845,7 +1906,14 @@ const kvSpiral=(()=>{
  const search=createSpiralSearch(dialog,{plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop:pausePlayers,
-  restore(state,at){state[4]=at;open(state,true);save()}
+  restore(state,at){
+   if(state[0]==='pend'&&typeof at==='string'){
+    const [k,shift]=at.split('/').map(Number);
+    state[5]=k;state[4]=shift;
+    if(state[2])state[8]=state[2];else state[2]=undefined;
+   }else state[4]=at;
+   open(state,true);save();
+  }
  });
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),

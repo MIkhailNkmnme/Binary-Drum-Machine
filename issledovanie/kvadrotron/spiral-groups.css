@@ -8,7 +8,7 @@
 #spiral .sp-group-slot:has(>.sp-button-group[data-free]){display:contents}
 #spiral #sp-groups [data-name=main] .zgh-title{left:20px;right:20px;font-size:10px;letter-spacing:0;text-transform:none}
 #spiral #sp-groups [data-name=main] small{font-size:9px;font-weight:500}
-#spiral.sp-wide #sp-list-main :is([data-close],#sp-fold-source),
+#spiral.sp-wide #sp-list-main [data-close],
 #spiral:not(.sp-wide) #sp-list-main :is([data-wide-fit],[data-wide-native],[data-wide-exit]){display:none}
 #spiral #sp-groups{
  display:flex;flex:1 1 auto;min-width:0;max-width:100%;padding:0;margin:0;border:0;align-items:center;justify-content:center;

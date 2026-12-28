@@ -120,7 +120,23 @@ function createSpiralSearch(dialog,host){
  tracker.observe(panel);tracker.observe(dialog.querySelector('header'));
  window.addEventListener('resize',place);
  // Keep original row indices. Skipping an entry must not renumber later hits.
+ // Old pendulum journals kept the pendulum frame in the series and
+ // indexed by spiral shift only. Convert on read without rewriting the archive.
+ function frameKeys(state){
+  if(state[0]!=='pend'||!state[5])return step=>step;
+  const k=state[5];
+  if(state[2]===spiralPendulumLength(state[1],k,state[7]==='rhomb'))state[2]=0;
+  state[5]=0;
+  return step=>k+'/'+step;
+ }
+ function frameLabel(step){
+  return typeof step==='string'?'М'+step.replace('/','/С'):'Кадр '+step;
+ }
+ // Negative results are valid for the rest of this pass. Bound their
+ // in-memory cache independently of the number of frames in a long film.
+ const emptyFrames=new Set();
  function begin(state,step){
+  emptyFrames.clear();
   const total=settings.rows.filter(row=>row.length>Number(settings.skipFirstBit)).length;
   pass={state,queryKey,total,first:step,seen:new Set(),frames:new Map()};
   series=null;
@@ -137,7 +153,11 @@ function createSpiralSearch(dialog,host){
  function resume(){
   try{
    const saved=JSON.parse(sessionStorage.getItem(passKey));
-   if(saved)pass={...saved,seen:new Set(saved.seen),frames:new Map(saved.frames.map(([step,found])=>[step,found.map(unpack)]))};
+   if(saved){
+    const key=frameKeys(saved.state);
+    pass={...saved,first:key(saved.first),seen:new Set(saved.seen),
+     frames:new Map(saved.frames.map(([step,found])=>[key(step),found.map(unpack)]))};
+   }
   }catch{pass=null}
  }
  function progress(){
@@ -277,16 +297,20 @@ function createSpiralSearch(dialog,host){
   field.textContent=hit.field===0?(settings.emptySource?'Исх1':'Исх'):
    hit.field===3?({or:'A∨B',and:'A∧B',empty:'A≠B'}[kind]||'A+B'):labels[hit.field];
   xy.textContent=hit.c/hit.scale+','+hit.r+(hit.layers?.[0]||'');
-  frame.textContent='к'+step;
+  const pend=typeof step==='string';
+  frame.textContent=pend?frameLabel(step):'к'+step;
   badge.append(field,xy,frame,method(hit));
-  badge.title=(pass?.state[0]==='pend'?'Маятник '+pass.state[5]+' · Спираль ':'Кадр ')+step+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
+  badge.title=(pend?'Маятник '+step.replace('/',' · Спираль '):'Кадр '+step)+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
    ' · X '+hit.c/hit.scale+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'')+
    ' · '+arrows[hit.dir]+' '+hit.variantLabel+(settings.rowReverseMask?' · маска реверса':'')+
    (settings.skipFirstBit?' · без 1-го бита':'');
   mark.append(badge);
  }
  function showMarks(){
-  if(markedPass!==pass){clearMarks();markedPass=pass}
+  if(markedPass!==pass){
+   clearMarks();markedPass=pass;
+   query.toggleAttribute('data-pend',pass.state[0]==='pend');
+  }
   if(marked.size===pass.seen.size)return;
   for(const [step,batch] of pass.frames)for(const hit of batch){
    const mark=lineMarks[hit.i];
@@ -458,7 +482,7 @@ function createSpiralSearch(dialog,host){
   busy=false;hits=found;chosen=-1;
   hits.sort((a,b)=>b.n-a.n||a.i-b.i||a.field-b.field);
   progress();
-  message('Кадр '+step+' · '+(replay?'Сохранено ':'Новых ')+hits.length);
+  message(frameLabel(step)+' · '+(replay?'Сохранено ':'Новых ')+hits.length);
   if(!hits.length)storageNote(pass.seen.size===pass.total?'Все строки найдены':'Новых строк нет · кадр не записан');
   else if(replay)storageNote('Показаны сохранённые совпадения');
   if(hits.length){
@@ -571,11 +595,11 @@ function createSpiralSearch(dialog,host){
   if(!dialog.open||!settings)return;
   busy=true;
   try{
-   const {step,state,title}=host.snapshot();
+   const {frameKey:step,state,title}=host.snapshot();
    if(!samePass(state)){begin(state,step);rememberPass()}
    if(markedPass!==pass)progress();
    const saved=pass.frames.get(step);
-   if(saved||pass.seen.size===pass.total){display(saved||[],step,true);return}
+   if(saved||emptyFrames.has(step)||pass.seen.size===pass.total){display(saved||[],step,true);return}
    const excluded=new Set(pass.seen),found=[],rounds=searchRounds();
    const label=(settings.target==='every'?' · Все поля':'')+
     (hasPair(settings.target)?' · A+B '+readings[settings.emptyAB?'empty':settings.pairMode]:'')+
@@ -587,6 +611,9 @@ function createSpiralSearch(dialog,host){
     if(!rounds.length||excluded.size===pass.total){
      if(found.length){
       pass.seen=excluded;pass.frames.set(step,found);rememberPass();
+     }else{
+      if(emptyFrames.size>=4096)emptyFrames.delete(emptyFrames.values().next().value);
+      emptyFrames.add(step);
      }
      display(found,step);
      if(found.length)saveFrame(state,sequenceName+' · '+title+label,step,found);
@@ -595,7 +622,7 @@ function createSpiralSearch(dialog,host){
     const tasks=rounds.shift(),results=[],skip=[...excluded];
     let remaining=tasks.length;
     const where=settings.target==='every'?'Все поля':'Все чтения A+B';
-    message('Кадр '+step+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
+    message(frameLabel(step)+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
     tasks.forEach(({field,reading,dir,mode},lane)=>{
      const engine=workers[lane]??=new Worker(workerURL);
      if(field===3&&reading!=='empty')sources??=[host.plane(1),host.plane(2)];
@@ -686,7 +713,7 @@ function createSpiralSearch(dialog,host){
   const seen=[...pass.seen];
   if(series?.signature!==signature)series={signature,seen:new Set()};
   const current=series;
-  if(current.seen.has(step)){storageNote('Кадр '+step+' уже в журнале');return}
+  if(current.seen.has(step)){storageNote(frameLabel(step)+' уже в журнале');return}
   current.seen.add(step);
   try{
    const db=await connect();
@@ -698,11 +725,11 @@ function createSpiralSearch(dialog,host){
    });
    tx.objectStore('frames').put({group,step,title,time:Date.now(),seen,total:found.length,found:found.map(pack)});
    await done;
-   storageNote('Кадр '+step+' сохранён в этом браузере');
+   storageNote(frameLabel(step)+' сохранён в этом браузере');
    if(!panel.hidden&&pageIndex===0)page(0);
   }catch(error){
    current.seen.delete(step);if(series===current)series=null;
-   host.stop();storageNote('Кадр '+step+' не сохранён · '+error.message,true);
+   host.stop();storageNote(frameLabel(step)+' не сохранён · '+error.message,true);
    if(panel.hidden)expand(true);
   }
  }
@@ -723,7 +750,7 @@ function createSpiralSearch(dialog,host){
     if(cursor&&skip){cursor.advance(skip);skip=0;return}
     if(cursor&&entries.length<pageSize){
      const [group,step]=cursor.primaryKey,[,total,title]=cursor.key;
-     entries.push(new Option('Кадр '+step+' · '+total+' · '+title+' · №'+group,group+':'+step));
+     entries.push(new Option(frameLabel(step)+' · '+total+' · '+title+' · №'+group,group+':'+step));
      cursor.continue();return;
     }
     const old=frames.value;
@@ -748,7 +775,8 @@ function createSpiralSearch(dialog,host){
  function earlierFrames(db,record){
   const seen=record.seen||[],batches=new Map();
   if(seen.length<=record.found.length)return [];
-  const range=IDBKeyRange.bound([record.group,0],[record.group,Number.MAX_SAFE_INTEGER]);
+  // A group can use numeric shifts or string keys such as "3/1".
+  const range=IDBKeyRange.bound([record.group],[record.group+1],false,true);
   return new Promise((resolve,reject)=>{
    const request=db.transaction('frames').objectStore('frames').openCursor(range);
    request.onerror=()=>reject(request.error);
@@ -770,7 +798,8 @@ function createSpiralSearch(dialog,host){
  restore.onclick=async()=>{
   host.stop();cancel();
   const token=++restoring;
-  const key=frames.value.split(':').map(Number);
+  const [group,id]=frames.value.split(':');
+  const key=[Number(group),id.includes('/')?id:Number(id)];
   try{
    const db=await connect();
    const [record,signature]=await Promise.all([
@@ -781,18 +810,19 @@ function createSpiralSearch(dialog,host){
    const earlier=await earlierFrames(db,record);
    if(token!==restoring)return;
    const [state,config]=JSON.parse(signature);
+   const frame=frameKeys(state),step=frame(record.step),first=frame(config.first??record.step);
    settings=null;clear();
-   host.restore(state.slice(),record.step);
+   host.restore(state.slice(),step);
    apply(config);syncFieldUrl();setRunning(config);
-   series={signature,key:Promise.resolve(record.group),seen:new Set([record.step])};
-   if(!samePass(state)||pass.first!==(config.first??record.step))begin(state,config.first??record.step);
-   for(const row of earlier)if(!pass.frames.has(row.step))pass.frames.set(row.step,row.found.map(unpack));
+   if(!samePass(state)||pass.first!==first)begin(state,first);
+   series={signature,key:Promise.resolve(record.group),seen:new Set([step])};
+   for(const row of earlier)if(!pass.frames.has(frame(row.step)))pass.frames.set(frame(row.step),row.found.map(unpack));
    const saved=record.found.map(unpack);
    for(const i of record.seen||[])pass.seen.add(i);
    for(const hit of saved)pass.seen.add(hit.i);
-   pass.frames.set(record.step,saved);rememberPass();
-   display(saved,record.step,true);
-   storageNote('Открыт кадр '+record.step+' · '+record.title);
+   pass.frames.set(step,saved);rememberPass();
+   display(saved,step,true);
+   storageNote('Открыт '+frameLabel(step)+' · '+record.title);
   }catch(error){if(token===restoring)storageNote('Кадр недоступен · '+error.message,true)}
  };
 

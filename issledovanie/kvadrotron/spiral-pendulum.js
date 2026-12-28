@@ -49,6 +49,11 @@ function spiralPendulumSource(){
  return seek;
 }
 
+function spiralPendulumLength(n,k,mirrored){
+ return k===1?(mirrored?n*n:n*(n+1)/2):
+  (mirrored?(2*n-1)*k+2*(n-1)**2:n*(n+k-1));
+}
+
 function mountSpiralPendulum(dialog,host){
  'use strict';
  const panel=dialog.querySelector('#sp-pendulum'),view=panel.parentElement;
@@ -83,8 +88,7 @@ function mountSpiralPendulum(dialog,host){
   const {lines,gap}=source(n,order.value,k);
   if(mirrored)for(let i=n-2;i>=0;i--)lines.push(lines[i]);
   // A reflected half reuses the row contents once, excluding the base.
-  const expected=k===1?(mirrored?n*n:n*(n+1)/2):
-   (mirrored?(2*n-1)*k+2*(n-1)**2:n*(n+k-1));
+  const expected=spiralPendulumLength(n,k,mirrored);
   if(lines.reduce((sum,row)=>sum+row.length,0)!==expected)throw Error('Маятник · расхождение длины потока');
   rows.value=n;frame.max=slider.max=limit;frame.value=slider.value=k;
   el('total').textContent='/ '+limit;

@@ -126,15 +126,15 @@ function mountSpiralGroups(dialog){
  const dim=q('[data-dimension]');
  const heading=q('header strong');
  const main=group('main',heading.textContent,'#bce6ff',[
-  q('[data-close]'),q('#sp-fold-source'),...wideNav.children,q('#sp-hints'),home
+  q('[data-close]'),...wideNav.children,q('#sp-hints'),home
  ]);
  main.ui.title.replaceChildren(...heading.childNodes);
  heading.remove();
  const sourceGroup=group('source','источник','#8ce2ff',[...source.querySelectorAll('[data-source],[data-custom]')]);
  group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]')]);
  group('move','движение','#ff9fad',[...motion.children]);
- const screenMenu=group('screen','экран','#94c4ff',[...screen.querySelectorAll('[data-keys],[data-wide]')]);
- const resetKeys=mountSpiralWindowKeys(q('#sp-window-keys'),screenMenu,save);
+ const screenMenu=group('screen','экран','#94c4ff',[...screen.querySelectorAll('[data-wide]')]);
+ const resetKeys=mountSpiralWindowKeys(q('#sp-window-keys'),screenMenu.state,save);
  group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
@@ -179,21 +179,19 @@ function mountSpiralGroups(dialog){
   }};
 }
 
-// The same five controls stay inside the view when it enters native fullscreen.
-function mountSpiralWindowKeys(keys,menu,save){
+// The same six controls stay inside the view when it enters native fullscreen.
+function mountSpiralWindowKeys(keys,pref,save){
  'use strict';
- const track=keys.parentElement,choices=[...menu.body.querySelectorAll('[data-keys]')];
+ const track=keys.parentElement;
  const clamp=n=>Math.max(0,Math.min(1,n));
- const pref=menu.state,query=new URLSearchParams(location.search).get('screenKeys');
- const valid=value=>choices.some(button=>button.dataset.keys===value);
- let edge=valid(query)?query:valid(pref.edge)?pref.edge:'left';
+ // Older links and preferences could hide the strip. Always provide a handle.
+ const requested=new URLSearchParams(location.search).get('screenKeys')??pref.edge;
+ let edge=requested==='top'?'top':'left';
  let positions={left:pref.left??.5,top:pref.top??.5};
  let drag=null,moved=false;
  function show(){
-  keys.hidden=edge==='off';
   keys.dataset.edge=edge;
   keys.style.setProperty('--pos',positions[edge]??.5);
-  for(const b of choices)b.setAttribute('aria-pressed',String(edge===b.dataset.keys));
  }
  function remember(){
   Object.assign(pref,positions,{edge});save();
@@ -203,7 +201,6 @@ function mountSpiralWindowKeys(keys,menu,save){
    history.replaceState(history.state,'',url);
   }
  }
- for(const b of choices)b.onclick=()=>{edge=b.dataset.keys;show();remember()};
  const along=()=>edge==='top'?'x':'y';
  const span=box=>edge==='top'?box.width:box.height;
  keys.onpointerdown=e=>{
