@@ -146,7 +146,7 @@ const kvSpiral=(()=>{
    const span=document.createElement('span');span.textContent=text;return span;
   }));
   const r=Math.ceil((Math.sqrt(n)-1)/2);
-  side=2*r+1;
+  side=2*r+1;phaseMaps.clear();
   slots=new Int32Array(side*side).fill(-1);positions=new Int32Array(count);
   let x=0,y=0,dx=0,dy=-1,run=1,remaining=1,legs=0;
   for(let i=0;i<count;i++){
@@ -231,16 +231,47 @@ const kvSpiral=(()=>{
  const details=mountSpiralInfo(view,byId('sp-details'));
  const outputs=Object.fromEntries(['current','balance','offsets','info','stats'].map(name=>[name,get(name)]));
  const header=dialog.querySelector('header');
+ const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
+  hover=null;positionOverlays();schedule();
+  compactPlayer(assembly.active()||zen&&sideLayout());
+ });
  function positionOverlays(){
-  const height=zen?0:(wide?nav:header).offsetHeight;
+  const height=assembly.active()?assembly.tools.offsetHeight:zen?0:(wide?nav:header).offsetHeight;
   view.style.setProperty('--sp-top',height+'px');
  }
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
  const phaseButtons=[get('phases'),byId('sp-phases')];
- let phases=false;
+ const levelButtons=[...root.querySelectorAll('[data-level]')];
+ const counts=levelButtons.map(b=>+b.dataset.level);
+ let levels=[],phases=false;
+ function syncLevels(){
+  const shown=levels.length?levels:wide==='sides'?[1,4]:wide==='sides64'?[1,16]:phases&&!sideLayout()?[1,4]:[1];
+  for(const b of levelButtons)b.setAttribute('aria-pressed',String(shown.includes(+b.dataset.level)));
+  panes.classList.toggle('many',levels.length>0);
+ }
+ function setLevels(values){
+  levels=counts.filter(n=>values.includes(n));
+  if(levels.length===1&&levels[0]===1)levels=[];
+  syncLevels();
+  const url=new URL(location.href);
+  if(levels.length)url.searchParams.set('levels',levels.join(','));
+  else url.searchParams.delete('levels');
+  history.replaceState(history.state,'',url);
+ }
+ for(const b of levelButtons)b.onclick=()=>{
+  const selection=levelButtons.filter(node=>node.getAttribute('aria-pressed')==='true').map(node=>+node.dataset.level);
+  const n=+b.dataset.level;
+  const next=selection.includes(n)?selection.filter(m=>m!==n):[...selection,n];
+  if(assembly.active())assembly.toggle();
+  if(sideLayout())setWide('four',false,true,zen);
+  setPhases(false);
+  setLevels(next);setPitch(0,true);save();
+ };
  function setPhases(on,update=true){
+  if(update&&assembly.active())assembly.toggle();
   if(update&&sideLayout())setWide('four',false,true,zen);
   phases=on;
+  if(update)setLevels([]);
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(on));
   if(!update)return;
   const url=new URL(location.href);
@@ -319,6 +350,7 @@ const kvSpiral=(()=>{
  }
  fold.onclick=()=>compactPlayer(!bar.hasAttribute('data-compact'));
  function setWide(name,fullscreen=false,update=true,clean=false){
+  if(update&&assembly.active())assembly.toggle();
   cancelTouch();
   wide=wideButtons.some(b=>b.dataset.wide===name)?name:'';
   zen=!!wide&&clean;
@@ -326,19 +358,19 @@ const kvSpiral=(()=>{
   dialog.classList.toggle('sp-zen',zen);
   syncZenHints();
   bar.toggleAttribute('data-floating',true);
-  compactPlayer(zen&&sideLayout());
+  compactPlayer(zen&&(sideLayout()||levels.length>1));
   groups.wide(!!wide);positionOverlays();
   get('zen').setAttribute('aria-pressed',String(zen));
   panes.classList.toggle('four',wide==='four'||sideLayout());
   panes.classList.toggle('sides',sideLayout());
-  for(const name of Object.keys(layouts))byId('sp-'+name).setAttribute('aria-pressed',String(wide===name));
+  if(update&&sideLayout())setLevels([]);else syncLevels();
   for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&!sideLayout()));
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(wide===button.dataset.wide));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const index=wide?viewNames.indexOf(wide):-1;
   if(zen||!wide||index!==focused||!update)setPitch(0,overview);
   focus(index);
-  if(zen&&update)(sideLayout()?fold:play).focus({preventScroll:true});
+  if(zen&&update)(bar.hasAttribute('data-compact')?fold:play).focus({preventScroll:true});
   if(wide&&fullscreen)native();
   if(!wide&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   if(update){
@@ -354,7 +386,6 @@ const kvSpiral=(()=>{
   setPitch(0,true);
   setWide(name,true,true,true);
  }
- for(const name of Object.keys(layouts))byId('sp-'+name).onclick=()=>toggleSides(name);
  for(const button of wideButtons){
   const name=button.dataset.wide;
   button.onclick=()=>sideLayout(name)?toggleSides(name):setWide(name,true);
@@ -385,7 +416,7 @@ const kvSpiral=(()=>{
  });
  // Use the system double-click interval on desktop. A single mouse click
  // leaves Zen in place. The grip and the controls keep their own gestures.
- const onField=e=>!e.target.closest('#sp-transport,#sp-details-panel,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#sp-transport,#sp-details-panel,#sp-assembly,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -463,7 +494,7 @@ const kvSpiral=(()=>{
  function setPitch(value,all=false){
   if(overview!==all&&dialog.open){
    const url=new URL(location.href);
-   if(all)url.searchParams.set('overview','1');else url.searchParams.delete('overview');
+   if(all||levels.length)url.searchParams.set('overview',all?'1':'0');else url.searchParams.delete('overview');
    history.replaceState(history.state,'',url);
   }
   overview=all;
@@ -605,6 +636,43 @@ const kvSpiral=(()=>{
    dy:top?vertical.span-side:0,left,top,nx,ny,tilesX:left?0:side+2,
    xs:horizontal.starts,ys:vertical.starts};
  }
+ // Place the original nearest the common centre. On wide screens,
+ // additional levels grow outward first. A tall window favours rows.
+ function levelBox(i,W,H){
+  const groups=levels.map(n=>{
+   const nx=n===128?8:Math.sqrt(n),ny=n/nx;
+   const x=phaseAxis(nx),y=phaseAxis(ny);
+   return {nx,ny,xs:x.starts,ys:y.starts,width:x.span,height:y.span};
+  });
+  const gap=Math.max(3,Math.ceil(side/32));
+  const w=Math.max(...groups.map(g=>g.width))+gap,h=Math.max(...groups.map(g=>g.height))+gap;
+  let cols=1,best=0;
+  for(let c=1;c<=groups.length;c++){
+   const fit=Math.min(W/(c*w-gap),H/(Math.ceil(groups.length/c)*h-gap));
+   if(fit>best||fit===best&&W>=H){best=fit;cols=c}
+  }
+  const rows=Math.ceil(groups.length/cols),left=i===1||i===3,top=i<=2;
+  const blocks=[];
+  groups.forEach((g,k)=>{
+   const col=k%cols,row=Math.floor(k/cols);
+   g.tilesX=(left?cols-1-col:col)*w+(left?w-gap-g.width:0);
+   g.tilesY=(top?rows-1-row:row)*h+(top?h-gap-g.height:0);
+   if(g.nx>1)blocks.push(g);
+  });
+  const base=groups[0].nx===1?groups[0]:null;
+  return {cols:cols*w-gap,rows:rows*h-gap,dx:base?.tilesX||0,dy:base?.tilesY||0,
+   noBase:!base,blocks,left,top};
+ }
+ function mountTiles(field,box){
+  field.noBase=!!box.noBase;
+  if(box.blocks){
+   field.groups=box.blocks.map(g=>corners(field,{...g,dx:box.dx,dy:box.dy}));
+   field.corners=field.groups.length?field.groups.flat():null;
+  }else{
+   field.corners=corners(field,box);
+   field.groups=field.corners?[field.corners]:[];
+  }
+ }
  function corners(f,box){
   if(!box.dx&&box.tilesX===undefined)return null;
   const {nx=2,ny=2}=box;
@@ -612,7 +680,7 @@ const kvSpiral=(()=>{
    const rx=id%nx,ry=Math.floor(id/nx),sx=offset(rx,nx),sy=offset(ry,ny);
    const cols=offset(rx+1,nx)-sx,rows=offset(ry+1,ny)-sy;
    const x=box.xs?box.tilesX+box.xs[rx]:(rx?box.cols-cols:0);
-   const y=box.ys?box.ys[ry]:(ry?box.rows-rows:0);
+   const y=box.ys?(box.tilesY||0)+box.ys[ry]:(ry?box.rows-rows:0);
    return {rx,ry,nx,ny,sx,sy,cols,rows,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
     x:f.x+(x-box.dx)*f.u,y:f.y+(y-box.dy)*f.u};
   });
@@ -626,7 +694,8 @@ const kvSpiral=(()=>{
   const H=field.H=field.deviceHeight||Math.max(1,Math.round(rect.height*ratio));
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   ctx.clearRect(0,0,W,H);
-  const box=sideLayout()&&field!==fields[0]?sideBox(fields.indexOf(field)):
+  const box=levels.length&&field!==fields[0]?levelBox(fields.indexOf(field),W,H):
+   sideLayout()&&field!==fields[0]?sideBox(fields.indexOf(field)):
    phaseBox(w,h,W,H,phases&&field!==fields[0]);
   field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
   const u=field.u=pitch||fitSize(field),center=centerOf(field);
@@ -637,7 +706,11 @@ const kvSpiral=(()=>{
    if(box.cols*u<=W)field.x=box.left?W-side*u:0;
    if(box.rows*u<=H)field.y=box.top?H-side*u:0;
   }
-  field.corners=corners(field,box);
+  if(box.blocks&&wide==='four'&&!pitch){
+   if(box.cols*u<=W)field.x=(box.left?W-box.cols*u:0)+box.dx*u;
+   if(box.rows*u<=H)field.y=(box.top?H-box.rows*u:0)+box.dy*u;
+  }
+  mountTiles(field,box);
   field.dense=u<6;
   if(field.dense){
    const stride=field===fields[0]?2*w:w;
@@ -663,39 +736,56 @@ const kvSpiral=(()=>{
  function flush(field){
   if(field.section.hidden||!field.dense||field.u<=0)return;
   const {ctx,layer,image,x,y,u}=field;
-  layer.getContext('2d').putImageData(image,0,0);
   ctx.imageSmoothingEnabled=u<1;
-  ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,layer.height*u);
+  if(!field.noBase){
+   layer.getContext('2d').putImageData(image,0,0);
+   ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,layer.height*u);
+  }
   if(!field.corners)return;
+  for(const tiles of field.groups)packTiles(field,tiles);
+ }
+ const phaseMaps=new Map();
+ function packTiles(field,tiles){
   // Pack the full lattice, including transparent holes, before scaling.
-  const {nx,ny}=field.corners[0];
-  for(const q of field.corners){
+  const {nx,ny}=tiles[0],{ctx,u}=field;
+  for(const q of tiles){
    for(let r=0;r<q.rows;r++){
     let p=(ny*r+q.ry)*side+q.rx,dst=(r+q.sy)*side+q.sx;
     for(let c=0;c<q.cols;c++,p+=nx)field.packed[dst++]=field.pixels[p];
    }
   }
   // Invert the mapping independently for every cell of the original.
-  if(field.backX?.length!==side||field.phaseX!==nx||field.phaseY!==ny){
+  const code=side+'-'+nx+'-'+ny;
+  if(!phaseMaps.has(code)){
    const axis=n=>Int32Array.from({length:side},(_,i)=>offset(i%n,n)+Math.floor(i/n));
-   field.phaseX=nx;field.phaseY=ny;
-   field.backX=axis(nx);field.backY=axis(ny);
+   const x=axis(nx),y=axis(ny);
+   if(new Set(x).size!==side||new Set(y).size!==side)throw Error('Повтор координат фазы');
+   // Verify the permutation on indices, even for identical bits or empty cells.
+   for(const q of tiles){
+    for(let i=0;i<q.cols;i++)if(x[i*nx+q.rx]!==q.sx+i)throw Error('Столбец фазы');
+    for(let j=0;j<q.rows;j++)if(y[j*ny+q.ry]!==q.sy+j)throw Error('Строка фазы');
+   }
+   phaseMaps.set(code,[x,y]);
   }
+  const [backX,backY]=phaseMaps.get(code);
   for(let y=0,k=0;y<side;y++){
-   const row=field.backY[y]*side;
+   const row=backY[y]*side;
    for(let x=0;x<side;x++,k++){
-    if(field.packed[row+field.backX[x]]!==field.pixels[k])throw Error('Ошибка сборки фаз в клетке '+x+', '+y);
+    if(field.packed[row+backX[x]]!==field.pixels[k])throw Error('Ошибка сборки фаз в клетке '+x+', '+y);
    }
   }
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
-  for(const q of field.corners)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx,q.sy,q.cols,q.rows,q.x,q.y,q.cols*u,q.rows*u);
+  for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx,q.sy,q.cols,q.rows,q.x,q.y,q.cols*u,q.rows*u);
  }
  function cell(field,x,y,color,text,outline=false){
   const {ctx,u}=field;
   if(u<=0)return;
   if(field.corners){
-   const {nx,ny}=field.corners[0];
-   cell(field.corners[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline);
+   for(const tiles of field.groups){
+    const {nx,ny}=tiles[0];
+    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline);
+   }
+   if(field.noBase)return;
   }
   if(field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
@@ -714,7 +804,7 @@ const kvSpiral=(()=>{
  }
  // Маркеры живут поверх холстов. Наведение не перестраивает пять карт.
  function mark(field,x,y){
-  if(field.section.hidden||field.u<=0)return;
+  if(field.section.hidden||field.noBase||field.u<=0)return;
   if(field.x+x*field.u>=field.W||field.y+y*field.u>=field.H||
      field.x+(x+1)*field.u<=0||field.y+(y+1)*field.u<=0)return;
   const marker=field.markers[field.used++];
@@ -757,6 +847,7 @@ const kvSpiral=(()=>{
   if((zen&&!details.visible())||!field.u||field.u<=0||pending)return;
   const [px,py]=pointer(field,e);
   let x=(px-field.x)/field.u,y=Math.floor((py-field.y)/field.u);
+  if(field.noBase)x=-1;
   if(field.corners)for(const q of field.corners){
    const col=Math.floor((px-q.x)/q.u),row=Math.floor((py-q.y)/q.u);
    if(col>=0&&col<q.cols&&row>=0&&row<q.rows){x=q.nx*col+q.rx;y=q.ny*row+q.ry;break}
@@ -813,7 +904,7 @@ const kvSpiral=(()=>{
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
   const [src,A,B,both,xor]=fields;
-  if(!src.section.hidden){
+  if(!assembly.active()&&!src.section.hidden){
    prepare(src,width,rows.length);
    rows.forEach((row,y)=>{
     if(!src.dense&&(src.y+y*src.u>=src.H||src.y+(y+1)*src.u<=0))return;
@@ -830,7 +921,7 @@ const kvSpiral=(()=>{
    });
   }
   const showA=!A.section.hidden,showB=!B.section.hidden,showBoth=!both.section.hidden,showXor=!xor.section.hidden;
-  for(const f of [A,B,both,xor])if(!f.section.hidden)prepare(f,side,side);
+  if(!assembly.active())for(const f of [A,B,both,xor])if(!f.section.hidden)prepare(f,side,side);
   // Статистика всегда по всему потоку, при панорамировании не меняется.
   const key=count+'-'+motion+'-'+step+'-'+compare;
   if(compare!=='off')syncChangeKey(ink,flip);
@@ -859,6 +950,11 @@ const kvSpiral=(()=>{
     'Изменилось · A '+changedA+' из '+count+' · B '+changedB+' из '+count+' · XOR '+changedXor+' из '+(same+diff):
     pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
    statsKey=key;
+  }
+  if(assembly.active()){
+   assembly.frame(side,bits,indexA,indexB,changes,flip,rgba,deltaA,deltaB,deltaXor);
+   outputs.info.textContent='Сборка · Четыре центра остаются на месте. Поиск и статистика относятся к исходным спиралям.';
+   return;
   }
   let x0=side,y0=side,x1=0,y1=0;
   for(const f of [A,B,both,xor])if(!f.section.hidden){
@@ -972,8 +1068,12 @@ const kvSpiral=(()=>{
   const params=new URLSearchParams(location.search);
   setCompare(params.get('compare'),false);
   setPitch(0,params.get('overview')==='1');
-  setPhases(params.get('phases')==='1',false);
+  const requested=(params.get('levels')||'').split(',').map(Number);
+  levels=counts.filter(n=>requested.includes(n));
+  if(levels.some(n=>n>1)&&!params.has('overview'))setPitch(0,true);
+  setPhases(!levels.length&&params.get('phases')==='1',false);
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,false,params.get('zen')==='1');
+  assembly.load(params,side);
   if(!restoring)search.opened();
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
@@ -1048,6 +1148,7 @@ const kvSpiral=(()=>{
   const target=e.composedPath()[0];
   if(e.defaultPrevented)return;
   if(e.key==='Escape'&&details.visible()){e.preventDefault();details.close();return}
+  if(e.key==='Escape'&&assembly.active()){e.preventDefault();assembly.toggle();return}
   if(e.key==='Escape'&&!zen&&groups.escape()){e.preventDefault();return}
   if(target.closest('.zgh-head')&&e.key!=='Escape')return;
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
@@ -1083,7 +1184,7 @@ const kvSpiral=(()=>{
  };
  get('close').onclick=()=>dialog.close();
  dialog.onclose=()=>{
-  details.close();
+  details.close();assembly.close();
   strobe.stop();stop();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
   returnHash='';
@@ -1139,8 +1240,8 @@ const kvSpiral=(()=>{
  // Source pitch is even so a half-cell origin is an integer pixel.
  function image(title,at,paint){
   const output=document.createElement('canvas'),ctx=output.getContext('2d');
-  const box=sideLayout()?sideBox(1):phaseBox(side,side,1,1,phases);
-  const unit=Math.max(phases?2:4,Math.min(24,Math.floor(1500/box.cols)));
+  const box=levels.length?levelBox(1,2,1):sideLayout()?sideBox(1):phaseBox(side,side,1,1,phases);
+  const unit=Math.max(levels.length?1:phases?2:4,Math.min(24,Math.floor(1500/box.cols)));
   const srcUnit=2*Math.max(1,Math.min(12,Math.floor(1700/Math.max(width,rows.length)/2)));
   const col=Math.max(360,box.cols*unit+24),first=Math.max(360,width*srcUnit+24);
   const row=Math.max(180,box.rows*unit+56);
@@ -1159,9 +1260,9 @@ const kvSpiral=(()=>{
    ctx.fillStyle='#122331';ctx.fillRect(x+1,y,i?col-2:first-2,32);
    ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
    ctx.fillText(f.button.textContent,x+12,y+22,(i?col:first)-24);
-   const layout=sideLayout()&&i?sideBox(i):box;
+   const layout=levels.length&&i?levelBox(i,2,1):sideLayout()&&i?sideBox(i):box;
    const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false}};
-   if(i)map.corners=corners(map,layout);
+   if(i)mountTiles(map,layout);
    return map;
   });
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1188,6 +1289,7 @@ const kvSpiral=(()=>{
  const overlayObserver=new ResizeObserver(positionOverlays);
  overlayObserver.observe(header);
  overlayObserver.observe(nav);
+ overlayObserver.observe(assembly.tools);
  const search=createSpiralSearch(dialog,{plane,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop(){if(timer){stop();save()}},

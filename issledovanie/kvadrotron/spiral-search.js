@@ -574,7 +574,7 @@ function createSpiralSearch(dialog,host){
    const cells=points(hit);
    for(const i of hit.field===1||hit.field===2?[hit.field,3]:[hit.field]){
     const field=fields[i];if(field.section.hidden)continue;
-    for(const f of field.corners?[field,...field.corners]:[field]){
+    for(const f of field.noBase?field.corners:field.corners?[field,...field.corners]:[field]){
      const {ctx,u}=f;
      ctx.save();ctx.strokeStyle=selected?'#fff':'#67ff80';
      ctx.lineWidth=exporting&&u<6?1:selected?Math.max(2,Math.min(4,u/5)):Math.max(1,Math.min(3,u/6));

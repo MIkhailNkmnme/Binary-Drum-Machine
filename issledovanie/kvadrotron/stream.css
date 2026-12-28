@@ -225,8 +225,8 @@
 :host([data-floating]) #sp-compare button{padding:0 5px}
 :host([data-floating]) #sp-change-key{margin:0;font-size:10px}
 
-#sp-compare [id^="sp-sides"]{border-color:#ae91e0;color:#dfceff}
-#sp-compare [id^="sp-sides"][aria-pressed=true]{color:#211b2f;background:#cbb1ff}
+#sp-compare [data-level]{border-color:#ae91e0;color:#dfceff}
+#sp-compare [data-level][aria-pressed=true]{color:#211b2f;background:#cbb1ff}
 @container (max-width:340px){#sp-compare>span{display:none}}
 
 /* Fold the floating player in every layout. */
@@ -253,3 +253,15 @@
 :host([data-floating]) #sp-compare button{padding-inline:4px}
 :host([data-floating]) #sp-details{color:#8fefce;border-color:#559686}
 :host([data-floating]) #sp-details[aria-pressed=true]{color:#0b1721;background:#8fefce}
+
+#sp-levels{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;color:#dfceff}
+#sp-levels span{margin-right:3px}
+:host([data-floating]) #sp-levels button{min-width:26px;padding-inline:4px}
+:host([data-floating]) #sp-compare #sp-assemble{border-color:#d7ab5c;color:#ffdb75}
+:host([data-floating]) #sp-compare #sp-assemble[aria-pressed=true]{background:#ffdb75;color:#101b25}
+:host([data-floating]) #sp-compare{padding-right:3px}
+:host([data-floating]) #sp-levels{width:100%;padding-right:34px}
+@container (max-width:350px){
+ #sp-levels span{display:none}
+ :host([data-floating]) #sp-levels button{min-width:22px}
+}

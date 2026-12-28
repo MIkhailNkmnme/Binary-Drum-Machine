@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.200</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.201</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=200">
-  <script defer src="catalog.js?v=200"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=201">
+  <script defer src="catalog.js?v=201"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -28,27 +28,29 @@
   <script defer src="dock.js?v=173"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
-  <link rel="stylesheet" href="stream.css?v=200">
-  <script defer src="stream.js?v=200"></script>
-  <script defer src="kvadrotron.js?v=200"></script>
-  <script defer src="panels.js?v=200"></script>
+  <link rel="stylesheet" href="stream.css?v=201">
+  <script defer src="stream.js?v=201"></script>
+  <script defer src="kvadrotron.js?v=201"></script>
+  <script defer src="panels.js?v=201"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <script defer src="../../_js/group-header.js?v=2"></script>
-  <link rel="stylesheet" href="spiral.css?v=200">
-  <link rel="stylesheet" href="spiral-groups.css?v=200">
-  <script defer src="spiral-groups.js?v=200"></script>
+  <link rel="stylesheet" href="spiral.css?v=201">
+  <link rel="stylesheet" href="spiral-groups.css?v=201">
+  <script defer src="spiral-groups.js?v=201"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
-  <script defer src="spiral-search.js?v=200"></script>
-  <script defer src="spiral-strobe.js?v=200"></script>
-  <link rel="stylesheet" href="spiral-info.css?v=200" id="sp-info-style">
-  <script defer src="spiral-info.js?v=200"></script>
-  <script defer src="spiral.js?v=200"></script>
+  <script defer src="spiral-search.js?v=201"></script>
+  <script defer src="spiral-strobe.js?v=201"></script>
+  <link rel="stylesheet" href="spiral-info.css?v=201" id="sp-info-style">
+  <script defer src="spiral-info.js?v=201"></script>
+  <link rel="stylesheet" href="spiral-assembly.css?v=201">
+  <script defer src="spiral-assembly.js?v=201"></script>
+  <script defer src="spiral.js?v=201"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.200</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.201</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -1060,19 +1062,43 @@
       </div>
     </div>
     <div class="sp-panes"></div>
+    <div id="sp-assembly" hidden>
+      <div class="sa-tools">
+        <button type="button" data-act="exit">← Спирали</button>
+        <button type="button" data-act="split">Раздвинуть</button>
+        <button type="button" data-act="joined">Сомкнуть</button>
+        <button type="button" data-act="free">Свободно</button>
+        <button type="button" data-act="left">↶ 90°</button>
+        <button type="button" data-act="right">↷ 90°</button>
+        <button type="button" data-act="spin">Все ↷</button>
+        <button type="button" data-act="mix">Мозаика</button>
+        <button type="button" data-act="reset">Исходные</button>
+        <output data-piece></output>
+        <output data-check></output>
+        <span data-hint>Тяните для обмена · ПКМ поворачивает · «Свободно» для ручной укладки</span>
+      </div>
+      <canvas tabindex="0" aria-label="Сборка из шестнадцати треугольников"></canvas>
+    </div>
     <div id="sp-transport" role="group" aria-label="Плеер Ромба‑2">
       <template>
         <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
-        <link rel="stylesheet" href="stream.css?v=200">
+        <link rel="stylesheet" href="stream.css?v=201">
         <button type="button" id="sp-fold" aria-expanded="false" aria-label="Развернуть плеер">▲</button>
         <div id="sp-compare" role="group" aria-label="Раскраска спиралей">
-          <button type="button" id="sp-sides" aria-pressed="false" aria-label="8 + 4 + 8 на весь экран" title="Четыре спирали в центре и по восемь фаз с боков · G">8+4+8</button>
-          <button type="button" id="sp-sides64" aria-pressed="false" aria-label="32 + 4 + 32 на весь экран" title="64 фазы и четыре спирали в центре · H">32+4+32</button>
-          <button type="button" id="sp-sides128" aria-pressed="false" aria-label="64 + 4 + 64 на весь экран" title="128 фаз и четыре спирали в центре · J">64+4+64</button>
+          <div id="sp-levels" role="group" aria-label="Фазы на каждую спираль">
+            <span>Фазы</span>
+            <button type="button" data-level="1" aria-pressed="false" title="1 · Исходная спираль">1</button>
+            <button type="button" data-level="4" aria-pressed="false" title="4 · 2 × 2">4</button>
+            <button type="button" data-level="16" aria-pressed="false" title="16 · 4 × 4">16</button>
+            <button type="button" data-level="64" aria-pressed="false" title="64 · 8 × 8">64</button>
+            <button type="button" data-level="128" aria-pressed="false" title="128 · 8 × 16">128</button>
+            <button type="button" data-level="256" aria-pressed="false" title="256 · 16 × 16">256</button>
+          </div>
           <span>Раскраска</span>
           <button type="button" data-compare="off" aria-pressed="true" title="Исходные цвета · C">Обычная</button>
           <button type="button" data-compare="prev" aria-pressed="false" title="Сравнить с предыдущим кадром цикла · C">С пред.</button>
           <button type="button" data-compare="zero" aria-pressed="false" title="Сравнить с кадром 0 · C">С 0</button>
+          <button type="button" id="sp-assemble" aria-pressed="false">△ Сборка</button>
           <button type="button" id="sp-details" aria-pressed="false">Сведения</button>
           <div id="sp-change-key" hidden>
             <strong></strong><span>Без изменений</span><span>Изменён</span><span>Только A</span><span>Только B</span>
