@@ -1211,8 +1211,11 @@ const kvSpiral=(()=>{
    for(let i=0;i<4;i++){
     const px=l+(i%2?half+split/2:gap),py=t+(i>1?half+split/2:gap);
     if(i>=2&&text.length===2&&text[i-2]!=='·'){
-     SpiralArrivals.paint(ctx,px,py,size,i-2,arrivals.code(original,i-2,motion));
-     continue;
+     const direction=arrivals.code(original,i-2,motion,step);
+     if(direction){
+      SpiralArrivals.paint(ctx,px,py,size,i-2,direction);
+      continue;
+     }
     }
     if(i>=text.length||text[i]==='·'){
      if(split){
@@ -1318,10 +1321,12 @@ const kvSpiral=(()=>{
    }
   }
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
+  const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step)].filter(Boolean).join(' ');
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
-   p!==undefined?'A '+label(a)+' '+arrivals.describe(p,0,motion)+'   ·   B '+label(b)+' '+arrivals.describe(p,1,motion)+
+   p!==undefined?'A '+sample(a,0)+'   ·   B '+sample(b,1)+
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
-   focused===4||focused===3&&!emptyAB?'01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид':
+   focused===4||focused===3&&!emptyAB?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
+    '01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид'):
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Квадраты переключают окна';
  }

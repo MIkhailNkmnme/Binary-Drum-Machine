@@ -22,12 +22,14 @@ const SpiralArrivals=(()=>{
    a[p]=count===1?still:s+1===count?wrap:from(p,positions[s+1]);
    b[q]=count===1?still:s===0?wrap:from(q,reflect(positions[s-1]));
   }
-  function code(p,i,motion){
+  function code(p,i,motion,step){
+   // Кадр 0 — исходная раскладка, в том числе при возврате по циклу.
+   if(step===0)return 0;
    if(i===1)return b[p];
    return a[p]&&motion!=='both'?still:a[p];
   }
-  function describe(p,i,motion){
-   const v=code(p,i,motion);
+  function describe(p,i,motion,step){
+   const v=code(p,i,motion,step);
    if(v!==wrap)return labels[v];
    const prev=i===0?positions[0]:reflect(positions[count-1]),c=(side-1)/2;
    return labels[v]+' ('+(prev%side-c)+', '+(Math.floor(prev/side)-c)+')';
