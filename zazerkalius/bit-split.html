@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.003 -->
+<!-- Зазеркалиус · Разложение на части · v0.004 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение на части · Зазеркалиус v0.003</title>
+<title>Разложение на части · Зазеркалиус v0.004</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -109,13 +109,45 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   .rule input {height:40px}
   .actions {justify-content:center}
 }
+#search {display:grid; gap:8px}
+#needle {text-align:left; padding:8px 10px}
+#search label:last-child, #savedLabel {display:flex; align-items:center; gap:8px; cursor:pointer}
+#savedLabel {color:#ffd08e; font-size:14px}
+#back {width:120px}
+#tools {margin:14px 0 8px}
+#list {overflow:auto; max-height:420px; background:#090f17; text-align:left; scrollbar-color:#405573 #090f17}
+#rows {position:relative}
+.entry {position:absolute; width:100%; height:42px; display:flex; gap:4px; align-items:center;
+  border-bottom:1px solid var(--line); padding:0 4px; font:15px var(--mono)}
+.entry.selected {background:#192d36; box-shadow:inset 2px 0 var(--c)}
+.entry .line {flex:1; min-width:0; display:flex; align-items:center; overflow:auto; white-space:nowrap; scrollbar-width:thin}
+.line button,.ordinal {background:none; border:none; cursor:pointer; flex:none; font:inherit; padding:6px 4px; color:inherit}
+.line button:hover,.ordinal:hover,.part:hover b {text-decoration:underline}
+.line button:focus-visible {outline-offset:-2px}
+.line mark {background:#ffe699; color:#101722}
+.ordinal {color:var(--muted); font-size:13px; min-width:32px}
+.entry .star {color:#ffcc79}
+.part {cursor:pointer}
+#listHelp,#savedNotice {text-align:left; margin-top:7px; font-size:13px; color:var(--muted)}
+#savedNotice {color:#ffca80}
+#graphic {width:min(100%,245px)}
+#parts {margin:12px 0 0}
+#shift {margin-bottom:10px}
+#pick {width:84px}
+#tools button {width:100px}
+@media(max-width:480px){
+  .entry {font-size:14px; gap:2px}
+  #tools {gap:5px}
+  #tools button {width:90px}
+  #savedLabel {font-size:13px}
+}
 </style>
 </head>
 <body>
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.003</span>
+  <span class="ver">v0.004</span>
 </nav>
 <h1>Разложение на части</h1>
 <div class="layout">
@@ -126,6 +158,13 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   </div>
   <textarea id="bits" rows="1" inputmode="numeric" spellcheck="false" placeholder="1001100" aria-describedby="totals"></textarea>
   <p id="totals"></p>
+  <section id="search">
+    <div class="bar"><label for="needle" class="caption">Искать внутри части</label>
+      <button class="gz-hx" type="button" id="back" title="Вернуться к предыдущему поиску" hidden><span>↶ Нзадъ</span></button>
+    </div>
+    <input id="needle" inputmode="numeric" placeholder="Например, 101" autocomplete="off">
+    <label><input type="checkbox" id="whole">Часть целиком</label>
+  </section>
   <section id="quick">
     <div class="bar">
       <label for="quantity" class="caption">Сколько частей?</label>
@@ -162,6 +201,13 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 </form>
 <article>
   <div class="bar"><h2>Разложения</h2><span id="status" role="status"></span></div>
+  <div id="tools" class="bar">
+    <label id="savedLabel"><input type="checkbox" id="savedOnly">★ Записанные <span id="savedCount">0</span></label>
+    <button class="gz-hx" type="button" id="download" title="Сохранить весь показанный список в файл TXT"><span>↓ TXT</span></button>
+  </div>
+  <div id="list" aria-label="Список разложений"><div id="rows"></div></div>
+  <p id="listHelp" hidden></p>
+  <p id="savedNotice" role="status" hidden></p>
   <p id="message" hidden></p>
   <div id="result" hidden>
     <svg id="graphic" viewBox="-165 -165 330 330" role="img" aria-label="Исходные биты по часовой стрелке, цвет показывает часть"></svg>
@@ -170,7 +216,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
     <div class="actions">
       <div class="bar">
         <button type="button" class="gz-hx icon" id="prev" title="Предыдущее разложение"><span>‹</span></button>
-        <select id="pick" aria-label="Номер разложения"></select>
+        <input id="pick" type="number" min="1" aria-label="Номер разложения">
         <button type="button" class="gz-hx icon" id="next" title="Следующее разложение"><span>›</span></button>
       </div>
       <button type="button" class="gz-hx" id="copy" title="Скопировать разложение с разделителями"><span>⧉ Кпия</span></button>
@@ -205,8 +251,9 @@ function radii(text) {
   return radius;
 }
 
-function* solve(bits, rules, {ring, reorder, mirror}) {
+function* solve(bits, rules, {ring, reorder, mirror, needle = '', whole = false}) {
   const n = bits.length, text = ring ? bits + bits : bits;
+  if (needle && !text.includes(needle)) return;
   const period = ring ? text.indexOf(bits, 1) : 1;
   const sum = new Uint32Array(text.length + 1);
   for (let i = 0; i < text.length; i++) sum[i+1] = sum[i] + Number(text[i]);
@@ -227,10 +274,11 @@ function* solve(bits, rules, {ring, reorder, mirror}) {
   for (let shift = 0; shift < period; shift++) {
     const start = shift ? n - shift : 0;
     let pos = start, depth = 0, row = 0, used = 0, choice = 0;
+    let matchDepth = -1;
     while (true) {
       if (++steps % 4096 === 0) yield null;
       if (depth === total) {
-        yield {start, lengths:lengths.slice()};
+        if (!needle || matchDepth >= 0) yield {start, lengths:lengths.slice()};
       } else if (choice < (reorder ? choices.length : 1)) {
         const len = reorder ? choices[choice] : rules[row].length;
         choice++;
@@ -247,6 +295,8 @@ function* solve(bits, rules, {ring, reorder, mirror}) {
           if (rules[row].ones !== null && rules[row].ones !== ones) continue;
           if (++used === rules[row].count) { row++; used = 0; }
         }
+        if (needle && matchDepth < 0 && len >= needle.length && (!whole || len === needle.length)
+            && text.slice(pos,end).includes(needle)) matchDepth = depth;
         lengths[depth++] = len;
         pos = end;
         choice = 0;
@@ -254,6 +304,7 @@ function* solve(bits, rules, {ring, reorder, mirror}) {
       }
       if (!reorder || !depth) break;
       const last = stack[--depth];
+      if (matchDepth === depth) matchDepth = -1;
       last.group.set(last.key, last.group.get(last.key) + 1);
       choice = last.choice;
       pos -= lengths[depth];
@@ -266,10 +317,16 @@ function* solve(bits, rules, {ring, reorder, mirror}) {
 const el = id => document.getElementById(id);
 const example = {bits:'1001100', quantity:2, manual:false, rules:[], ring:true, reorder:false, mirror:false};
 const storeKey = 'zz.bitSplit.1';
-const flags = ['ring','reorder','mirror','manual'];
+const flags = ['ring','reorder','mirror','manual','whole'];
 const fields = ['Длина','Количество','Нулей','Единиц'];
 const palette = ['#64e4ce','#ffbf73','#a8b6ff','#ff92b2','#c6e38a','#84d3ff'];
-let iterator, timer, paused, answers, bits, index, pieces, pageSize, offset, nextPage;
+let iterator, timer, paused, answers, bits, index, pieces, batchSize, stopAt, requestedIndex;
+const bookmarkKey = storeKey + '.bookmarks', trailKey = storeKey + '.trail';
+function stored(key, storage) {
+  try { return JSON.parse(storage.getItem(key)) || []; } catch { return []; }
+}
+const saved = new Set(stored(bookmarkKey,localStorage));
+const trail = stored(trailKey,sessionStorage);
 let quickRows = [], preferredCount;
 function clearUnusedRows() {
   if (el('manual').checked || !el('rules').childElementCount) return;
@@ -365,7 +422,9 @@ function addRow(values) {
   row.append(del);
   el('rules').append(row);
 }
-function load(state) {
+function load(state, selected) {
+  requestedIndex = selected;
+  el('needle').value = state.needle || '';
   el('bits').value = state.bits;
   preferredCount = state.preferredCount ?? state.quantity ?? 2;
   el('quantity').value = state.quantity ?? preferredCount;
@@ -379,7 +438,7 @@ function load(state) {
   calculate();
 }
 function read() {
-  const state = {bits:el('bits').value, rules:[], quantity:el('quantity').value, preferredCount, sizes:quickRows};
+  const state = {bits:el('bits').value, needle:el('needle').value.trim(), rules:[], quantity:el('quantity').value, preferredCount, sizes:quickRows};
   flags.forEach(key => state[key] = el(key).checked);
   const rows = [...el('rules').children];
   rows.forEach((row,i) => {
@@ -411,13 +470,18 @@ function calculate() {
   el('status').textContent = '';
   iterator = null;
   answers = [];
-  offset = index = 0;
-  paused = nextPage = false;
+  index = 0;
+  paused = false;
+  el('list').scrollTop = 0;
+  if (!el('savedOnly').checked) notice('');
+  el('back').hidden = !trail.length;
+  renderList();
   el('quick').hidden = state.manual;
   el('details').hidden = !state.manual;
   el('less').disabled = +state.quantity <= 1;
   el('more').disabled = +state.quantity >= n;
   el('rest').hidden = true;
+  if (/[^01]/.test(state.needle)) return message('Для поиска введите только нули и единицы.');
   if (!n) return message('Введите двоичное число.');
   if (/[^01]/.test(bits)) return message('Можно использовать только 0, 1 и пробелы между битами.');
   if (!state.manual) {
@@ -456,9 +520,12 @@ function calculate() {
   if (ones < min || ones > max) return message('В числе ' + ones + ' единиц. По условиям нужно ' + (min === max ? min : 'от ' + min + ' до ' + max) + '.');
   if (state.mirror && rules.some(r => r.length % 2 === 0 && r.ones % 2 === 1))
     return message('В палиндроме чётной длины число единиц должно быть чётным.');
+  if (state.needle && !rules.some(r => state.whole ? r.length === state.needle.length : r.length >= state.needle.length))
+    return message(state.whole ? 'Нужна часть длиной ' + state.needle.length + '.' : 'Искомый фрагмент длиннее каждой части.');
   iterator = solve(bits, rules, state);
-  pageSize = Math.max(1, Math.min(500, Math.floor(500000 / count)));
-  el('pick').replaceChildren();
+  // Защита от комбинаторного роста. Продолжение дополняет тот же список.
+  batchSize = Math.max(1, Math.min(100000, Math.floor(4000000 / count)));
+  stopAt = batchSize;
   run();
 }
 function message(text) {
@@ -466,49 +533,57 @@ function message(text) {
   el('message').textContent = text;
 }
 function run() {
-  let first = !answers.length;
+  const first = !answers.length;
   const until = performance.now() + 12;
   do {
     const {value,done} = iterator.next();
     if (done) {iterator = null; break;}
-    if (value) {
-      if (nextPage) {
-        offset += answers.length;
-        answers = [];
-        el('pick').replaceChildren();
-        nextPage = false;
-        first = true;
-      }
-      answers.push(value);
-      el('pick').add(new Option('№ ' + (offset + answers.length), answers.length - 1));
-    }
-  } while ((nextPage || answers.length < pageSize) && performance.now() < until);
-  if (first && answers.length) {
+    if (value) answers.push(value);
+  } while (answers.length < stopAt && performance.now() < until);
+  if (answers.length >= stopAt) paused = true;
+  if (requestedIndex != null && requestedIndex < answers.length) {
+    const target = requestedIndex;
+    requestedIndex = null;
+    show(target);
+  } else if (first && answers.length) {
     const demo = bits === '1001100' && answers.findIndex(a => a.start === 6 && a.lengths.join() === '3,4');
     show(demo > 0 ? demo : 0);
   }
   update();
-  if (!iterator && !answers.length) message(
-    'Подходящих разложений нет. Проверьте состав частей и выбранные режимы поиска.');
-  if (iterator && (nextPage || answers.length < pageSize)) timer = setTimeout(run, 16);
+  if (!iterator && !answers.length) message('Совпадений нет. Проверьте введённый фрагмент и условия.');
+  if (iterator && !paused) timer = setTimeout(run, 16);
 }
 function update() {
-  const full = !nextPage && answers.length >= pageSize;
   el('controls').hidden = !iterator;
-  el('pause').querySelector('span').textContent = full ? 'Далее →' : paused ? '▶' : 'Ⅱ';
-  el('pause').title = full ? 'Следующая страница результатов' : paused ? 'Продолжить поиск' : 'Приостановить поиск';
+  el('pause').querySelector('span').textContent = paused ? '▶ Ещё' : 'Ⅱ';
+  el('pause').title = paused ? 'Продолжить поиск' : 'Приостановить поиск';
   el('pause').setAttribute('aria-label',el('pause').title);
-  el('status').textContent = 'Найдено ' + (offset + answers.length) + (iterator ? full ? '+' : paused ? ' · пауза' : ' · поиск…' : '');
+  el('status').textContent = 'Найдено ' + answers.length + (iterator ? paused ? ' · пауза' : ' · поиск…' : '');
   el('prev').disabled = index === 0;
   el('next').disabled = index >= answers.length-1;
+  el('pick').max = answers.length;
+  if (!iterator || paused || answers.length <= 16 || el('list').scrollTop + 520 >= el('rows').offsetHeight) {
+    renderList();
+  } else if (!el('savedOnly').checked) {
+    el('rows').style.height = answers.length * rowHeight + 'px';
+  }
+}
+function partsOf({start,lengths}) {
+  const rotated = bits.slice(start) + bits.slice(0,start);
+  let pos = 0;
+  return lengths.map(len => { const s = rotated.slice(pos,pos+len); pos += len; return s; });
 }
 function show(i) {
   index = i;
-  el('pick').value = i;
+  el('pick').value = i+1;
   const {start,lengths} = answers[i], n = bits.length;
-  const rotated = bits.slice(start) + bits.slice(0,start);
-  let pos = 0;
-  pieces = lengths.map(len => { const s = rotated.slice(pos,pos+len); pos += len; return s; });
+  pieces = partsOf(answers[i]);
+  if (!el('savedOnly').checked) {
+    el('rows').style.height = answers.length * rowHeight + 'px';
+    const list = el('list');
+    if (i*rowHeight < list.scrollTop || (i+1)*rowHeight > list.scrollTop+list.clientHeight)
+      list.scrollTop = i*rowHeight;
+  }
   // Подсказки свободных полей следуют текущему варианту, не ограничивая поиск.
   if (!el('manual').checked && !el('reorder').checked) {
     el('sizes').querySelectorAll('.zeros').forEach((field,j) => {
@@ -516,7 +591,7 @@ function show(i) {
     });
   }
   const joined = pieces.join('');
-  if (pos !== n || joined.slice(n-start) + joined.slice(0,n-start) !== bits) throw Error('Ошибка обратной сборки');
+  if (joined.length !== n || joined.slice(n-start) + joined.slice(0,n-start) !== bits) throw Error('Ошибка обратной сборки');
   el('result').hidden = false;
   el('result').classList.toggle('long', n > 20 || pieces.length > 4);
   el('parts').replaceChildren();
@@ -529,8 +604,12 @@ function show(i) {
     pieces.forEach((s,j) => {
       const part = document.createElement('div'), ones = countOnes(s);
       part.className = 'part';
+      part.tabIndex = 0;
+      part.setAttribute('role','button');
+      part.onclick = () => follow(s,index);
+      part.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); part.click();} };
       part.style.color = palette[j % palette.length];
-      part.title = 'Длина ' + s.length + ' · нулей ' + (s.length-ones) + ' · единиц ' + ones;
+      part.title = 'Искать дальше · длина ' + s.length + ' · нулей ' + (s.length-ones) + ' · единиц ' + ones;
       part.innerHTML = '<b>' + s + '</b><small>Нулей ' + (s.length-ones) + ' · единиц ' + ones + '</small>';
       el('parts').append(part);
     });
@@ -539,6 +618,7 @@ function show(i) {
   el('shift').textContent = shift + (n > 42 ? ' · начало с бита № ' + start : '');
   el('note').textContent = '✓ Обратная сборка совпала';
   draw(start,lengths);
+  renderList();
   update();
 }
 function draw(start,lengths) {
@@ -569,6 +649,17 @@ function draw(start,lengths) {
 }
 el('settings').onsubmit = e => { e.preventDefault(); calculate(); };
 el('settings').oninput = ({target}) => {
+  el('savedOnly').checked = false;
+  requestedIndex = null;
+  if ((target === el('needle') || target === el('whole')) && el('whole').checked && !el('manual').checked) {
+    const len = el('needle').value.trim().length;
+    const first = el('sizes').querySelector('.size');
+    if (first && !first.readOnly && len && len <= bits.length - +el('quantity').value + 1 &&
+        !quickRows.some(r => +r[0] === len)) {
+      first.value = len;
+      resizePart(first);
+    }
+  }
   if (target === el('manual') && target.checked && !el('rules').childElementCount) {
     const rows = quickRows.length ? quickRows : [[bits.length || 1,1,'','']];
     if (+el('quantity').value <= 32) {
@@ -605,18 +696,17 @@ el('add').onclick = () => {
   el('rules').lastChild.firstChild.focus();
   calculate();
 };
-el('example').onclick = () => load(example);
-el('pick').onchange = () => show(+el('pick').value);
+el('example').onclick = () => { el('savedOnly').checked = false; load(example); };
+el('pick').onchange = () => show(Math.min(answers.length-1,Math.max(0,Math.trunc(+el('pick').value)-1)));
 el('prev').onclick = () => show(index-1);
 el('next').onclick = () => show(index+1);
 el('pause').onclick = () => {
   clearTimeout(timer);
-  if (!nextPage && answers.length >= pageSize) {
-    nextPage = true;
+  paused = !paused;
+  if (paused) update();
+  else {
+    if (answers.length >= stopAt) stopAt += batchSize;
     run();
-  } else {
-    paused = !paused;
-    if (paused) update(); else run();
   }
 };
 el('copy').onclick = async () => {
@@ -630,6 +720,138 @@ el('copy').onclick = async () => {
     el('note').replaceChildren('Скопируйте выделенный текст',field);
     field.select();
   }
+};
+const rowHeight = 42;
+function rememberTrail() {
+  try { sessionStorage.setItem(trailKey,JSON.stringify(trail)); } catch {}
+}
+function follow(value, selected) {
+  trail.push({state:read(), selected, savedOnly:el('savedOnly').checked});
+  rememberTrail();
+  el('savedOnly').checked = false;
+  notice('');
+  load({...example, bits:value, quantity:Math.min(2,value.length), ring:el('ring').checked},0);
+  el('settings').scrollIntoView({block:'nearest'});
+}
+el('back').onclick = () => {
+  const last = trail.pop();
+  if (!last) return;
+  rememberTrail();
+  notice('');
+  el('savedOnly').checked = last.savedOnly;
+  load(last.state,last.selected);
+};
+function notice(text) {
+  el('savedNotice').hidden = !text;
+  el('savedNotice').textContent = text;
+}
+function toggleSaved(value) {
+  if (saved.has(value)) saved.delete(value); else saved.add(value);
+  try {
+    localStorage.setItem(bookmarkKey,JSON.stringify([...saved]));
+    notice('');
+  } catch {notice('Память браузера заполнена. Скачайте записи через TXT.');}
+  renderList();
+}
+function rowButton(text,title,cls,action) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  const label = document.createElement('span');
+  label.textContent = text;
+  b.append(label);
+  b.onclick = action;
+  return b;
+}
+function renderList() {
+  const list = el('list'), body = el('rows'), recorded = el('savedOnly').checked;
+  const source = recorded ? [...saved] : answers;
+  const needle = el('needle').value.trim();
+  el('savedCount').textContent = saved.size;
+  el('download').disabled = !source.length;
+  el('download').title = recorded ? 'Скачать записанные разложения' : 'Скачать все найденные к этому моменту разложения';
+  el('download').setAttribute('aria-label',el('download').title);
+  el('listHelp').hidden = !source.length;
+  el('listHelp').textContent = recorded ? 'Нажмите на часть или → для нового поиска. ★ убирает запись.' :
+    'Нажмите на часть для нового поиска или → для всей строки. Номер показывает разложение. ☆ сохраняет вариант.';
+  body.style.height = source.length * rowHeight + 'px';
+  // В DOM только видимые строки с небольшим запасом, все результаты остаются доступны.
+  const from = Math.max(0,Math.floor(list.scrollTop/rowHeight)-2);
+  const fragment = document.createDocumentFragment();
+  for (let i=from; i<Math.min(source.length,from+15); i++) {
+    const values = recorded ? source[i].split('|') : partsOf(source[i]);
+    const record = values.join('|'), active = saved.has(record);
+    const row = document.createElement('div');
+    row.className = 'entry' + (!recorded && i === index ? ' selected' : '');
+    row.style.top = i * rowHeight + 'px';
+    const current = recorded ? index : i;
+    const full = () => follow(values.join(''),current);
+    const number = rowButton(i+1,recorded ? 'Искать от записи ' + (i+1) : 'Показать вариант ' + (i+1),'ordinal',recorded ? full : () => show(i));
+    const line = document.createElement('div');
+    line.className = 'line';
+    function appendPiece(j) {
+      const s = values[j];
+      const item = rowButton(s,'Искать от части ' + (j+1) + ' · ' + s,'fragment',()=>follow(s,current));
+      item.style.color = palette[j % palette.length];
+      if (needle && (el('whole').checked ? s === needle : s.includes(needle))) {
+        const span = item.firstChild;
+        span.replaceChildren();
+        s.split(needle).forEach((chunk,k) => {
+          if (k) {
+            const mark = document.createElement('mark');
+            mark.textContent = needle;
+            span.append(mark);
+          }
+          span.append(chunk);
+        });
+      }
+      if (j) line.append('│');
+      line.append(item);
+    }
+    // Длинную строку догружаем при горизонтальной прокрутке.
+    let rendered = 0;
+    function extend() {
+      const end = Math.min(values.length,rendered+48);
+      while (rendered < end) appendPiece(rendered++);
+    }
+    extend();
+    line.onscroll = () => {
+      if (line.scrollLeft + line.clientWidth >= line.scrollWidth-200) extend();
+    };
+    const star = rowButton(active?'★':'☆',active?'Убрать из записанных':'Записать в этом браузере','gz-hx icon star',()=>toggleSaved(record));
+    star.setAttribute('aria-pressed',active);
+    row.append(number,line,star,rowButton('→','Новый поиск по всей строке','gz-hx icon follow',full));
+    fragment.append(row);
+  }
+  body.replaceChildren(fragment);
+}
+el('list').onscroll = renderList;
+el('savedOnly').onchange = () => {
+  el('list').scrollTop = 0;
+  notice(el('savedOnly').checked && !saved.size ? 'Нажмите ☆ у нужной строки, чтобы сохранить её здесь.' : '');
+  renderList();
+};
+el('download').onclick = () => {
+  const recorded = el('savedOnly').checked;
+  const source = recorded ? [...saved] : answers;
+  const chunks = [];
+  let text = '';
+  for (const entry of source) {
+    const parts = recorded ? entry.split('|') : partsOf(entry);
+    text += parts.join(' | ') + '\n';
+    if (text.length >= 65536) {
+      chunks.push(text);
+      text = '';
+    }
+  }
+  chunks.push(text);
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(chunks,{type:'text/plain;charset=utf-8'}));
+  link.download = (recorded ? 'saved' : 'split') + '-' + source.length + '.txt';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
 for (const b of document.querySelectorAll('button')) b.setAttribute('aria-label',b.title);
 let initial;

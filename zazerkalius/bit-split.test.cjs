@@ -19,7 +19,7 @@ const fits = (s, r, mirror) => s.length === r.length &&
 
 // Independent oracle: enumerate every cut mask, then assign the pieces to
 // individual rule slots. No solver pruning or permutation algorithm is reused.
-function oracle(bits, rules, { ring, reorder, mirror }) {
+function oracle(bits, rules, { ring, reorder, mirror, needle, whole }) {
   const slots = rules.flatMap(r => Array.from({ length: r.count }, () => r));
   const found = new Set();
   for (let start = 0; start < (ring ? bits.length : 1); start++) {
@@ -34,6 +34,7 @@ function oracle(bits, rules, { ring, reorder, mirror }) {
         }
       }
       if (parts.length !== slots.length) continue;
+      if (needle && !parts.some(s => whole ? s === needle : s.includes(needle))) continue;
       function assign(i, used) {
         if (i === parts.length) return true;
         for (let j = 0; j < slots.length; j++) {
@@ -128,5 +129,18 @@ test('automatic lengths use all bits and put the extra bits last', () => {
     assert.equal(split.length,k);
     assert.equal(split.reduce((a,b) => a+b,0),n);
     assert.ok(Math.min(...split)>0 && Math.max(...split)-Math.min(...split)<=1);
+  }
+});
+
+test('a fragment belongs to a single part, with optional exact match', () => {
+  const halves = [{length:4, count:2, ones:null}];
+  assert.deepEqual(actual('01010000', halves, {needle:'101'}), ['0101|0000']);
+  assert.deepEqual(actual('01010000', halves, {needle:'101',whole:true}), []);
+  assert.deepEqual(actual('00101000', halves, {needle:'101'}), []);
+  const rules = [1,2,3].map(length => ({length, count:1, ones:null}));
+  for (let i=0; i<64; i++) for (const whole of [false,true]) {
+    for (const needle of ['0','01','101']) {
+      check(i.toString(2).padStart(6,'0'),rules,{ring:true,reorder:true,needle,whole});
+    }
   }
 });
