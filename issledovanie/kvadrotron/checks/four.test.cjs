@@ -218,3 +218,70 @@ test('Окружения · кадр 85, все четыре слоя, по тр
  }
  assert.equal(used.size,11624+11718);
 });
+
+// An independent reconstruction in global coordinates. The two opposite
+// directions have the same lengths on these two frames only.
+for(const [k,rx,ry,heights,totals] of [
+ [9,129,129,[6,8,6,8],[0,1420,2892]],
+ [65,99,98,[26,34,26,34],[0,3012,3814]]
+]){
+ test('Периметр +4 · кадр '+k+' · полные стороны, отражения и все стыки',()=>{
+  const state=four.decode('side'+k),pend=four.pendulum(state.rows,767);
+  assert.equal(state.xor,0);
+  const layers=state.layers.map(l=>({...l,f:pend(l.n)}));
+  const field=A.locate(four.combine(layers,state.pivot,8,false,state.xor));
+  const {model:{w},center,bit,rim}=field;
+  assert.equal(field.auto,Math.min(...heights));
+  assert.deepEqual(rim.map(s=>s.rows.length),heights);
+  assert.deepEqual(rim.map(s=>s.edge),[ry,rx,ry,rx]);
+  const expected=new Map();
+  // Outside the rectangle, four complete bands without the corner squares.
+  for(let y=-ry-3;y<=ry+3;y++)for(let x=-rx-3;x<=rx+3;x++){
+   const i=center+y*w+x;
+   const q=Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0);
+   const t=[x,y,-x,-y][q],d=[-y,x,y,-x][q];
+   if(Math.abs(x)>=rx||Math.abs(y)>=ry){
+    if(Math.abs(x)<rx||Math.abs(y)<ry)expected.set(i,{q,t,d});
+   }else if(d>=field.tips[q]&&Math.abs(t)<=d-field.tips[q]||bit(i)===1){
+    expected.set(i,{q,t,d});
+   }
+  }
+  assert.equal(expected.size,totals.reduce((a,b)=>a+b));
+  for(const flips of Array.from({length:16},(_,i)=>i)){
+   for(const parts of [null,...A.pairs]){
+    const {boards,totals:got}=A.withSides(field,parts||A.orders[0],flips,!!parts);
+    assert.deepEqual(got,totals);
+    const used=new Set();
+    for(const b of boards){
+     const widths=b.parts.map(q=>2*(q%2?ry:rx)-1);
+     assert.equal(b.w,Math.max(...widths));
+     assert.equal(b.h,b.parts.reduce((sum,q)=>sum+4+heights[q],0));
+     for(let p=0;p<b.map.length;p++){
+      const i=b.map[p];
+      if(i<0)continue;
+      const c=expected.get(i);
+      assert.ok(c&&!used.has(i),'каждая координата берётся ровно один раз');
+      used.add(i);
+      const {q,t,d}=c;
+      assert.ok(b.parts.includes(q));
+      const top=!!parts&&b.parts[0]===q,dir=(flips&(1<<q)?-1:1)*(top?-1:1);
+      assert.equal(p%b.w,(b.w-1)/2+t*dir);
+      const r=d-field.tips[q];
+      assert.equal(Math.floor(p/b.w),top?r:b.h-1-r);
+     }
+    }
+    assert.equal(used.size,expected.size);
+   }
+  }
+ });
+}
+test('Периметр +4 · за последним рядом нет места для полных полос',()=>{
+ const radius=7,w=15,ink=new Uint8Array(w*w).fill(1),mask=new Uint8Array(w*w);
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+  if(Math.max(Math.abs(x),Math.abs(y))===5||Math.abs(x)+Math.abs(y)===2&&x*y===0)
+   mask[(y+radius)*w+x+radius]=1;
+ }
+ const field=A.locate({radius,w,ink,mask,channels:1,values:[0,1]});
+ assert.equal(field.rim,null);
+ assert.throws(()=>A.withSides(field,A.orders[0],0),RangeError);
+});
