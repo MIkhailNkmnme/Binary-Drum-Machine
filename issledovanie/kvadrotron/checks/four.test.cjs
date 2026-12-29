@@ -379,3 +379,96 @@ test('Цвета · ручной остаток для любого выбора
  assert.equal(link({keepBg:'true'}),null);
  assert.equal(link({rest:1.5}),null);
 });
+
+test('Сборка · до появления выступа стена не считается вершиной',()=>{
+ const pend=four.pendulum(384,767);
+ for(const [k,heights,totals] of [
+  [1,[0,0,0,0],[0,0,0]], [2,[0,0,0,0],[0,0,0]],
+  [3,[0,2,0,2],[0,4,4]], [4,[3,2,3,2],[0,12,14]]
+ ]){
+  const model=four.combine([0,1,2,3].map(q=>({on:true,q,f:pend(k-q%2)})),383,8,false);
+  const field=A.locate(model),sides=A.cuts(field,0);
+  assert.deepEqual(sides.map(s=>s.rows.length),heights);
+  const {boards,totals:counts}=A.assemble(field,0,'pairs',A.pairs[0],12);
+  assert.deepEqual(counts,totals);
+  assert.deepEqual(boards.map(b=>b.h),[heights[0]*2,heights[1]*2]);
+  sides.forEach((s,q)=>assert.equal(!!A.opposite(field,s,q),heights[q]>0));
+ }
+});
+
+for(const [k,starts,heights,totals,ends] of [
+ [3,[128,126],[0,2],[0,4,4],[384,384]],
+ [6,[125,124],[5,5],[0,14,86],[385,386]],
+ [16,[119,120],[5,4],[0,32,54],[390,391]],
+ [32,[100,99],[15,16],[0,524,438],[398,399]]
+])test('Авто · кадр '+k+' · все ряды, зеркальная рамка и точная ось до полуклетки',()=>{
+ const state=four.decode('side'+k),pend=four.pendulum(state.rows,767);
+ const model=four.combine(state.layers.map(l=>({...l,f:pend(l.n)})),state.pivot,8,false,state.xor);
+ const f=A.locate(model),sides=A.cuts(f,0),expected=new Set();
+ const {w,radius}=model;
+ const at=(q,d,t)=>{
+  const [x,y]=[[t,-d],[d,t],[-t,d],[-d,-t]][q];
+  return (radius+y)*w+radius+x;
+ };
+ sides.forEach((s,q)=>{
+  const start=starts[q%2],n=heights[q%2],end=ends[q%2];
+  assert.equal(s.start,start);
+  assert.equal(s.edge,start+n);
+  const mirror=A.opposite(f,s,q);
+  if(!n){assert.equal(mirror,null);return}
+  assert.equal(mirror.end,end);
+  assert.equal(2*mirror.mid,start+end);
+  const stats={total:0,empty:0,diff:0};
+  for(let r=0;r<n;r++){
+   const [l,u]=k===16&&q%2?[[-1,0],[-1,1],[-3,2],[-3,3]][r]:[-r,r];
+   assert.ok(s.rows[r][0]===l&&s.rows[r][1]===u);
+   assert.deepEqual(mirror.rows[n-r-1],s.rows[r]);
+   assert.equal(mirror.start+n-1-r,end-r);
+   for(let t=l;t<=u;t++){
+    const i=at(q,start+r,t),j=at(q,end-r,t);
+    expected.add(i);
+    stats.total++;
+    if(!model.ink[i]||!model.ink[j])stats.empty++;
+    else if(Boolean(model.mask[i])!==Boolean(model.mask[j]))stats.diff++;
+   }
+  }
+  assert.deepEqual(mirror.stats,stats);
+ });
+ for(const mode of ['pairs','whole','split']){
+  for(const order of mode==='pairs'?A.pairs:[A.orders[0],A.orders[7]]){
+   for(const flips of [0,5,12,15]){
+    const result=A.assemble(f,0,mode,order,flips,!!(flips&1)),seen=new Set();
+    assert.deepEqual(result.totals,totals);
+    for(const board of result.boards)for(let j=0;j<board.map.length;j++){
+     if(board.map[j]<0)continue;
+     for(const i of board.overlaps?.get(j)??[board.map[j]]){
+      assert.ok(!seen.has(i));seen.add(i);
+     }
+    }
+    assert.deepEqual(seen,expected);
+   }
+  }
+ }
+ if(k===16){
+  assert.equal(A.assemble(f,0,'whole',A.orders[0],0).boards[0].overlaps.size,4);
+  assert.equal(A.assemble(f,3,'pairs',A.pairs[0],0).totals.reduce((a,b)=>a+b),36);
+ }
+});
+
+test('Авто · нулевой ряд не расширяется до стенок, внешний 0 отличим от пустоты',()=>{
+ const radius=12,w=25,c=radius*(w+1),ink=new Uint8Array(w*w).fill(1),mask=new Uint8Array(w*w);
+ for(const step of [-w,1,w,-1]){
+  const across=Math.abs(step)===1?w:1;
+  mask[c+4*step]=1;
+  for(const t of [-2,2])mask[c+6*step+t*across]=1;
+  for(let t=-5;t<=5;t++)mask[c+7*step+t*across]=1;
+ }
+ ink[c-12*w]=0;
+ const field=A.locate({radius,w,ink,mask,channels:1,values:[0,1]});
+ const sides=A.cuts(field,0);
+ for(const side of sides)assert.deepEqual(side.rows[1],[-1,1]);
+ const mirror=A.opposite(field,sides[0],0);
+ assert.equal(mirror.end,11);
+ assert.equal(mirror.mid,7.5);
+ assert.deepEqual(mirror.stats,{total:9,diff:3,empty:0});
+});

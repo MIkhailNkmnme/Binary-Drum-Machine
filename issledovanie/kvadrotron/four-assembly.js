@@ -19,7 +19,11 @@ const FourAssembly=(()=>{
    for(let d=1;d<=model.radius;d++){
     let l=1-d,r=d-1;
     while(l<=r&&read(d,l)!==1)l++;
-    if(l>r&&!start)continue;
+    if(l>r){
+     // A row of zeros has no extremities outside the expected span.
+     if(start)rows.push([start-d,d-start]);
+     continue;
+    }
     while(r>=l&&read(d,r)!==1)r--;
     if(!start)start=d;
     const offset=d-start;
@@ -28,7 +32,9 @@ const FourAssembly=(()=>{
     // staggered edge. Neither the axis nor the source indices are moved.
     rows.push([Math.min(-offset,l),Math.max(offset,r)]);
    }
-   if(!edge||edge<=tips[q]||edge+depth-1>model.radius)return null;
+   // If the first non-empty line is the wall itself, this side has
+   // zero rows. Do not discard the other three sides or use the wall as a tip.
+   if(!edge)return null;
    sides.push({start,edge,rows});
   }
   for(let q=0;q<4;q++){
@@ -102,16 +108,41 @@ const FourAssembly=(()=>{
     if(b<0||b!==bit(index(q,1,s)))break outer;
    }
   }
-  const rim=perimeter(model,bit,index,tips,center);
-  if(rim){
-   const common=Math.min(...rim.map((s,q)=>s.edge-tips[q]));
-   // Keep established XOR seams when their constant edges reach the rim.
-   // A change inside the clear area no longer terminates a triangle.
-   if(!model.xor||auto<common)auto=common;
+  const boundary=perimeter(model,bit,index,tips,center);
+  const rim=boundary?.every(s=>s.rows.length&&s.edge+depth-1<=R)?boundary:null;
+  // Keep the uniform XOR construction when its constant seam reaches
+  // the perimeter. An off-axis tip always needs its own row coordinates.
+  const common=boundary&&Math.min(...boundary.map((s,q)=>s.edge-tips[q]));
+  const bySide=boundary&&(!model.xor||auto<common||
+   boundary.some((s,q)=>!s.rows.length||s.start!==tips[q]))?boundary:null;
+  if(bySide){
+   const lengths=bySide.map(s=>s.rows.length).filter(Boolean);
+   auto=lengths.length?Math.min(...lengths):0;
   }
-  return {model,bit,index,tips,auto,max,center,rim};
+  return {model,bit,index,tips,auto,max,center,rim,bySide};
  }
 
+ // A reflection along each ray reverses depth, never the transverse
+ // coordinate. The last occupied cell can be a zero, even under XOR.
+ function opposite(field,cut,q){
+  const {model,bit,index,tips}=field,{start,rows}=cut;
+  if(!rows.length)return null;
+  const read=(d,t)=>bit(index(q,d-tips[q],t));
+  let end=model.radius;
+  while(end>start&&read(end,0)<0)end--;
+  if(end<=start)return null;
+  const twice=start+end,mid=twice/2,near=Math.floor(mid),far=twice-near;
+  // Draw only across this arm, between the two faces of occupied cells.
+  const inside=t=>Math.abs(t)<mid&&read(near,t)>=0&&read(far,t)>=0;
+  let left=0,right=0;
+  while(inside(left-1))left--;
+  while(inside(right+1))right++;
+  const stats=compare();
+  rows.forEach(([l,u],r)=>{
+   for(let t=l;t<=u;t++)check(stats,read(start+r,t),read(end-r,t));
+  });
+  return {end,mid,left,right,stats,start:end-rows.length+1,rows:rows.slice().reverse()};
+ }
  function compare(){
   return {total:0,diff:0,empty:0};
  }
@@ -124,75 +155,117 @@ const FourAssembly=(()=>{
  function grid(w,h,parts){
   return {w,h,parts,map:new Int32Array(w*h).fill(-1),seam:compare(),inside:compare()};
  }
- function assemble(field,h,mode,order,flips,axisRight=false){
+ // h=0 follows the four detected boundaries. A number fixes a common
+ // height and starts on the axes, even on frames with stepped tips.
+ function cuts(field,h){
+  if(h===0&&field.bySide)return field.bySide;
+  if(h===0)h=field.auto;
   if(!Number.isInteger(h)||h<1||h>field.max)throw RangeError('Недопустимая высота');
-  const {index,bit}=field;
-  const src=(q,r,t)=>index(q,r,flips&(1<<q)?-t:t);
-  const val=(q,r,t)=>bit(src(q,r,t));
+  const rows=Array.from({length:h},(_,i)=>[-i,i]);
+  return field.tips.map(start=>({start,rows}));
+ }
+ function pieces(field,h,flips){
+  return cuts(field,h).map(({start,rows},q)=>{
+   const sign=flips&(1<<q)?-1:1;
+   const offset=start-field.tips[q];
+   const index=(r,t)=>field.index(q,r+offset,t*sign);
+   const spans=sign===1?rows:rows.map(([a,b])=>[-b,-a]);
+   const reach=spans.reduce((m,[a,b])=>Math.max(m,-a,b),0);
+   return {q,spans,reach,height:rows.length,index};
+  });
+ }
+ // Compare corresponding distances from the seam. If one part is shorter
+ // or one side sticks out, record the unpaired cells as gaps.
+ function compareRow(field,a,b,depth,stats){
+  const i=a.height-1-depth,j=b.height-1-depth;
+  const ra=a.spans[i],rb=b.spans[j];
+  if(!ra&&!rb)return;
+  const lo=Math.min(ra?-ra[1]:0,rb?rb[0]:0),hi=Math.max(ra?-ra[0]:0,rb?rb[1]:0);
+  for(let t=lo;t<=hi;t++){
+   const left=ra&&-t>=ra[0]&&-t<=ra[1]?field.bit(a.index(i,-t)):-1;
+   const right=rb&&t>=rb[0]&&t<=rb[1]?field.bit(b.index(j,t)):-1;
+   check(stats,left,right);
+  }
+ }
+ function seams(field,parts,whole){
+  const stats=compare();
+  if(whole){
+   for(let k=0;k<4;k++){
+    const a=parts[k],b=parts[(k+1)%4];
+    for(let r=0;r<Math.max(a.height,b.height);r++){
+     check(stats,r<a.height?field.bit(a.index(r,a.spans[r][1])):-1,
+      r<b.height?field.bit(b.index(r,b.spans[r][0])):-1);
+    }
+   }
+  }else for(let k=0;k<parts.length;k+=2)compareRow(field,parts[k],parts[k+1],0,stats);
+  return stats;
+ }
+ function assemble(field,h,mode,order,flips,axisRight=false){
+  const {bit}=field,bySide=pieces(field,h,flips),parts=order.map(q=>bySide[q]);
   const totals=[0,0,0],boards=[];
   function put(board,x,y,i){
    const j=y*board.w+x;
-   if(board.map[j]!==-1)throw Error('Наложение при сборке');
-   board.map[j]=i;totals[bit(i)+1]++;
+   if(board.map[j]!==-1){
+    // Stepped rows can intersect when rotated around the same centre.
+    // Keep every original index without shifting either triangle.
+    if(mode!=='whole')throw Error('Наложение при сборке');
+    const list=board.overlaps.get(j)??[board.map[j]];
+    list.push(i);board.overlaps.set(j,list);
+   }else board.map[j]=i;
+   totals[bit(i)+1]++;
   }
   if(mode==='pairs'){
    for(let p=0;p<4;p+=2){
-    const a=order[p],b=order[p+1],board=grid(2*h-1,2*h,[a,b]);
+    const a=parts[p],b=parts[p+1],mid=Math.max(a.reach,b.reach);
+    const board=grid(2*mid+1,a.height+b.height,[a.q,b.q]);
     boards.push(board);
-    // Оба основания сохранены. Сравниваем по зеркалу относительно шва.
-    for(let r=0;r<h;r++)for(let t=-r;t<=r;t++){
-     const i=src(a,r,-t),j=src(b,r,t),x=h-1+t;
-     put(board,x,r,i);put(board,x,2*h-1-r,j);
-     check(board.inside,bit(i),bit(j));
-     if(r===h-1)check(board.seam,bit(i),bit(j));
+    for(const side of [a,b]){
+     side.spans.forEach(([l,u],r)=>{
+      for(let t=l;t<=u;t++)put(board,mid+(side===a?-t:t),side===a?r:board.h-1-r,side.index(r,t));
+     });
     }
+    board.seam=seams(field,[a,b],false);
+    for(let d=0;d<Math.max(a.height,b.height);d++)compareRow(field,a,b,d,board.inside);
    }
   }else if(mode==='whole'){
-   const board=grid(2*h,2*h,order);
-   boards.push(board);
-   for(let s=0;s<4;s++){
-    const q=order[s],next=order[(s+1)%4];
-    for(let r=0;r<h;r++){
-     check(board.seam,val(q,r,r),val(next,r,-r));
-     for(let t=-r;t<=r;t++){
-      const i=src(q,r,t);
-      if(s===0)put(board,h-1+t,h-1-r,i);
-      if(s===1)put(board,h+r,h-1+t,i);
-      if(s===2)put(board,h-t,h+r,i);
-      if(s===3)put(board,h-1-r,h-t,i);
+   const m=1+Math.max(...parts.map(s=>s.reach)),board=grid(2*m,2*m,order);
+   board.overlaps=new Map();boards.push(board);
+   board.seam=seams(field,parts,true);
+   parts.forEach((side,s)=>{
+    side.spans.forEach(([l,u],r)=>{
+     for(let t=l;t<=u;t++){
+      const i=side.index(r,t);
+      if(s===0)put(board,m-1+t,m-1-r,i);
+      if(s===1)put(board,m+r,m-1+t,i);
+      if(s===2)put(board,m-t,m+r,i);
+      if(s===3)put(board,m-1-r,m-t,i);
      }
-    }
-   }
-  }else if(mode==='split'){
-   for(const q of order){
-    const board=grid(2*h+1,h,[q]);boards.push(board);
-    board.sizes=[0,0];
-    // В каждом ряду 2r+1 клеток. Ось принадлежит ровно одной половине.
-    for(let r=0;r<h;r++)for(let t=-r;t<=r;t++){
-     const right=t>0||t===0&&axisRight;
-     board.sizes[+right]++;
-     put(board,h+t+(right?1:-1),h-1-r,src(q,r,t));
-     if(t>0)check(board.inside,val(q,r,-t),val(q,r,t));
-    }
+    });
+   });
+  }else{
+   for(const side of parts){
+    const mid=side.reach+1,board=grid(2*mid+1,side.height,[side.q]);
+    boards.push(board);board.sizes=[0,0];
+    side.spans.forEach(([l,u],r)=>{
+     for(let t=l;t<=u;t++){
+      const right=t>0||t===0&&axisRight;
+      board.sizes[+right]++;
+      put(board,mid+t+(right?1:-1),side.height-1-r,side.index(r,t));
+     }
+     for(let t=1;t<=Math.max(-l,u);t++)
+      check(board.inside,-t>=l?bit(side.index(r,-t)):-1,t<=u?bit(side.index(r,t)):-1);
+    });
    }
   }
   return {boards,totals};
  }
- // Ровно 16 масок. Меняем только отражения, не двигаем вершины и не режем ряды.
+ // Compare exactly the seams displayed by the chosen assembly.
  function best(field,h,mode,order){
-  const {bit,index}=field;
   let bestMask=0,bestScore=Infinity;
   for(let mask=0;mask<16;mask++){
-   const read=(q,r,t)=>bit(index(q,r,mask&(1<<q)?-t:t));
-   let score=0;
-   const add=(a,b)=>{if(a<0||b<0||a!==b)score++};
-   if(mode==='whole'){
-    for(let k=0;k<4;k++)for(let r=0;r<h;r++)
-     add(read(order[k],r,r),read(order[(k+1)%4],r,-r));
-   }else{
-    for(let k=0;k<4;k+=2)for(let t=1-h;t<h;t++)
-     add(read(order[k],h-1,-t),read(order[k+1],h-1,t));
-   }
+   const bySide=pieces(field,h,mask);
+   const v=seams(field,order.map(q=>bySide[q]),mode==='whole');
+   const score=v.empty+v.diff;
    if(score<bestScore){bestMask=mask;bestScore=score}
   }
   return bestMask;
@@ -205,13 +278,16 @@ const FourAssembly=(()=>{
   const host=document.createElement('div');
   host.className='fk-assembly';
   const panel=host.attachShadow({mode:'open'}),$=id=>panel.getElementById(id);
-  let field,outline=[];
+  let field,outline=[],outside=true,axes=true;
   let mode='pairs',manual=0,axisRight=false,joined=false;
   const choice={pairs:0,whole:0,split:0,rim:0},masks={pairs:12,whole:0,split:0,rim:0};
   const pairing=()=>mode==='pairs'||mode==='rim'&&joined;
   const options=()=>pairing()?pairs:orders;
   const order=()=>mode==='rim'&&!joined?orders[0]:options()[choice[mode]];
   const height=()=>Math.min(manual||field.auto,field.max);
+  const separate=()=>!manual&&!!field.bySide;
+  const selectedHeight=()=>separate()?0:height();
+  const heights=()=>separate()?field.bySide.map(s=>s.rows.length):[height()];
   const active=(node,v)=>{
    node.setAttribute('aria-pressed',String(v));node.classList.toggle('gz-on',v);
   };
@@ -240,13 +316,16 @@ const FourAssembly=(()=>{
     '   ·   '+(v<0?'пусто':'бит '+v);
   }
   // Сетка рисуется без интерполяции. Ромб повёрнут только в CSS.
-  function raster(canvas,w,h,source,diamond=false){
+  function raster(canvas,w,h,source,diamond=false,overlaps){
    canvas.width=w;canvas.height=h;canvas.classList.toggle('diamond',diamond);
    const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(w,h),data=pixels.data;
    const one=field.model.xor?[203,177,255]:[100,191,255],zero=[39,55,70];
    for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j+=4){
     const i=source(x,y);
     if(i<0)continue;
+    if(overlaps?.has(y*w+x)){
+     data[j]=255;data[j+1]=96;data[j+2]=68;data[j+3]=255;continue;
+    }
     const b=field.bit(i);
     if(b<0)continue;
     const c=b?one:zero;
@@ -255,58 +334,84 @@ const FourAssembly=(()=>{
    ctx.putImageData(pixels,0,0);
    canvas.onmousemove=e=>{
     const x=Math.floor(e.offsetX*w/canvas.clientWidth),y=Math.floor(e.offsetY*h/canvas.clientHeight);
-    showInfo(x>=0&&x<w&&y>=0&&y<h?source(x,y):-1);
+    if(x<0||x>=w||y<0||y>=h){showInfo(-1);return}
+    const list=overlaps?.get(y*w+x);
+    if(!list){showInfo(source(x,y));return}
+    const {w:width,radius}=field.model;
+    $('cell').textContent='Наложение · '+list.map(i=>'('+(i%width-radius)+', '+(Math.floor(i/width)-radius)+')').join(' + ');
    };
    canvas.onmouseleave=()=>showInfo(-1);
   }
   // Trace the actual grid edges in source coordinates. The main field
   // supplies the same camera transform as for the bits and hit testing.
+  function trace({start,rows},q){
+   const path=new Path2D();
+   if(!rows.length)return path;
+   path.moveTo(rows[0][0]-.5,-start+.5);
+   for(let i=0;i<rows.length;i++){
+    const x=rows[i][1]+.5,y=-start-i;
+    path.lineTo(x,y+.5);path.lineTo(x,y-.5);
+   }
+   for(let i=rows.length-1;i>=0;i--){
+    const x=rows[i][0]-.5,y=-start-i;
+    path.lineTo(x,y-.5);path.lineTo(x,y+.5);
+   }
+   path.closePath();
+   if(mode==='split'){
+    const x=(axisRight?-.5:.5)*(masks[mode]&(1<<q)?-1:1);
+    path.moveTo(x,-start+.5);path.lineTo(x,-start-rows.length+.5);
+   }
+   return path;
+  }
   function paths(h){
    if(!h)return [];
-   const sides=mode==='rim'&&field.rim;
-   return directions.map((_,q)=>{
-    const path=new Path2D();
-    if(sides){
-     const {edge,left,right,start,rows}=sides[q];
-     path.rect(left-.5,-edge-depth+.5,right-left+1,depth);
-     path.moveTo(rows[0][0]-.5,-start+.5);
-     for(let i=0;i<rows.length;i++){
-      const x=rows[i][1]+.5,y=-start-i;
-      path.lineTo(x,y+.5);path.lineTo(x,y-.5);
-     }
-     for(let i=rows.length-1;i>=0;i--){
-      const x=rows[i][0]-.5,y=-start-i;
-      path.lineTo(x,y-.5);path.lineTo(x,y+.5);
-     }
-    }else{
-     const tip=-field.tips[q];
-     path.moveTo(-.5,tip+.5);
-     for(let i=0;i<h;i++){
-      path.lineTo(i+.5,tip-i+.5);path.lineTo(i+.5,tip-i-.5);
-     }
-     for(let i=h-1;i>=0;i--){
-      path.lineTo(-i-.5,tip-i-.5);path.lineTo(-i-.5,tip-i+.5);
-     }
-    }
-    path.closePath();
-    if(mode==='split'){
-     const x=axisRight?-.5:.5;
-     path.moveTo(x,-field.tips[q]+.5);path.lineTo(x,-field.tips[q]-h+1.5);
-    }
-    return path;
+   const bands=mode==='rim',selection=bands?field.rim:cuts(field,selectedHeight());
+   return selection.map((cut,q)=>{
+    const inner=trace(cut,q);
+    if(bands)inner.rect(cut.left-.5,-cut.edge-depth+.5,cut.width,depth);
+    const mirror=outside?opposite(field,cut,q):null;
+    if(!mirror)return {inner};
+    const line=new Path2D();
+    line.moveTo(mirror.left-.5,-mirror.mid);line.lineTo(mirror.right+.5,-mirror.mid);
+    return {inner,outer:trace(mirror,q),line,mirror};
    });
   }
   function paint(ctx,scale){
    if(!field)return;
    ctx.save();
    ctx.lineJoin='round';
-   outline.forEach((path,q)=>{
-    ctx.fillStyle=colors[q]+'1c';ctx.fill(path);
-    ctx.lineWidth=3/scale;ctx.strokeStyle='#030c19cd';ctx.stroke(path);
-    ctx.lineWidth=1.6/scale;ctx.strokeStyle=colors[q];ctx.stroke(path);
+   const stroke=(path,color,width)=>{
+    ctx.lineWidth=(width+1.4)/scale;ctx.strokeStyle='#030c19e0';ctx.stroke(path);
+    ctx.lineWidth=width/scale;ctx.strokeStyle=color;ctx.stroke(path);
+   };
+   outline.forEach(({inner,outer,line},q)=>{
+    ctx.fillStyle=colors[q]+'1c';
+    ctx.fill(inner);stroke(inner,colors[q],1.6);
+    if(outer){
+     ctx.fill(outer);stroke(outer,colors[q],1.6);
+     if(axes){
+      ctx.setLineDash([7/scale,3/scale]);stroke(line,'#ffe38c',1.4);ctx.setLineDash([]);
+     }
+    }
     ctx.rotate(Math.PI/2);
    });
    ctx.restore();
+  }
+  function describeMirrors(){
+   active($('outside'),outside);active($('axes'),axes&&outside);$('axes').disabled=!outside;
+   const totals=compare(),details=[];
+   outline.forEach(({mirror},q)=>{
+    if(!mirror)return;
+    const {stats,end,mid}=mirror;
+    for(const key of Object.keys(totals))totals[key]+=stats[key];
+    const pos=fmt(q===0||q===3?-mid:mid);
+    details.push(names[q]+' · вершина '+end+' · ось '+(q%2?'X':'Y')+' = '+pos+
+     ' · различий '+stats.diff+' из '+(stats.total-stats.empty)+' · пропусков '+stats.empty);
+   });
+   const label=$('mirror-info');
+   label.textContent=details.length?'Различий '+fmt(totals.diff)+' / '+fmt(totals.total-totals.empty)+
+    (totals.empty?' · пропусков '+fmt(totals.empty):''):'';
+   label.title='Внутренние и внешние треугольники до цветовых фильтров.\n'+details.join('\n');
   }
   function metric(node,label,v){
    node.className=v.empty?'partial':v.diff?'bad':'ok';
@@ -316,10 +421,11 @@ const FourAssembly=(()=>{
   function result(board,n){
    const card=$('results').children[n],{parts,map,w,h}=board;
    const split=mode==='split',whole=mode==='whole';
+   if(!h)return;
    card.hidden=false;
    card.querySelector('b').textContent=parts.map(byName).join(whole?'  ·  ':'  +  ');
    const canvas=card.querySelector('canvas');
-   raster(canvas,w,h,(x,y)=>map[y*w+x],whole);
+   raster(canvas,w,h,(x,y)=>map[y*w+x],whole,board.overlaps);
    canvas.style.setProperty('--ratio',w/h);
    const top=card.querySelector('small'),line=card.querySelector('output'),full=card.querySelector('em');
    if(mode==='rim'){
@@ -335,8 +441,11 @@ const FourAssembly=(()=>{
    top.textContent=split?board.sizes.map(fmt).join('  /  '):w+' × '+h;
    if(split)metric(line,'Различий без оси',board.inside);
    else metric(line,whole?'Различий на 4 швах':'Различий на шве',board.seam);
-   full.hidden=whole||split;
-   if(!full.hidden)metric(full,'Во всём узоре',board.inside);
+   full.hidden=split||whole&&!board.overlaps.size;
+   if(whole&&board.overlaps.size){
+    full.className='bad';full.textContent='Наложений '+board.overlaps.size;
+    full.title='Красным отмечены пересечения. Наведите курсор для просмотра обеих координат.';
+   }else if(!full.hidden)metric(full,'Во всём узоре',board.inside);
   }
   function draw(){render();drawField()}
   function render(){
@@ -344,36 +453,43 @@ const FourAssembly=(()=>{
    const sides=mode==='rim',tips=field.tips,h=sides&&!field.rim?0:height();
    $('side-info').textContent=sides&&field.rim?'Внутри '+field.rim[0].width+' × '+field.rim[1].width+' · 4 ряда наружу':'';
    $('height').max=field.max;
-   if(panel.activeElement!==$('height'))$('height').value=h||'';
-   $('height').disabled=!h;
+   const sizes=heights(),min=Math.min(...sizes),max=Math.max(...sizes);
+   $('height').placeholder=min!==max?'Авто':h?'':'0';
+   if(panel.activeElement!==$('height'))$('height').value=min===max?h||'':'';
+   $('height').disabled=!field.max;
    $('fit').disabled=!h;
-   $('lower').disabled=h<=1;$('higher').disabled=h>=field.max;
+   $('lower').disabled=min<=1;$('higher').disabled=max>=field.max;
    active($('auto'),!manual);
-   $('heights').textContent='из '+field.max;
+   $('heights').textContent=min===max?'из '+field.max:'↑'+sizes[0]+' →'+sizes[1]+' ↓'+sizes[2]+' ←'+sizes[3];
    $('cell').textContent='';
    $('results').className=mode+(sides&&joined?' joined':'');
-   $('empty').querySelector('h2').textContent=sides?'Периметр не найден':'Нужны четыре вершины';
+   $('empty').querySelector('h2').textContent=sides?'Периметр не найден':separate()?'Выступов пока нет':'Нужны четыре вершины';
    $('results').hidden=!h;
    for(const card of $('results').children)card.hidden=true;
    for(let q=0;q<4;q++){
     active($('flip'+q),!!(masks[mode]&(1<<q)));
-    $('tip'+q).textContent=arrows[q]+' '+(tips[q]??'—');
+    const cut=sides?field.rim?.[q]:separate()&&field.bySide[q];
+    const tip=cut?(cut.rows.length?cut.start:null):tips[q];
+    $('tip'+q).textContent=arrows[q]+' '+(tip??'—');
    }
    active($('left'),!axisRight);active($('right'),axisRight);
    $('mask').textContent=(masks[mode]+1)+' / 16';
-   outline=paths(h);
+   outline=paths(h);describeMirrors();
    $('empty').hidden=!!h;
    $('counts').textContent='';$('explain').textContent='';
-   $('note').textContent=h&&field.bit(field.center)===1?'Центр равен 1. Сам центр оставлен на месте.':'';
+   const absent=separate()?names.filter((_,q)=>!sizes[q]):[];
+   $('note').textContent=absent.length?'Нет выступа · '+absent.join(', '):
+    h&&field.bit(field.center)===1?'Центр равен 1. Сам центр оставлен на месте.':'';
    if(!h){
-    $('missing').textContent=sides?'Нет четырёх различимых сторон с полными полосами. Для ручной высоты выберите «Два ромба».':'Нет единиц по направлениям · '+names.filter((_,i)=>tips[i]===null).join(', ');
+    $('missing').textContent=sides?'Нет четырёх различимых сторон с полными полосами. Для ручной высоты выберите «Два ромба».':
+     absent.length?'До границы нет выступающих рядов.':'Нет единиц по направлениям · '+names.filter((_,i)=>tips[i]===null).join(', ');
     return;
    }
    const {boards,totals:[empty,zero,one]}=sides?withSides(field,order(),masks[mode],joined):
-    assemble(field,h,mode,order(),masks[mode],axisRight);
+    assemble(field,selectedHeight(),mode,order(),masks[mode],axisRight);
    boards.forEach(result);
    $('counts').textContent='Клеток '+fmt(empty+zero+one)+'   ·   1 × '+fmt(one)+'   ·   0 × '+fmt(zero)+'   ·   Пусто '+fmt(empty);
-   $('explain').textContent=sides?(joined?
+   $('explain').textContent=absent.length?'До появления выступа сторона остаётся пустой.':boards[0].overlaps?.size?'Красные клетки · части пересекаются. Координаты сохранены раздельно.':sides?(joined?
     'Стороны совмещены по осям. На стыке сохранены все восемь рядов обеих полос.':
     'Каждая сторона развёрнута основанием вверх. Четыре ряда за границей идут на всю длину стороны. Угловые блоки за её концами не входят.'):
     mode==='split'?'Восемь частей. Ось идёт к вершине и входит только в одну половину. Сравнение по зеркалу без оси.':
@@ -415,7 +531,7 @@ const FourAssembly=(()=>{
      <div class="row tips">${names.map((s,q)=>'<span title="'+s+' · расстояние до вершины" id="tip'+q+'"></span>').join('')}</div>
      <div class="row" id="side-info"></div>
      <div class="row" id="height-row"><label for="height">Рядов</label>${step('lower','−','Убрать один ряд')}<input id="height" type="number" min="1">${step('higher','+','Добавить один ряд')}<small id="heights"></small>
-      ${btn('auto','Авто','Общая высота треугольников с учётом границы центральной области')}</div>
+      ${btn('auto','Авто','Определить высоту каждой части до её границы')}</div>
      <div class="row examples">${btn('k9','Кадр 9','Периметр на кадре 9')}${btn('k65','Кадр 65','Периметр на кадре 65')}${btn('k85','XOR 85','Загрузить кадры 85 и 84 в Квадроромбе')}${btn('k107','XOR 107','Загрузить кадры 107 и 106 в Квадроромбе')}</div>
      ${step('close','×','Закрыть сборку · Esc')}
     </header>
@@ -429,6 +545,7 @@ const FourAssembly=(()=>{
     <div class="row reflect">Отразить
      ${names.map((s,q)=>btn('flip'+q,'↔ '+s,'Отразить часть «'+s+'» относительно её оси')).join('')}
      <div class="row">${step('less','‹','Предыдущее сочетание отражений')}<output id="mask"></output>${step('more','›','Следующее сочетание отражений')}${btn('reset','Снять все','Снять все отражения')}</div>
+     <div class="row mirrors">${btn('outside','Внешние','Показать зеркальные треугольники у внешних вершин')}${btn('axes','Оси','Провести оси ровно посередине между парными вершинами')}<output id="mirror-info"></output></div>
     </div>
     <footer><b id="counts"></b><output id="cell"></output><span id="note"></span><span id="explain"></span></footer>
     </div>
@@ -457,15 +574,18 @@ const FourAssembly=(()=>{
    click('less',()=>{masks[mode]=(masks[mode]+15)%16;draw()});
    click('more',()=>{masks[mode]=(masks[mode]+1)%16;draw()});
    click('reset',()=>{masks[mode]=0;draw()});
-   click('fit',()=>{masks[mode]=best(field,height(),mode,order());draw()});
+   click('fit',()=>{masks[mode]=best(field,selectedHeight(),mode,order());draw()});
    click('left',()=>{axisRight=false;draw()});click('right',()=>{axisRight=true;draw()});
    click('join',()=>{joined=!joined;setChoices();draw()});
    click('auto',()=>{manual=0;draw()});
-   click('lower',()=>{manual=height()-1;draw()});click('higher',()=>{manual=height()+1;draw()});
+   click('outside',()=>{outside=!outside;draw()});
+   click('axes',()=>{axes=!axes;draw()});
+   click('lower',()=>{manual=Math.min(...heights())-1;draw()});click('higher',()=>{manual=Math.max(...heights())+1;draw()});
+   $('height').title='Общая высота вручную · Авто определяет ряды раздельно';
    $('height').onchange=()=>{
     const v=$('height').valueAsNumber;
     if(Number.isInteger(v)&&v>=1&&v<=field.max)manual=v;
-    $('height').value=height();draw();
+    $('height').value=separate()&&new Set(heights()).size>1?'':height();draw();
    };
    for(const k of [9,65,85,107])click('k'+k,()=>{
     manual=0;
@@ -477,6 +597,6 @@ const FourAssembly=(()=>{
   init();
   return {open,refresh,paint,close,get active(){return host.isConnected}};
  }
- return {locate,assemble,withSides,best,pairs,orders,mount};
+ return {locate,cuts,opposite,assemble,withSides,best,pairs,orders,mount};
 })();
 if(typeof module!=='undefined')module.exports=FourAssembly;
