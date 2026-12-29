@@ -72,7 +72,16 @@ const kvFour=(()=>{
       <button class="gz-hx" data-play><span>▶ Пуск</span></button>
     </div>
     <div data-layers></div>
-    <div data-counts></div>
+    <div class="fk-filter">
+      <div data-counts role="group" aria-label="Выберите один или несколько цветов. Без выбора видны все клетки."></div>
+      <div class="fk-others">
+        <span>Остальные</span>
+        <div role="group" aria-label="Невыделенные клетки" class="gz-pair gz-split">
+          <button type="button" class="gz-hx gz-half gz-h0" data-hide title="Показывать только выбранные цвета"><span>Скрыть</span></button>
+          <button type="button" class="gz-hx gz-half gz-h1" data-one title="Показать остальные единицы голубым цветом, как 1 × 1. Нули оставить серыми."><span>Как 1</span></button>
+        </div>
+      </div>
+    </div>
     <div class="fk-row">
       <label><input type="checkbox" data-holes checked> Дыры от</label>
       <input type="number" min="2" data-min aria-label="Минимальная высота дыры">
@@ -85,7 +94,7 @@ const kvFour=(()=>{
       <button class="gz-hx" data-right aria-label="Следующий квадрат"><span>›</span></button>
     </div>
     <output data-detail></output>
-    <p>Цвет клетки показывает число единиц. Серый — только нули, чёрный — пусто. Линии соединяют концы дыр четырёх направлений. Зелёный контур означает сплошную границу из единиц, жёлтый — с пропусками.</p>
+    <p>Нажимайте цветные счётчики, чтобы выбрать один или несколько цветов. Снимите последнее выделение, чтобы снова увидеть всё. Цвет клетки показывает число единиц. Серый — только нули, чёрный — пусто. Линии соединяют концы дыр четырёх направлений. Зелёный контур означает сплошную границу из единиц, жёлтый — с пропусками.</p>
     <p>Углы слоёв заданы до общего поворота. Колесо меняет масштаб, перетаскивание двигает поле.</p>
   </aside>
 `;
@@ -109,6 +118,8 @@ const kvFour=(()=>{
      !integer(v.pick,0,10000000)||!Array.isArray(v.layers)||v.layers.length!==4)return null;
    if(v.view!==undefined&&(!Array.isArray(v.view)||v.view.length!==3||
      !v.view.every(Number.isFinite)||v.view[0]<.25||v.view[0]>128))return null;
+   if(v.colorMask!==undefined&&!integer(v.colorMask,0,15))return null;
+   if(v.asOne!==undefined&&typeof v.asOne!=='boolean')return null;
    for(const l of v.layers){
     if(typeof l.on!=='boolean'||!integer(l.q,0,3)||!integer(l.n,r?-512:0,last)||
       !['now','last','fixed','anti'].includes(l.follow)||(!r&&l.follow==='anti'))return null;
@@ -116,12 +127,13 @@ const kvFour=(()=>{
    return v;
   }catch{return null}
  }
- function raster(image,{w,mask,ink}){
+ function raster(image,{w,mask,ink},paint=palette){
   image.width=image.height=w;
   const ic=image.getContext('2d');
   const pixels=ic.createImageData(w,w),rgba=pixels.data;
   for(let i=0;i<ink.length;i++)if(ink[i]){
-   const m=mask[i],c=palette[(m&1)+(m>>1&1)+(m>>2&1)+(m>>3)];
+   const m=mask[i],c=paint[(m&1)+(m>>1&1)+(m>>2&1)+(m>>3)];
+   if(c===null)continue;
    rgba[4*i]=c>>16;rgba[4*i+1]=c>>8&255;rgba[4*i+2]=c&255;rgba[4*i+3]=255;
   }
   ic.putImageData(pixels,0,0);
@@ -252,6 +264,45 @@ const kvFour=(()=>{
   const plus=rhomb(1,triangles),minus=rhomb(-1,triangles),isR=()=>src.value==='romb';
   const read=i=>Math.max(+i.min,Math.min(+i.max,Math.trunc(i.valueAsNumber||0)));
   let model,zoom=1,dx=0,dy=0,drag=null,turn=true,timer=0;
+  // These four bits select multiplicities, independently of the four source layers.
+  const filterKey='kvadrotron:four:colors:v1';
+  let colorMask=0,asOne=false,paint=palette;
+  try{
+   const saved=JSON.parse(localStorage.getItem(filterKey));
+   if(Number.isInteger(saved?.colorMask)&&saved.colorMask>=0&&saved.colorMask<=15){
+    colorMask=saved.colorMask;asOne=saved.asOne===true;
+   }
+  }catch{}
+  const counters=colors.slice(1).map((color,i)=>{
+   const button=document.createElement('button'),label=document.createElement('span');
+   button.type='button';button.className='gz-hx';button.dataset.count=i+1;
+   button.style.setProperty('--c',color);
+   button.append(label);el('counts').append(button);
+   listen(button,'click',()=>{colorMask^=1<<i;refreshColors()});
+   return button;
+  });
+  click('hide',()=>{asOne=false;refreshColors()});
+  click('one',()=>{asOne=true;refreshColors()});
+  function syncColors(){
+   paint=palette.map((color,count)=>{
+    if(!colorMask||count>0&&(colorMask&(1<<(count-1))))return color;
+    return asOne?palette[count?1:0]:null;
+   });
+   counters.forEach((button,i)=>{
+    const chosen=!!(colorMask&(1<<i));
+    button.setAttribute('aria-pressed',chosen);
+    button.title=(chosen?'Снять выделение':colorMask?'Добавить к выделению':'Выделить')+' · '+(i+1)+' × 1';
+   });
+   el('hide').setAttribute('aria-pressed',!asOne);
+   el('one').setAttribute('aria-pressed',asOne);
+  }
+  function refreshColors(){
+   syncColors();
+   try{localStorage.setItem(filterKey,JSON.stringify({colorMask,asOne}))}catch{}
+   // Redraw the same frame without touching either player's clock or the hole search.
+   raster(image,model,paint);draw();
+  }
+  syncColors();
   const controls=el('layers');
   controls.replaceChildren();
   const layers=Array.from('ABCD',(id,i)=>{
@@ -273,10 +324,12 @@ const kvFour=(()=>{
   }
   function snapshot(){
    return {rows,src:src.value,k:+num.value,pivot:+pivot.value,min:+min.value,kind:el('kind').value,
-    holes:el('holes').checked,turn,pick:pick.selectedIndex,view:[zoom,dx/pixelScale(),dy/pixelScale()],
+    holes:el('holes').checked,turn,colorMask,asOne,pick:pick.selectedIndex,view:[zoom,dx/pixelScale(),dy/pixelScale()],
     layers:layers.map(l=>({on:l.on.checked,follow:l.follow.value,n:+l.value.value,q:+l.angle.value}))};
   }
   function restore(v){
+   colorMask=v.colorMask??colorMask;asOne=v.asOne??asOne;
+   syncColors();
    src.value=v.src;num.value=v.k;pivot.value=v.pivot;min.value=v.min;
    el('kind').value=v.kind;el('holes').checked=v.holes;turn=v.turn;
    layers.forEach((l,i)=>{
@@ -339,12 +392,11 @@ const kvFour=(()=>{
     return {f:el('kind').value==='gap'?visible(f,triangles):f,q:+angle.value,on:on.checked};
    });
    model=combine(frames,+pivot.value,+min.value);
-   const {mask,ink,counts,w,tips,squares,max}=model;
-   raster(image,model);
-   el('counts').replaceChildren(...colors.slice(1).map((color,i)=>{
-    const s=document.createElement('span');s.style.color=color;
-    s.textContent=(i+1)+' × 1  ·  '+fmt(counts[i+1]);return s;
-   }));
+   const {counts,tips,squares,max}=model;
+   raster(image,model,paint);
+   counters.forEach((button,i)=>{
+    button.firstChild.textContent=(i+1)+' × 1  ·  '+fmt(counts[i+1]);
+   });
    const complete=squares.filter(s=>s.boundary===4*Math.abs(s.d)).length;
    el('report').textContent='Вершины по углам 0°, 90°, 180°, 270°\n'+tips.map(t=>fmt(t.size)).join('  /  ')+
      '\nКвадратов из вершин · '+fmt(squares.length)+'   Сплошных границ · '+fmt(complete)+
@@ -437,7 +489,7 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/index.html?v=173#four45':'../../mayatnik/romb-2.html?v=1255',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/index.html?v=228#four45':'../../mayatnik/romb-2.html?v=1268',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });

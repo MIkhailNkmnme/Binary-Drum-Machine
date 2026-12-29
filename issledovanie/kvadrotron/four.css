@@ -21,7 +21,22 @@
 #kv-four [data-layers]{display:grid;grid-template-columns:auto 1fr auto 66px;gap:5px;margin:12px 0}
 #kv-four [data-layers] label{font-weight:bold}
 #kv-four input[type=checkbox]{width:15px;height:15px;margin:0 3px}
-#kv-four [data-counts]{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:10px 0;margin:10px 0;border-block:1px solid var(--line)}
+#kv-four .fk-filter{--gz-bg:#1b2430;padding:8px 0;margin:10px 0;border-block:1px solid var(--line);user-select:none}
+#kv-four [data-counts],#kv-four .fk-others{display:grid;grid-template-columns:repeat(2,minmax(0,120px));justify-content:center;gap:2px 6px}
+#kv-four .fk-others{align-items:center;margin-top:4px;text-align:center}
+#kv-four .fk-others .gz-pair{display:flex}
+#kv-four .fk-filter button.gz-hx{font:600 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+ height:24px;color:var(--c);text-shadow:none;box-shadow:none;outline:0}
+#kv-four .fk-filter [data-count]{width:100%;padding:0 7px}
+#kv-four .fk-filter .gz-half{width:calc(50% + 4px);padding:0;font-size:11px}
+#kv-four .fk-filter .gz-hx::before{background:var(--gz-bg);inset:1px}
+#kv-four .fk-filter .gz-half::before{clip-path:inherit}
+#kv-four .fk-filter .gz-hx[aria-pressed=true]::before{inset:2px}
+#kv-four .fk-filter .gz-hx:active::before{inset:3px}
+#kv-four .fk-filter .gz-hx:focus-visible{background:white}
+#kv-four .fk-filter .gz-hx:focus-visible span{text-decoration:underline;text-underline-offset:2px}
+#kv-four .fk-filter [data-count][aria-pressed=true] span::before{content:'✓ ';font-size:11px}
+#kv-four .fk-filter .gz-hx[aria-pressed=false]:hover:not(:active,:focus-visible)::before{inset:0 1px}
 #kv-four output{display:block;padding:5px 0 9px;white-space:pre-line}
 #kv-four [data-pick],#kv-four [data-src]{flex:1}
 #kv-four p{color:#a5bed3;font-size:12px;margin:7px 0}
@@ -57,6 +72,9 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 #romb-field-stage #kv-four aside{margin:0;color:#dae9fa}
 #romb-field-stage #kv-four canvas{width:100%;height:100%;margin:0;max-width:none;border:0}
 #romb-field-stage #kv-four .gz-hx{width:auto;height:30px;font:600 13px/1.2 system-ui}
+#romb-field-stage #kv-four .fk-filter .gz-hx{height:24px}
+#romb-field-stage #kv-four .fk-filter .gz-half{width:calc(50% + 4px)}
+#romb-field-stage #kv-four .fk-filter .gz-half span{font-size:13px!important}
 #romb-field-stage #kv-four [data-play]{min-width:76px}
 #romb-field-stage #kv-four [data-src]{width:150px}
 #romb-field-stage #kv-four [data-layers] select{width:100%}
