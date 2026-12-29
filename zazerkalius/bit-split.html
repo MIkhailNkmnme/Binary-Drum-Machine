@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.002 -->
+<!-- Зазеркалиус · Разложение на части · v0.003 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение на части · Зазеркалиус v0.002</title>
+<title>Разложение на части · Зазеркалиус v0.003</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -38,7 +38,14 @@ textarea {resize:vertical; text-align:left; padding:10px 13px; font-size:21px; m
 .rule input::placeholder {color:#8a9ab0}
 #balance {margin:12px 0 4px}
 #quantity {width:74px; font-size:18px}
-#sizes {display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; font:17px var(--mono)}
+#sizes {display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0 6px; font:17px var(--mono)}
+.sizePair {display:grid; gap:8px}
+.sizePair label {display:grid; gap:3px; color:var(--muted); font:13px system-ui,sans-serif}
+.sizePair input::placeholder {color:#a3b0c2}
+@media(max-width:480px) {
+  #sizes {gap:5px}
+  #quick #sizes input {width:62px}
+}
 #sizes input {width:76px; font-size:19px; border-bottom:2px solid currentColor}
 #sizes input:read-only {background:transparent}
 #quick .hint {margin-top:14px}
@@ -108,7 +115,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.002</span>
+  <span class="ver">v0.003</span>
 </nav>
 <h1>Разложение на части</h1>
 <div class="layout">
@@ -128,12 +135,12 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
         <button class="gz-hx icon" type="button" id="more" title="Увеличить число частей"><span>+</span></button>
       </div>
     </div>
-    <p class="hint" id="lengthHint"></p>
     <div id="sizes"></div>
+    <p class="hint" id="lengthHint"></p>
   </section>
   <section>
     <div class="options">
-      <label id="exact"><input type="checkbox" id="manual">Задать нули и единицы</label>
+      <label id="exact"><input type="checkbox" id="manual">Повторы и точный состав</label>
     </div>
     <div id="details" hidden>
     <div class="bar">
@@ -284,21 +291,30 @@ function renderSizes() {
     el('lengthHint').textContent = 'Длина × количество';
     return;
   }
-  const sizes = quickRows.flatMap(([len,qty]) => Array(qty).fill(len));
-  el('lengthHint').textContent = count === 1 ? 'Длина' : 'Измените длину любой части. Остальные подстроятся.';
-  sizes.forEach((size,i) => {
-    const input = document.createElement('input');
-    input.value = size;
-    input.inputMode = 'numeric';
-    input.readOnly = count === 1;
-    input.style.color = palette[i % palette.length];
-    input.setAttribute('aria-label','Длина части ' + (i+1));
+  quickRows = quickRows.flatMap(([len,qty,z]) => Array.from({length:qty}, () => [len,1,z,'']));
+  el('lengthHint').textContent = 'Серым показан расчёт. Введите своё число нулей или оставьте поле пустым.';
+  quickRows.forEach(([len,,zeros],i) => {
+    const pair = document.createElement('div');
+    pair.className = 'sizePair';
+    for (const [key,title,value] of [['size','Длина',len],['zeros','Нулей',zeros]]) {
+      const label = document.createElement('label');
+      label.textContent = title;
+      const input = document.createElement('input');
+      input.className = key;
+      input.value = value;
+      input.inputMode = 'numeric';
+      input.readOnly = key === 'size' && count === 1;
+      input.style.color = palette[i % palette.length];
+      input.setAttribute('aria-label', title + ' в части ' + (i+1));
+      label.append(input);
+      pair.append(label);
+    }
     if (i) box.append('+');
-    box.append(input);
+    box.append(pair);
   });
 }
 function resizePart(target) {
-  const inputs = [...el('sizes').querySelectorAll('input')];
+  const inputs = [...el('sizes').querySelectorAll('.size')];
   const i = inputs.indexOf(target), other = inputs.length - 1;
   const size = Number(target.value);
   if (!/^\d+$/.test(target.value) || size < 1 || size > bits.length - other) {
@@ -316,6 +332,19 @@ function resizePart(target) {
     left--;
     return [len,1,'',''];
   });
+}
+function syncZeros() {
+  const fields = [...el('sizes').querySelectorAll('.zeros')];
+  let rest = bits.length - countOnes(bits);
+  const blanks = [];
+  fields.forEach((field,i) => {
+    const value = field.value.trim();
+    field.placeholder = '–';
+    if (quickRows[i]) quickRows[i][2] = value;
+    if (value === '') blanks.push(field);
+    else rest -= Number(value);
+  });
+  if (blanks.length === 1 && Number.isInteger(rest) && rest >= 0) blanks[0].placeholder = rest;
 }
 function addRow(values) {
   const row = document.createElement('div');
@@ -371,9 +400,10 @@ function read() {
 function countOnes(s) { let count = 0; for (const b of s) if (b === '1') count++; return count; }
 function calculate() {
   clearTimeout(timer);
+  bits = el('bits').value.replace(/\s/g,'');
+  syncZeros();
   const state = read();
   try { localStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
-  bits = state.bits.replace(/\s/g,'');
   const n = bits.length, ones = countOnes(bits);
   el('result').hidden = el('controls').hidden = el('message').hidden = true;
   el('totals').textContent = /^[01]+$/.test(bits) ? 'Битов ' + n + ' · нулей ' + (n-ones) + ' · единиц ' + ones : '';
@@ -400,7 +430,9 @@ function calculate() {
   let length = 0, min = 0, max = 0, count = 0;
   for (const [i,values] of state.rules.entries()) {
     const [len,qty,z,o] = values.map(v => v === '' ? null : Number(v));
-    const prefix = 'Строка ' + (i+1) + '. ';
+    const prefix = (state.manual ? 'Строка ' : 'Часть ') + (i+1) + '. ';
+    if (!state.manual && z !== null && (!/^\d+$/.test(values[2]) || z > len))
+      return message(prefix+'Введите число нулей от 0 до ' + len + '.');
     if (values.some(v => v && (!/^\d+$/.test(v) || !Number.isSafeInteger(+v))) || !len || !qty || !Number.isSafeInteger(length + len * qty))
       return message(prefix+'Введите целые числа. Длина и количество должны быть больше нуля.');
     if (z > len || o > len || (z !== null && o !== null && z+o !== len))
@@ -419,6 +451,8 @@ function calculate() {
     return message('Осталось битов — ' + (n-length) + '. Их можно добавить отдельной частью.');
   }
   if (length > n) return message('Не хватает битов — ' + (length-n) + '. Уменьшите длину или количество частей.');
+  if (!state.manual && (ones < min || ones > max))
+    return message('Всего нулей — ' + (n-ones) + '. Проверьте введённые значения или очистите одно из полей «Нулей».');
   if (ones < min || ones > max) return message('В числе ' + ones + ' единиц. По условиям нужно ' + (min === max ? min : 'от ' + min + ' до ' + max) + '.');
   if (state.mirror && rules.some(r => r.length % 2 === 0 && r.ones % 2 === 1))
     return message('В палиндроме чётной длины число единиц должно быть чётным.');
@@ -475,6 +509,12 @@ function show(i) {
   const rotated = bits.slice(start) + bits.slice(0,start);
   let pos = 0;
   pieces = lengths.map(len => { const s = rotated.slice(pos,pos+len); pos += len; return s; });
+  // Подсказки свободных полей следуют текущему варианту, не ограничивая поиск.
+  if (!el('manual').checked && !el('reorder').checked) {
+    el('sizes').querySelectorAll('.zeros').forEach((field,j) => {
+      if (!field.value) field.placeholder = pieces[j].length - countOnes(pieces[j]);
+    });
+  }
   const joined = pieces.join('');
   if (pos !== n || joined.slice(n-start) + joined.slice(0,n-start) !== bits) throw Error('Ошибка обратной сборки');
   el('result').hidden = false;
@@ -532,7 +572,7 @@ el('settings').oninput = ({target}) => {
   if (target === el('manual') && target.checked && !el('rules').childElementCount) {
     const rows = quickRows.length ? quickRows : [[bits.length || 1,1,'','']];
     if (+el('quantity').value <= 32) {
-      for (const [len,qty] of rows) for (let i=0; i<qty; i++) addRow([len,1,'','']);
+      for (const [len,qty,z] of rows) for (let i=0; i<qty; i++) addRow([len,1,z,'']);
     } else rows.forEach(addRow);
   }
   if (target === el('bits') || target === el('quantity')) {
@@ -543,9 +583,9 @@ el('settings').oninput = ({target}) => {
     clearUnusedRows();
     resetSizes();
   }
-  if (target.parentElement === el('sizes')) {
+  if (target.closest('#sizes')) {
     clearUnusedRows();
-    resizePart(target);
+    if (target.classList.contains('size')) resizePart(target);
   }
   calculate();
 };
