@@ -297,6 +297,10 @@
   }
   function mount(rail) {
     const live=rail.classList.contains("hubRailScroll");
+    if (live && window.mountHubCompactRail && new URLSearchParams(location.search).get("rail")!=="spiral") {
+      window.mountHubCompactRail(rail,icons);
+      return;
+    }
     const links=[...rail.querySelectorAll("a[href]")];
     if (!links.length) return;
     let layouts;

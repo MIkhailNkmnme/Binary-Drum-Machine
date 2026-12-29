@@ -1,0 +1,114 @@
+/* Рабочий Центр. Геометрия меню не участвует в расчёте поля. */
+body.hubShardUI #hubSidebarMenu.hubRailCompact {
+  top:env(safe-area-inset-top,0px);overflow:visible;pointer-events:none;
+}
+#hubSidebarMenu.hubRailCompact .hubRailScroll {
+  position:absolute;inset:0 auto 0 0;width:100vw;display:block;pointer-events:none;
+  user-select:none;-webkit-user-select:none;
+  --cr-fill:linear-gradient(165deg,#1f384a,#0e1b2a 52%,#162e40);
+}
+#hubSidebarMenu.hubRailCompact [hidden],#hubSidebarMenu.hubRailCompact h1 {display:none!important}
+#hubSidebarMenu.hubRailCompact .crTools {
+  position:relative;display:flex;align-items:center;gap:4px;z-index:10;
+  padding:3px 4px;width:max-content;max-width:100%;box-sizing:border-box;
+  font:13px/1.2 "Segoe UI",sans-serif;color:#b8d1e4
+}
+#hubSidebarMenu.hubRailCompact .crTools :is(button,.crLegacy) {
+  background:#102131;color:#b7d9e9;border:1px solid #36576d;border-radius:3px;
+  padding:5px 8px;cursor:pointer;font:13px/1.1 "Segoe UI",sans-serif;pointer-events:auto;
+  text-decoration:none;white-space:nowrap
+}
+#hubSidebarMenu.hubRailCompact .crTools :is(button,.crLegacy):is(:hover,:focus-visible,[aria-pressed=true],[aria-expanded=true]){
+  color:#9ffff3;border-color:#76e0d1;background:#12333f
+}
+#hubSidebarMenu.hubRailCompact .crTools .ver{
+  position:static!important;display:block!important;pointer-events:none;margin:0 4px!important;
+  font:11px/1 HubSerp,monospace;letter-spacing:0;color:#8fc9e4
+}
+#hubSidebarMenu.hubRailCompact #crSettings {
+  position:absolute;left:4px;top:100%;display:grid;gap:8px;pointer-events:auto;
+  padding:10px;box-sizing:border-box;width:min(346px,100vw - 8px);
+  background:#0a1926;border:1px solid #386078;box-shadow:0 6px 24px #0007;
+  max-height:calc(100dvh - 42px);overflow:auto
+}
+#crSettings>:is(div,label){display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#crSettings input{min-width:48px;width:100px;flex:1;accent-color:#84ebde}
+#crSettings output{color:#95fff4;font:12px monospace}
+#hubSidebarMenu.hubRailCompact #crField{
+  position:absolute;inset:34px 0 0;overflow:auto;scrollbar-width:none;
+  pointer-events:none;overscroll-behavior:contain;--pitch:36px;--head:50px
+}
+.hubRailScroll:not(.crAll) #crField::-webkit-scrollbar{display:none}
+#hubSidebarMenu.hubRailCompact .crAll #crField{--pitch:60px;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#366375 #0c1927;background:#081520f5}
+#hubSidebarMenu.hubRailCompact .crNoHeads #crField{--head:0px}
+#hubSidebarMenu.hubRailCompact .crNoHeads summary{display:none!important}
+#hubSidebarMenu.hubRailCompact #crField > details.panel{
+  position:absolute;top:0;width:116px;box-sizing:border-box;overflow:visible;
+  padding:0;border:0;margin:0;background:none;pointer-events:none
+}
+#hubSidebarMenu.hubRailCompact #crField summary{
+  display:block;position:relative;isolation:isolate;box-sizing:border-box;
+  width:116px;height:58px;margin:0;padding:8px 0 0;text-align:center;list-style:none;
+  cursor:grab;font:600 13px/1.1 Consolas,monospace;color:var(--rail-ink);background:currentColor;
+  clip-path:polygon(0 0,100% 0,50% 100%);pointer-events:auto;touch-action:none
+}
+#crField summary::-webkit-details-marker{display:none}
+#hubSidebarMenu.hubRailCompact #crField summary:before{
+  content:"";position:absolute;inset:1px 2px;clip-path:inherit;z-index:-1;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--rail-ink) 20%,#0c1927),#0c1927 85%)
+}
+#crField summary:is(:hover,:focus-visible){color:white!important}
+#crField details:not([open]) summary:before{background:#08141d!important}
+#crField .hubRailWindow{position:relative;margin-top:calc(var(--head) - 58px);overflow:visible;pointer-events:none}
+#hubSidebarMenu.hubRailCompact .crNoHeads .hubRailWindow{margin-top:0}
+body.hubShardUI #hubSidebarMenu.hubRailCompact #crField .hubRailWindow>:is(.grid,.mainrow,.row){
+  position:relative;display:block!important;width:116px!important;padding:0!important;margin:0!important;
+  height:calc((var(--rows) - 1)*var(--pitch) + 60px);overflow:visible;pointer-events:none
+}
+body.hubShardUI #hubSidebarMenu.hubRailCompact #crField a.menu-btn.hubPg.hubShardControl{
+  position:absolute!important;top:calc(var(--row)*var(--pitch));left:45px;
+  width:58px!important;height:58px!important;min-height:58px!important;
+  padding:0!important;margin:0!important;pointer-events:none!important;overflow:visible;
+  clip-path:none!important;transform:none!important;filter:none!important;
+  outline:none!important;isolation:isolate;touch-action:pan-y;transition:none!important;
+  --cr-edge:color-mix(in srgb,var(--rail-ink) 58%,#0c1621);
+}
+body.hubShardUI #hubSidebarMenu.hubRailCompact #crField a.menu-btn.hubPg.crLeft{left:13px}
+#hubSidebarMenu.hubRailCompact #crField a.hubPg:is(:hover,:focus-visible)::before,
+#hubSidebarMenu.hubRailCompact #crField a.hubPg::after,
+#hubSidebarMenu.hubRailCompact #crField a.hubPg>:is(.hubPgText,.hubPgMini,.hubShardSurface,.hub-navigation-outline){display:none!important}
+body.hubShardUI #hubSidebarMenu.hubRailCompact #crField .hubShardControl>.hubPgIcon{
+  position:absolute;top:16px;left:16px;transform:none;transition:none;
+  width:26px;height:26px;pointer-events:none;z-index:2;stroke:var(--rail-ink);stroke-width:1.65
+}
+#crField .crFace{display:block;position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:1}
+#crField .crOutline{
+  fill:#102231;stroke:var(--cr-edge);stroke-width:1;stroke-linejoin:round;
+  pointer-events:visiblePainted;cursor:pointer;touch-action:pan-y
+}
+#crField .crRule{stroke:var(--rail-ink);stroke-width:1;fill:none;pointer-events:none;visibility:hidden}
+#crField .crName{
+  position:absolute;display:block;visibility:hidden;pointer-events:none;z-index:2;
+  transform:translateY(-50%);text-align:center;white-space:pre;letter-spacing:0;
+  font:bold 15px/27px "Courier New",monospace;color:var(--rail-ink);text-transform:none
+}
+#crField a[data-reveal]{z-index:2}
+#crField a[data-pinned]{z-index:3}
+#crField a[data-current]{z-index:4}
+#crField a[data-reveal] :is(.crName,.crRule){visibility:visible}
+#crField a[data-reveal] .crOutline{fill:color-mix(in srgb,var(--rail-ink) 10%,#0c1927);stroke:var(--rail-ink)}
+#crField a[data-pinned] .crOutline{stroke-width:1.7}
+#crField a:focus-visible .crOutline{stroke:#fff;stroke-width:2}
+#hubSidebarMenu.hubRailCompact .crDragging #crField *{cursor:grabbing}
+@media(max-width:420px){
+  #hubSidebarMenu.hubRailCompact .crTools button{font-size:12px!important;padding-inline:5px!important}
+  #hubSidebarMenu.hubRailCompact .crTools .ver{font-size:9px;margin:0!important}
+}
+
+#crField .crBridge{display:none;fill:none;stroke:transparent;stroke-width:6;pointer-events:stroke;cursor:pointer}
+#crField a[data-reveal] .crBridge{display:block}
+#hubSidebarMenu.hubRailCompact .crAll #crField :is(a.hubPg,summary,path){touch-action:pan-x pan-y!important}
+#hubSidebarMenu.hubRailCompact #crSettings input[type=range]{
+  background:linear-gradient(#70b9c4,#70b9c4) center/100% 2px no-repeat!important;cursor:pointer
+}
+#hubSidebarMenu.hubRailCompact #crSettings input:disabled{opacity:.4;cursor:default}
