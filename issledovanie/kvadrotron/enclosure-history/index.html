@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#081119">
+<title>Окружения по кадрам · Квадроромб · v0.001</title>
+<link rel="stylesheet" href="style.css?v=1">
+<script src="app.js?v=1" defer></script>
+</head>
+<body>
+<header><nav><a href="../../../">Хаб</a><a href="../../Zerkalius-issledovanie.html">Исследования</a><a href="../four.html?v=260">Квадроромб</a></nav>
+<a class="download" href="enclosures.xlsx" download>↓ Excel · 768 кадров</a></header>
+<main>
+<div class="intro"><div><p class="over">Квадроромб &nbsp; / &nbsp; Маятник · ЛевПрав &nbsp; / &nbsp; ИЛИ · 0°</p>
+<h1>Окружения по кадрам</h1></div><div class="legend"><b>1 в 0</b> Ряд оси 383 <span>Кадры 0–767</span></div></div>
+<p id="loading">Загружаю таблицу…</p>
+<div id="content" hidden>
+<section class="selectors">
+<div class="row"><h2>Угловых прорех</h2><label>Клеток в области <select id="size"><option value="0">1–50</option></select></label></div>
+<div class="choices" id="choices"></div>
+</section>
+<div class="grid">
+<section class="trend">
+<div class="row"><h2 id="caption"></h2><div class="switch" id="metric"><button data-mode="0">Области</button><button data-mode="1">Клетки</button></div></div>
+<div id="stats"></div>
+<div id="plot"><svg id="graph" role="img" aria-label="Число находок по кадрам"></svg><output hidden id="tip"></output></div>
+<div class="row range"><div class="switch" id="zoom"><button data-end="63">0–63</button><button data-end="255">0–255</button><button data-end="767">0–767</button></div><span>Выберите кадр на графике</span></div>
+<p id="summary"></p>
+</section>
+<section class="focus">
+<div class="row"><h2>Кадр</h2><div class="step"><button id="prev" aria-label="Предыдущий кадр">‹</button><input type="number" min="0" max="767" id="frame" aria-label="Кадр"><button id="next" aria-label="Следующий кадр">›</button></div><a id="open" target="_blank" rel="noopener">На поле ↗</a></div>
+<input type="range" min="0" max="767" id="scrub" aria-label="Номер кадра">
+<div id="numbers" aria-live="polite"></div>
+<div class="row"><h3>Формы при 0°</h3><span id="types"></span></div>
+<div id="forms"></div><div class="row"><button id="earlier">‹ С находками</button><button id="later">С находками ›</button></div>
+</section>
+</div>
+<section class="records">
+<div class="row"><div class="switch" id="tab"><button data-tab="gap">По прорехам</button><button data-tab="size">По размерам</button><button data-tab="frame">По кадрам</button><button data-tab="runs">Серии и паузы</button></div><button class="csv" id="csv">↓ CSV</button></div>
+<p id="hint"></p>
+<div id="table" tabindex="0"></div>
+</section>
+<details><summary>Как получена таблица</summary>
+<p>Маятник «ЛевПрав», 384 ряда, ось 383. Слои A и C берут кадр K под углами 0° и 180°, B и D — предыдущий под 90° и 270°. В начале все берут кадр 0. Общее поле показано без поворота. В режиме «ИЛИ» достаточно единицы в одном из слоёв.</p>
+<p>Область объединяет единицы по общей стороне. По границе должны стоять нули. Единица другой области по диагонали даёт угловую прореху. Считаем такую клетку один раз, даже когда она касается нескольких углов. Пустота или выход за край исключают область.</p>
+<p>Каждая колонка «=» учитывает только точное число прорех. Основная выборка включает от 1 до 50 клеток. В сводке по прорехам отдельно указан итог для более крупных областей. Повороты и отражения различаются, если меняют рисунок. Под формой указаны число клеток и количество таких областей в кадре.</p>
+<p>Серия длится, пока в каждом кадре есть хотя бы одна подходящая область. Пауза начинается с первого пустого кадра. После 767-го кадры не исследовались. Сумма по кадрам учитывает каждое появление, включая повторные попадания на том же месте.</p>
+<p><a href="calculate.cjs">Скрипт расчёта</a> · <a href="counts.json">Данные по размерам</a> · <a href="../../kvadrotron-guide.html#four-enclosures">Окружения в Квадроромбе</a></p></details>
+</div></main></body></html>
