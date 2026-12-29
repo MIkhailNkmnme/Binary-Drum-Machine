@@ -288,7 +288,7 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:10}
+#spiral #sp-window-keys{--squares:11}
 #spiral #sp-levels{--squares:8;background:#0b1721}
 #spiral #sp-levels[hidden]{display:none}
 #spiral :is(#sp-window-keys,#sp-levels){
@@ -317,7 +317,7 @@
 #spiral #sp-window-keys [data-wide=xor]{--ink:#cbb1ff}
 #spiral #sp-window-keys [data-wide=triple]{--ink:#8cffe3;font-size:min(15px,calc(var(--edge)*.38))}
 #spiral #sp-window-keys [data-wide=delta]{--ink:#97efc0;font-size:min(15px,calc(var(--edge)*.38))}
-#spiral #sp-window-keys :is([data-wide=four],[data-wide=five]){font-size:min(11px,calc(var(--edge)*.28))}
+#spiral #sp-window-keys :is([data-wide=four],[data-wide=five],[data-wide=six]){font-size:min(11px,calc(var(--edge)*.28))}
 #spiral :is(#sp-window-keys,#sp-levels) button:is(:hover,:focus-visible){border-color:currentColor;background:#21455a}
 #spiral :is(#sp-window-keys,#sp-levels) button[aria-pressed=true]{border:2px solid var(--ink);color:#071923;background:var(--ink)}
 #spiral :is(#sp-window-keys,#sp-levels) button:active{border-width:3px}
@@ -369,18 +369,19 @@
 #spiral .sp-view:has([data-pane=ab]:hover) #sp-window-keys [data-wide=ab],
 #spiral .sp-view:has([data-pane=delta]:hover) #sp-window-keys [data-wide=delta],
 #spiral .sp-view:has([data-pane=triple]:hover) #sp-window-keys [data-wide=triple],
-#spiral .sp-view:has([data-pane=xor]:hover) #sp-window-keys [data-wide=xor]{
+#spiral .sp-view:has(:is([data-pane=xor],[data-pane=xor2]):hover) #sp-window-keys [data-wide=xor]{
  border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 14px #ffffff40
 }
 #spiral .sp-view:has(#sp-fold-source:is(:hover,:focus-visible)) [data-pane=source],
 #spiral .sp-view:has([data-wide=a]:is(:hover,:focus-visible)) [data-pane=a],
 #spiral .sp-view:has([data-wide=b]:is(:hover,:focus-visible)) [data-pane=b],
 #spiral .sp-view:has([data-wide=ab]:is(:hover,:focus-visible)) [data-pane=ab],
-#spiral .sp-view:has([data-wide=xor]:is(:hover,:focus-visible)) [data-pane=xor],
+#spiral .sp-view:has([data-wide=xor]:is(:hover,:focus-visible)) :is([data-pane=xor],[data-pane=xor2]),
 #spiral .sp-view:has([data-wide=triple]:is(:hover,:focus-visible)) [data-pane=triple],
 #spiral .sp-view:has([data-wide=delta]:is(:hover,:focus-visible)) [data-pane=delta],
-#spiral .sp-view:has([data-wide=five]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source],[data-pane=triple]),
-#spiral .sp-view:has([data-wide=four]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source],[data-pane=triple],[data-pane=delta]){
+#spiral .sp-view:has([data-wide=six]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source],[data-pane=triple]),
+#spiral .sp-view:has([data-wide=five]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source],[data-pane=triple],[data-pane=xor2]),
+#spiral .sp-view:has([data-wide=four]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source],[data-pane=triple],[data-pane=delta],[data-pane=xor2]){
  --pane-preview:1
 }
 #spiral:not(.sp-clean,.sp-zen,.sp-assembling) .sp-panes section::after{
@@ -446,23 +447,28 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-single button span{font-size:20px;line-height:19px}
 #spiral #sp-single button:is(:hover,:focus-visible){background:var(--tint);color:#071923}
 
-#spiral .sp-panes.five:not(.single){grid-template:repeat(2,minmax(0,1fr))/repeat(4,minmax(0,1fr))}
-#spiral .sp-panes.five [data-pane=delta]{grid-area:1/1/3/3}
-#spiral .sp-panes.five:has(#sp-source-pane:not([hidden])){
- grid-template-columns:clamp(100px,14vw,260px) repeat(4,minmax(0,1fr));
+#spiral .sp-panes.six{--cols:6}
+#spiral .sp-panes:is(.five,.six):not(.single){
+ grid-template:repeat(2,minmax(0,1fr))/repeat(var(--cols,4),minmax(0,1fr))
 }
-#spiral .sp-panes.five #sp-source-pane:not([hidden]){
+#spiral .sp-panes.six [data-pane=xor2]{grid-area:1/3/3/5}
+#spiral .sp-panes.six:has(#sp-source-pane:not([hidden])) [data-pane=xor2]{grid-area:1/4/3/6}
+#spiral .sp-panes:is(.five,.six) [data-pane=delta]{grid-area:1/1/3/3}
+#spiral .sp-panes:is(.five,.six):has(#sp-source-pane:not([hidden])){
+ grid-template-columns:clamp(100px,14vw,260px) repeat(var(--cols,4),minmax(0,1fr));
+}
+#spiral .sp-panes:is(.five,.six) #sp-source-pane:not([hidden]){
  grid-area:1/1/3/2;display:block;overflow:auto;
  border:solid var(--sp-void,#0b1721);overscroll-behavior:contain;
  border-width:min(24vh,var(--sp-top-row,24px)) 0 var(--rail-bottom,0px) min(52px,var(--rail-left,0px));
  overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#4d8196 #122331;
 }
-#spiral .sp-panes.five #sp-source-pane::before{
+#spiral .sp-panes:is(.five,.six) #sp-source-pane::before{
  content:"";position:absolute;inset:0 auto auto 0;pointer-events:none;
  width:var(--sheet-width,0);height:var(--sheet-height,0);
 }
-#spiral .sp-panes.five #sp-source-pane canvas{position:sticky;top:0;left:0;touch-action:pan-x pan-y}
-#spiral .sp-panes.five:has(#sp-source-pane:not([hidden])) [data-pane=delta]{grid-area:1/2/3/4}
+#spiral .sp-panes:is(.five,.six) #sp-source-pane canvas{position:sticky;top:0;left:0;touch-action:pan-x pan-y}
+#spiral .sp-panes:is(.five,.six):has(#sp-source-pane:not([hidden])) [data-pane=delta]{grid-area:1/2/3/4}
 @media (orientation:portrait){
  #spiral .sp-panes.five:not(.single){grid-template:repeat(4,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
  #spiral .sp-panes.five:has(#sp-source-pane:not([hidden])){
@@ -470,6 +476,16 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  }
  #spiral .sp-panes.five #sp-source-pane:not([hidden]){grid-area:1/1/2/3}
  #spiral .sp-panes.five:has(#sp-source-pane:not([hidden])) [data-pane=delta]{grid-area:2/1/4/3}
+ #spiral:not(.sp-clean,.sp-zen) .sp-panes.six[data-player-bottom]{
+  margin-bottom:min(30vh,calc(var(--sp-player-height,0px) + var(--rail-bottom,0px) + 4px));
+ }
+ #spiral .sp-panes.six:not(.single){grid-template:repeat(3,minmax(0,1fr))/repeat(4,minmax(0,1fr))}
+ #spiral .sp-panes.six:has(#sp-source-pane:not([hidden])){
+  grid-template:calc(clamp(72px,10vh,140px) + min(24vh,var(--sp-top-row,24px))) repeat(3,minmax(0,1fr))/repeat(4,minmax(0,1fr));
+ }
+ #spiral .sp-panes.six #sp-source-pane:not([hidden]){grid-area:1/1/2/5}
+ #spiral .sp-panes.six:has(#sp-source-pane:not([hidden])) [data-pane=delta]{grid-area:2/1/4/3}
+ #spiral .sp-panes.six:has(#sp-source-pane:not([hidden])) [data-pane=xor2]{grid-area:2/3/4/5}
 }
 #spiral .sp-panes.many{background:#0b1721;gap:0}
 

@@ -318,7 +318,8 @@ const SpiralEnclosures=(()=>{
    }
    fields.forEach((field,i)=>{
     if(field.section.hidden)return;
-    if(field.triple){apply(field,1,0);apply(field,2,1);apply(field,4,2)}
+    if(field.largeXor)apply(field,4);
+    else if(field.triple){apply(field,1,0);apply(field,2,1);apply(field,4,2)}
     else if(field.delta||i===3&&split){apply(field,1,0);apply(field,2,1)}
     else apply(field,i);
    });

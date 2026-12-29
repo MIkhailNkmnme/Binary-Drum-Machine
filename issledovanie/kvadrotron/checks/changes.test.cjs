@@ -40,13 +40,13 @@ test('Изменения A+B · все 16 состояний и восстано
   assert.equal(render(source,1,2,{flip:true})[0],text);
  }
 });
-test('+Δ · цвета A и B одинаковы в обоих рядах при любом масштабе',()=>{
+test('+Δ и XOR · снизу цвет опорного бита и цифра изменения при всех 16 сочетаниях',()=>{
  for(let n=0;n<16;n++)for(const flip of [false,true]){
   const source=n.toString(2).padStart(4,'0');
   const [oldA,a,b,oldB]=source;
   const expected=a+b+(a^oldA)+(b^oldB);
   const tone=(v,i)=>i%2?(+v^flip?slot.b1:slot.zoomB):(+v^flip?slot.a1:slot.zoomA);
-  const colors=[...expected].map((v,i)=>ink[tone(v,i)]).join('/');
+  const colors=[a,b,oldA,oldB].map((v,i)=>ink[tone(v,i)]).join('/');
   const [digits,paint]=render(source,1,2,{delta:true,flip});
   assert.equal(digits,expected);
   assert.equal(paint,colors);
@@ -57,6 +57,22 @@ test('+Δ · цвета A и B одинаковы в обоих рядах пр�
   assert.equal(digits,expected);
   assert.equal(render('1010',a,b,{delta:true,dense:true}),colors);
  }
+});
+test('+Δ и XOR · цвет сохраняется при 1 → 1 и 0 → 0, нижняя цифра в обоих случаях нулевая',()=>{
+ const [a1,b1,a0,b0]=[slot.a1,slot.b1,slot.zoomA,slot.zoomB].map(i=>ink[i]);
+ const check=(source,options,digits,colors)=>{
+  const [text,paint]=render(source,1,2,{delta:true,...options});
+  assert.equal(text,digits);
+  assert.equal(paint,colors.join('/'));
+ };
+ check('1100',{},'1000',[a1,b0,a1,b0]);
+ check('0011',{},'0100',[a0,b1,a0,b1]);
+ check('1010',{},'0111',[a0,b1,a1,b0]);
+ check('0101',{},'1011',[a1,b0,a0,b1]);
+ check('0110',{step:0},'1111',[a1,b1,a0,b0]);
+ check('0110',{step:0,compare:'zero'},'1100',[a1,b1,a1,b1]);
+ check('0110',{motion:'mirror'},'1101',[a1,b1,a1,b0]);
+ check('0111',{step:2,compare:'zero'},'1101',[a1,b1,a1,b0]);
 });
 test('XOR крупно · смена обоих входов видна, даже если результат XOR тот же',()=>{
  for(const [from,to,flags] of [['00','11','11'],['10','01','11'],['11','10','01'],['00','10','10'],['10','10','00']]){

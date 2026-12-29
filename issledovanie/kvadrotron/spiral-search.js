@@ -966,6 +966,8 @@ function createSpiralSearch(dialog,host){
    const targets=!pressed(emptyAB)&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field];
    const triple=fields.findIndex(f=>f.triple);
    if(hit.field&&triple>=0&&!targets.includes(triple))targets.push(triple);
+   const largeXor=fields.findIndex(f=>f.largeXor);
+   if(hit.field===4&&largeXor>=0)targets.push(largeXor);
    const delta=fields.findIndex(f=>f.delta);
    if(hit.field>=1&&hit.field<=3&&delta>=0&&!targets.includes(delta))targets.push(delta);
    for(const i of targets){
