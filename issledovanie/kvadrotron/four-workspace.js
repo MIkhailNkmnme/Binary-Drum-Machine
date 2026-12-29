@@ -244,6 +244,15 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
 }
 
 if(document.querySelector('main#kv-four')){
- const preset=['#four45','#fourpm'].includes(location.hash)?location.hash:'#four';
- kvFour(document.getElementById('kv-four'),{rows:384,limit:767,direction:'pend',n:3,preset,standalone:true});
+ const field=document.getElementById('kv-four');
+ let current;
+ function openPreset(){
+  const preset=['#four45','#fourpm'].includes(location.hash)?location.hash:'#four';
+  current?.close();
+  current=kvFour(field,{rows:384,limit:767,direction:'pend',n:3,preset,standalone:true});
+ }
+ openPreset();
+ window.addEventListener('hashchange',()=>{
+  if(['','#four','#four45','#fourpm'].includes(location.hash))openPreset();
+ });
 }
