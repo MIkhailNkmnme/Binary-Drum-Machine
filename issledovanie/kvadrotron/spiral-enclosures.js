@@ -58,26 +58,27 @@ const SpiralEnclosures=(()=>{
  function paint(field,result,layer=null){
   const {points,regions,width,scale,cuts}=result,{ctx,u}=field;
   if(!regions.length||u<=0)return;
-  const w=layer===null?u:u/2,dx=layer===1?w:0;
+  const w=layer===null?u:u/2,h=w;
+  const dx=layer===1?w:0,dy=layer===2?h:0;
   const large=w>=6,pen=Math.min(3,Math.max(1,w/7));
   ctx.save();ctx.lineWidth=pen;
   function draw(tile,x,y,cut){
-   const left=tile.x+x*u+dx,top=tile.y+y*u;
-   if(left+w<=0||top+u<=0||left>=tile.W||top>=tile.H)return;
+   const left=tile.x+x*u+dx,top=tile.y+y*u+dy;
+   if(left+w<=0||top+h<=0||left>=tile.W||top>=tile.H)return;
    if(!large){
-    ctx.fillRect(left,top,w,u);return;
+    ctx.fillRect(left,top,w,h);return;
    }
-   ctx.globalAlpha=.35;ctx.fillRect(left,top,w,u);
+   ctx.globalAlpha=.35;ctx.fillRect(left,top,w,h);
    ctx.globalAlpha=1;
    const pad=pen/2+Math.min(1,w/10);
-   ctx.strokeRect(left+pad,top+pad,w-2*pad,u-2*pad);
+   ctx.strokeRect(left+pad,top+pad,w-2*pad,h-2*pad);
    if(!cut||w<10)return;
    ctx.fillStyle='white';
    for(let d=0;d<4;d++)if(cut&(1<<d)){
     const cutX=d===1||d===2?1:-1,cutY=d>=2?1:-1;
-    const cx=left+(cutX>0?w:0),cy=top+(cutY>0?u:0);
+    const cx=left+(cutX>0?w:0),cy=top+(cutY>0?h:0);
     ctx.beginPath();ctx.moveTo(cx,cy);
-    ctx.lineTo(cx-cutX*w*.38,cy);ctx.lineTo(cx,cy-cutY*u*.38);
+    ctx.lineTo(cx-cutX*w*.38,cy);ctx.lineTo(cx,cy-cutY*h*.38);
     ctx.closePath();ctx.fill();
    }
    ctx.fillStyle=ctx.strokeStyle;
@@ -287,7 +288,8 @@ const SpiralEnclosures=(()=>{
    }
    fields.forEach((field,i)=>{
     if(field.section.hidden)return;
-    if(i===3&&split){apply(field,1,0);apply(field,2,1)}
+    if(field.triple){apply(field,1,0);apply(field,2,1);apply(field,4,2)}
+    else if(i===3&&split){apply(field,1,0);apply(field,2,1)}
     else apply(field,i);
    });
    if(exporting)return;

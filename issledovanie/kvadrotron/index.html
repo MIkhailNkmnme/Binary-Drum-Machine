@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.231</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.232</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=231">
-  <script defer src="catalog.js?v=231"></script>
+  <script defer src="catalog.js?v=232"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -37,15 +37,15 @@
   <script defer src="kvadrotron.js?v=231"></script>
   <script defer src="panels.js?v=227"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
-  <link rel="stylesheet" href="spiral.css?v=231">
+  <link rel="stylesheet" href="spiral.css?v=232">
   <link rel="stylesheet" href="zoom-strip.css?v=1">
   <link rel="stylesheet" href="spiral-groups.css?v=227">
   <script defer src="spiral-groups.js?v=231"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
   <script defer src="spiral-window.js?v=227"></script>
-  <script defer src="spiral-search.js?v=227"></script>
+  <script defer src="spiral-search.js?v=232"></script>
   <link rel="stylesheet" href="spiral-enclosures.css?v=227">
-  <script defer src="spiral-enclosures.js?v=227"></script>
+  <script defer src="spiral-enclosures.js?v=232"></script>
   <script defer src="spiral-strobe.js?v=227"></script>
   <link rel="stylesheet" href="spiral-info.css?v=227" id="sp-info-style">
   <script defer src="spiral-info.js?v=227"></script>
@@ -56,13 +56,13 @@
   <script defer src="spiral-center.js?v=227"></script>
   <link rel="stylesheet" href="spiral-pendulum.css?v=227">
   <script defer src="spiral-pendulum.js?v=227"></script>
-  <script defer src="spiral.js?v=231"></script>
+  <script defer src="spiral.js?v=232"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.231</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.232</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -937,8 +937,8 @@
   <header>
     <div id="sp-heading">
       <a id="sp-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">Хаб</a>
-      <a data-close href="./?v=231" title="Вернуться в Кватроскоп I">Кватро</a>
-      <h2>Спираль <small>v0.231</small></h2>
+      <a data-close href="./?v=232" title="Вернуться в Кватроскоп I">Кватро</a>
+      <h2>Спираль <small>v0.232</small></h2>
     </div>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <div role="group" aria-label="Источник">
@@ -1093,8 +1093,9 @@
         <button type="button" id="sp-fold-source" aria-controls="sp-source-pane" aria-expanded="true" aria-label="Свернуть источник">◀ Исх</button>
         <button type="button" data-wide="a" title="Спираль A" aria-label="Показать спираль A">A</button>
         <button type="button" data-wide="b" title="Зеркало B" aria-label="Показать зеркало B">B</button>
-        <button type="button" data-wide="ab" title="A и B вместе" aria-label="Показать A и B вместе">+</button>
+        <button type="button" data-wide="ab" title="A и B сверху, две нижние четверти пусты" aria-label="Показать A и B вместе">+</button>
         <button type="button" data-wide="xor" title="XOR" aria-label="Показать XOR">XOR</button>
+        <button type="button" data-wide="triple" title="Сверху A и B, снизу слева XOR, справа пусто" aria-label="Показать A, B и XOR вместе">+⊕</button>
         <button type="button" data-wide="four" title="Четыре спирали без источника" aria-label="Показать все четыре спирали без источника">Все 4</button>
         <button type="button" id="sp-level-toggle" aria-pressed="false" aria-expanded="false" aria-controls="sp-levels" title="Наведите для выбора уровней. Нажмите, чтобы закрепить или скрыть полосу.">Фазы</button>
       </div>
@@ -1272,8 +1273,9 @@
       </div>
       <output data-offsets></output>
       <output data-balance aria-label="Баланс выбранных битов"></output>
-      <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Контур · один слой</div>
-      <div class="sp-row-key" hidden>Цвет строки источника · 0 темнее, 1 светлее. В A+B слева A, справа B. В XOR единица окрашена по строке, из которой она пришла.</div>
+      <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Сверху A и B · Снизу пусто</div>
+      <div class="sp-key" data-triple-key hidden><b>101 · A и XOR</b><b>011 · B и XOR</b><b>110 · A и B</b><b>000 · нули</b>Сверху A и B · Снизу слева XOR · Справа пусто</div>
+      <div class="sp-row-key" hidden>Цвет строки источника · 0 темнее, 1 светлее. В «+» и «+⊕» сверху слева A, справа B. В «+⊕» снизу слева XOR. Единица XOR окрашена по строке, из которой она пришла.</div>
       <output data-stats></output>
       <output data-info></output>
     </section>

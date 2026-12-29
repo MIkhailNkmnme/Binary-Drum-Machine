@@ -851,7 +851,10 @@ function createSpiralSearch(dialog,host){
  function paint(fields,exporting=false){
   function draw(hit,selected){
    const cells=points(hit);
-   for(const i of !pressed(emptyAB)&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field]){
+   const targets=!pressed(emptyAB)&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field];
+   const triple=fields.findIndex(f=>f.triple);
+   if(hit.field&&triple>=0&&!targets.includes(triple))targets.push(triple);
+   for(const i of targets){
     const field=fields[i];if(field.section.hidden)continue;
     for(const f of field.noBase?field.corners:field.corners?[field,...field.corners]:[field]){
      const {ctx,u}=f;
@@ -862,16 +865,19 @@ function createSpiralSearch(dialog,host){
        if(x%f.nx!==f.rx||y%f.ny!==f.ry)continue;
        x=Math.floor(x/f.nx);y=Math.floor(y/f.ny);
       }
-      const w=layer?u/2:u;
-      const l=f.x+x*u+(layer==='B'?w:0),t=f.y+y*u;
-      if(l+u<0||l>=f.W||t+u<0||t>=f.H)continue;
+      const part=layer==='B'?1:layer==='A'?0:null;
+      const split=field.triple||field.pair;
+      const channel=split?([null,0,1,part,2][hit.field]??null):part;
+      const w=channel===null?u:u/2,h=split?w:u;
+      const l=f.x+x*u+(channel===1?w:0),t=f.y+y*u+(channel===2?h:0);
+      if(l+w<0||l>=f.W||t+h<0||t>=f.H)continue;
       if(u<6&&!exporting){
        const size=Math.max(selected?4:2,u);
-       ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(w-size)/2,t+(u-size)/2,size,size);
+       ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(l+(w-size)/2,t+(h-size)/2,size,size);
       }else{
        const pad=Math.min(w/4,ctx.lineWidth/2);
-       ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,w,u);
-       ctx.strokeRect(l+pad,t+pad,w-2*pad,u-2*pad);
+       ctx.fillStyle=selected?'#ffffff42':'#67ff8038';ctx.fillRect(l,t,w,h);
+       ctx.strokeRect(l+pad,t+pad,w-2*pad,h-2*pad);
       }
      }
      ctx.restore();

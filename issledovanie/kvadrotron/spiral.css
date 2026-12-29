@@ -288,7 +288,7 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:7}
+#spiral #sp-window-keys{--squares:8}
 #spiral #sp-levels{--squares:8;background:#0b1721}
 #spiral #sp-levels[hidden]{display:none}
 #spiral :is(#sp-window-keys,#sp-levels){
@@ -315,6 +315,7 @@
 #spiral #sp-window-keys [data-wide=b]{--ink:var(--b);font-size:min(17px,calc(var(--edge)*.45))}
 #spiral #sp-window-keys [data-wide=ab]{--ink:var(--ab);font-size:min(22px,calc(var(--edge)*.55))}
 #spiral #sp-window-keys [data-wide=xor]{--ink:#cbb1ff}
+#spiral #sp-window-keys [data-wide=triple]{--ink:#8cffe3;font-size:min(15px,calc(var(--edge)*.38))}
 #spiral #sp-window-keys [data-wide=four]{font-size:min(11px,calc(var(--edge)*.28))}
 #spiral :is(#sp-window-keys,#sp-levels) button:is(:hover,:focus-visible){border-color:currentColor;background:#21455a}
 #spiral :is(#sp-window-keys,#sp-levels) button[aria-pressed=true]{border:2px solid var(--ink);color:#071923;background:var(--ink)}
@@ -335,6 +336,7 @@
 #spiral .sp-view:has([data-pane=a]:hover) #sp-window-keys [data-wide=a],
 #spiral .sp-view:has([data-pane=b]:hover) #sp-window-keys [data-wide=b],
 #spiral .sp-view:has([data-pane=ab]:hover) #sp-window-keys [data-wide=ab],
+#spiral .sp-view:has([data-pane=triple]:hover) #sp-window-keys [data-wide=triple],
 #spiral .sp-view:has([data-pane=xor]:hover) #sp-window-keys [data-wide=xor]{
  border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 14px #ffffff40
 }
@@ -343,7 +345,8 @@
 #spiral .sp-view:has([data-wide=b]:is(:hover,:focus-visible)) [data-pane=b],
 #spiral .sp-view:has([data-wide=ab]:is(:hover,:focus-visible)) [data-pane=ab],
 #spiral .sp-view:has([data-wide=xor]:is(:hover,:focus-visible)) [data-pane=xor],
-#spiral .sp-view:has([data-wide=four]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source]){
+#spiral .sp-view:has([data-wide=triple]:is(:hover,:focus-visible)) [data-pane=triple],
+#spiral .sp-view:has([data-wide=four]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source],[data-pane=triple]){
  --pane-preview:1
 }
 #spiral:not(.sp-clean,.sp-zen,.sp-assembling) .sp-panes section::after{
