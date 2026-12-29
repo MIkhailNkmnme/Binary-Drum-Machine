@@ -321,12 +321,12 @@ const kvSpiral=(()=>{
  const details=mountSpiralInfo(view,byId('sp-details'));
  const outputs=Object.fromEntries(['current','balance','offsets','info','stats'].map(name=>[name,get(name)]));
  const header=dialog.querySelector('header');
- const enclosures=SpiralEnclosures.mount(root,plane,schedule);
+ const enclosures=SpiralEnclosures.mount(view,plane,schedule);
  const enclosureKey=()=>[step,motion,emptySource,emptyAB].join('/');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
   if(assembly.active()&&optics.lensVisible)showLens(false);
   if(assembly.active())center.close();
-  enclosures.hide(assembly.active());
+  if(assembly.active())enclosures.close();
   hover=null;syncSingle();positionOverlays();schedule();
  });
  function positionOverlays(){
@@ -408,7 +408,7 @@ const kvSpiral=(()=>{
   }
  });
  // Tool panels can move to another document while their controls stay live.
- const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),byId('sp-surround'),dialog.querySelector('#sp-center-window')];
+ const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),enclosures.panel,dialog.querySelector('#sp-center-window')];
  function syncViewHints(){
   hintsObserver.disconnect();
   const show=hintsEnabled&&!zen;
@@ -595,7 +595,7 @@ const kvSpiral=(()=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
  // Wait for a possible double click (play/pause) before restoring the controls.
- const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -1838,7 +1838,7 @@ const kvSpiral=(()=>{
   ready:canAdvance,queue:queuePaint,playing:()=>!!timer,
   start:()=>setPlaying(true),stop,stride,save,update:updatePendulum
  });
- const groups=mountSpiralGroups(dialog);
+ const groups=mountSpiralGroups(dialog,enclosures);
  const nav=dialog.querySelector('#sp-groups');
  const overlayObserver=new ResizeObserver(positionOverlays);
  view.addEventListener('spiraldock',positionOverlays);

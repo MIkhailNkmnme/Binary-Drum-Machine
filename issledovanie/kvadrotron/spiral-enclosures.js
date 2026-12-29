@@ -122,8 +122,8 @@ const SpiralEnclosures=(()=>{
   return list;
  }
  const label=([a,b])=>a===b?String(a):b===max?a+'+':a+'-'+b;
- function mount(root,plane,schedule){
-  const byId=id=>root.getElementById('sp-'+id);
+ function mount(view,plane,schedule){
+  const byId=id=>view.querySelector('#sp-'+id);
   const bar=byId('surround'),buttons=[byId('zero-in-one'),byId('one-in-zero')];
   const size=byId('area-size'),output=byId('area-result'),frame=byId('area-frame');
   const ruleMax=byId('area-max'),ruleExact=byId('area-exact'),amount=byId('area-limit');
@@ -131,24 +131,68 @@ const SpiralEnclosures=(()=>{
   const presets=byId('area-presets'),all=byId('area-all'),error=byId('area-error'),note=byId('area-note');
   const cache=new Map(),names=['Исх','A','B','A+B','XOR'];
   let mask=0,limit=1,exact=false,ranges=[],area=0,geometry=null,stamp='';
+  const head=byId('area-head'),grip=byId('area-grip');
+  const positionKey='kvadrotron:spiral:enclosures:position';
+  let position=[1,0],drag=null;
+  function place(x,y,save=false){
+   const clamp=v=>Math.max(0,Math.min(1,v));
+   position=[clamp(x),clamp(y)];
+   bar.style.setProperty('--area-x',position[0]);
+   bar.style.setProperty('--area-y',position[1]);
+   if(save)try{localStorage.setItem(positionKey,JSON.stringify(position))}catch{}
+  }
+  try{
+   const saved=JSON.parse(localStorage.getItem(positionKey));
+   if(Array.isArray(saved)&&saved.length===2&&saved.every(Number.isFinite))place(...saved);
+  }catch{}
+  function move(start,dx,dy,save){
+   const inset=name=>parseFloat(view.style.getPropertyValue('--'+name))||0;
+   const width=view.clientWidth-inset('rail-left')-inset('rail-right')-8-bar.offsetWidth;
+   const height=view.clientHeight-inset('sp-top')-inset('rail-bottom')-8-bar.offsetHeight;
+   place(start[0]+(width>0?dx/width:0),start[1]+(height>0?dy/height:0),save);
+  }
+  head.onpointerdown=e=>{
+   if(tool.active()||!e.isPrimary||e.button!==0||e.target.closest('button:not(#sp-area-grip)'))return;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:position};
+   e.target.setPointerCapture(e.pointerId);
+  };
+  head.onpointermove=e=>{
+   if(drag?.id===e.pointerId)move(drag.start,e.clientX-drag.x,e.clientY-drag.y,false);
+  };
+  head.onlostpointercapture=e=>{
+   if(drag?.id!==e.pointerId)return;
+   drag=null;place(...position,true);
+  };
+  const reset=()=>place(1,0,true);
+  grip.ondblclick=reset;
+  grip.onkeydown=e=>{
+   if(!e.key.startsWith('Arrow'))return;
+   e.preventDefault();
+   move(position,12*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),
+    12*((e.key==='ArrowDown')-(e.key==='ArrowUp')),true);
+  };
   function inline(show){
-   bar.hidden=!show;opener.setAttribute('aria-expanded',String(show));
+   bar.hidden=!show;
    note.hidden=true;
   }
   const tool=mountSpiralWindow(bar,{
-   title:'Окружения',bodyId:'sp-compare',styles:['stream.css'],
-   after(win){inline(!!win);dock.hidden=!win;collapse.hidden=!!win},
+   title:'Окружения',bodyId:'sp-area-window',styles:['spiral-enclosures.css'],
+   after(win){
+    bar.toggleAttribute('data-detached',!!win);
+    opener.hidden=collapse.hidden=!!win;dock.hidden=!win;
+    inline(true);
+   },
    blocked(){
-    inline(true);dock.hidden=true;collapse.hidden=false;
-    note.textContent='Окно не открылось. Настройки доступны здесь, в плеере.';note.hidden=false;
+    note.textContent='Окно не открылось. Настройки доступны здесь, в Спирали.';note.hidden=false;
    }
   });
+  function show(){if(!tool.focus())inline(true)}
   opener.onclick=()=>tool.open(500,245);
-  dock.onclick=()=>{tool.dock();inline(true);size.focus({preventScroll:true})};
+  dock.onclick=()=>{tool.dock();size.focus({preventScroll:true})};
   collapse.onclick=()=>inline(false);
   bar.addEventListener('keydown',e=>{
-   if(e.key===' '||e.key==='ArrowLeft'||e.key==='ArrowRight')e.stopPropagation();
-   if(e.key==='Escape'&&!tool.active()){e.preventDefault();e.stopPropagation();inline(false)}
+   if(e.key!=='Escape'){e.stopPropagation();return}
+   if(!tool.active()){e.preventDefault();e.stopPropagation();inline(false)}
   });
   const selected=(lo,hi)=>ranges.some(([a,b])=>a<=lo&&hi<=b);
   function toggleRange(lo,hi){
@@ -175,7 +219,7 @@ const SpiralEnclosures=(()=>{
   function sync(save){
    cache.clear();
    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!(mask&(1<<i)))));
-   opener.setAttribute('aria-pressed',String(!!mask));
+   bar.toggleAttribute('data-highlighted',!!mask);
    ruleMax.setAttribute('aria-pressed',String(!exact));ruleExact.setAttribute('aria-pressed',String(exact));
    all.setAttribute('aria-pressed',String(!ranges.length));
    for(const button of presets.children){
@@ -260,9 +304,7 @@ const SpiralEnclosures=(()=>{
    if(output.textContent!==text)output.textContent=text;
   }
   function close(){tool.dock();inline(false)}
-  return {load,render,close,sourceChanged:()=>cache.delete(0),hide(hidden){
-   opener.hidden=hidden;if(hidden)close();
-  }};
+  return {panel:bar,show,close,reset,load,render,sourceChanged:()=>cache.delete(0)};
  }
  return {scan,mount};
 })();

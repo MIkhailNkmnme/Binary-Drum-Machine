@@ -1,5 +1,5 @@
 // The same dual-pin headers as Romb-2, with an independent layout for Spiral.
-function mountSpiralGroups(dialog){
+function mountSpiralGroups(dialog,enclosures){
  'use strict';
  const q=selector=>dialog.querySelector(selector),all=selector=>[...dialog.querySelectorAll(selector)];
  const header=q('header'),view=q('.sp-view'),search=q('#sp-find'),toggle=q('#sp-find-toggle');
@@ -26,7 +26,7 @@ function mountSpiralGroups(dialog){
    g.box.style.left=x+'px';
    g.box.style.top=clamp(Math.max(minY,g.state.pos[1]),h)+'px';
   }
-  if(g.find||!g.open||!dialog.open)return;
+  if(g.find||g.area||!g.open||!dialog.open)return;
   const r=g.ui.head.getBoundingClientRect(),below=dialog.clientHeight-r.bottom;
   const above=g.body.scrollHeight>below&&r.top>below;
   g.box.toggleAttribute('data-above',above);
@@ -37,6 +37,11 @@ function mountSpiralGroups(dialog){
    g.open=!search.hidden&&!detached();
    g.ui.title.textContent=(detached()?'поиск ↗':'поиск')+(toggle.dataset.total?' '+toggle.dataset.total:'');
    g.box.classList.toggle('active',toggle.classList.contains('on'));
+  }else if(g.area){
+   const detached=g.body.hasAttribute('data-detached');
+   g.open=!g.body.hidden&&!detached;
+   g.ui.title.textContent=detached?'окружения ↗':'окружения';
+   g.box.classList.toggle('active',g.body.hasAttribute('data-highlighted'));
   }else g.body.hidden=!g.open;
   g.ui.sync({open:g.open,pinned:!!g.state.pin});
   g.box.classList.toggle('expanded',g.open);
@@ -49,12 +54,17 @@ function mountSpiralGroups(dialog){
     if(except&&!search.hidden)toggle.click();
     continue;
    }
+   if(g.area){
+    if(except)enclosures.close();
+    continue;
+   }
    g.open=false;sync(g);
   }
  }
  function choose(g,open){
   if(open){closeLoose(g);g.box.style.zIndex=++layer}
   if(g.find){if(detached()||open===search.hidden)toggle.click()}
+  else if(g.area){if(open)enclosures.show();else enclosures.close()}
   else g.open=open;
   g.state.open=open;sync(g);save();
  }
@@ -63,9 +73,10 @@ function mountSpiralGroups(dialog){
  }
  function group(id,title,color,items){
   const slot=document.createElement('div'),box=document.createElement('div');
-  const find=id==='find',body=find?search:document.createElement('div');
+  const find=id==='find',area=id==='areas';
+  const body=find?search:area?enclosures.panel:document.createElement('div');
   const prefs=state[id]??={};
-  const g={id,slot,box,body,find,state:prefs,open:!!(prefs.open&&prefs.pin)};
+  const g={id,slot,box,body,find,area,state:prefs,open:!!(prefs.open&&prefs.pin)};
   const ui=g.ui=ZerkGroupHeader.create({title,dualPins:true,
    onToggle:e=>{if(!ui.head.dataset.dragged&&!e.defaultPrevented)choose(g,!g.open)},
    onPin:()=>pin(g,!prefs.pin)
@@ -74,7 +85,7 @@ function mountSpiralGroups(dialog){
   slot.className='sp-group-slot';slot.dataset.name=id;
   box.className='sp-button-group';box.style.setProperty('--c',color);
   slot.append(box);nav.append(slot);box.append(ui.head);
-  if(!find){
+  if(!find&&!area){
    body.className='sp-group-list';body.id='sp-list-'+id;
    for(const item of items){
     if(item.tagName==='BUTTON'){
@@ -187,12 +198,28 @@ function mountSpiralGroups(dialog){
  }
  showLevels(!!levelPrefs.pin);
  group('view','вид','#ffcd8c',[q('[data-all]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
+ const areas=group('areas','окружения','#ffbd72',[]);
+ new MutationObserver(()=>{
+  sync(areas);
+  if(!dialog.open)return;
+  const visible=!areas.body.hidden;
+  if(areas.state.pin&&areas.state.open!==visible){
+   areas.state.open=visible;save();
+  }
+  const url=new URL(location.href);
+  if(visible)url.searchParams.set('areaPanel','1');else url.searchParams.delete('areaPanel');
+  if(url.href!==location.href)history.replaceState(history.state,'',url);
+ }).observe(areas.body,{attributes:true,attributeFilter:['hidden','data-detached','data-highlighted']});
+ dialog.addEventListener('spiralopen',()=>{
+  if((areas.state.pin&&areas.state.open)||new URLSearchParams(location.search).get('areaPanel')==='1')enclosures.show();
+ });
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
  home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, окна влево, масштаб вправо и свернуть полосу фаз';
  home.onclick=()=>{
+  enclosures.close();enclosures.reset();
   for(const g of groups){
    delete g.state.pos;g.state.pin=false;g.state.open=false;
    if(g.find&&!search.hidden&&!detached())toggle.click();

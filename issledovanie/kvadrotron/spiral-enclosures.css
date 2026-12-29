@@ -1,0 +1,55 @@
+/* The same controls move between the Spiral field and their own browser window. */
+#sp-area-window{margin:0;background:#0b1721;color-scheme:dark}
+#sp-surround[hidden],#sp-surround [hidden]{display:none!important}
+#sp-surround:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr);box-sizing:border-box;gap:9px;
+ padding:10px;background:#0b1925;color:#c9dbea;font:600 12px/1.3 system-ui
+}
+#spiral #sp-surround{
+ --room-x:calc(100% - var(--rail-left,0px) - var(--rail-right,0px) - 8px);
+ --room-y:calc(100% - var(--sp-top,0px) - var(--rail-bottom,0px) - 8px);
+ position:absolute;z-index:6;width:min(482px,var(--room-x));max-height:var(--room-y);
+ left:calc(var(--rail-left,0px) + 4px + var(--room-x) * var(--area-x,1));
+ top:calc(var(--sp-top,0px) + 4px + var(--room-y) * var(--area-y,0));
+ transform:translate(calc(-100% * var(--area-x,1)),calc(-100% * var(--area-y,0)));
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+ border:1px solid #936c42;box-shadow:0 6px 22px #0008
+}
+#spiral:is(.sp-zen,.sp-assembling) #sp-surround{display:none}
+#sp-surround .sp-area-row{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px}
+#sp-surround #sp-area-head{
+ justify-content:flex-start;border-bottom:1px solid #314757;padding-bottom:7px
+}
+#spiral #sp-area-head{cursor:grab;user-select:none;touch-action:none}
+#sp-surround #sp-area-frame{flex:auto;white-space:nowrap;color:#99e1ff}
+#sp-surround button{
+ box-sizing:border-box;height:28px;min-width:26px;padding:0 7px;cursor:pointer;
+ background:#122332;color:#d6ecff;border:1px solid #426279;border-radius:3px;font:inherit
+}
+#sp-surround button[aria-pressed=true]{background:#9de7f6;color:#102334;border-color:#9de7f6}
+#sp-surround #sp-area-grip{
+ font-weight:700;color:#ffce8d;border:0;background:none;cursor:inherit;padding:0 3px 0 0
+}
+#sp-area-window #sp-area-grip{display:none}
+#sp-area-window #sp-area-head::before{content:"Окружения";color:#ffce8d;font-weight:700}
+#sp-surround #sp-area-collapse{font-size:17px}
+#sp-surround label{flex:auto;display:flex;align-items:center;gap:6px;cursor:text;color:inherit}
+#sp-surround input{
+ min-width:0;box-sizing:border-box;height:29px;padding:0 5px;border-radius:3px;border:1px solid #497186;
+ font:600 14px monospace;background:#091823;color:#deedf8
+}
+#sp-surround #sp-area-size{flex:1;width:120px}
+#sp-surround #sp-area-limit{width:75px;text-align:center}
+#sp-area-size::placeholder{color:#90a9bc;font:400 12px system-ui}
+#sp-surround input[aria-invalid=true]{border-color:#fd9698}
+#sp-area-note,#sp-area-error{color:#ffca92;text-align:center;line-height:1.4}
+#sp-surround #sp-zero-in-one{--area-ink:#ffae38}
+#sp-surround #sp-one-in-zero{--area-ink:#fb65d2;margin-right:6px}
+#sp-surround :is(#sp-zero-in-one,#sp-one-in-zero){color:var(--area-ink);border-color:var(--area-ink);min-width:43px}
+#sp-surround :is(#sp-zero-in-one,#sp-one-in-zero)[aria-pressed=true]{color:#071821;background:var(--area-ink)}
+#sp-surround :is(#sp-area-max,#sp-area-exact){min-width:28px;font-size:15px}
+#sp-surround :is(#sp-area-max,#sp-area-exact)[aria-pressed=true]{color:#09251c;background:#8de6bc;border-color:#529b84}
+#sp-surround #sp-area-presets button{flex:1 0 auto;padding:0 5px;min-width:25px}
+#sp-area-result:not([hidden]){white-space:pre-line;text-align:center;color:#e5f2ff;font:600 11px/1.45 system-ui}
+#sp-surround #sp-area-result:not([hidden]){background:#112638;padding:8px 3px;font-size:12px}
+#sp-surround button:is(:hover,:focus-visible){border-color:#94efff}
