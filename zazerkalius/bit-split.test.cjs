@@ -144,3 +144,46 @@ test('a fragment belongs to a single part, with optional exact match', () => {
     }
   }
 });
+
+const assemble = vm.runInContext('assemble', context);
+function assemblies(parts, n, opts) {
+  const rows = [];
+  for (const result of assemble(parts,n,opts)) {
+    if (!result) continue;
+    const joined = result.parts.join('');
+    assert.equal(joined.length,n);
+    rows.push(opts.differentCuts ? result.parts.join('|') : joined);
+  }
+  return rows.sort();
+}
+test('assembly respects leading zeros, inventory, repetitions and ambiguous cuts', () => {
+  assert.deepEqual(assemblies(['010','0110'],7,{}), ['0100110','0110010']);
+  assert.deepEqual(assemblies(['010','0110'],6,{}), ['010010']);
+  assert.deepEqual(assemblies(['010','0110'],6,{repeat:false}), []);
+  assert.deepEqual(assemblies(['0','00'],2,{}), ['00']);
+  assert.deepEqual(assemblies(['0','00'],2,{differentCuts:true}), ['00','0|0']);
+  assert.deepEqual(assemblies(['0','0','1'],3,{requireAll:true}), ['001','010','100']);
+});
+test('assembly versus independent exhaustive enumeration', () => {
+  for (const parts of [['0','1'],['0','00','10'],['01','01','1'],['10','010','1','0']]) {
+    for (let n=1;n<=8;n++) for (const repeat of [true,false])
+      for (const requireAll of [true,false]) for (const differentCuts of [true,false]) {
+        const found = new Set();
+        function visit(path,remaining) {
+          const word = path.join('');
+          if (word.length > n) return;
+          if (word.length === n) {
+            if (!requireAll || !remaining.length) found.add(differentCuts ? path.join('|') : word);
+            return;
+          }
+          for (const part of repeat ? parts : remaining) {
+            const tail = remaining.slice(), i = tail.indexOf(part);
+            if (i >= 0) tail.splice(i,1);
+            visit(path.concat(part),tail);
+          }
+        }
+        visit([],parts);
+        assert.deepEqual(assemblies(parts,n,{repeat,requireAll,differentCuts}),[...found].sort());
+      }
+  }
+});

@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.004 -->
+<!-- Зазеркалиус · Разложение на части · v0.005 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение на части · Зазеркалиус v0.004</title>
+<title>Разложение и сборка · Зазеркалиус v0.005</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -141,17 +141,61 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   #tools button {width:90px}
   #savedLabel {font-size:13px}
 }
+#modes {display:flex; gap:6px; margin:0 0 16px}
+#modes button[aria-pressed=true] {background:var(--c)}
+#modes button[aria-pressed=true]::before {inset:2px}
+#assembly .hint {margin:4px 0 12px}
+#pool {min-height:90px; letter-spacing:.04em}
+#target {width:100px; font-size:19px}
+#assembly .options {margin-top:18px}
+#source {font-size:14px; margin-top:10px; text-align:left}
+#assembly summary {cursor:pointer; color:var(--muted)}
+#assembly details {margin-top:15px}
+#combined {font:600 21px var(--mono); color:var(--c); overflow-wrap:anywhere; margin:10px 0}
+#result.build #graphic {display:none!important}
+.building .line button {padding:7px 0}
+.building .line button:hover {background:#243748}
+.building .line {letter-spacing:.04em}
+#assemblyBack {margin-bottom:12px}
 </style>
 </head>
 <body>
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.004</span>
+  <span class="ver">v0.005</span>
 </nav>
-<h1>Разложение на части</h1>
+<h1 id="heading">Разложение на части</h1>
+<div id="modes" aria-label="Режим">
+  <button class="gz-hx" type="button" id="splitMode" title="Разложить число на части"><span>✂ Разложить</span></button>
+  <button class="gz-hx" type="button" id="buildMode" title="Собрать число из частей"><span>＋ Собрать</span></button>
+</div>
 <div class="layout">
 <form id="settings" novalidate>
+<div id="assembly" hidden>
+  <button type="button" id="assemblyBack" class="gz-hx" title="Вернуться к предыдущему поиску" hidden><span>↶ Нзадъ</span></button>
+  <label class="caption" for="pool">Из каких частей?</label>
+  <textarea id="pool" rows="2" autocomplete="off" spellcheck="false" placeholder="010 0110"></textarea>
+  <p class="hint">Разделяйте части пробелом, запятой или новой строкой.</p>
+  <div class="bar">
+    <button type="button" class="gz-hx" id="fromSplit" title="Взять части из выбранного разложения"><span>Из частей</span></button>
+    <span class="hint" id="poolTotal"></span>
+  </div>
+  <details id="sources"><summary>Взять из записанных ★</summary>
+    <select id="source" aria-label="Взять части из записанных вариантов"></select>
+  </details>
+  <section>
+    <div class="bar"><label class="caption" for="target">Длина результата</label>
+      <input id="target" inputmode="numeric" value="7" autocomplete="off">
+    </div>
+    <div class="options">
+      <label><input type="checkbox" id="repeat" checked>Можно повторять части</label>
+      <label><input type="checkbox" id="requireAll">Использовать все введённые части</label>
+      <label><input type="checkbox" id="differentCuts">Показывать разные разбиения одного числа</label>
+    </div>
+  </section>
+</div>
+<div id="splitting">
   <div class="bar">
     <label class="caption" for="bits">Двоичное число</label>
     <button type="button" class="gz-hx" id="example" title="Вернуть пример 1001100"><span>↺ 1001100</span></button>
@@ -198,9 +242,10 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
     <label><input type="checkbox" id="reorder">Любой порядок частей</label>
     <label><input type="checkbox" id="mirror">Только палиндромы</label>
   </section>
+</div>
 </form>
 <article>
-  <div class="bar"><h2>Разложения</h2><span id="status" role="status"></span></div>
+  <div class="bar"><h2 id="resultTitle">Разложения</h2><span id="status" role="status"></span></div>
   <div id="tools" class="bar">
     <label id="savedLabel"><input type="checkbox" id="savedOnly">★ Записанные <span id="savedCount">0</span></label>
     <button class="gz-hx" type="button" id="download" title="Сохранить весь показанный список в файл TXT"><span>↓ TXT</span></button>
@@ -211,6 +256,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   <p id="message" hidden></p>
   <div id="result" hidden>
     <svg id="graphic" viewBox="-165 -165 330 330" role="img" aria-label="Исходные биты по часовой стрелке, цвет показывает часть"></svg>
+    <div id="combined" hidden></div>
     <p id="shift"></p>
     <div id="parts"></div>
     <div class="actions">
@@ -311,6 +357,69 @@ function* solve(bits, rules, {ring, reorder, mirror, needle = '', whole = false}
     }
   }
 }
+// Перебор в глубину без рекурсии. Биты внутри каждой части не меняются.
+function* assemble(parts, target, {repeat=true, requireAll=false, differentCuts=false} = {}) {
+  if (!Number.isSafeInteger(target) || target < 1 || !parts.length || parts.some(p => !/^[01]+$/.test(p))) return;
+  const counts = new Map();
+  for (const p of parts) counts.set(p, (counts.get(p) || 0) + 1);
+  const choices = [...counts.keys()];
+  const used = new Map();
+  const seen = new Set();
+  let required = requireAll ? parts.reduce((sum,p) => sum + p.length,0) : 0;
+  if (required > target) return;
+  const lengths = [...new Set(choices.map(p => p.length))];
+  // Если длина остатка недостижима даже с повторами, продолжать ветку незачем.
+  const reachable = new Uint8Array(target+1);
+  reachable[0] = 1;
+  let steps = 0;
+  for (let i=1; i<=target; i++) {
+    for (const len of lengths) {
+      if (++steps % 4096 === 0) yield null;
+      if (len <= i && reachable[i-len]) {reachable[i] = 1; break;}
+    }
+  }
+  if (!reachable[target]) return;
+  // При совпадающих префиксах разные разрезы могут продолжать одну строку.
+  const sorted = [...choices].sort();
+  const ambiguous = sorted.some((p,i) => i && p.startsWith(sorted[i-1]));
+  const memo = new Set();
+  const path = [], next = [0];
+  let remaining = target;
+  while (true) {
+    if (++steps % 2048 === 0) yield null;
+    const depth = path.length;
+    if (!remaining) {
+      const joined = !differentCuts && ambiguous ? path.join('') : null;
+      if (joined === null || !seen.has(joined)) {
+        if (joined !== null) seen.add(joined);
+        yield {parts:path.slice()};
+      }
+    } else if (next[depth] < choices.length) {
+      const p = choices[next[depth]++], available = counts.get(p), taken = used.get(p) || 0;
+      const left = remaining - p.length;
+      if ((!repeat && taken >= available) || left < 0 || !reachable[left]) continue;
+      const needed = required - (requireAll && taken < available ? p.length : 0);
+      if (left < needed || !reachable[left-needed]) continue;
+      if (ambiguous && !differentCuts && repeat && !requireAll && left && memo.size < 50000 && target-left <= 1024) {
+        const key = path.join('') + p;
+        if (memo.has(key)) continue;
+        memo.add(key);
+      }
+      path.push(p);
+      next.push(0);
+      used.set(p,taken+1);
+      remaining = left;
+      required = needed;
+      continue;
+    }
+    if (!depth) return;
+    const last = path.pop(), taken = used.get(last)-1;
+    next.pop();
+    used.set(last,taken);
+    if (requireAll && taken < counts.get(last)) required += last.length;
+    remaining += last.length;
+  }
+}
 </script>
 <script>
 'use strict';
@@ -321,6 +430,7 @@ const flags = ['ring','reorder','mirror','manual','whole'];
 const fields = ['Длина','Количество','Нулей','Единиц'];
 const palette = ['#64e4ce','#ffbf73','#a8b6ff','#ff92b2','#c6e38a','#84d3ff'];
 let iterator, timer, paused, answers, bits, index, pieces, batchSize, stopAt, requestedIndex;
+let building = false, splitParts = null, splitIndex = 0;
 const bookmarkKey = storeKey + '.bookmarks', trailKey = storeKey + '.trail';
 function stored(key, storage) {
   try { return JSON.parse(storage.getItem(key)) || []; } catch { return []; }
@@ -424,6 +534,14 @@ function addRow(values) {
 }
 function load(state, selected) {
   requestedIndex = selected;
+  building = !!state.building;
+  if (state.assembly) {
+    el('pool').value = state.assembly.pool;
+    el('target').value = state.assembly.target;
+    for (const key of ['repeat','requireAll','differentCuts']) el(key).checked = state.assembly[key];
+    splitParts = state.assembly.splitParts;
+    splitIndex = state.assembly.splitIndex || 0;
+  }
   el('needle').value = state.needle || '';
   el('bits').value = state.bits;
   preferredCount = state.preferredCount ?? state.quantity ?? 2;
@@ -439,6 +557,9 @@ function load(state, selected) {
 }
 function read() {
   const state = {bits:el('bits').value, needle:el('needle').value.trim(), rules:[], quantity:el('quantity').value, preferredCount, sizes:quickRows};
+  state.building = building;
+  state.assembly = {pool:el('pool').value, target:el('target').value, splitParts, splitIndex,
+    repeat:el('repeat').checked, requireAll:el('requireAll').checked, differentCuts:el('differentCuts').checked};
   flags.forEach(key => state[key] = el(key).checked);
   const rows = [...el('rules').children];
   rows.forEach((row,i) => {
@@ -457,6 +578,64 @@ function read() {
   return state;
 }
 function countOnes(s) { let count = 0; for (const b of s) if (b === '1') count++; return count; }
+function useParts(values) {
+  el('pool').value = values.join(' ');
+  el('target').value = values.reduce((sum,p) => sum + p.length,0);
+  el('savedOnly').checked = false;
+  requestedIndex = null;
+  calculate();
+}
+el('buildMode').onclick = () => {
+  if (building) return;
+  splitParts = answers.length ? partsOf(answers[index]) : null;
+  splitIndex = index;
+  building = true;
+  el('savedOnly').checked = false;
+  requestedIndex = null;
+  if (!el('pool').value.trim()) useParts(splitParts || ['010','0110']);
+  else calculate();
+};
+el('splitMode').onclick = () => {
+  if (!building) return;
+  building = false;
+  el('savedOnly').checked = false;
+  requestedIndex = splitIndex;
+  calculate();
+};
+el('fromSplit').onclick = () => useParts(splitParts);
+function refreshSources() {
+  const source = el('source');
+  source.replaceChildren(new Option('Выберите запись',''),new Option('Все части из записей','all'));
+  let i = 0;
+  for (const s of saved) source.add(new Option(s.replaceAll('|',' · '),String(i++)));
+}
+el('sources').ontoggle = () => { if (el('sources').open) refreshSources(); };
+el('source').onchange = () => {
+  const value = el('source').value;
+  if (!value) return;
+  const values = value === 'all' ? [...saved].flatMap(s => s.split('|')) : [...saved][Number(value)].split('|');
+  el('sources').open = false;
+  useParts(values);
+};
+function startAssembly(options) {
+  const parts = options.pool.split(/[\s,;|+]+/).filter(Boolean);
+  const target = Number(options.target);
+  el('poolTotal').textContent = '';
+  if (!parts.length || parts.some(s => !/^[01]+$/.test(s))) return message('Введите двоичные части через пробел, например 010 0110.');
+  const total = parts.reduce((sum,p) => sum+p.length,0);
+  el('poolTotal').textContent = 'Частей ' + parts.length + ' · битов ' + total;
+  if (!/^\d+$/.test(options.target) || !Number.isSafeInteger(target) || target<1)
+    return message('Введите целую длину результата в битах, начиная с 1.');
+  if (!options.repeat && target > total)
+    return message('Без повторов доступно битов — ' + total + '. Включите повторы или добавьте части.');
+  if (options.requireAll && target < total)
+    return message('Для всех частей нужно хотя бы ' + total + ' бит.');
+  if (target > 1000000) return message('Одна сборка в браузере ограничена 1 000 000 бит. Уменьшите длину результата.');
+  iterator = assemble(parts,target,options);
+  batchSize = Math.max(1,Math.min(100000,Math.floor(4000000/target)));
+  stopAt = batchSize;
+  run();
+}
 function calculate() {
   clearTimeout(timer);
   bits = el('bits').value.replace(/\s/g,'');
@@ -474,8 +653,22 @@ function calculate() {
   paused = false;
   el('list').scrollTop = 0;
   if (!el('savedOnly').checked) notice('');
-  el('back').hidden = !trail.length;
+  el('back').hidden = el('assemblyBack').hidden = !trail.length;
+  el('assembly').hidden = !building;
+  el('splitting').hidden = building;
+  el('buildMode').setAttribute('aria-pressed',building);
+  el('splitMode').setAttribute('aria-pressed',!building);
+  el('heading').textContent = building ? 'Сборка из частей' : 'Разложение на части';
+  el('resultTitle').textContent = building ? 'Варианты сборки' : 'Разложения';
+  el('result').classList.toggle('build',building);
+  el('list').classList.toggle('building',building);
+  el('combined').hidden = !building;
+  el('copy').title = building ? 'Скопировать собранное число' : 'Скопировать разложение с разделителями';
+  el('copy').setAttribute('aria-label',el('copy').title);
+  el('fromSplit').disabled = !splitParts?.length;
+  el('fromSplit').title = splitParts?.length ? 'Взять из разложения · ' + splitParts.join(' | ').slice(0,120) : 'Сначала выберите разложение';
   renderList();
+  if (building) return startAssembly(state.assembly);
   el('quick').hidden = state.manual;
   el('details').hidden = !state.manual;
   el('less').disabled = +state.quantity <= 1;
@@ -546,11 +739,11 @@ function run() {
     requestedIndex = null;
     show(target);
   } else if (first && answers.length) {
-    const demo = bits === '1001100' && answers.findIndex(a => a.start === 6 && a.lengths.join() === '3,4');
+    const demo = !building && bits === '1001100' && answers.findIndex(a => a.start === 6 && a.lengths.join() === '3,4');
     show(demo > 0 ? demo : 0);
   }
   update();
-  if (!iterator && !answers.length) message('Совпадений нет. Проверьте введённый фрагмент и условия.');
+  if (!iterator && !answers.length) message(building ? 'Собрать число такой длины из этих частей при выбранных условиях нельзя.' : 'Совпадений нет. Проверьте введённый фрагмент и условия.');
   if (iterator && !paused) timer = setTimeout(run, 16);
 }
 function update() {
@@ -568,7 +761,8 @@ function update() {
     el('rows').style.height = answers.length * rowHeight + 'px';
   }
 }
-function partsOf({start,lengths}) {
+function partsOf({start,lengths,parts}) {
+  if (parts) return parts;
   const rotated = bits.slice(start) + bits.slice(0,start);
   let pos = 0;
   return lengths.map(len => { const s = rotated.slice(pos,pos+len); pos += len; return s; });
@@ -576,7 +770,7 @@ function partsOf({start,lengths}) {
 function show(i) {
   index = i;
   el('pick').value = i+1;
-  const {start,lengths} = answers[i], n = bits.length;
+  const {start,lengths} = answers[i], n = building ? Number(el('target').value) : bits.length;
   pieces = partsOf(answers[i]);
   if (!el('savedOnly').checked) {
     el('rows').style.height = answers.length * rowHeight + 'px';
@@ -585,20 +779,20 @@ function show(i) {
       list.scrollTop = i*rowHeight;
   }
   // Подсказки свободных полей следуют текущему варианту, не ограничивая поиск.
-  if (!el('manual').checked && !el('reorder').checked) {
+  if (!building && !el('manual').checked && !el('reorder').checked) {
     el('sizes').querySelectorAll('.zeros').forEach((field,j) => {
       if (!field.value) field.placeholder = pieces[j].length - countOnes(pieces[j]);
     });
   }
   const joined = pieces.join('');
-  if (joined.length !== n || joined.slice(n-start) + joined.slice(0,n-start) !== bits) throw Error('Ошибка обратной сборки');
+  if (joined.length !== n || (!building && joined.slice(n-start) + joined.slice(0,n-start) !== bits)) throw Error('Ошибка обратной сборки');
   el('result').hidden = false;
   el('result').classList.toggle('long', n > 20 || pieces.length > 4);
   el('parts').replaceChildren();
   if (pieces.length > 500) {
     const text = document.createElement('div');
     text.style.overflowWrap = 'anywhere';
-    text.textContent = pieces.join(' | ');
+    text.textContent = pieces.join(building ? '' : ' | ');
     el('parts').append(text);
   } else {
     pieces.forEach((s,j) => {
@@ -614,10 +808,17 @@ function show(i) {
       el('parts').append(part);
     });
   }
-  const shift = start === 0 ? 'Без сдвига' : 'Сдвиг ' + (start < n-start ? 'влево на ' + start : 'вправо на ' + (n-start));
-  el('shift').textContent = shift + (n > 42 ? ' · начало с бита № ' + start : '');
-  el('note').textContent = '✓ Обратная сборка совпала';
-  draw(start,lengths);
+  if (building) {
+    const ones = countOnes(joined);
+    el('combined').textContent = joined;
+    el('shift').textContent = 'Битов ' + n + ' · нулей ' + (n-ones) + ' · единиц ' + ones;
+    el('note').textContent = '✓ Длина совпала';
+  } else {
+    const shift = start === 0 ? 'Без сдвига' : 'Сдвиг ' + (start < n-start ? 'влево на ' + start : 'вправо на ' + (n-start));
+    el('shift').textContent = shift + (n > 42 ? ' · начало с бита № ' + start : '');
+    el('note').textContent = '✓ Обратная сборка совпала';
+    draw(start,lengths);
+  }
   renderList();
   update();
 }
@@ -651,6 +852,7 @@ el('settings').onsubmit = e => { e.preventDefault(); calculate(); };
 el('settings').oninput = ({target}) => {
   el('savedOnly').checked = false;
   requestedIndex = null;
+  if (building) return calculate();
   if ((target === el('needle') || target === el('whole')) && el('whole').checked && !el('manual').checked) {
     const len = el('needle').value.trim().length;
     const first = el('sizes').querySelector('.size');
@@ -711,11 +913,11 @@ el('pause').onclick = () => {
 };
 el('copy').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(pieces.join(' | '));
+    await navigator.clipboard.writeText(pieces.join(building ? '' : ' | '));
     el('note').textContent = 'Скопировано';
   } catch {
     const field = document.createElement('textarea');
-    field.value = pieces.join(' | ');
+    field.value = pieces.join(building ? '' : ' | ');
     field.readOnly = true;
     el('note').replaceChildren('Скопируйте выделенный текст',field);
     field.select();
@@ -733,6 +935,7 @@ function follow(value, selected) {
   load({...example, bits:value, quantity:Math.min(2,value.length), ring:el('ring').checked},0);
   el('settings').scrollIntoView({block:'nearest'});
 }
+el('assemblyBack').onclick = () => el('back').click();
 el('back').onclick = () => {
   const last = trail.pop();
   if (!last) return;
@@ -747,6 +950,7 @@ function notice(text) {
 }
 function toggleSaved(value) {
   if (saved.has(value)) saved.delete(value); else saved.add(value);
+  if (el('sources').open) refreshSources();
   try {
     localStorage.setItem(bookmarkKey,JSON.stringify([...saved]));
     notice('');
@@ -768,13 +972,16 @@ function rowButton(text,title,cls,action) {
 function renderList() {
   const list = el('list'), body = el('rows'), recorded = el('savedOnly').checked;
   const source = recorded ? [...saved] : answers;
-  const needle = el('needle').value.trim();
+  const needle = building ? '' : el('needle').value.trim();
   el('savedCount').textContent = saved.size;
+  el('sources').hidden = !saved.size;
+
   el('download').disabled = !source.length;
-  el('download').title = recorded ? 'Скачать записанные разложения' : 'Скачать все найденные к этому моменту разложения';
+  el('download').title = recorded ? 'Скачать записанные варианты' : 'Скачать все найденные к этому моменту варианты';
   el('download').setAttribute('aria-label',el('download').title);
   el('listHelp').hidden = !source.length;
   el('listHelp').textContent = recorded ? 'Нажмите на часть или → для нового поиска. ★ убирает запись.' :
+    building ? 'Цвет разделяет части. → открывает разложение числа, ☆ сохраняет сборку.' :
     'Нажмите на часть для нового поиска или → для всей строки. Номер показывает разложение. ☆ сохраняет вариант.';
   body.style.height = source.length * rowHeight + 'px';
   // В DOM только видимые строки с небольшим запасом, все результаты остаются доступны.
@@ -807,7 +1014,7 @@ function renderList() {
           span.append(chunk);
         });
       }
-      if (j) line.append('│');
+      if (j && (!building || recorded || el('differentCuts').checked)) line.append('│');
       line.append(item);
     }
     // Длинную строку догружаем при горизонтальной прокрутке.
@@ -840,7 +1047,7 @@ el('download').onclick = () => {
   let text = '';
   for (const entry of source) {
     const parts = recorded ? entry.split('|') : partsOf(entry);
-    text += parts.join(' | ') + '\n';
+    text += parts.join(building && !recorded ? (el('differentCuts').checked ? ' | ' : '') : ' | ') + '\n';
     if (text.length >= 65536) {
       chunks.push(text);
       text = '';
@@ -849,7 +1056,7 @@ el('download').onclick = () => {
   chunks.push(text);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob(chunks,{type:'text/plain;charset=utf-8'}));
-  link.download = (recorded ? 'saved' : 'split') + '-' + source.length + '.txt';
+  link.download = (recorded ? 'saved' : building ? 'build' : 'split') + '-' + source.length + '.txt';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
@@ -867,6 +1074,10 @@ if (initial && initial.manual === undefined) {
   initial.quantity = Math.min(2, initial.bits.replace(/\s/g,'').length || 2);
 }
 load(initial || example);
+if (location.hash === '#assemble') {
+  if (!building) el('buildMode').click();
+  try { history.replaceState(null,'',location.pathname+location.search); } catch {}
+}
 </script>
 </body>
 </html>
