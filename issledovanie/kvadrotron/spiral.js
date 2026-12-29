@@ -1213,13 +1213,13 @@ const kvSpiral=(()=>{
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
   for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx*samples,q.sy,q.cols*samples,q.rows,q.x,q.y,q.cols*u,q.rows*u);
  }
- function cell(field,x,y,color,text,outline=false,right=null,zero=palette[0],third=null,original=y*side+x){
+ function cell(field,x,y,color,text,outline=false,right=null,zero=palette[0],third=null,fourth=null,original=y*side+x){
   const {ctx,u}=field;
   if(u<=0)return;
   if(field.corners){
    for(const tiles of field.groups){
     const {nx,ny}=tiles[0];
-    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline,right,zero,third,original);
+    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline,right,zero,third,fourth,original);
    }
    if(field.noBase)return;
   }
@@ -1248,7 +1248,7 @@ const kvSpiral=(()=>{
      }
      continue;
     }
-    const tone=third&&i===2?third:right?(i?right:color):text[i]==='1'?color:zero;
+    const tone=i===3?fourth:i===2&&third?third:right?(i?right:color):text[i]==='1'?color:zero;
     ctx.fillStyle=tone;ctx.fillRect(px,py,size,size);
     if(u>=12){
      ctx.fillStyle=darkInk.has(tone)?'#fff':'#061422';
@@ -1272,22 +1272,31 @@ const kvSpiral=(()=>{
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
   }
  }
+ // One column per input. Missing samples have no change bit either.
+ function changeDigits(a,b,mask){
+  return (a==null?'·':String(mask>>1))+(b==null?'·':String(mask&1));
+ }
  // Keep the overview colours separate from the two actual input bits.
  // A+B can have a lone bit on the outer ring. Leave its partner blank.
  function pairInputs(field,x,y,i,j,ink,change,flip){
-  const a=bits[i],b=bits[j];
+  const a=bits[i],b=bits[j],showChanges=field.pair&&change!==null;
   let left,right;
   if(rowColors){
    if(i>=0)left=rowPaint.tone(i,a,flip);
    if(j>=0)right=rowPaint.tone(j,b,flip);
-  }else if(change!==null){
+  }else if(change!==null&&!showChanges){
    left=deltaA[change]^(flip?3:0);right=deltaB[change]^(flip?3:0);
   }else{
    left=(a==='1')!==flip?slot.a1:slot.zoomA;
    right=(b==='1')!==flip?slot.b1:slot.zoomB;
   }
   if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)left=right=slot.lone;
-  cell(field,x,y,ink[left??right],(a??'·')+(b??'·'),false,ink[right??left]);
+  const pair=(a??'·')+(b??'·');
+  if(showChanges){
+   const invert=flip?3:0;
+   cell(field,x,y,ink[left],pair+changeDigits(a,b,change),false,ink[right],ink[0],
+    ink[deltaA[change]^invert],ink[deltaB[change]^invert]);
+  }else cell(field,x,y,ink[left??right],pair,false,ink[right??left]);
  }
  // One colour per valid A,B pair. A missing bit has no XOR, even if
  // the surviving bit is zero. The same projection is used for PNGs.
@@ -1357,10 +1366,12 @@ const kvSpiral=(()=>{
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step,arrows)].filter(Boolean).join(' ');
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
+   hover?.field===3&&compare!=='off'?pairComparison(a,b):
    p!==undefined?'A '+sample(a,0)+'   ·   B '+sample(b,1)+
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
    arrows&&(focused===1||focused===2||focused<0)?(step===0?'Кадр 0 · Исходная раскладка без стрелок':
     'A и B · Хвост со стороны входа, наконечник указывает выход · ↩ стык цикла · Видно от 6 пикселей'):
+   focused===3&&compare!=='off'?'Сверху A и B · Снизу 1 при изменении, 0 без изменения · Пусто, если бита нет':
    focused===4||focused===3?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
     '01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид'):
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
@@ -1385,9 +1396,9 @@ const kvSpiral=(()=>{
    const ai=indexA(p),bi=indexB(p),paired=ai>=0&&bi>=0;
    const shown=i===3?(!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi])):
     i===4?paired&&pairOn('xor',bits[ai],bits[bi]):true;
-   if(shown&&(ai>=0||bi>=0))hover={p};
+   if(shown&&(ai>=0||bi>=0))hover={p,field:i};
   }
-  if(last?.id!==hover?.id||last?.p!==hover?.p)highlight();
+  if(last?.id!==hover?.id||last?.p!==hover?.p||last?.field!==hover?.field)highlight();
  }
  // Compare the same occupied cell at two absolute positions in the cycle.
  // The high bit of the mask is A, the low bit is B. A missing layer never
@@ -1397,6 +1408,7 @@ const kvSpiral=(()=>{
  const changeKey=byId('sp-change-key'),normalKey=dialog.querySelector('.sp-key');
  // Palette indices by mask 00, 01, 10, 11. Screen and PNG share this table.
  const deltaA=[0,0,3,3],deltaB=[0,3,0,3],deltaXor=[0,3,3,0];
+ const overviewLabels=Array.from(changeKey.querySelectorAll('span'),node=>node.textContent);
  let compare='off',changes=null,rowColors=false;
  const tripleKey=dialog.querySelector('[data-triple-key]'),xorKey=dialog.querySelector('[data-xor-key]');
  function syncKeys(){
@@ -1439,6 +1451,12 @@ const kvSpiral=(()=>{
   const b=j>=0&&bits[j]!==bits[mod(j+delta,count)];
   return (a?2:0)|(b?1:0);
  }
+ function pairComparison(i,j){
+  const ref=baseline(),a=bits[i],b=bits[j],mask=changeMask(i,j,ref);
+  const priorA=i<0?'·':String(a^(mask>>1)),priorB=j<0?'·':String(b^(mask&1));
+  return 'Кадры '+ref+' → '+step+' · A+B '+priorA+priorB+' → '+(a??'·')+(b??'·')+
+   ' · Изменения '+changeDigits(a,b,mask)+' · XOR '+(i<0||j<0?'—':a^b)+' · A '+(i<0?'пусто':'№'+(i+1))+' · B '+(j<0?'пусто':'№'+(j+1));
+ }
  function setCompare(mode,update=true){
   const button=compareButtons.find(b=>b.dataset.compare===mode)||compareButtons[0];
   rowColors=button===rowButton;
@@ -1456,9 +1474,13 @@ const kvSpiral=(()=>{
  function syncChangeKey(ink,flip){
   const title=baseline()+' → '+step;
   if(changeKey.firstElementChild.textContent!==title)changeKey.firstElementChild.textContent=title;
-  const order=[0,3,2,1];
+  const enlarged=focused===3&&fields[3].u>=6&&!assembly.active();
+  const order=enlarged?[0,3,flip?slot.zoomA:slot.a1,flip?slot.zoomB:slot.b1]:[0,3,2,1];
+  const labels=enlarged?['0 · без смены','1 · смена','A сверху','B сверху']:overviewLabels;
   for(let i=0;i<4;i++){
-   const swatch=changeKey.children[i+1].style,color=ink[order[i]^(flip?3:0)];
+   const item=changeKey.children[i+1];
+   if(item.textContent!==labels[i])item.textContent=labels[i];
+   const swatch=item.style,color=ink[order[i]^(flip&&(!enlarged||i<2)?3:0)];
    if(swatch.getPropertyValue('--swatch')!==color)swatch.setProperty('--swatch',color);
   }
  }
@@ -2012,7 +2034,9 @@ const kvSpiral=(()=>{
   const comparing=compare!=='off',ref=baseline();
   if(comparing){
    ctx.font='14px system-ui';
-   ctx.fillText(ref+' → '+at+' · В A+B маска изменений 00 — нет, 10 — только A, 01 — только B, 11 — оба.',16,54,output.width-32);
+   const hint=unit>=6&&focused!==tripleIndex?'В A+B сверху текущие биты, снизу изменения. 1 — изменился, 0 — без изменений.':
+    'В A+B маска изменений 00 — нет, 10 — только A, 01 — только B, 11 — оба.';
+   ctx.fillText(ref+' → '+at+' · '+hint,16,54,output.width-32);
   }
   const withTriple=focused===tripleIndex;
   const originalPair=!withTriple&&unit<6;
