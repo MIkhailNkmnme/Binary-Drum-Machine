@@ -1,0 +1,49 @@
+:is(#spiral,#kv-four) .sp-view>.sp-zoom{
+ --edge:min(40px,calc((var(--rail-height,100dvh) - 12px)/7));
+ position:absolute;z-index:5;
+ display:flex;flex-flow:column nowrap;gap:2px;touch-action:none;user-select:none;cursor:grab;
+ opacity:.6
+}
+:is(#spiral,#kv-four) .sp-view>.sp-zoom:is([data-edge=top],[data-edge=bottom]){
+ --edge:min(40px,calc((var(--strip-width,100vw) - 12px)/7));flex-direction:row
+}
+:is(#spiral,#kv-four) .sp-view>.sp-zoom:is(:hover,:focus-within,[data-drag]){opacity:.96}
+:is(#spiral,#kv-four) .sp-view>.sp-zoom[data-drag] button{cursor:grabbing}
+:is(#spiral,#kv-four) .sp-zoom button{
+ width:var(--edge);height:var(--edge);min-width:0;padding:0;display:grid;place-content:center;justify-items:center;gap:4px;
+ background:#0a202e;color:#bce8ff;border:1px solid #5791ab;border-radius:0;touch-action:none;
+ font:600 min(11px,calc(var(--edge)*.28))/1 system-ui;cursor:pointer
+}
+:is(#spiral,#kv-four) .sp-zoom :is([data-larger],[data-smaller]){font-size:22px}
+:is(#spiral,#kv-four) .sp-zoom [data-zen]{color:#a3ffe1;border-color:#80e4cc;cursor:grab}
+:is(#spiral,#kv-four) .sp-zoom [data-digits]{font-size:15px;color:#ffdb75;border-color:#ffdb75}
+:is(#spiral,#kv-four) .sp-zoom [data-fit]{font-size:13px;font-variant-numeric:tabular-nums}
+:is(#spiral,#kv-four) .sp-zoom [data-fit][aria-label*=","]{font-size:10px}
+:is(#spiral,#kv-four) .sp-zoom [data-zen]::before{
+ content:"";width:9px;height:9px;transform:rotate(45deg);border:1px solid currentColor
+}
+:is(#spiral,#kv-four) .sp-zoom [data-zen][aria-pressed=true]::before{background:currentColor}
+:is(#spiral,#kv-four) .sp-zoom button[aria-pressed=true]{background:#123d49}
+:is(#spiral,#kv-four) .sp-zoom button:enabled:hover{background:#214b62;border-color:currentColor}
+:is(#spiral,#kv-four) .sp-zoom button:disabled{opacity:.45;pointer-events:none}
+:is(#spiral,#kv-four) .sp-zoom button[data-larger]{--key-bg:#1262c9;--key-border:#76bfff}
+:is(#spiral,#kv-four) .sp-zoom button[data-smaller]{--key-bg:#c22b42;--key-border:#ff8791}
+:is(#spiral,#kv-four) .sp-zoom button:is([data-larger],[data-smaller]){
+ color:white;background:var(--key-bg);border-color:var(--key-border)
+}
+:is(#spiral,#kv-four) .sp-zoom button:is([data-larger],[data-smaller]):enabled:hover{background:var(--key-bg);filter:brightness(1.25)}
+:is(#spiral,#kv-four) .sp-zoom button[data-lens]{color:#8af7ff;border-color:#64daea}
+:is(#spiral,#kv-four) .sp-zoom button[data-lens][aria-pressed=true]{background:#8af7ff;color:#07212b}
+:is(#spiral,#kv-four) #hub-bit-lens{
+ position:fixed;z-index:65;translate:-50% -50%;touch-action:none;user-select:none;
+ cursor:grab;image-rendering:pixelated;outline:none
+}
+:is(#spiral,#kv-four) #hub-bit-lens:active{cursor:grabbing}
+:is(#spiral,#kv-four) #hub-bit-lens[data-resize-axis=x]{cursor:ew-resize}
+:is(#spiral,#kv-four) #hub-bit-lens[data-resize-axis=y]{cursor:ns-resize}
+:is(#spiral,#kv-four) #hub-lens-scale{
+ position:fixed;z-index:67;translate:-50% 0;pointer-events:none;user-select:none;
+ padding:1px 5px;color:#a6efff;background:#081723;font:bold 12px/15px monospace;white-space:nowrap
+}
+html.hub-lens-pinned :is(#spiral,#kv-four) #hub-lens-scale{color:#ffcd79}
+html.hub-lens-active :is(#spiral,#kv-four) .sp-view>.sp-zoom{z-index:68}

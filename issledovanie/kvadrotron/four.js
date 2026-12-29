@@ -53,12 +53,13 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=230#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=231#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
     <output data-hover></output>
     <div data-tools>
+      <button type="button" class="gz-hx" data-average hidden title="Вернуть масштаб 1:1" aria-label="Усреднение цветов. Вернуть масштаб 1:1"><span>Усреднение<br>цветов</span></button>
       <button class="gz-hx" data-turn aria-pressed="true" title="Повернуть всю сборку на 45°"><span>+45°</span></button>
       <button class="gz-hx" data-out aria-label="Уменьшить"><span>−</span></button>
       <button class="gz-hx" data-fit><span>Вписать</span></button>
@@ -129,6 +130,8 @@ const kvFour=(()=>{
      !integer(v.pick,0,10000000)||!Array.isArray(v.layers)||v.layers.length!==4)return null;
    if(v.view!==undefined&&(!Array.isArray(v.view)||v.view.length!==3||
      !v.view.every(Number.isFinite)||v.view[0]<.25||v.view[0]>128))return null;
+   if(v.pitch!=null&&!integer(v.pitch,0,96)&&
+      !(typeof v.pitch==='number'&&v.pitch>0&&v.pitch<1&&v.pitch===1/Math.round(1/v.pitch)&&v.pitch>=1/4096))return null;
    if(v.colorMask!==undefined&&!integer(v.colorMask,0,15))return null;
    if(v.asOne!==undefined&&typeof v.asOne!=='boolean')return null;
    for(const l of v.layers){
@@ -137,6 +140,70 @@ const kvFour=(()=>{
    }
    return v;
   }catch{return null}
+ }
+ // Area of a diamond |x|+|y| <= r in the oriented rectangle (0,0)..(x,y).
+ // In one quadrant, subtract the two triangular caps from the full triangle.
+ function sector(x,y,r){
+  const a=Math.abs(x),b=Math.abs(y);
+  if(a+b<=r)return x*y;
+  const p=Math.max(0,r-a),q=Math.max(0,r-b);
+  const area=(r*r-p*p-q*q)/2;
+  return (x<0)!==(y<0)?-area:area;
+ }
+ // Same rule as Romb-2. Average the painted area only, after filtering.
+ // We integrate the rotated cells directly, with no intermediate resampling.
+ function drawAverage(ctx,{w,radius,diagonalRadius,ink,mask},paint,u,turn,cache){
+  const {e:cx,f:cy}=ctx.getTransform();
+  // In cell units a 1/n pixel spans exactly n cells. Keeping overlap lengths
+  // integral or half-integral on that grid avoids bias at RGB half steps.
+  const reciprocal=Math.round(1/u),step=u===1/reciprocal?reciprocal:1/u;
+  const r=turn?u/Math.SQRT2:u/2;
+  const extent=turn?diagonalRadius*r:w*r;
+  const left=Math.max(0,Math.floor(cx-extent)),top=Math.max(0,Math.floor(cy-extent));
+  const width=Math.min(ctx.canvas.width,Math.ceil(cx+extent))-left;
+  const height=Math.min(ctx.canvas.height,Math.ceil(cy+extent))-top;
+  if(width<=0||height<=0)return;
+  const length=width*height*4;
+  if(!cache.sum||cache.sum.length<length)cache.sum=new Float64Array(length);
+  const sum=cache.sum;
+  sum.fill(0,0,length);
+  if(cache.image?.width!==width||cache.image.height!==height)cache.image=ctx.createImageData(width,height);
+  const pixels=cache.image.data;
+  const ox=cx-left,oy=cy-top;
+  for(let y=-radius,i=0;y<=radius;y++){
+   for(let x=-radius;x<=radius;x++,i++){
+    if(!ink[i])continue;
+    const m=mask[i],color=paint[(m&1)+(m>>1&1)+(m>>2&1)+(m>>3)];
+    if(color===null)continue;
+    const a=ox+(turn?(x-y)*r:x*u),b=oy+(turn?(x+y)*r:y*u);
+    const x0=Math.max(0,Math.floor(a-r)),y0=Math.max(0,Math.floor(b-r));
+    for(let py=y0;py<height&&py<b+r;py++){
+     const dy=py-b;
+     for(let px=x0;px<width&&px<a+r;px++){
+      const dx=px-a;
+      let area;
+      if(turn){
+       if(Math.max(0,dx,-dx-1)+Math.max(0,dy,-dy-1)>=r)continue;
+       area=sector(dx+1,dy+1,r)-sector(dx,dy+1,r)-sector(dx+1,dy,r)+sector(dx,dy,r);
+      }else{
+       const l=(px-ox)*step-x,t=(py-oy)*step-y;
+       area=(Math.min(l+step,.5)-Math.max(l,-.5))*(Math.min(t+step,.5)-Math.max(t,-.5));
+      }
+      if(area<=0)continue;
+      const j=4*(py*width+px);
+      sum[j]+=(color>>16)*area;sum[j+1]+=(color>>8&255)*area;
+      sum[j+2]+=(color&255)*area;sum[j+3]+=area;
+     }
+    }
+   }
+  }
+  for(let j=0;j<length;j+=4){
+   const area=sum[j+3];
+   if(!area){pixels[j+3]=0;continue}
+   pixels[j]=Math.round(sum[j]/area);pixels[j+1]=Math.round(sum[j+1]/area);
+   pixels[j+2]=Math.round(sum[j+2]/area);pixels[j+3]=255;
+  }
+  ctx.putImageData(cache.image,left,top);
  }
  function raster(image,{w,mask,ink},paint=palette){
   image.width=image.height=w;
@@ -285,7 +352,9 @@ const kvFour=(()=>{
   const fmt=n=>n.toLocaleString('ru-RU');
   const plus=rhomb(1),minus=rhomb(-1),isR=()=>src.value==='romb';
   const read=i=>Math.max(+i.min,Math.min(+i.max,Math.trunc(i.valueAsNumber||0)));
-  let model,zoom=1,dx=0,dy=0,drag=null,turn=true,timer=0;
+  const averageCache={};
+  let rasterDirty=true;
+  let model,zoom=1,pitch=null,dx=0,dy=0,drag=null,turn=true,timer=0;
   // These four bits select multiplicities, independently of the four source layers.
   const filterKey='kvadrotron:four:colors:v1';
   let colorMask=0,asOne=false,paint=palette;
@@ -322,7 +391,7 @@ const kvFour=(()=>{
    syncColors();
    try{localStorage.setItem(filterKey,JSON.stringify({colorMask,asOne}))}catch{}
    // Redraw the same frame without touching either player's clock or the hole search.
-   raster(image,model,paint);draw();
+   rasterDirty=true;draw();
   }
   syncColors();
   let workspace,search=false,savedPick=0;
@@ -341,19 +410,46 @@ const kvFour=(()=>{
    return {on,follow,value,angle};
   });
   // Store the camera offset in cells so a different viewport keeps the same centre.
-  function pixelScale(){
+  function fitScale(){
    if(workspace){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const room=Math.max(1,Math.min(w-26,Math.max(h-184,h*.7)));
     const span=turn&&model.diagonalRadius?Math.SQRT2*model.diagonalRadius:model.w;
-    return room*zoom/span;
+    return room/span;
    }
    const room=Math.max(1,Math.min(canvas.clientWidth-26,canvas.clientHeight-68));
-   return room*zoom/(turn&&(!isR()||+pivot.value!==255)?model.w*Math.SQRT2:model.w);
+   return room/(turn&&(!isR()||+pivot.value!==255)?model.w*Math.SQRT2:model.w);
+  }
+  // null = fit the whole field, 0 = largest whole-pixel fit.
+  // A positive pitch is fixed in backing pixels, including during playback.
+  function pixelScale(){
+   const dpr=window.devicePixelRatio||1;
+   if(pitch===null)return fitScale()*zoom;
+   return (pitch||Math.min(96,Math.max(1,Math.floor(fitScale()*dpr))))/dpr;
+  }
+  function setPitch(next,x=0,y=0){
+   const before=pixelScale();
+   pitch=next;zoom=1;
+   if(!pitch)dx=dy=0;
+   else{
+    const ratio=pixelScale()/before;
+    dx=x-(x-dx)*ratio;dy=y-(y-dy)*ratio;
+   }
+   draw();
+  }
+  function adjust(delta,x,y){
+   const u=pitch||pixelScale()*(window.devicePixelRatio||1);
+   if(u<1||u===1&&delta<0){
+    const current=pitch?Math.round(1/u):1/u;
+    const divisor=delta<0?Math.floor(current)+1:Math.ceil(current)-1;
+    if(divisor<=model.w)setPitch(1/divisor,x,y);
+    return;
+   }
+   setPitch(Math.min(96,Math.max(1,delta>0?Math.floor(u)+1:Math.ceil(u)-1)),x,y);
   }
   function snapshot(){
    return {rows,src:src.value,k:+num.value,pivot:+pivot.value,min:+min.value,kind:el('kind').value,
-    holes:el('holes').checked,turn,colorMask,asOne,pick:search?Math.max(0,pick.selectedIndex):savedPick,view:[zoom,dx/pixelScale(),dy/pixelScale()],
+    holes:el('holes').checked,turn,colorMask,asOne,pitch,pick:search?Math.max(0,pick.selectedIndex):savedPick,view:[zoom,dx/pixelScale(),dy/pixelScale()],
     layers:layers.map(l=>({on:l.on.checked,follow:l.follow.value,n:+l.value.value,q:+l.angle.value}))};
   }
   function restore(v){
@@ -365,7 +461,7 @@ const kvFour=(()=>{
     const item=v.layers[i];
     l.on.checked=item.on;l.follow.value=item.follow;l.value.value=item.n;l.angle.value=item.q;
    });
-   zoom=v.view?.[0]??1;dx=dy=0;
+   zoom=v.view?.[0]??1;pitch=v.pitch??null;dx=dy=0;
    build(v.pick);
    if(v.view){
     dx=v.view[1]*pixelScale();dy=v.view[2]*pixelScale();draw();
@@ -390,7 +486,7 @@ const kvFour=(()=>{
     l.follow.value=i%2&&mode!=='same'?(isR()?'anti':'last'):'now';
    }
    turn=true;el('kind').value='gap';el('holes').checked=true;
-   zoom=1;dx=dy=0;build();
+   pitch=null;zoom=1;dx=dy=0;build();
   }
   function build(index=0,fromPlayer=false){
    if(draft&&!fromPlayer){
@@ -423,7 +519,7 @@ const kvFour=(()=>{
    });
    model=combine(frames,+pivot.value,+min.value,search);
    const {counts,tips,squares,max}=model;
-   raster(image,model,paint);
+   rasterDirty=true;
    counters.forEach((button,i)=>{
     button.firstChild.textContent=(i+1)+' × 1  ·  '+fmt(counts[i+1]);
    });
@@ -448,6 +544,31 @@ const kvFour=(()=>{
     '\n'+a.points.map(p=>'('+p.x+', '+p.y+')').join('  '):'Нет четырёх подходящих вершин. Попробуйте «Первая дырка».';
    draw();
   }
+  // Read the composed bit without touching the four source planes. Empty
+  // cells and filtered colours stay empty. Glyphs stay upright at 45°.
+  function drawDigits(u){
+   const {radius,w,mask,ink}=model,mat=ctx.getTransform(),inv=mat.inverse();
+   const corners=[0,canvas.width].flatMap(x=>[0,canvas.height].map(y=>inv.transformPoint({x,y})));
+   const range=axis=>[Math.max(-radius,Math.floor(Math.min(...corners.map(p=>p[axis])))),
+    Math.min(radius,Math.ceil(Math.max(...corners.map(p=>p[axis]))))];
+   const [left,right]=range('x'),[top,bottom]=range('y');
+   ctx.save();ctx.resetTransform();
+   ctx.font='bold '+Math.max(8,Math.floor(u*.65))+'px monospace';
+   ctx.textAlign='center';ctx.textBaseline='middle';
+   for(let y=top;y<=bottom;y++){
+    let i=(y+radius)*w+left+radius;
+    for(let x=left;x<=right;x++,i++){
+     if(!ink[i])continue;
+     const m=mask[i],count=(m&1)+(m>>1&1)+(m>>2&1)+(m>>3);
+     if(paint[count]===null)continue;
+     const cx=mat.a*x+mat.c*y+mat.e,cy=mat.b*x+mat.d*y+mat.f;
+     if(cx<-u||cx>canvas.width+u||cy<-u||cy>canvas.height+u)continue;
+     ctx.fillStyle=m?'#061422':'#ffffff';
+     ctx.fillText(m?'1':'0',cx,cy);
+    }
+   }
+   ctx.restore();
+  }
   function draw(){
    if(!model)return;
    const width=canvas.clientWidth,height=canvas.clientHeight,dpr=window.devicePixelRatio||1;
@@ -455,12 +576,18 @@ const kvFour=(()=>{
    const {w,tips,squares}=model;
    const scale=pixelScale();
    ctx.scale(dpr,dpr);ctx.translate(width/2+dx,height/2-(workspace?0:14)+dy);
-   workspace?.scale(zoom);
+   const u=pitch||scale*dpr;
+   workspace?.scale(u,pitch===null&&zoom===1,model.w);
    if(turn)ctx.rotate(Math.PI/4);
    el('turn').setAttribute('aria-pressed',turn);
    ctx.scale(scale,scale);
    ctx.imageSmoothingEnabled=false;
-   ctx.drawImage(image,-w/2,-w/2);
+   if(draft)el('average').hidden=u>=1;
+   if(u<1)drawAverage(ctx,model,paint,u,turn,averageCache);
+   else{
+    if(rasterDirty){raster(image,model,paint);rasterDirty=false}
+    ctx.drawImage(image,-w/2,-w/2);
+   }
    if(scale>9){
     ctx.beginPath();
     for(let i=0;i<=w;i++){
@@ -469,6 +596,7 @@ const kvFour=(()=>{
     }
     ctx.lineWidth=.6/scale;ctx.strokeStyle='#ceeaff40';ctx.stroke();
    }
+   if(workspace&&u>=9)drawDigits(u);
    const square=squares[pick.selectedIndex];
    const mark=(p,q,selected)=>{
     const [x,y]=rotate(0,1,q),r=p.h-1;
@@ -492,9 +620,12 @@ const kvFour=(()=>{
      ctx.lineWidth=1/scale;ctx.strokeStyle='#09141d';ctx.stroke();
     });
    }
+   workspace?.refreshLens();
   }
-  function fit(){zoom=1;dx=dy=0;draw()}
+  click('average',()=>setPitch(1));
+  function fit(){setPitch(null)}
   function magnify(by,x=0,y=0){
+   if(pitch!==null){zoom=pixelScale()/fitScale();pitch=null}
    const next=Math.min(128,Math.max(.25,zoom*by));
    dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;draw();
   }
@@ -522,11 +653,14 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=1#four45':'../../mayatnik/romb-2.html?v=1269',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=2#four45':'../../mayatnik/romb-2.html?v=1270',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=230#dock'):draft?close():dialog.close());click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
+  click('back',()=>standalone?location.assign('./?v=231#dock'):draft?close():dialog.close());
+  if(draft){
+   click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
+  }
   click('left',()=>select(pick.selectedIndex-1));click('right',()=>select(pick.selectedIndex+1));
   listen(pick,'change',()=>select(pick.selectedIndex));
   click('search',()=>{
@@ -547,8 +681,16 @@ const kvFour=(()=>{
    setup(isR()?'signed':'prev');
   });
   for(const o of [controls,num,pivot,min,el('kind')])listen(o,'change',()=>{stop();build()});
+  let wheel=0,lastWheel=0;
   listen(canvas,'wheel',e=>{
-   e.preventDefault();magnify(e.deltaY<0?1.25:.8,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2+(workspace?0:14));
+   e.preventDefault();
+   const x=e.offsetX-canvas.clientWidth/2,y=e.offsetY-canvas.clientHeight/2;
+   if(!workspace){magnify(e.deltaY<0?1.25:.8,x,y+14);return}
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+   if(!delta)return;
+   if(Math.sign(wheel)!==Math.sign(delta)||e.timeStamp-lastWheel>250)wheel=0;
+   lastWheel=e.timeStamp;wheel+=delta;
+   if(Math.abs(wheel)>=24||e.ctrlKey){adjust(-wheel,x,y);wheel=0}
   });
   listen(canvas,'pointerdown',e=>{if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX-dx,e.clientY-dy]});
   listen(canvas,'lostpointercapture',()=>{drag=null});
@@ -582,12 +724,12 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Вместе 4 ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Вместе 4»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=230#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=231#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,
     seek:value=>{num.value=value;build()},
-    share:snapshot
+    share:snapshot,setPitch,adjust
    });
   }
   src.value=direction;num.value=n;

@@ -1,25 +1,83 @@
 'use strict';
 // Shared by the stand-alone page and the Kvatroskop dialog.
 // Romb-2 supplies its own transport when this view is embedded in the draft.
-function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share}){
+function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,setPitch,adjust}){
  const make=(name,cls)=>{const node=document.createElement(name);node.className=cls;return node};
  const header=dialog.querySelector('header'),aside=dialog.querySelector('aside');
- const view=make('div','fk-view'),stage=canvas.parentElement;
+ const view=make('div','fk-view sp-view'),stage=canvas.parentElement;
  dialog.classList.add('fk-wide');
  view.append(stage);dialog.append(view);
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Вместе 4');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=27">Квадротрон</a><strong>Вместе 4</strong>'+
-  '<button type="button" data-zen title="Дзен · Нажатие колёсика">Дзен</button>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=28">Квадротрон</a><strong>Вместе 4</strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
- view.append(brand);
+ const turn=el('turn');
+ turn.classList.remove('gz-hx');
+ brand.insertBefore(turn,brand.lastElementChild);
+ const average=el('average');
+ el('tools').remove();
+ const keys=make('div','sp-zoom');
+ keys.setAttribute('role','group');keys.setAttribute('aria-label','Масштаб и Дзен');
+ fillZoomStrip(keys);
+ view.append(brand,keys,average);
  const key='kvadrotron:four:layout:1';
  let prefs={},level=4,mode=0;
  try{prefs=JSON.parse(localStorage.getItem(key))||{}}catch{}
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(prefs))}catch{}};
  const groups=[],clamp=(n,max)=>Math.min(Math.max(n,0),Math.max(0,max));
- const narrow=()=>view.clientWidth<840;
+ const strip=mountSpiralStrip(keys,prefs.strip??={},'zoomKeys','right',save,layout);
+ let insetX=0,insetY=0,roomW=0,roomH=0;
+ function placeAverage(){
+  if(average.hidden)return;
+  const r=el('smaller').getBoundingClientRect(),edge=keys.dataset.edge;
+  const w=average.offsetWidth,h=average.offsetHeight;
+  const slim=view.clientWidth<640&&(edge==='left'||edge==='right');
+  const x=slim?(edge==='left'?3:view.clientWidth-w-3):
+   edge==='left'?r.right+3:edge==='right'?r.left-w-3:r.left+(r.width-w)/2;
+  const y=slim?keys.offsetTop-h-3:
+   edge==='top'?r.bottom+3:edge==='bottom'?r.top-h-3:r.top+(r.height-h)/2;
+  // Prefer the minus key. If a panel occupies that spot, slide along
+  // the strip or use its free end, keeping player controls accessible.
+  const limitX=view.clientWidth-w,limitY=view.clientHeight-h;
+  const boxes=[brand,keys,...groups.flatMap(g=>g.open?[g.node,g.body]:[g.node])].map(n=>n.getBoundingClientRect());
+  let best=Infinity;
+  function tryAt(px,py){
+   px=clamp(px,limitX);py=clamp(py,limitY);
+   const distance=(x-px)**2+(y-py)**2;
+   if(distance>=best||boxes.some(b=>px+w>b.left&&py+h>b.top&&px<b.right&&py<b.bottom))return;
+   best=distance;average.style.left=px+'px';average.style.top=py+'px';
+  }
+  tryAt(x,y);
+  if(best===0)return;
+  for(const box of boxes){
+   tryAt(x,box.top-3-h);tryAt(x,box.bottom+3);
+   tryAt(box.left-3-w,y);tryAt(box.right+3,y);
+  }
+  if(!Number.isFinite(best)){
+   average.style.left=clamp(x,limitX)+'px';average.style.top=clamp(y,limitY)+'px';
+  }
+ }
+ function dock(){
+  const edge=keys.dataset.edge,vertical=edge==='left'||edge==='right';
+  const w=view.clientWidth,h=view.clientHeight;
+  const rect=keys.getBoundingClientRect();
+  strip.start=0;
+  strip.length=vertical?rect.height:rect.width;
+  strip.travel=Math.max(0,(vertical?h:w)-strip.length);
+  strip.offset=strip.position()*strip.travel;
+  keys.style.left=(vertical?(edge==='left'?0:w-rect.width):strip.offset)+'px';
+  keys.style.top=(vertical?strip.offset:edge==='top'?0:h-rect.height)+'px';
+  insetX=edge==='left'?rect.width+2:0;
+  insetY=edge==='top'?rect.height+2:0;
+  roomW=w-(vertical?rect.width+2:0);
+  roomH=h-(vertical?0:rect.height+2);
+  brand.style.left=(insetX+4)+'px';brand.style.top=(insetY+4)+'px';
+  view.style.setProperty('--fk-room',roomW+'px');
+  view.style.setProperty('--fk-left',insetX+'px');
+  view.style.setProperty('--fk-bottom',(edge==='bottom'?rect.height+2:0)+'px');
+ }
+ const narrow=()=>view.clientWidth<900;
  function draggable(grip,item){
   let drag;
   const raise=()=>{item.node.style.zIndex=++level};
@@ -36,7 +94,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
    if(!drag.moved&&Math.hypot(dx,dy)<4)return;
    drag.moved=true;grip.dataset.dragged='1';
    item.state.xy=[drag.left+dx,drag.top+dy];
-   position(item);
+   position(item);placeAverage();
   });
   const end=e=>{
    if(drag?.id!==e.pointerId)return;
@@ -49,12 +107,13 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
   for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(grip,type,end);
  }
  function position(g){
-  const w=view.clientWidth,h=view.clientHeight;
+  const w=roomW,h=roomH;
   const {node,body}=g;
   if(body)body.style.maxHeight=Math.max(36,h-32)+'px';
   const [x,y]=g.state.xy||g.place(w,h,node.offsetWidth,node.offsetHeight);
-  const left=clamp(x,w-node.offsetWidth),top=clamp(y,h-node.offsetHeight);
-  node.style.left=left+'px';node.style.top=top+'px';
+  const left=clamp(g.state.xy?x-insetX:x,w-node.offsetWidth);
+  const top=clamp(g.state.xy?y-insetY:y,h-node.offsetHeight);
+  node.style.left=(insetX+left)+'px';node.style.top=(insetY+top)+'px';
   if(body){
    const above=body.scrollHeight>h-top-26&&top>h-top-26;
    node.toggleAttribute('data-above',above);
@@ -64,7 +123,9 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
   }
  }
  function layout(){
+  dock();
   for(const g of groups)position(g);
+  placeAverage();
  }
  function expand(g,on){
   g.open=on;
@@ -97,20 +158,18 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=230'),link('Спирали','./?v=230#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=231'),link('Спирали','./?v=231#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=1');
+  const page=link('Отдельная страница ↗','four.html?v=2');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=1&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=2&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
  const guide=el('guide');
  guide.className='gz-hx';guide.innerHTML='<span>Как считаем ↗</span>';
  scenes.append(guide);
- const tools=el('tools'),percent=make('span','fk-percent');
- tools.insertBefore(percent,el('in'));
  const search=dialog.querySelector('.fk-search');
  const layers=el('layers');
  const source=el('src').closest('.fk-row');
@@ -119,7 +178,6 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
  group('layers','Слои','#7ceac3',[source,layers],()=>narrow()?[3,60]:[8,43],'start',true);
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?33:8],'end',true);
  group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?60:colors.open&&!colors.state.xy?148:36],'end',true);
- group('zoom','Масштаб','#80d8ff',[tools],(w,h)=>narrow()?[3,87]:[w-126,h-75],'end',true);
 
  // Use the same controls and geometry as the Spiral player. Shadow DOM
  // keeps their IDs separate from the stream player in the parent document.
@@ -195,8 +253,19 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
  pause();
  const watcher=new ResizeObserver(()=>{layout();syncSpeed();sync()});
  for(const node of [view,bar,speed,slider])watcher.observe(node);
- listen(canvas,'dblclick',e=>{if(!e.button){e.preventDefault();toggle()}});
+ // In clean mode, allow time for a double click before showing controls.
+ let reveal=0,press;
+ listen(canvas,'pointerdown',e=>{
+  clearTimeout(reveal);press=e.button===0?[e.clientX,e.clientY]:null;
+ });
+ listen(canvas,'pointerup',e=>{
+  if(mode===2&&press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])<5)
+   reveal=setTimeout(()=>{if(mode===2)screen(1)},400);
+  press=null;
+ });
+ listen(canvas,'dblclick',e=>{if(!e.button){clearTimeout(reveal);e.preventDefault();toggle()}});
  listen(el('home'),'click',()=>{
+  strip.reset();
   for(const g of groups){
    delete g.state.xy;
    if(g.body){delete g.state.pin;delete g.state.open;expand(g,g.initial&&!narrow())}
@@ -204,10 +273,52 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
   save();layout();
  });
 
- const zen=el('zen');
+ const zen=el('zen'),lens=el('lens'),overview=el('overview'),fit=el('fit');
+ function scale(u,all,limit){
+  const reduced=u<1;
+  if(average.hidden===reduced){average.hidden=!reduced;placeAverage()}
+  const divisor=Math.round(1/u);
+  const label=reduced&&u===1/divisor?'1/'+divisor:Number.isInteger(u)?(u>1?'+':'')+u:
+   u<.01?'<0,01':u<1&&u>.995?'<1':u>1&&u<1.005?u.toFixed(3).replace('.',','):u.toFixed(u<10?2:1).replace('.',',');
+  if(fit.firstElementChild.textContent!==label){
+   fit.firstElementChild.textContent=label;
+   fit.setAttribute('aria-label','Масштаб · '+label+' пикс. на клетку');
+  }
+  overview.setAttribute('aria-pressed',String(all));
+  el('smaller').disabled=u<=1/limit;
+  el('larger').disabled=u>=96;
+ }
+ const toggleOverview=()=>setPitch(overview.getAttribute('aria-pressed')==='true'?0:null);
+ el('smaller').title='Уменьшить · ниже 1:1 с усреднением цветов';
+ listen(el('larger'),'click',()=>average.hidden?adjust(1):setPitch(1));
+ listen(el('smaller'),'click',()=>adjust(-1));
+ listen(fit,'click',()=>setPitch(0));
+ listen(overview,'click',toggleOverview);
+ listen(el('digits'),'click',()=>setPitch(24));
+ // HubOptics samples the actual canvas, including rotation and colour filters.
+ const optics=window.HubOptics({host:view,canvas,singleLens:true,phaseCanvasAt:()=>canvas,
+  redraw:()=>optics.refresh(),sizeKey:key+':lens-size',digitMinScale:Infinity});
+ optics.setVoidColor('#04090e');
+ function showLens(open){
+  if(open){
+   if(mode===2)screen(1);
+   const box=lens.getBoundingClientRect(),edge=keys.dataset.edge;
+   const r=Math.min(optics.capture().diameter,innerWidth,innerHeight)/2;
+   const x=edge==='left'?box.right+r+6:edge==='right'?box.left-r-6:box.left+box.width/2;
+   const y=edge==='top'?box.bottom+r+6:edge==='bottom'?box.top-r-6:box.top+box.height/2;
+   const within=(p,span)=>Math.max(r,Math.min(span-r,p))/span;
+   optics.restore({center:[within(x,innerWidth),within(y,innerHeight)],aim:[.5,.5]});
+  }
+  lens.setAttribute('aria-pressed',String(open));
+  optics.show(open);
+ }
+ listen(lens,'click',()=>showLens(!optics.lensVisible));
  function screen(n){
+  clearTimeout(reveal);
+  if(n===2&&optics.lensVisible)showLens(false);
   mode=n;view.classList.toggle('fk-clean',mode===2);
   zen.setAttribute('aria-pressed',String(mode!==0));
+  zen.setAttribute('aria-label',mode?'Дзен · Скрыть кнопки':'Дзен · На весь экран с кнопками');
   zen.title=mode?'Скрыть кнопки · Нажатие колёсика. Esc — выйти':'Дзен · Нажатие колёсика';
   layout();
  }
@@ -227,20 +338,35 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share})
  listen(document,'keydown',e=>{
   if(!view.isConnected||e.ctrlKey||e.metaKey||e.altKey)return;
   const target=e.composedPath()[0];
+  if(e.key==='Escape'&&optics.lensVisible){
+   e.preventDefault();e.stopPropagation();showLens(false);lens.focus({preventScroll:true});return;
+  }
   if(e.key==='Escape'&&mode){
    e.preventDefault();e.stopPropagation();screen(0);
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
    return;
   }
-  if(target.closest('input,select,textarea')||![' ','ArrowLeft','ArrowRight'].includes(e.key))return;
+  if(target.closest('input,select,textarea'))return;
+  if(!e.shiftKey&&['KeyL','KeyO','KeyZ'].includes(e.code)){
+   e.stopPropagation();e.preventDefault();
+   if(e.repeat)return;
+   if(e.code==='KeyL')showLens(!optics.lensVisible);
+   if(e.code==='KeyO')toggleOverview();
+   if(e.code==='KeyZ')toggleZen();
+   return;
+  }
+  if(target.closest('.sp-zoom,#hub-bit-lens')||![' ','ArrowLeft','ArrowRight'].includes(e.key))return;
   if(e.key===' '&&target.closest('button,a,[role=button]'))return;
   e.stopPropagation();e.preventDefault();
   if(e.key===' '){if(!e.repeat)toggle()}
   else manual(+num.value+(e.key==='ArrowRight'?1:-1)*stride());
  },true);
  layout();
- return {layout,pause,sync,scale:zoom=>{percent.textContent=+(zoom*100).toFixed(1)+'%'},
-  destroy(){watcher.disconnect();dialog.classList.remove('fk-wide');if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{})}};
+ return {layout,pause,sync,scale,refreshLens(){if(optics.lensVisible)optics.refresh()},
+  destroy(){
+   clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
+   if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
+  }};
 }
 
 if(document.querySelector('main#kv-four')){

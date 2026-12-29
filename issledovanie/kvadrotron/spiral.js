@@ -2,6 +2,7 @@
 const kvSpiral=(()=>{
  'use strict';
  const dialog=document.getElementById('spiral');
+ fillZoomStrip(dialog.querySelector('.sp-zoom'));
  const get=name=>dialog.querySelector('[data-'+name+']');
  const panes=dialog.querySelector('.sp-panes');
  const size=get('size'),length=get('length'),limit=get('length-slider');
