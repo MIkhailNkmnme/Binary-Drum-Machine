@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const revision=document.currentScript && new URL(document.currentScript.src).searchParams.get('v');
+  const turnsPage=new URL('spiral-turns.html',document.currentScript?.src||location.href);
   const sizes=[1,4,16,64,256];
   const maximum=65536;
   // Projection addresses use 5 bits per digit. Scale addresses have their
@@ -670,6 +671,10 @@
       const folds=team.excelDepth?.folds();
       if(folds)q.set('excelFold',folds);
       else q.delete('excelFold');
+      const winding=team.excelDepth?.winding();
+      if(winding)q.set('excelWinding',winding);
+      else q.delete('excelWinding');
+      team.excelDepth?.saveRows(q);
       const camera=team.excelDepth?.snapshot();
       if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
       else {q.delete('excel3d');q.delete('excelCamera');}
@@ -820,6 +825,73 @@
     }
     return {x:sign*(flat?d:Math.ceil(d/2))+Number(row>0),z:flat?0:sign*Math.floor(d/2)};
   }
+  // Общие координаты для 3D и таблицы витков. Вид сверху: +X вправо, +Z вниз.
+  const spiralRing=k=>Math.floor((Math.sqrt(k)+1)/2);
+  function squarePoint(k){
+    if(!k)return {x:0,z:0};
+    const r=spiralRing(k),d=k-(2*r-1)**2+1;
+    const x=d<=2*r?r:d<=4*r?3*r-d:d<=6*r?-r:d-7*r;
+    const z=d<=2*r?d-r:d<=4*r?r:d<=6*r?5*r-d:-r;
+    return {x,z};
+  }
+  function spiralPoint(i,k,kind){
+    const {x,z}=squarePoint(k);
+    if(kind==='stairs')return {x:-x,z:-z};
+    const sign=kind==='snakes'?-1:1;
+    const facing=(i-1)%4<2?1:-1;
+    return i%2 ? {x:-facing*x,z:-facing*sign*z} : {x:-facing*z,z:facing*sign*x};
+  }
+  // Для совпавших битов сохраняем оба хода в одной клетке.
+  function snakeBend(i,kind,turn){
+    const a=spiralPoint(i,i-1,kind),b=spiralPoint(i,i,kind);
+    const x=a.x-turn*(b.z-a.z),z=a.z+turn*(b.x-a.x);
+    for(let k=i-2;k>=0;k--){
+      const p=spiralPoint(i,k,kind);
+      if(x===p.x&&z===p.z)return (i-k)%2===0?{x,z,repeatAt:k}:null;
+    }
+    return {x,z};
+  }
+  const lastInnerSnake=288;
+  function snakeCounts(k){
+    const full=Math.floor(k/8),extra=k%8;
+    const group=(n,b)=>n+(n===1?' клетка':n<5?' клетки':' клеток')+' по '+b;
+    return group(8-extra,full)+(extra?' · '+group(extra,full+1):'');
+  }
+  // 32 бита в четыре строки по восемь, 36 битов в шесть строк по шесть.
+  function drawVisits(ctx,count,digit,x,y,width){
+    const bit=Number(digit)%2;
+    if(count<=4){
+      ctx.fillText((bit+'·').repeat(count-1)+digit,x,y,width);
+      return;
+    }
+    if(width<Math.max(25,Math.ceil(count/6)*6)&&Number(digit)===bit){
+      ctx.fillText(bit+'×'+count,x,y,width);
+      return;
+    }
+    const lines=count<=25?Math.ceil(count/5):count<=32?4:Math.ceil(count/6);
+    const spacing=width*Math.min(.38,.95/lines);
+    ctx.save();
+    ctx.font='bold '+Math.min(24,Math.max(7,Math.round(Math.min(width*.26,spacing*.93))))+'px monospace';
+    for(let j=0;j<lines;j++){
+      const length=Math.floor(count/lines)+Number(j<count%lines);
+      const text=(bit+(count>25?'':'·')).repeat(length-1)+(j===lines-1?digit:bit);
+      ctx.fillText(text,x,y+(j-(lines-1)/2)*spacing,width);
+    }
+    ctx.restore();
+  }
+  function snakeTail(i,kind,turn){
+    // После заполнения 3×3 продолжаем по периметру, начиная с первой клетки.
+    if(kind==='snakes'&&turn===-1&&i>=9&&i<=lastInnerSnake){
+      const path=new Map();
+      for(let k=9;k<=i;k++){
+        const first=1+(k-1)%8;
+        path.set(k,{...spiralPoint(i,first,kind),repeatAt:k-8,visits:1+Math.floor((k-1)/8)});
+      }
+      return path;
+    }
+    const p=snakeBend(i,kind,turn);
+    return p?new Map([[i,p]]):null;
+  }
   function mountExcelDepth(root,scale,query,save) {
     const trigger=scale.board.querySelector('[data-excel-depth]');
     const panel=document.createElement('dialog');
@@ -828,12 +900,8 @@
     panel.innerHTML=`
       <div class="ls-depth-tools">
         <div class="ls-direction"><button type="button" data-return>← К шкале</button></div>
-        <strong>Excel · 3D</strong>
+        <strong>Excel · 3D</strong><div class="ls-direction"><button type="button" data-table>← К столбцам</button></div>
         <label><span data-count-label>Чисел</span> <input data-numbers type="number" min="1" max="65536" step="1"></label>
-        <span data-layer-tools hidden>
-          <label>Слой Y <input data-layer type="number" min="0" step="1" placeholder="Все" title="Номер числа для отдельного показа в 3D"></label>
-          <button type="button" data-layers title="Показать все слои" aria-label="Показать все слои">×</button>
-        </span>
         <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
           <button type="button" data-play aria-label="Пуск по шагам">▶</button>
           <button type="button" data-next aria-label="Следующий шаг">+</button></div>
@@ -858,7 +926,9 @@
           <button type="button" data-depth-mode="spiral" title="−1 по квадратной спирали · новый виток без перезаписи следа 0/1">Спираль</button>
           <button type="button" data-depth-mode="stairs" title="Одна спираль от −X для всех чисел · конечные нули касаются рёбрами">Лестница</button>
           <button type="button" data-depth-mode="sides" title="Старты по кругу · влево, вперёд, вправо, назад">4 стороны</button>
-          <button type="button" data-depth-mode="snakes" title="Нечётные стартуют влево, чётные вправо · зеркальные витки и встречный обход четырёх сторон">Две змеи</button>
+          <button type="button" data-depth-mode="snakes" title="Выходы · −X, −Z, +X, +Z. Повороты внутри ряда в обратном порядке">Две змеи · 3-й ряд −Z</button>
+          <button type="button" data-depth-mode="snakesBack" title="Выходы · −X, +Z, +X, −Z. Повороты внутри ряда в обратном порядке">Две змеи · 3-й ряд +Z</button>
+          <button type="button" data-depth-mode="manual" title="Настроить выход и повороты отдельно для чётных и нечётных рядов">Вручную</button>
           <button type="button" data-depth-mode="split" title="Нижняя 1 уходит влево, верхний 0 даёт две единицы">Деление 0</button>
           <button type="button" data-depth-mode="right" title="Если прямо над 1 стоит 0, единица уходит вправо, ноль спускается на её место">1 вправо</button>
           <button type="button" data-depth-mode="down" title="При двух единицах нижняя идёт вниз, оставляет 0 и на следующем ходу идёт вправо">1 вниз</button>
@@ -870,9 +940,7 @@
           <button type="button" data-spiral-ones hidden aria-label="Единицы спирали">1</button>
           <button type="button" data-fit-depth>Вписать</button></div>
       </div>
-      <div class="ls-depth-body"></div>
-      <div class="ls-depth-status"><strong aria-live="polite"></strong><span></span></div>
-      <div class="ls-depth-help">Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения</div>`;
+      <div class="ls-depth-body"></div>`;
     root.append(panel);
     const get=s=>panel.querySelector(s),steps=get('.ls-depth-steps'),input=get('[data-numbers]');
     const prev=get('[data-back]'),next=get('[data-next]'),play=get('[data-play]'),trace=get('[data-trace]');
@@ -880,18 +948,29 @@
     const body=get('.ls-depth-body');
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
     const short={all:'Все',flat:'Исх.',xz:'X/Z',twist:'Закр.',parity:'Закр. 01',decrement:'−1',
-      spiral:'Спираль',stairs:'Лестница',sides:'4 стороны',snakes:'Две змеи',split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
+      spiral:'Спираль',stairs:'Лестница',sides:'4 стороны',snakes:'Змеи · 3 −Z',snakesBack:'Змеи · 3 +Z',manual:'Вручную',split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
     for(const button of modeButtons){
       const full=button.textContent;
       button.title=button.title?full+' · '+button.title:full;
       button.setAttribute('aria-label',full);
       button.textContent=short[button.dataset.depthMode];
     }
-    const layout=variants.filter(item=>item.kind!=='chain');
+    const layout=variants.slice();
     // Keep old excelMode=queue links readable without adding a panel or a button.
     variants.push({kind:'queue',title:'По очереди'});
-    const foldOrder=['flat','xz','twist','parity','decrement','split','right','down','spiral','stairs','sides','snakes'];
-    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+(?:\d|1[01])$/.test(key)));
+    const foldOrder=['flat','xz','twist','parity','decrement','split','right','down','spiral','stairs','sides','snakes','chain','snakesBack','manual'];
+    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+(?:\d|1[0-4])$/i.test(key)));
+    const switches=modeButtons[0].parentElement;
+    switches.className='ls-column-switches';
+    body.before(switches);
+    const backToTable=get('[data-table]');
+    backToTable.onclick=()=>selectMode('all');
+    function toggleColumn(key){
+      if(folded.has(key))folded.delete(key);
+      else folded.add(key);
+      hover=null;
+      refresh();save();
+    }
     function titleState(button,label,open){
       button.setAttribute('aria-expanded',String(open));
       button.title=(open?'Свернуть':'Развернуть')+' · '+label;
@@ -900,14 +979,13 @@
     const columns=layout.map(({kind,title})=>{
       const section=document.createElement('section');
       section.innerHTML='<button type="button" class="ls-window-title"></button><small></small><canvas role="img"></canvas>';
-      section.firstElementChild.onclick=()=>{
-        const key=section.dataset.window;
-        if(folded.has(key))folded.delete(key);
-        else folded.add(key);
-        refresh();save();
-      };
+      section.firstElementChild.onclick=()=>mode==='all'?selectMode(kind):toggleColumn(section.dataset.window);
+      const key='all'+foldOrder.indexOf(kind);
+      const toggle=modeButtons.find(button=>button.dataset.depthMode===kind);
+      toggle.dataset.column=kind;
+      toggle.onclick=()=>toggleColumn(key);
       body.append(section);
-      return {kind,title,section,
+      return {kind,title,section,key,toggle,
         heading:section.firstElementChild,note:section.querySelector('small'),canvas:section.lastElementChild};
     });
     const canvases=columns.map(col=>col.canvas),views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
@@ -916,7 +994,6 @@
     let mode=initial==='all'||variants.some(item=>item.kind===initial)?initial:
       query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
     const maxTurns=Number(input.max);
-    const layerInput=get('[data-layer]');
     const onesButton=get('[data-spiral-ones]');
     let showSpiralOnes=query?.get('excelOnes')==='1';
     onesButton.onclick=()=>{
@@ -924,16 +1001,224 @@
       if(showSpiralOnes&&isSpiral(mode))showTrace=true;
       hover=null;refresh();save();
     };
-    layerInput.value=query?.get('excelLayer')||'';
-    const spiralLayer=()=>layerInput.value!==''&&layerInput.validity.valid?layerInput.valueAsNumber:null;
-    layerInput.onchange=()=>{
-      if(!layerInput.validity.valid)layerInput.value='';
-      hover=null;refresh();save();
-    };
-    get('[data-layers]').onclick=()=>{layerInput.value='';layerInput.onchange()};
     let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
-    const isSpiral=kind=>kind==='spiral'||kind==='stairs'||kind==='sides'||kind==='snakes';
+    const isSnake=kind=>kind==='snakes'||kind==='snakesBack'||kind==='manual';
+    // Две тройки: направление выхода, обход, смена выхода через два ряда.
+    // Направления по часовой стрелке при виде сверху: +X, +Z, −X, −Z.
+    const defaultWinding='202302';
+    const savedWinding=query?.get('excelWinding')||'';
+    const windingValues=Array.from(/^(?:[0-3][01][0-3]){2}$/.test(savedWinding)?savedWinding:defaultWinding,Number);
+    const winding=()=>windingValues.join('');
+    const manualControls=document.createElement('div');
+    manualControls.className='ls-winding';
+    body.before(manualControls);
+    const manualColumn=columns.find(col=>col.kind==='manual');
+    const windingNames=['+X','+Z','−X','−Z'];
+    for(const [group,label] of ['Чётные · 2, 4, 6…','Нечётные · 3, 5, 7…'].entries()){
+      const line=document.createElement('div');
+      line.className='ls-winding-row';
+      line.innerHTML='<strong>'+label+'</strong>';
+      for(const [field,[caption,choices]] of [
+        ['Выход',windingNames],
+        ['Закрутка',['↺','↻']],
+        ['След. выход',['0°','↻90°','180°','↺90°']]
+      ].entries()){
+        const slot=group*3+field;
+        const block=document.createElement('div');
+        block.className='ls-direction';
+        block.setAttribute('role','group');
+        block.setAttribute('aria-label',label+' · '+caption);
+        block.innerHTML='<span>'+caption+'</span>';
+        choices.forEach((choice,value)=>{
+          const b=document.createElement('button');
+          b.type='button';b.textContent=choice;b.dataset.slot=slot;b.dataset.value=value;
+          b.title=field===0?'Выход из центра первого ряда группы по '+choice:
+            field===1?(value?'По часовой стрелке':'Против часовой стрелки')+' при виде сверху':
+            'На сколько повернуть выход следующего ряда этой же группы · '+choice;
+          b.setAttribute('aria-label',b.title);
+          block.append(b);
+        });
+        line.append(block);
+      }
+      manualControls.append(line);
+    }
+    const resetWinding=document.createElement('button');
+    resetWinding.type='button';resetWinding.textContent='Сбросить';
+    resetWinding.title='Вернуть начальные направления обеих групп';
+    manualControls.append(resetWinding);
+    manualControls.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      if(b===resetWinding)windingValues.splice(0,6,...Array.from(defaultWinding,Number));
+      else windingValues[Number(b.dataset.slot)]=Number(b.dataset.value);
+      motionKey='';
+      refresh();save();
+    };
+    function refreshWinding(){
+      manualControls.hidden=mode!=='manual'&&(mode!=='all'||manualColumn.section.hidden);
+      if(manualControls.hidden)return;
+      for(const b of manualControls.querySelectorAll('[data-slot]')){
+        b.setAttribute('aria-pressed',String(windingValues[b.dataset.slot]===Number(b.dataset.value)));
+      }
+    }
+    const isSpiral=kind=>kind==='spiral'||kind==='stairs'||kind==='sides'||isSnake(kind);
+    // Ряд 1 — верхний ноль. Угол храним в четвертях оборота вокруг оси Y.
+    const rowTools=document.createElement('div');
+    rowTools.className='ls-row-turn';
+    rowTools.innerHTML=`
+      <select data-row-kind aria-label="Построение для поворота ряда"></select>
+      <div class="ls-direction">
+        <button type="button" data-row-step="-1" title="Ряд выше">↑</button>
+        <label>Ряд <input data-row-index type="number" min="1" placeholder="№"></label>
+        <button type="button" data-row-step="1" title="Ряд ниже">↓</button>
+      </div>
+      <div class="ls-direction">
+        <button type="button" data-row-turn="-1" title="Против часовой стрелки при виде сверху">↺ 90°</button>
+        <button type="button" data-row-turn="1" title="По часовой стрелке при виде сверху">↻ 90°</button>
+        <button type="button" data-row-turn="0">Сброс ряда</button>
+      </div>
+      <div class="ls-direction" data-bend-tools hidden>
+        <span>Конец</span>
+        <button type="button" data-bend="-1" aria-label="Последний шаг против часовой стрелки">↺ 90°</button>
+        <button type="button" data-bend="1" aria-label="Последний шаг по часовой стрелке">↻ 90°</button>
+      </div>
+      <div class="ls-direction">
+        <button type="button" data-row-only>Только ряд</button>
+        <button type="button" data-row-clear title="Снять выделение, сохранив повороты">×</button>
+      </div>
+      <output data-row-info></output>
+      <a data-turns-page target="_blank" rel="noopener">Витки ↗</a>`;
+    body.before(rowTools);
+    const rowMenu=get('[data-row-kind]'),rowInput=get('[data-row-index]');
+    const rotatable=columns.filter(col=>isSpiral(col.kind));
+    const rowAngles=new Map(rotatable.map(col=>[col.kind,new Map()]));
+    const bends=new Map(['snakes','snakesBack'].map(kind=>[kind,new Map()]));
+    function setBend(kind,i,turn){
+      const path=snakeTail(i,kind,turn);
+      if(path)bends.get(kind).set(i,{turn,path});
+    }
+    const defaultBends=Array.from({length:lastInnerSnake-8},(_,j)=>'snakes.'+(10+j)+'.-1').join(',');
+    const savedBends=query?.get('excelBends')??defaultBends;
+    for(const item of savedBends.split(',')){
+      const [kind,row,q]=item.split('.');
+      if(bends.has(kind)&&Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&Math.abs(+q)===1)
+        setBend(kind,+row-1,+q);
+    }
+    for(const col of rotatable)rowMenu.add(new Option(short[col.kind],col.kind));
+    for(const item of (query?.get('excelRots')||'').split(',')){
+      const [kind,row,q]=item.split('.');
+      if(Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&/^[123]$/.test(q))rowAngles.get(kind)?.set(+row-1,+q);
+    }
+    const [initialKind,initialRow]=(query?.get('excelRow')||'').split('.');
+    const initialLayer=Number(query?.get('excelLayer')||NaN);
+    let onlyRow=Number.isInteger(initialLayer)&&initialLayer>=0;
+    let rowKind=initialKind,rowIndex=Number.isInteger(+initialRow)&&+initialRow>0?+initialRow-1:onlyRow?initialLayer:null;
+    const spiralLayer=()=>onlyRow&&!rowTools.hidden?rowIndex:null;
+    function saveRows(q){
+      tools3d.serialize(q);
+      const turns=[];
+      for(const [kind,angles] of rowAngles)for(const [i,angle] of angles)turns.push(kind+'.'+(i+1)+'.'+angle);
+      if(turns.length)q.set('excelRots',turns.join(','));
+      else q.delete('excelRots');
+      const ends=[];
+      for(const [kind,rows] of bends)for(const [i,b] of rows)ends.push(kind+'.'+(i+1)+'.'+b.turn);
+      if(ends.join(',')!==defaultBends||q.has('excelBends'))
+        q.set('excelBends',ends.join(',')||'off');
+      if(rowIndex!==null&&!rowTools.hidden)q.set('excelRow',rowKind+'.'+(rowIndex+1));
+      else q.delete('excelRow');
+    }
+    function selectRow(kind,i){
+      rowKind=kind;rowIndex=i;
+      if(i===null)onlyRow=false;
+      hover=null;refresh();save();
+      if(i!==null)tools3d.openRow();
+      if(i!==null)revealMotionRow(i);
+    }
+    rowMenu.onchange=()=>selectRow(rowMenu.value,rowIndex);
+    rowInput.onchange=()=>{
+      if(!rowInput.validity.valid){rowInput.value=rowIndex===null?'':rowIndex+1;return;}
+      selectRow(rowKind,rowInput.value===''?null:rowInput.valueAsNumber-1);
+    };
+    rowTools.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      if(b.hasAttribute('data-row-clear'))return selectRow(rowKind,null);
+      if(b.hasAttribute('data-row-step'))return selectRow(rowKind,rowIndex===null?1:rowIndex+Number(b.dataset.rowStep));
+      if(rowIndex===null)return;
+      if(b.hasAttribute('data-row-only')){
+        onlyRow=!onlyRow;
+        if(onlyRow)tools3d.clearCut();
+      }
+      if(b.hasAttribute('data-bend')){
+        const rows=bends.get(rowKind),side=Number(b.dataset.bend);
+        if(rows.get(rowIndex)?.turn===side)rows.delete(rowIndex);
+        else setBend(rowKind,rowIndex,side);
+        motionKey='';
+      }
+      if(b.hasAttribute('data-row-turn')){
+        const angles=rowAngles.get(rowKind),delta=Number(b.dataset.rowTurn);
+        if(!delta)bends.get(rowKind)?.delete(rowIndex);
+        const q=delta?((angles.get(rowIndex)||0)+delta+4)%4:0;
+        if(q)angles.set(rowIndex,q);
+        else angles.delete(rowIndex);
+        motionKey='';
+      }
+      refresh();save();
+    };
+    function refreshRowTools(n){
+      const active=rotatable.filter(col=>mode==='all'?!col.section.hidden:col.kind===mode);
+      rowTools.hidden=!active.length;
+      if(!active.length)return;
+      for(const option of rowMenu.options)option.hidden=!active.some(col=>col.kind===option.value);
+      if(!active.some(col=>col.kind===rowKind))rowKind=active.find(col=>col.kind==='manual')?.kind||active[0].kind;
+      rowMenu.value=rowKind;
+      rowMenu.disabled=active.length===1;
+      if(rowIndex>n){rowIndex=null;onlyRow=false;}
+      rowInput.max=n+1;
+      if(document.activeElement!==rowInput)rowInput.value=rowIndex===null?'':rowIndex+1;
+      get('[data-row-step="-1"]').disabled=rowIndex===0;
+      get('[data-row-step="1"]').disabled=rowIndex===n;
+      const q=rowAngles.get(rowKind).get(rowIndex)||0;
+      const bend=bends.get(rowKind)?.get(rowIndex);
+      for(const b of rowTools.querySelectorAll('[data-row-turn]'))b.disabled=!rowIndex||(!q&&!bend&&b.dataset.rowTurn==='0');
+      const tools=get('[data-bend-tools]');
+      tools.hidden=!bends.has(rowKind);
+      if(!tools.hidden)for(const b of tools.querySelectorAll('button')){
+        const side=Number(b.dataset.bend),on=bend?.turn===side;
+        b.setAttribute('aria-pressed',String(on));
+        if(tools.dataset.source!==rowKind+rowIndex){
+          const target=rowIndex?snakeTail(rowIndex,rowKind,side):null;
+          b.disabled=!target;
+          b.title=!rowIndex?'Выберите ряд с ходами':!target?'Здесь единица':target.size>1?
+            'Продолжить с шага 9 по краю 3×3 до шага '+rowIndex:target.get(rowIndex).repeatAt!=null?
+            'Завернуть на ноль шага '+target.get(rowIndex).repeatAt+' и подсветить два нуля красным':'Повернуть последний шаг на 90°. Повторное нажатие возвращает исходный шаг';
+        }
+      }
+      if(!tools.hidden)tools.dataset.source=rowKind+rowIndex;
+      get('[data-row-clear]').disabled=get('[data-row-only]').disabled=rowIndex===null;
+      get('[data-row-only]').setAttribute('aria-pressed',String(spiralLayer()!==null));
+      const info=get('[data-row-info]');
+      const example=Math.max(1,Math.min(65536,n));
+      get('[data-turns-page]').href=turnsPage.href+'?n='+example+(rowKind==='snakesBack'?'&mirror=1':'');
+      if(rowIndex===null){info.textContent='Выберите кубик или введите номер ряда';return;}
+      const k=Math.min(turn,rowIndex),p=decrementPoint(rowIndex,k,false,rowKind);
+      const tail=bend?.path.size>1?' · край 3×3':bend?' · конец '+(bend.turn>0?'↻':'↺')+'90°':'';
+      info.textContent='Число '+rowIndex+' · '+(bend?'ряд ':'')+q*90+'°'+tail+' · X '+p.x+' · Z '+p.z;
+      if(bend?.path.size>2&&k>=9){
+        const label=document.createElement('strong');
+        label.style.color='#ff8585';
+        label.textContent=' · '+snakeCounts(k);
+        info.append(label);
+      }else if(bend)for(const [step,cell] of bend.path){
+        if(step>k||cell.repeatAt==null)continue;
+        const bit=(rowIndex-step)%2;
+        const label=document.createElement('strong');
+        label.style.color='#ff8585';
+        label.textContent=' · '+bit+' + '+bit+' (шаги '+cell.repeatAt+' и '+step+')';
+        info.append(label);
+      }
+    }
     const subtracts=kind=>kind==='decrement'||isSpiral(kind);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||subtracts(mode);
     const pairMode=kind=>kind==='split'||kind==='right'||kind==='down';
@@ -981,9 +1266,6 @@
     const lastStep=()=>pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
-    // Кольцо r занимает ходы (2r−1)² ... (2r+1)²−1.
-    // Ось Y остаётся номером исходной строки. Вращаем весь путь вокруг Y.
-    const spiralRing=k=>Math.floor((Math.sqrt(k)+1)/2);
     // Четыре входа на широкую спираль. Пятый шаг всех длинных путей — (2,1).
     // До этой точки используем только соседние клетки внутри первого витка.
     const entriesXZ=[
@@ -1004,26 +1286,38 @@
       const t=k-2*p*p,len=2*p+1;
       return {x:sign*(p-Math.min(t,len)),z:sign*(Math.max(0,t-len)-p)};
     }
+    function manualPoint(i,k){
+      const {x,z}=squarePoint(k);
+      // Число 1 стоит во втором видимом ряду. Один ряд группы на каждые два числа.
+      const slot=i%2?0:3;
+      const direction=(windingValues[slot]+Math.floor((i-1)/2)*windingValues[slot+2])%4;
+      const side=windingValues[slot+1]?z:-z;
+      switch(direction){
+        case 0:return {x,z:side};
+        case 1:return {x:-side,z:x};
+        case 2:return {x:-x,z:-side};
+        case 3:return {x:side,z:-x};
+      }
+    }
     const spiralRadius=(kind,k)=>kind==='sides'?Math.ceil(Math.sqrt(k/2)):spiralRing(k);
     function decrementPoint(i,k,flat,kind){
+      const p=(!flat&&(k===i||i<=lastInnerSnake)&&bends.get(kind)?.get(i)?.path.get(k))||basePoint(i,k,flat,kind);
+      if(flat||!k)return p;
+      switch(rowAngles.get(kind)?.get(i)){
+        case 1:return {x:-p.z,z:p.x};
+        case 2:return {x:-p.x,z:-p.z};
+        case 3:return {x:p.z,z:-p.x};
+        default:return p;
+      }
+    }
+    function basePoint(i,k,flat,kind){
       const side=i%2?-1:1;
       if(flat)return {x:side*k,z:0};
       if(isSpiral(kind)&&k){
         if(kind==='sides')return widePoint(i,k);
-        const r=spiralRing(k),d=k-(2*r-1)**2+1;
-        const x=d<=2*r?r:d<=4*r?3*r-d:d<=6*r?-r:d-7*r;
-        const z=d<=2*r?d-r:d<=4*r?r:d<=6*r?5*r-d:-r;
-        if(kind==='stairs')return {x:-x,z:-z};
-        if(kind==='snakes'){
-          // В паре (1,2), (3,4)… чётная повторяет весь путь нечётной зеркально по X.
-          const start=Math.ceil(i/2),mirror=i%2===0?-1:1;
-          switch(start%4){
-            case 1:return {x:-mirror*x,z:-z};
-            case 2:return {x:-mirror*z,z:x};
-            case 3:return {x:mirror*x,z};
-            case 0:return {x:mirror*z,z:-x};
-          }
-        }
+        if(kind==='manual')return manualPoint(i,k);
+        if(kind==='stairs'||isSnake(kind))return spiralPoint(i,k,kind);
+        const {x,z}=squarePoint(k);
         return {x:side*x,z:side*z};
       }
       const corner=k%4;
@@ -1034,26 +1328,36 @@
     const kindAt=index=>mode==='all'?columns[index].kind:mode;
     function describeColumns(n,stage,limit){
       const all=mode==='all',split=pairMode(mode),phases=phaseNames();
+      switches.hidden=!all;
+      backToTable.parentElement.hidden=all;
       body.classList.toggle('ls-depth-all',all);
       body.classList.toggle('ls-depth-flat',mode==='flat');
       body.classList.toggle('ls-depth-split',split);
       const tracks=[];
       for(const [index,col] of columns.entries()){
-        col.section.hidden=!all&&index>=(split?3:mode==='flat'?1:2);
+        const key=all?col.key:mode+index;
+        const open=!folded.has(key);
+        if(all){
+          col.toggle.setAttribute('aria-pressed',String(open));
+          col.toggle.title=(open?'Скрыть':'Показать')+' · '+col.title;
+        }
+
+        col.section.hidden=all?!open:index>=(split?3:mode==='flat'?1:2);
         col.section.classList.toggle('ls-phase-current',split&&index===(paths[mode]?1:splitPhase));
         if(col.section.hidden)continue;
         const kind=kindAt(index);
         const title=all?col.title:variants.find(item=>item.kind===kind).title;
         const label=paths[mode]?['Старт','Ход','Итог'][index]:split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
-        // Сохранённые all5…all7 принадлежат трём прежним примерам.
-        const key=all?'all'+foldOrder.indexOf(kind):mode+index;
-        const open=!folded.has(key);
         col.section.dataset.window=key;
         col.section.classList.toggle('ls-collapsed',!open);
         const weight=all||split||mode==='flat'?1:index===0?2:3;
         tracks.push(open?'minmax(0,'+weight+'fr)':'var(--fold-size)');
         col.heading.textContent=all?short[kind]:split?label:index===0&&isSpiral(kind)?'Развёртка':kind==='flat'||index===0?'Исх. X':'3D · '+(short[kind]||title);
-        titleState(col.heading,label,open);
+        if(all){
+          col.heading.removeAttribute('aria-expanded');
+          col.heading.title='Открыть отдельно · '+title;
+          col.heading.setAttribute('aria-label',col.heading.title);
+        }else titleState(col.heading,label,open);
         col.canvas.hidden=!open;
         col.canvas.setAttribute('aria-label',label);
         col.note.hidden=!open||(!all&&!split);
@@ -1064,17 +1368,22 @@
           continue;
         }
         if(!all)continue;
+
         if(pairMode(kind)){
           const count=kind==='down'?2:1;
           col.note.textContent='Ход '+Math.min(turn,count)+' / '+count+(turn>=count?' · готово':'');
           continue;
         }
-        const perTurn=subtracts(kind);
+        const perTurn=subtracts(kind)||kind==='chain';
         const total=perTurn?n:limit;
         const reached=perTurn?Math.min(turn,n):stage;
         col.note.textContent=(perTurn?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
       }
-      body.style.setProperty('--depth-tracks',tracks.join(' '));
+      const selectedAll=tracks.length===columns.length;
+      modeButtons[0].setAttribute('aria-pressed',String(selectedAll));
+      modeButtons[0].title=selectedAll?'Снять все галочки':'Показать все столбцы';
+      body.classList.toggle('ls-no-columns',!tracks.length);
+      body.style.setProperty('--depth-tracks',tracks.join(' ')||'minmax(0,1fr)');
     }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
@@ -1099,32 +1408,34 @@
     const headerHeight=26;
     function motionLayout(){
       const digits=String(motionCount).length;
-      const start=motionCount>=2||isSpiral(mode)?0:1,rows=motionCount+1-start;
+      const start=motionCount>=2||isSpiral(motionMode())?0:1,rows=motionCount+1-start;
       return {
         start,rows,
         height:clamp(Math.floor((viewport.clientHeight-headerHeight)/rows),19,28),
         width:58+digits*8,
-        pinned:48+digits*16
+        pinned:isSpiral(motionMode())?90+digits*24:48+digits*16
       };
     }
+    const motionMode=()=>rowTools.hidden?mode:rowKind;
     function refreshMotion(n){
       const available=mode==='all'||subtracts(mode);
-      const caption=isSpiral(mode)?'Ходы · '+short[mode]:'Ходы −1';
+      const caption=isSpiral(motionMode())?'Ходы · '+short[motionMode()]:'Ходы −1';
       motionTitle.textContent=caption;
       motionButton.title=caption;
       motionButton.setAttribute('aria-label',caption);
       motionButton.disabled=!available;
-      motion.hidden=!available;
+      motion.hidden=!available||(mode==='all'&&!motionEnabled);
       motionButton.setAttribute('aria-pressed',String(available&&motionEnabled));
       titleState(motionTitle,caption,motionEnabled);
       motion.classList.toggle('ls-collapsed',!motionEnabled);
       viewport.hidden=!motionEnabled;
-      body.classList.toggle('ls-with-motion',available);
+      body.classList.toggle('ls-with-motion',!motion.hidden);
       body.classList.toggle('ls-fold-motion',!motionEnabled);
       motionCount=n;
     }
     function motionDirection(i,k){
-      const from=decrementPoint(i,k-1,false,mode),to=decrementPoint(i,k,false,mode);
+      const kind=motionMode();
+      const from=decrementPoint(i,k-1,false,kind),to=decrementPoint(i,k,false,kind);
       if(from.x!==to.x)return to.x>from.x?'+X':'−X';
       return to.z>from.z?'+Z':'−Z';
     }
@@ -1147,17 +1458,19 @@
       const last=Math.min(n,first+Math.ceil(viewport.clientWidth/width)+1);
       const top=Math.max(start,start+Math.floor(viewport.scrollTop/height)-1);
       const bottom=Math.min(n,top+Math.ceil(viewport.clientHeight/height)+1);
-      const key=[mode,n,turn,height,first,last,top,bottom].join('/');
+      const key=[motionMode(),n,turn,height,first,last,top,bottom].join('/');
       if(motionKey!==key){
         motionKey=key;
         const gap='<i aria-hidden="true" style="flex:0 0 '+(first-1)*width+'px"></i>';
         const attrs=k=>' data-k="'+k+'" class="'+(k===turn?'now':k>turn?'future':'')+'"';
-        let html='<div role="row" class="ls-m-head"><b role="columnheader">№ → сейчас</b>'+gap;
+        const numbered=isSpiral(motionMode());
+        const heading=numbered?'Ряд · № → сейчас':'№ → сейчас';
+        let html='<div role="row" class="ls-m-head"><b role="columnheader">'+heading+'</b>'+gap;
         for(let k=first;k<=last;k++)html+='<button type="button"'+attrs(k)+'>Ход '+k+'</button>';
         html+='</div>';
         for(let i=top;i<=bottom;i++){
           html+='<div role="row" data-source="'+i+'" style="top:'+(headerHeight+(i-start)*height)+'px">'+
-            '<b role="rowheader">'+i+' → '+Math.max(0,i-turn)+'</b>'+gap;
+            '<b role="rowheader">'+(numbered?(i+1)+' · ':'')+i+' → '+Math.max(0,i-turn)+'</b>'+gap;
           for(let k=first;k<=Math.min(i,last);k++){
             const value=i-k,bit=(value+1)%2,direction=motionDirection(i,k);
             const tip='Ход '+k+' · '+(value+1)+' → '+value+' · '+direction+' · след '+bit;
@@ -1169,7 +1482,8 @@
         grid.innerHTML=html;
       }
       const previous=grid.querySelector('[data-source].selected');
-      const current=hover===null||pairMode(kindAt(hoverIndex))?null:grid.querySelector('[data-source="'+hover+'"]');
+      const marked=hover??(isSpiral(motionMode())?rowIndex:null);
+      const current=marked===null||(hover!==null&&pairMode(kindAt(hoverIndex)))?null:grid.querySelector('[data-source="'+marked+'"]');
       if(previous!==current){
         previous?.classList.remove('selected');
         current?.classList.add('selected');
@@ -1187,11 +1501,14 @@
       const row=e.target.closest('[data-source]');
       const value=row?Number(row.dataset.source):null;
       if(value===hover)return;
-      hover=value;hoverIndex=mode==='all'?columns.findIndex(col=>col.kind==='decrement'):1;
+      hover=value;
+      hoverIndex=mode==='all'?columns.findIndex(col=>col.kind===(manualControls.hidden?'decrement':'manual')):1;
       schedule();
     };
     viewport.onpointerleave=()=>{hover=null;schedule();};
     grid.onclick=e=>{
+      const source=e.target.closest('[data-source]');
+      if(source&&isSpiral(motionMode()))selectRow(motionMode(),Number(source.dataset.source));
       const cell=e.target.closest('[data-k]');
       if(cell){stop();step(Number(cell.dataset.k));}
     };
@@ -1214,22 +1531,23 @@
       const progress=useTurns(),extend=mode==='chain',split=pairMode(mode),phases=phaseNames();
       input.disabled=trace.disabled=split;
       for(const button of panel.querySelectorAll('[data-view]'))button.disabled=mode==='flat';
-      get('.ls-depth-help').textContent=mode==='flat'?'Колесо меняет масштаб · Стрелки меняют шаг':
-        mode==='down'?'Ход 1 · Единица вниз, остаётся 0. Ход 2 · Единица вправо, ноль вниз. Кнопки фаз показывают части хода.':
-        mode==='right'?'Только если 0 прямо над 1 · Единица вправо, ноль вниз · Сверху пусто':
-        split?'Синяя 1 уходит влево · Зелёные единицы получены из 0 · Тяните для поворота':
-        'Тяните для поворота · Колесо меняет масштаб · Наведите на число для сравнения';
       if(progress&&!extend)turn=Math.min(turn,n);
       get('[data-count-label]').textContent=mode==='chain'?'Ходов':'Чисел';
       input.value=mode==='chain'?turns:n;
-      get('[data-layer-tools]').hidden=!isSpiral(mode);
-      layerInput.max=n;
-      if(!layerInput.validity.valid)layerInput.value='';
       steps.inert=progress;
       slider.parentElement.inert=!progress;
-      for(const button of modeButtons)button.setAttribute('aria-pressed',String(button.dataset.depthMode===mode));
+
       describeColumns(n,Math.min(turn,limit),limit);
+      refreshWinding();
+      refreshRowTools(n);
       refreshMotion(n);
+      let extent=1;
+      for(const [i,col] of columns.entries()){
+        if(col.section.hidden||col.canvas.hidden||!i)continue;
+        const kind=kindAt(i);
+        extent=Math.max(extent,isSpiral(kind)?spiralRadius(kind,n):Math.max(1,limit));
+      }
+      tools3d.refresh([[mode==='chain'?0:-extent,mode==='chain'?turns:extent],[0,n],[-extent,extent]]);
       if(progress){
         slider.max=lastStep();turnInput.max=extend?maxTurns:n;
         slider.value=turnInput.value=turn;
@@ -1258,25 +1576,6 @@
       onesButton.setAttribute('aria-pressed',String(showSpiralOnes));
       onesButton.title=(showSpiralOnes?'Скрыть':'Показать')+' единицы в спирали · след и текущее число 1';
       trace.title='Показать или скрыть следы в освобождённых клетках';
-      if(split||mode==='flat'){
-        get('.ls-depth-status strong').textContent=split?phases[splitPhase]:'Исходная · Шаг '+stage+' / '+limit;
-        hover=null;schedule();return;
-      }
-      if(progress){
-        const bits=turn===0?'1':(showTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
-        const status=mode==='all'?'Общий ход '+turn:mode==='chain'?'Ход '+turn+' · '+bits:
-          isSpiral(mode)?'Ход '+turn+' · '+(mode==='sides'?'Радиус ':'Виток ')+spiralRadius(mode,Math.min(turn,spiralLayer()??n))+' · −1 до нуля':
-          mode==='decrement'?'Ход '+turn+' · −1 до нуля':
-          turn?'Ход '+turn+' · '+turn+(turn%2?' ← влево':' → вправо'):'Ход 0 · все числа в центре';
-        get('.ls-depth-status strong').textContent=status;
-        hover=null;schedule();return;
-      }
-      const twist=twisted(mode);
-      const inward=twist&&stage>0&&(stage-1)%4>=2;
-      const direction=stage%2
-        ? inward?'X · нечётные вправо, чётные влево':'X · нечётные влево, чётные вправо'
-        : inward?'Z · чётные от нас (−Z), нечётные к нам (+Z)':'Z · чётные к нам (+Z), нечётные от нас (−Z)';
-      get('.ls-depth-status strong').textContent='Шаг '+stage+' · '+(stage?direction:'Исходный ряд');
       hover=null;schedule();
     }
     function step(k){
@@ -1325,21 +1624,26 @@
     function draw(){
       frame=0;
       if(!panel.open)return;
+      tools3d.paint();
       const {n,stage:scaleStage}=scale.settings();
       const all=mode==='all',stage=all?Math.min(turn,scale.maxStage()):scaleStage;
       const half=Math.max(1,stage);
       const live=paths[mode]?visiblePhase():0;
       for(const button of panel.querySelectorAll('[data-view]')){
         const [a,b]=views[button.dataset.view];
-        button.setAttribute('aria-pressed',String(yaw===a&&pitch===b));
+        button.setAttribute('aria-pressed',String(Math.abs(Math.cos(yaw-a))>1-1e-9&&Math.abs(pitch)===Math.abs(b)));
       }
       for(const [index,canvas] of canvases.entries()){
         if(columns[index].section.hidden||canvas.hidden)continue;
         const flat=index===0&&!pairMode(mode),w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
         const decrement=subtracts(kind),spiral=isSpiral(kind),split=pairMode(kind);
-        const layer=isSpiral(mode)&&!flat?spiralLayer():null;
-        const rows=layer!==null?1:kind==='down'?3:split?2:chain?1:n+1;
+        const cut=flat||split?null:tools3d.cut;
+        const roll=flat?0:tools3d.state.roll;
+        const shift=flat?[0,0,0]:tools3d.state.shift;
+        const layer=spiral&&kind===rowKind&&!flat?spiralLayer():null;
+        const crop=cut?.axis===1&&tools3d.state.crop&&!chain&&layer===null;
+        const rows=crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:n+1;
         const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
         const highlight=hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
@@ -1352,40 +1656,66 @@
         ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const frontInset=paths[kind]&&Math.abs(Math.cos(tilt))<1e-8;
-        const mainH=frontInset?h*.4:h;
+        const foot=!flat&&!split&&tools3d.state.axes&&w>131&&w<320&&h>320?130:0;
+        const mainH=frontInset?h*.4:h-foot;
         const phase=paths[kind]?(all?Math.min(2*turn,paths[kind].length-1):[0,live,pairEnd()][index]):0;
         const cells=paths[kind]?pairAt(kind,phase):null;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const reach=spiral?spiralRadius(kind,Math.min(turn,layer??n))+.5:1.5;
+        const lastVisible=layer??(cut?.axis===1?cut.hi:n);
+        let reach=spiral?spiralRadius(kind,Math.min(turn,lastVisible))+.5:1.5;
+        if(kind==='snakes'&&lastVisible<=lastInnerSnake&&turn>8){
+          // Пока все видимые ряды с шага 9 идут по периметру, им достаточно квадрата 3×3.
+          let lastOpen=lastVisible;
+          while(lastOpen>=9&&bends.get(kind).get(lastOpen)?.turn===-1)lastOpen--;
+          reach=spiralRing(Math.min(turn,lastOpen))+.5;
+        }
+        if(spiral&&bends.has(kind))for(const [i,{path}] of bends.get(kind)){
+          if(i>n||(layer!==null&&layer!==i))continue;
+          for(const [step,point] of path)if(step<=turn)
+            reach=Math.max(reach,Math.abs(point.x)+.5,Math.abs(point.z)+.5);
+        }
         const rx=split?1:decrement?(flat?turn+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
         const rz=flat?0:decrement?reach:chain||queue||split ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
         const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
-        const unit=Math.min(split?120:70,Math.max(.001,(w-20)/width),Math.max(.001,(mainH-14)/height))*zoom;
-        const offset=layer??(split?(rows-1)/2:focus*(rows-1));
-        const faces=cubeFaces(axes,unit);
+        const unit=Math.min(split?120:70,Math.max(.001,(w-20)/(roll%2?height:width)),Math.max(.001,(mainH-14)/(roll%2?width:height)))*zoom;
+        const offset=layer??(split?(rows-1)/2:(crop?cut.lo:0)+focus*(rows-1));
+        const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot);
+        const basis=scene?.vectors||axes,[cx,cy]=scene?.center||[w/2,mainH/2];
+        const faces=cubeFaces(basis,unit);
         const points=[],pick=picks[index]=[];
+        const rowBends=flat?null:bends.get(kind);
+        const repeatedBits=[];
         // On an axial view a trail and a number may share the entire face.
         // Keep the nearest number, or a bit if only trails occupy this ray.
         const alongY=Math.abs(cp)<1e-8;
+        const seenTrails=spiral&&layer===null&&alongY&&showTrace?new Map():null;
         const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
-        const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*(spiral?reach:half)+2)/cp);
+        const radius=cp<.001?n:Math.ceil(((roll%2?w:h)/(2*unit)+2*(spiral?reach:half)+2+Math.abs(shift[0])+Math.abs(shift[2]))/cp);
         function add(i,row,trail,value=i,y=i){
           // Фильтруем до выбора ближайшего кубика, не сдвигая путь и не закрывая дальние нули.
           if(spiral&&!showSpiralOnes&&(trail?value%2===1:value===1))return;
           const {x,z}=decrement?decrementPoint(i,row,flat,kind):
             chain?{x:i,z:0}:queue||split?{x:row,z:0}:excelPoint(row,flat,twist);
+          if(cut){
+            const coord=cut.axis===0?x:cut.axis===1?(chain?0:y):z;
+            if(coord<cut.lo||coord>cut.hi)return;
+          }
           const u=x-origin,v=chain?0:y-offset;
-          const px=w/2+(c*u-s*z)*unit,py=mainH/2+(v*cp+(s*u+c*z)*sp)*unit;
+          const px=cx+(basis[0][0]*u+basis[1][0]*v+basis[2][0]*z)*unit;
+          const py=cy+(basis[0][1]*u+basis[1][1]*v+basis[2][1]*z)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
-          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
+          const cell=(row===i||i<=lastInnerSnake)&&rowBends?.get(i)?.path.get(row);
+          const hit=cell?.repeatAt!=null;
+          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value,hit,visits:cell?.visits??2};
+          if(hit)repeatedBits.push(point);
           if(!rays){points.push(point);return;}
           const key=alongY?x+','+z:(chain?0:y)+','+(alongZ?x:z);
           const old=rays.get(key);
-          if(!old||(old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
+          if(!old||(old.hit!==hit?hit:old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
         if(cells){
           for(const [id,x,y,value] of cells)add(id,x,false,value,y);
@@ -1397,27 +1727,34 @@
           if(phase===2)add(0,0,false,1,1);
         }else if(chain){
           const start=turn&&!showTrace?1:0;
-          if(alongX)add(s>0?turn:start,0,false);
+          if(alongX&&!cut)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
-        }else for(let i=layer??Math.max(n>=2||spiral?0:1,Math.floor(offset-radius));i<=(layer??Math.min(n,offset+radius));i++){
+        }else for(let yIndex=layer??Math.max(n>=2||spiral?0:1,Math.floor(offset-shift[1]-radius));yIndex<=(layer??Math.min(n,offset-shift[1]+radius));yIndex++){
+          const i=seenTrails&&sp<0?n-yIndex:yIndex;
+          if(cut?.axis===1&&(i<cut.lo||i>cut.hi))continue;
           if(decrement){
             const moved=Math.min(turn,i);
-            if(spiral&&layer===null&&alongY&&showTrace){
-              // С торца нужен ближайший видимый след каждого направления.
-              // Для единственного старта учитываем и соседний бит при скрытых 1.
-              const span=kind==='snakes'?8:kind==='sides'?4:kind==='stairs'&&showSpiralOnes?1:2;
-              if(kind==='sides'&&i<=8){
-                // Короткие входы не повторяются в дальних слоях.
-                for(let k=0;k<moved;k++)add(i,k,true,i-k);
-              }else if(sp>0){
-                for(let v=1;v<=span&&v<=i;v++)if(i-v<turn)add(i,i-v,true,v);
-              }else if(i>n-span){
-                for(let k=0;k<moved;k++)add(i,k,true,i-k);
+            const tail=rowBends?.get(i)?.path;
+            // Рисуем последнее посещение каждой клетки со всеми её битами.
+            const merged=moved===i?tail?.get(i)?.repeatAt:null;
+            if(tail?.has(9)&&moved>=9&&tail.get(9).repeatAt===1){
+              // На замкнутом периметре достаточно центра и последних восьми позиций.
+              if(showTrace){
+                add(i,0,true,i);
+                for(let k=moved-7;k<moved;k++)add(i,k,true,i-k);
               }
+            }else if(seenTrails){
+              // От ближних слоёв к дальним. Совпадающие части пути можно пропускать
+              // только у рядов той же фазы, чётности и с тем же ручным поворотом.
+              const angle=rowAngles.get(kind).get(i)||0;
+              const key=tail||kind==='sides'&&i<=4?-i-1:angle*8+i%8;
+              const seen=seenTrails.get(key)||0;
+              for(let k=seen;k<moved;k++)if(k!==merged)add(i,k,true,i-k);
+              if(moved>seen)seenTrails.set(key,moved);
             }else if(showTrace&&(unit>=3||spiral&&(layer!==null||n<=512))){
-              // Только замкнутый путь −1 повторно занимает четыре клетки.
+              // В общей клетке рисуем один кубик с обеими цифрами.
               const first=flat||spiral?0:Math.max(0,moved-3);
-              for(let k=first;k<moved;k++)add(i,k,true,i-k);
+              for(let k=first;k<moved;k++)if(k!==merged)add(i,k,true,i-k);
             }
             add(i,moved,false,i-moved);
             continue;
@@ -1438,19 +1775,20 @@
         if(rays)for(const point of rays.values())points.push(point);
         points.sort((a,b)=>a.d-b.d);
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
-        for(const {px,py,i,trail,value} of points){
+        for(const {px,py,i,trail,value,hit,visits} of points){
           // Keep the source row for selection and the pre-move value for its trail.
           const one=trail&&(kind==='parity'||decrement)&&value%2===1;
-          const active=i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
+          const selected=spiral&&rowKind===kind&&rowIndex===i;
+          const active=selected||i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
           const base=chain?chainBit(i)==='0':!value;
-          const snake=kind==='snakes'&&i>0;
-          const color=active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
+          const snake=isSnake(kind)&&i>0;
+          const color=hit?'#ff303b':active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
           if(unit<3){
-            ctx.fillStyle=trail?(one?'#155746':'#193042'):color;
+            ctx.fillStyle=trail&&!hit?(one?'#155746':'#193042'):color;
             ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
           const path=new Path2D();
-          ctx.globalAlpha=trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
+          ctx.globalAlpha=trail&&!flat&&!hit ? (kind==='parity'||decrement ? .78:.45) : 1;
           let tx=0,ty=0;
           for(const face of faces){
             const poly=new Path2D();
@@ -1459,61 +1797,32 @@
               if(face.label){tx+=x/4;ty+=y/4;}
             }
             poly.closePath();path.addPath(poly);
-            ctx.fillStyle=one?'#155746':trail?'#193042':color;ctx.fill(poly);
+            ctx.fillStyle=hit?color:one?'#155746':trail?'#193042':color;ctx.fill(poly);
             ctx.fillStyle='rgba(0,8,18,'+(flat?0:1-face.light)+')';ctx.fill(poly);
-            ctx.strokeStyle=active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
+            ctx.strokeStyle=hit?'#ff9d97':selected?'#ffcb54':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
             ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
           }
           if(unit>=10){
-            ctx.fillStyle=one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
-            ctx.fillText(chain?chainBit(i):trail?String(+one):String(value),px+tx,py+ty,unit*.83);
+            ctx.fillStyle=hit?'#fff':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
+            const digit=chain?chainBit(i):trail?String(+one):String(value);
+            if(hit)drawVisits(ctx,visits,digit,px+tx,py+ty,unit*.83);
+            else ctx.fillText(digit,px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path});
         }
+        // Отметка центра видна и через перекрывающие слои при косом взгляде.
+        if(layer===null&&!rays&&repeatedBits.length&&repeatedBits.length<=8){
+          ctx.save();ctx.strokeStyle='#ff4754';ctx.shadowColor='#ff192a';ctx.shadowBlur=8;ctx.lineWidth=2;
+          for(const {px,py} of repeatedBits){
+            ctx.beginPath();ctx.arc(px,py,Math.max(3,unit*.51),0,2*Math.PI);ctx.stroke();
+          }
+          ctx.restore();
+        }
         if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
+        scene?.overlay();
       }
       drawMotion();
-      const info=get('.ls-depth-status span'),kind=kindAt(hoverIndex);
-      if(mode==='down'||(hover!==null&&kind==='down')){
-        info.textContent=hover===0?'Верхняя 1 остаётся на месте':hover===1?'Нижняя 1 идёт вниз, затем вправо':hover===2?'0 спускается на место единицы':
-          ['Сверху 1, под ней 1','Между единицами пусто','Сверху вниз · 1 0 1','Нижняя 1 справа','Средняя клетка пуста · Внизу 0 и 1'][splitPhase];
-      }else if(mode==='right'||(hover!==null&&kind==='right')){
-        info.textContent=hover===1?'1 уходит на клетку вправо':hover===0?'0 опускается на место единицы':
-          ['Сверху 0, снизу 1','1 справа, под нулём пусто','Сверху пусто · Снизу 0 и 1'][splitPhase];
-      }else if(mode==='split'||(hover!==null&&kind==='split')){
-        info.textContent=hover===1?'Исходная единица':hover===0?'Верхний 0 и две единицы из него':
-          ['Сверху 0, снизу 1','Под нулём освободилась клетка','Одна 1 сверху и две снизу · XOR = 1'][splitPhase];
-      }else if(hover===null){
-        info.textContent=mode==='stairs'?'Общий старт влево · конечные нули идут по ступеням':
-          mode==='sides'?'Старты · влево, вперёд, вправо, назад · С 5-го хода общий путь · Нули по спирали 1, 1, 3, 3, 5, 5…':
-          mode==='snakes'?'Нечётные голубые · влево, вперёд, вправо, назад   |   Чётные оранжевые · вправо, вперёд, влево, назад':
-          mode==='spiral'?(showSpiralOnes?'С единицами':'Без единиц')+' · поворот после 1, 1, 2, 2, 3, 3… клеток':
-          all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
-          mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
-          ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
-      }else if(kind==='chain'){
-        info.textContent='X '+hover+' · Бит '+chainBit(hover);
-      }else{
-        const row=rowAt(hover,stage);
-        const coords=k=>{
-          if(isSpiral(k)){
-            const moved=Math.min(hover,turn),p=decrementPoint(hover,moved,false,k);
-            return 'X '+p.x+' · Z '+p.z+' · число '+(hover-moved)+' · следов '+moved;
-          }
-          if(k==='decrement'){
-            const value=Math.max(0,hover-turn);
-            if(!turn||!hover)return 'число '+value;
-            if(turn>hover)return '0 · остановка';
-            return (value+1)+' → '+value+' · след '+((value+1)%2);
-          }
-          if(k==='flat')return 'X '+excelPoint(row,true,false).x;
-          const p=k==='queue'?{x:queueX(hover),z:0}:excelPoint(row,false,twisted(k));
-          return 'X '+p.x+' · Z '+p.z;
-        };
-        info.textContent='№ '+hover+' · Y '+hover+' · '+(all
-          ? columns.filter(col=>!pairMode(col.kind)).map(col=>col.title+' ('+coords(col.kind)+')').join(' · '):coords(kind));
-      }
     }
     function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
     function open(){
@@ -1524,9 +1833,10 @@
     }
     trigger.onclick=()=>{open();save();};
     get('[data-return]').onclick=()=>panel.close();
-    panel.onclose=()=>{stop();drag=null;save();};
+    panel.onclose=()=>{stop();tools3d.stop();drag=null;save();};
     panel.onkeydown=e=>{
-      if(e.target.tagName==='INPUT')return;
+      if(e.key==='Escape'&&tools3d.escape()){e.preventDefault();e.stopPropagation();return;}
+      if(e.target.matches('input,select'))return;
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
         e.preventDefault();e.stopPropagation();stop();moveStep(e.key==='ArrowRight'?1:-1);
       }
@@ -1560,19 +1870,21 @@
         if(currentStep()>=lastStep())stop();
       },1000);
     };
-    for(const button of modeButtons)button.onclick=()=>{
+    modeButtons[0].onclick=()=>{
+      const clear=columns.every(col=>!folded.has(col.key));
+      for(const {key} of columns){
+        if(clear)folded.add(key);
+        else folded.delete(key);
+      }
+      refresh();save();
+    };
+    function selectMode(nextMode){
       stop();
       if(mode==='all')sharedStep=turn;
-      if(mode==='all'&&button.dataset.depthMode==='all'){
-        columns.forEach((_,index)=>folded.delete('all'+index));
-        motionEnabled=true;
-      }
       transition=null;
-      if(button.dataset.depthMode!==mode&&pairMode(button.dataset.depthMode)){
-        splitPhase=button.dataset.depthMode==='split'?2:0;
-      }
-      if((button.dataset.depthMode==='stairs')!==(mode==='stairs'))[showTrace,otherTrace]=[otherTrace,showTrace];
-      mode=button.dataset.depthMode;
+      if(pairMode(nextMode))splitPhase=nextMode==='split'?2:0;
+      if((nextMode==='stairs')!==(mode==='stairs'))[showTrace,otherTrace]=[otherTrace,showTrace];
+      mode=nextMode;
       if(useTurns()){
         turn=mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
         turns=Math.max(turns,turn);
@@ -1587,24 +1899,50 @@
     };
     trace.onclick=()=>{showTrace=!showTrace;refresh();save();};
     for(const button of panel.querySelectorAll('[data-view]'))button.onclick=()=>{
-      [yaw,pitch]=views[button.dataset.view];schedule();save();
+      if(button.dataset.view==='iso'){tools3d.stop();tools3d.state.roll=0;[yaw,pitch]=views.iso;schedule();save();}
+      else tools3d.setView(...views[button.dataset.view]);
     };
-    get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;schedule();save();};
+    get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;tools3d.reset();schedule();save();};
+    const tools3d=window.createLevelDepthControls({panel,query,save,schedule,
+      read:()=>({yaw,pitch,zoom,flat:mode==='flat',n:scale.settings().n}),
+      update:p=>{
+        yaw=p.yaw??yaw;pitch=p.pitch??pitch;zoom=p.zoom??zoom;
+        focus=clamp(p.focus??focus,.5/zoom,1-.5/zoom);schedule();
+      },
+      clearLayer:()=>{onlyRow=false;refreshRowTools(scale.settings().n);}
+    });
     for(const [index,canvas] of canvases.entries()){
+      const hitAt=e=>{
+        const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
+        const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
+        return picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
+      };
+      canvas.onpointerup=e=>{
+        if(tools3d.up(e))return;
+        if(drag?.id!==e.pointerId||drag.moved||!isSpiral(kindAt(index)))return;
+        const hit=hitAt(e);
+        if(hit!==null)selectRow(kindAt(index),hit);
+      };
       canvas.onpointerdown=e=>{
-        if((!index&&!pairMode(mode))||e.button!==0||!e.isPrimary)return;
+        if((!index&&!pairMode(mode))||!e.isPrimary||e.button>1)return;
+        if(tools3d.down(canvas,e))return;
+        tools3d.stop();
         drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};hover=null;
         canvas.setPointerCapture(e.pointerId);
       };
       canvas.onpointermove=e=>{
+        if(tools3d.move(canvas,e))return;
         if(drag){
           if(e.pointerId!==drag.id)return;
-          yaw=drag.yaw+(e.clientX-drag.x)*.012;
-          pitch=clamp(drag.pitch+(e.clientY-drag.y)*.012,-Math.PI/2,Math.PI/2);
+          if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+          drag.moved=true;
+          if(tools3d.state.locked)return;
+          const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+          const [u,v]=[[dx,dy],[dy,-dx],[-dx,-dy],[-dy,dx]][tools3d.state.roll];
+          yaw=drag.yaw+u*.012;
+          pitch=clamp(drag.pitch+v*.012,-Math.PI/2,Math.PI/2);
         }else{
-          const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
-          const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
-          const hit=picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
+          const hit=hitAt(e);
           if(hit===hover&&index===hoverIndex)return;
           hoverIndex=index;hover=hit;
           if(!pairMode(kindAt(index)))revealMotionRow(hit);
@@ -1612,10 +1950,12 @@
         schedule();
       };
       canvas.onpointerleave=()=>{hover=null;schedule();};
-      canvas.onlostpointercapture=()=>{drag=null;save();};
+      canvas.onpointercancel=e=>{tools3d.up(e,true);drag=null;};
+      canvas.onlostpointercapture=e=>{tools3d.up(e);drag=null;save();};
       canvas.addEventListener('wheel',e=>{
         if(e.ctrlKey||e.metaKey||!e.deltaY)return;
         e.preventDefault();e.stopPropagation();
+        if(tools3d.state.locked)return;
         const nextZoom=clamp(zoom*(e.deltaY<0?1.2:1/1.2),1,20);
         const rect=canvas.getBoundingClientRect();
         const v=kindAt(index)==='chain'?((e.clientX-rect.left)/rect.width-.5)*(index?Math.sign(Math.cos(yaw)):1)
@@ -1626,9 +1966,10 @@
     }
     const observer=new ResizeObserver(schedule);
     observer.observe(panel);
+    observer.observe(body);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,spiralLayer,showSpiralOnes:()=>showSpiralOnes,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
+    return {snapshot,spiralLayer,winding,saveRows,showSpiralOnes:()=>showSpiralOnes,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
@@ -6410,6 +6751,7 @@
   }
 
   window.RhombLevelScale={
+    spiralRing,spiralPoint,snakeBend,snakeTail,lastInnerSnake,snakeCounts,drawVisits,
     open(editor) {
       const modal=document.createElement('dialog');
       modal.className='level-scale-modal';

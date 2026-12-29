@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1621">
+<title>Витки спирали · Excel · 3D</title>
+<script defer src="level-scale.js?v=1264"></script>
+<script defer src="spiral-turns.js?v=1264"></script>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#ebf5fc;--muted:#a6bdce;--line:#2a4052;--cyan:#76dfff;--gold:#ffdb81;--mint:#77e6bc}
+body{margin:0;background:#0b1621;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1140px,96%);margin:auto;padding:20px 0 32px}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+header,nav,.bar,.pages,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+header,.bar,.pages{justify-content:space-between}
+header{color:var(--muted);font-size:13px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(26px,3.5vw,36px);line-height:1.2;letter-spacing:-.035em;margin:21px 0 16px}
+h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:17px}p{color:var(--muted)}strong{color:var(--ink)}
+nav{gap:3px}
+nav a,button,select,input{background:#112535;border:1px solid #3b586c;color:var(--ink);font:inherit;padding:6px 11px;border-radius:3px;cursor:pointer}
+button:hover,nav a:hover{border-color:var(--cyan);text-decoration:none}
+nav [aria-current=page]{background:var(--cyan);color:#082036;border-color:var(--cyan);font-weight:700}
+button:disabled{opacity:.35;cursor:default}
+input{width:88px;cursor:text}
+.intro{margin:16px 0 10px;max-width:920px;font-size:16px}
+.legend{font-size:13px;color:var(--muted);margin:12px 0}
+.legend b,.accent{color:var(--cyan)}
+.start{color:var(--mint)}.end{color:var(--gold)}
+table{border-collapse:collapse;table-layout:fixed;width:100%;background:#0e1d2a;border:1px solid var(--line)}
+thead th:first-child{width:21%}
+table,tbody,tr,td,th,.diagram,article{min-width:0;max-width:100%}
+tr+tr,thead{border-bottom:1px solid var(--line)}
+tbody tr{border-top:1px solid var(--line)}
+tbody tr:nth-child(even){background:#102231}
+th,td{text-align:left;padding:14px 22px}
+thead th{font-size:12px;color:#bfd3df;text-transform:uppercase;letter-spacing:.07em;background:#182f40;padding-block:10px}
+th[scope=row]{width:21%;font-weight:400}
+th:nth-child(2),td:nth-child(2){text-align:center;width:42%}
+.name{font-size:21px;font-weight:700;line-height:1.25}
+.metric{font-size:16px;margin:7px 0;color:var(--cyan);font-weight:650}
+small{font-size:13px;color:var(--muted)}
+.diagram{display:block;background:transparent;border:0;padding:0;max-width:100%;margin:auto}
+.diagram:hover canvas{outline:1px solid #3f6379;outline-offset:5px}
+canvas{display:block;width:100%;height:auto}
+.run{display:grid;grid-template-columns:34px minmax(58px,1fr) 1fr;align-items:center;max-width:310px;gap:7px;padding:3px 0;border-bottom:1px solid #233d4e}
+.run b{font:700 25px/1.25 system-ui;color:var(--cyan)}
+.run span{font-weight:650}
+.result{margin:12px 0 3px;font-size:14px}
+.pages{margin:15px 0;font-size:14px}
+.pages label{display:flex;align-items:center;gap:7px}
+.picks{display:flex;gap:4px;flex-wrap:wrap}
+.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+article{padding:21px 18px;background:#102231}
+article .diagram{margin:17px auto}
+article .end{font-size:18px;display:block;margin-bottom:7px}
+article p{font-size:14px}
+.compare.inner-snakes{grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+.inner-snakes article{padding:12px 4px}
+.inner-snakes .diagram{margin:8px auto}
+.inner-snakes p{font-size:13px}
+@media(max-width:880px){.compare.inner-snakes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:490px){.inner-snakes h3,.inner-snakes p{font-size:12px}}
+.note{border-left:3px solid var(--gold);padding:10px 15px;background:#152735;margin:15px 0}
+dialog{border:1px solid #45728e;background:#0c1b28;padding:16px;color:var(--ink);width:min(94vw,84vh,960px)}
+dialog::backdrop{background:#020914dc}
+dialog .bar{margin-bottom:10px}
+dialog canvas{background:#0c1b28}
+@media(max-width:760px){
+ main{width:94%;padding-top:12px}
+ .compare{grid-template-columns:1fr}
+ thead{display:none}
+ table,tbody{display:block}
+ tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+ th[scope=row]{width:auto;grid-column:1/-1;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;padding:14px 12px 4px}
+ .name{font-size:18px}.metric{margin:0;font-size:14px}
+ td,td:nth-child(2){width:auto;padding:10px 8px}
+ .run{grid-template-columns:21px 38px auto;gap:3px;font-size:13px}.run b{font-size:19px}
+ .result,small{font-size:12px}
+ .bar{gap:6px}nav a,button,select,input{font-size:13px;padding:6px 8px}
+}
+@media(max-width:490px){tr{grid-template-columns:minmax(0,1fr)}td{padding:10px 16px}.run{grid-template-columns:32px 1fr 1fr;max-width:none}}
+@media print{body{print-color-adjust:exact}header,nav,.pages{display:none}tr,article{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><a id="back" href="level-scale.html?v=1264&amp;display=excel&amp;excel3d=1">← Excel · 3D</a><span>Бит-маятник　 /　 Шкала　 /　 v0.1264</span></header>
+<div class="bar"><h1>Витки спирали</h1>
+<nav aria-label="Таблицы"><a href="#rings">По виткам</a><a href="#numbers">По числам</a><a href="#jump">Переход 8 → 9</a><a href="#bend">Внутри 3×3 · 9–288</a></nav></div>
+<div id="content"></div>
+</main>
+<dialog><div class="bar"><strong></strong><button type="button" aria-label="Закрыть">Закрыть ×</button></div><canvas></canvas></dialog>
+</body>
+</html>

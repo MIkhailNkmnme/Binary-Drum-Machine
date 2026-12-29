@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Уиллис-тауэр · Кватроскоп I · v0.262</title>
+<link rel="icon" href="../../favicon.svg">
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="willis.css?v=262">
+<script defer src="willis.js?v=262"></script>
+</head>
+<body>
+<header>
+  <a href="./index.html?v=262">← Кватроскоп I</a>
+  <span>Исследования　/　3D</span><small>v0.262</small>
+</header>
+<main>
+  <section aria-label="Вращение и масштаб модели">
+    <canvas tabindex="0" aria-label="Модель Уиллис-тауэр. Стрелки вращают вид, плюс и минус меняют масштаб."></canvas>
+    <div class="views">
+      <button class="gz-hx" id="orbit" title="Исходный объёмный вид"><span>Объём</span></button>
+      <button class="gz-hx" id="top" title="Сечение выбранного этажа, север вверху при открытии"><span>План этажа</span></button>
+      <button class="gz-hx" id="spin" title="Запустить или остановить вращение"><span>↻ Вращать</span></button>
+      <button class="gz-hx" id="fit" title="Вернуть всю башню в кадр"><span>Вписать</span></button>
+    </div>
+    <div class="hint">Тяните для поворота · Колесо для масштаба · Shift и перетаскивание для сдвига</div>
+  </section>
+  <aside>
+    <div class="eyebrow">ЧИКАГО　 /　 США　 /　 1974</div>
+    <h1>Уиллис-тауэр</h1>
+    <div class="meta">Willis Tower　·　Sears Tower</div>
+    <div class="facts"><div><b>108</b>этажей</div><div><b>442 м</b>крыша</div><div><b>527 м</b>с антеннами</div></div>
+    <div class="pair">
+      <button class="gz-hx" id="skin"><span>Фасад</span></button>
+      <button class="gz-hx" id="blocks"><span>Секции</span></button>
+    </div>
+    <div class="section-head"><h2>Срез по этажу</h2><output id="floor"></output></div>
+    <input id="height" type="range" min="1" max="108" value="108" aria-label="До какого этажа строить башню">
+    <div id="cuts" class="pair" aria-label="Этажи и количество секций"></div>
+    <div class="section-head"><h2>План этажа</h2><output id="count"></output></div>
+    <div class="plan">
+      <div id="grid" aria-label="Секции с номерами последних этажей, север сверху"></div>
+      <div><div class="north">↑ Север</div><pre id="bits" aria-label="Сечение в битах"></pre><small>Код₁₀　<output id="decimal"></output></small></div>
+    </div>
+    <table aria-label="Все срезы башни">
+      <thead><tr><th>Этажи</th><th>Биты этажа</th><th title="Десятичный код этажа">Код₁₀</th><th title="Единицы на всех этажах диапазона">Σ 1</th><th title="Нули на всех этажах диапазона">Σ 0</th></tr></thead>
+      <tbody id="bands"></tbody>
+      <tfoot><tr><th colspan="3">Все 108 этажей</th><td id="ones"></td><td id="zeros"></td></tr></tfoot>
+    </table>
+    <div class="sum"><span id="prefix"></span><output id="total"></output></div>
+    <small>Биты по строкам слева направо, сверху вниз. 1 — секция есть, 0 — её нет. Суммы за все этажи указанного диапазона.</small>
+    <p id="note" aria-live="polite"></p>
+    <button class="gz-hx" id="reset"><span>Вся башня</span></button>
+    <footer>Схема 3×3 с равной высотой этажей. Фасад и антенны условные.<br>
+    <a href="https://en.wikipedia.org/wiki/Willis_Tower#Form_and_facade" target="_blank" rel="noopener">Википедия ↗</a>　<a href="https://commons.wikimedia.org/wiki/File:Willis_Tower_tube_structure.svg" target="_blank" rel="noopener">Чертёж секций ↗</a></footer>
+  </aside>
+</main>
+</body>
+</html>
