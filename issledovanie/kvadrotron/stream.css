@@ -152,6 +152,16 @@
 :host([data-floating]) #sp-player #sp-phases[aria-pressed=true]{background:#185644;color:#adffce;border-color:#68f4b4}
 :host([data-floating]) #sp-player #sp-grip{margin-top:33px}
 
+/* Kvadroromb shares the player grid, but needs only the manual switch. */
+:host([data-floating]) #sp-player #four-strobe{
+ grid-area:1/1;align-self:start;display:grid;place-items:center;box-sizing:border-box;
+ height:30px;padding:0;background:#142e3e;color:#ffd96a;border:1px solid #50727e
+}
+#sp-player #four-strobe svg{pointer-events:none}
+:host([data-floating]) #sp-player #four-strobe:is(:hover,:focus-visible){border-color:#ffda72;outline:0}
+:host([data-floating]) #sp-player #four-strobe[aria-pressed=true]{border:2px solid #ffda72;background:#ffe5a0;color:#16283b}
+:host([data-floating]) #sp-player #four-strobe:active{border-width:3px}
+
 /* Romb-2 strobe controls stay attached to the movable spiral player. */
 #sp-player #romb-strobe-group,#sp-player #romb-strobe-invert,#sp-player #romb-strobe-frequency{
  display:flex;align-items:center;justify-content:center;gap:3px

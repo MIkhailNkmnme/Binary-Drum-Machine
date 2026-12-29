@@ -152,7 +152,7 @@ const kvFour=(()=>{
  }
  // Same rule as Romb-2. Average the painted area only, after filtering.
  // We integrate the rotated cells directly, with no intermediate resampling.
- function drawAverage(ctx,{w,radius,diagonalRadius,ink,mask},paint,u,turn,cache){
+ function drawAverage(ctx,{w,radius,diagonalRadius,ink,mask},paint,u,turn,cache,invert=false){
   const {e:cx,f:cy}=ctx.getTransform();
   // In cell units a 1/n pixel spans exactly n cells. Keeping overlap lengths
   // integral or half-integral on that grid avoids bias at RGB half steps.
@@ -200,19 +200,24 @@ const kvFour=(()=>{
   for(let j=0;j<length;j+=4){
    const area=sum[j+3];
    if(!area){pixels[j+3]=0;continue}
-   pixels[j]=Math.round(sum[j]/area);pixels[j+1]=Math.round(sum[j+1]/area);
-   pixels[j+2]=Math.round(sum[j+2]/area);pixels[j+3]=255;
+   // Invert after averaging so half-channel ties use the same rounded pixel.
+   for(let c=0;c<3;c++){
+    const value=Math.round(sum[j+c]/area);
+    pixels[j+c]=invert?255-value:value;
+   }
+   pixels[j+3]=255;
   }
   ctx.putImageData(cache.image,left,top);
  }
- function raster(image,{w,mask,ink},paint=palette){
+ function raster(image,{w,mask,ink},paint=palette,invert=false){
   image.width=image.height=w;
   const ic=image.getContext('2d');
   const pixels=ic.createImageData(w,w),rgba=pixels.data;
   for(let i=0;i<ink.length;i++)if(ink[i]){
    const m=mask[i],c=paint[(m&1)+(m>>1&1)+(m>>2&1)+(m>>3)];
    if(c===null)continue;
-   rgba[4*i]=c>>16;rgba[4*i+1]=c>>8&255;rgba[4*i+2]=c&255;rgba[4*i+3]=255;
+   const rgb=invert?0xffffff^c:c;
+   rgba[4*i]=rgb>>16;rgba[4*i+1]=rgb>>8&255;rgba[4*i+2]=rgb&255;rgba[4*i+3]=255;
   }
   ic.putImageData(pixels,0,0);
  }
@@ -547,7 +552,7 @@ const kvFour=(()=>{
   }
   // Read the composed bit without touching the four source planes. Empty
   // cells and filtered colours stay empty. Glyphs stay upright at 45°.
-  function drawDigits(u){
+  function drawDigits(u,invert){
    const {radius,w,mask,ink}=model,mat=ctx.getTransform(),inv=mat.inverse();
    const corners=[0,canvas.width].flatMap(x=>[0,canvas.height].map(y=>inv.transformPoint({x,y})));
    const range=axis=>[Math.max(-radius,Math.floor(Math.min(...corners.map(p=>p[axis])))),
@@ -564,7 +569,7 @@ const kvFour=(()=>{
      if(paint[count]===null)continue;
      const cx=mat.a*x+mat.c*y+mat.e,cy=mat.b*x+mat.d*y+mat.f;
      if(cx<-u||cx>canvas.width+u||cy<-u||cy>canvas.height+u)continue;
-     ctx.fillStyle=m?'#061422':'#ffffff';
+     ctx.fillStyle=!!m!==invert?'#061422':'#ffffff';
      ctx.fillText(m?'1':'0',cx,cy);
     }
    }
@@ -589,9 +594,10 @@ const kvFour=(()=>{
    ctx.scale(scale,scale);
    ctx.imageSmoothingEnabled=false;
    if(draft)el('average').hidden=u>=1;
-   if(u<1)drawAverage(ctx,model,paint,u,turn,averageCache);
+   const invert=workspace?.inverted??false;
+   if(u<1)drawAverage(ctx,model,paint,u,turn,averageCache,invert);
    else{
-    if(rasterDirty){raster(image,model,paint);rasterDirty=false}
+    if(rasterDirty){raster(image,model,paint,invert);rasterDirty=false}
     ctx.drawImage(image,-w/2,-w/2);
    }
    if(scale>9){
@@ -602,7 +608,7 @@ const kvFour=(()=>{
     }
     ctx.lineWidth=.6/scale;ctx.strokeStyle='#ceeaff40';ctx.stroke();
    }
-   if(workspace&&u>=9)drawDigits(u);
+   if(workspace&&u>=9)drawDigits(u,invert);
    const square=squares[pick.selectedIndex];
    const mark=(p,q,selected)=>{
     const [x,y]=rotate(0,1,q),r=p.h-1;
@@ -659,11 +665,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=236#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=237#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=236#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=237#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -737,7 +743,7 @@ const kvFour=(()=>{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,
     seek:value=>{num.value=value;build()},
-    share:snapshot,setPitch,adjust
+    share:snapshot,setPitch,adjust,repaint(){rasterDirty=true;draw()}
    });
   }
   src.value=direction;num.value=n;

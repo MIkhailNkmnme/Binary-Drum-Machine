@@ -1,7 +1,7 @@
 'use strict';
 // Shared by the stand-alone page and the Kvatroskop dialog.
 // Romb-2 supplies its own transport when this view is embedded in the draft.
-function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,setPitch,adjust}){
+function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,setPitch,adjust,repaint}){
  const make=(name,cls)=>{const node=document.createElement(name);node.className=cls;return node};
  const header=dialog.querySelector('header'),aside=dialog.querySelector('aside');
  const view=make('div','fk-view sp-view'),stage=canvas.parentElement;
@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=33">Квадротрон</a><strong>Квадроромб <small>v0.236</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=34">Квадротрон</a><strong>Квадроромб <small>v0.237</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -204,12 +204,12 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=236'),link('Спирали','./?v=236#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=237'),link('Спирали','./?v=237#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=236');
+  const page=link('Отдельная страница ↗','four.html?v=237');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=236&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=237&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
@@ -245,10 +245,24 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  view.append(bar);
  const root=bar.attachShadow({mode:'open'});
  root.innerHTML='<link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">'+
-  '<link rel="stylesheet" href="stream.css?v=227">'+
+  '<link rel="stylesheet" href="stream.css?v=237">'+
   '<div id="sp-player"><button id="sp-grip" title="Переместить плеер · Двойной щелчок возвращает на место" aria-label="Переместить плеер">⠿</button><label>Кадр </label></div>';
  const byId=id=>root.getElementById(id),player=window.RhombTransport;
  const frame=byId('sp-player');
+ // The spare square above the drag handle is a manual colour switch.
+ const strobe=document.createElement('button');
+ strobe.id='four-strobe';strobe.type='button';
+ strobe.setAttribute('aria-label','Стробоскоп · Инверсия цветов');
+ strobe.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M14 1 3 14h8l-2 9L21 9h-8z"/></svg>';
+ function syncStrobe(){
+  strobe.setAttribute('aria-pressed',String(!!prefs.invert));
+  strobe.title=prefs.invert?'Стробоскоп · Вернуть обычные цвета':'Стробоскоп · Инвертировать цвета';
+ }
+ listen(strobe,'click',()=>{
+  prefs.invert=!prefs.invert;
+  syncStrobe();save();repaint();
+ });
+ syncStrobe();frame.prepend(strobe);
  frame.prepend(document.getElementById('kv-player-template').content.cloneNode(true));
  listen(num,'keydown',e=>{if(e.key==='Enter')num.blur()});
  num.dataset.step='';frame.querySelector('label').append(num);
@@ -421,7 +435,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   else manual(+num.value+(e.key==='ArrowRight'?1:-1)*stride());
  },true);
  layout();
- return {layout,pause,sync,scale,refreshLens(){if(optics.lensVisible)optics.refresh()},
+ return {layout,pause,sync,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
   destroy(){
    clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
