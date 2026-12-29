@@ -1,16 +1,14 @@
 /* Independent source transport. It travels with the fullscreen view. */
 #spiral #sp-pendulum{
  --accent:#8bf3cf;--head:calc(var(--sp-top,0px) + 4px);
- position:absolute;z-index:5;left:var(--spm-x,min(46px,max(0px,100% - 300px)));
- top:var(--spm-y,calc(var(--head) + 44px));width:min(300px,100%);
- max-height:calc(100% - var(--head) - 44px);overflow:auto;box-sizing:border-box;
+ --space:calc(100% - var(--head) - var(--rail-bottom,0px));
+ --room:calc(100% - var(--rail-left,0px) - var(--rail-right,0px));
+ position:absolute;z-index:5;left:var(--spm-x,calc(var(--rail-left,0px) + min(4px,max(0px,var(--room) - 300px))));
+ top:var(--spm-y,var(--head));width:min(300px,var(--room));
+ max-height:var(--space);overflow:auto;box-sizing:border-box;
  border:1px solid #40716c;background:#091923f5;box-shadow:0 4px 16px #0005;
  color:#dbe7f0;font:600 12px/1.2 system-ui;scrollbar-width:thin;overscroll-behavior:contain
 }
-#spiral .sp-view:not(:has(#sp-window-keys[data-edge=top],#sp-single:not([hidden]))) #sp-pendulum:not([data-placed]){
- top:var(--head);max-height:calc(100% - var(--head))
-}
-#spiral #sp-pendulum[data-placed]{max-height:calc(100% - var(--head))}
 #spiral #sp-pendulum :is(.spm-head,.spm-body>div,label){
  display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between
 }
@@ -35,7 +33,4 @@
 #spiral #sp-pendulum :is([data-m=both],[data-m=rhomb])[aria-pressed=false]{border-color:#418b7b;color:var(--accent)}
 @media(max-width:300px){
  #spiral #sp-pendulum .spm-body>div{flex-wrap:wrap}
-}
-#spiral .sp-view:has(#sp-window-keys[data-edge=top]):has(#sp-single:not([hidden])) #sp-pendulum:not([data-placed]){
- top:calc(var(--head) + 72px);max-height:calc(100% - var(--head) - 72px)
 }

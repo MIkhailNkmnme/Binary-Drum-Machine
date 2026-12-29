@@ -39,8 +39,6 @@
 }
 #spiral .sp-panes section{min-width:0;min-height:0;background:#0b1721;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
 #spiral .sp-panes section:first-child{grid-row:span 2}
-#spiral .sp-panes button{border:0;border-bottom:1px solid var(--line);background:#10202d;color:var(--tint);width:100%}
-#spiral .sp-panes button:hover{background:#1d3446}
 #spiral .sp-panes canvas{width:100%;height:100%;display:block;cursor:crosshair}
 #spiral .sp-panes.single{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 #spiral .sp-panes.single section:first-child{grid-row:auto}
@@ -273,11 +271,6 @@
 #spiral .sp-panes.four:not(.single){
  grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))
 }
-#spiral .sp-panes section button{
- position:absolute;top:3px;left:3px;z-index:1;width:auto;min-width:0;max-width:95%;
- font-size:11px;height:20px;padding:0 6px;opacity:.86;border:0;background:#0b1721cc
-}
-#spiral .sp-panes section:not(:hover)>button:not(:focus-visible){opacity:0;pointer-events:none}
 #spiral.sp-wide .sp-panes canvas{touch-action:none}
 @media(max-width:790px){
  #spiral .sp-wide-label{display:none}
@@ -292,26 +285,17 @@
 
 /* The window selector and the zoom column share the edges of the view. */
 #spiral .sp-window-track{
- position:absolute;inset:calc(var(--sp-top,0px) + 4px) 42px 0 0;z-index:5;
- container-type:size;pointer-events:none
+ position:absolute;inset:0;z-index:5;pointer-events:none
 }
-/* Switching fields must leave the buttons under the pointer. */
-#spiral .sp-window-track:has(>[data-edge=top])~#sp-single:not([hidden]){top:calc(var(--sp-top,0px) + 48px)}
-#spiral .sp-window-track:has(>[data-edge=left])~#sp-single:not([hidden]){
- left:var(--single-left,46px);max-width:calc(100% - var(--single-left,46px) - 4px)
-}
-#spiral .sp-view:has(>.sp-zoom[data-edge=left]){--single-left:88px}
-#spiral .sp-view:has(>.sp-zoom[data-edge=left]) .sp-window-track{left:42px;right:0}
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
 #spiral #sp-window-keys{
- --edge:min(40px,calc((100cqh - 10px)/6));--length:calc(6*var(--edge) + 10px);
- position:absolute;left:0;top:calc((100% - var(--length))*var(--pos,.5));
+ --edge:min(40px,calc((var(--rail-height,100dvh) - 10px)/6));
+ position:absolute;
  display:flex;flex-flow:column nowrap;gap:2px;pointer-events:auto;touch-action:none;user-select:none;
  opacity:.78
 }
-#spiral #sp-window-keys[data-edge=top]{
- --edge:min(40px,calc((100cqw - 10px)/6));flex-direction:row;
- top:0;left:calc((100% - var(--length))*var(--pos,.5))
+#spiral #sp-window-keys:is([data-edge=top],[data-edge=bottom]){
+ --edge:min(40px,calc((100vw - 10px)/6));flex-direction:row
 }
 #spiral #sp-window-keys:is(:hover,:focus-within,[data-drag]){opacity:1}
 #spiral #sp-window-keys button{
@@ -324,22 +308,48 @@
 #spiral #sp-window-keys #sp-fold-source[aria-expanded=false]{--ink:#ffdb75}
 #spiral #sp-window-keys [data-wide=a]{--ink:var(--a);font-size:min(17px,calc(var(--edge)*.45))}
 #spiral #sp-window-keys [data-wide=b]{--ink:var(--b);font-size:min(17px,calc(var(--edge)*.45))}
-#spiral #sp-window-keys [data-wide=ab]{--ink:var(--ab)}
+#spiral #sp-window-keys [data-wide=ab]{--ink:var(--ab);font-size:min(22px,calc(var(--edge)*.55))}
 #spiral #sp-window-keys [data-wide=xor]{--ink:#cbb1ff}
 #spiral #sp-window-keys [data-wide=four]{font-size:min(11px,calc(var(--edge)*.28))}
 #spiral #sp-window-keys button:is(:hover,:focus-visible){border-color:currentColor;background:#21455a}
 #spiral #sp-window-keys button[aria-pressed=true]{border:2px solid var(--ink);color:#071923;background:var(--ink)}
 #spiral #sp-window-keys button:active{border-width:3px}
 #spiral #sp-window-keys[data-drag] button{cursor:grabbing}
+
+/* Cross-highlight only the controls and the pane edge, never the bit raster. */
+#spiral .sp-view:has(.sp-panes section:hover) #sp-window-keys{opacity:1}
+#spiral .sp-view:has([data-pane=source]:hover) #sp-fold-source,
+#spiral .sp-view:has([data-pane=a]:hover) #sp-window-keys [data-wide=a],
+#spiral .sp-view:has([data-pane=b]:hover) #sp-window-keys [data-wide=b],
+#spiral .sp-view:has([data-pane=ab]:hover) #sp-window-keys [data-wide=ab],
+#spiral .sp-view:has([data-pane=xor]:hover) #sp-window-keys [data-wide=xor]{
+ border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 14px #ffffff40
+}
+#spiral .sp-view:has(#sp-fold-source:is(:hover,:focus-visible)) [data-pane=source],
+#spiral .sp-view:has([data-wide=a]:is(:hover,:focus-visible)) [data-pane=a],
+#spiral .sp-view:has([data-wide=b]:is(:hover,:focus-visible)) [data-pane=b],
+#spiral .sp-view:has([data-wide=ab]:is(:hover,:focus-visible)) [data-pane=ab],
+#spiral .sp-view:has([data-wide=xor]:is(:hover,:focus-visible)) [data-pane=xor],
+#spiral .sp-view:has([data-wide=four]:is(:hover,:focus-visible)) [data-pane]:not([data-pane=source]){
+ --pane-preview:1
+}
+#spiral:not(.sp-clean,.sp-zen,.sp-assembling) .sp-panes section::after{
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--pane-preview,0);
+ border:3px solid var(--tint);box-shadow:inset 0 0 0 1px #081720,inset 0 0 14px color-mix(in srgb,var(--tint) 55%,transparent)
+}
 html.hub-lens-active #spiral .sp-window-track{z-index:68}
 
 #spiral .sp-view>.sp-zoom{
- --edge:min(40px,calc((100dvh - 12px)/7));--length:calc(7*var(--edge) + 12px);
- position:absolute;z-index:5;left:calc((100% - var(--edge))*var(--zen-x,1));top:calc((100% - var(--length))*var(--zen-y,.5));
+ --edge:min(40px,calc((var(--rail-height,100dvh) - 12px)/7));
+ position:absolute;z-index:5;
  display:flex;flex-flow:column nowrap;gap:2px;touch-action:none;user-select:none;cursor:grab;
  opacity:.6
 }
-#spiral .sp-view>.sp-zoom:is(:hover,:focus-within){opacity:.96}
+#spiral .sp-view>.sp-zoom:is([data-edge=top],[data-edge=bottom]){
+ --edge:min(40px,calc((100vw - 12px)/7));flex-direction:row
+}
+#spiral .sp-view>.sp-zoom:is(:hover,:focus-within,[data-drag]){opacity:.96}
+#spiral .sp-view>.sp-zoom[data-drag] button{cursor:grabbing}
 #spiral .sp-zoom button{
  width:var(--edge);height:var(--edge);min-width:0;padding:0;display:grid;place-content:center;justify-items:center;gap:4px;
  background:#0a202e;color:#bce8ff;border:1px solid #5791ab;border-radius:0;touch-action:none;
@@ -356,7 +366,7 @@ html.hub-lens-active #spiral .sp-window-track{z-index:68}
 #spiral .sp-zoom [data-zen][aria-pressed=true]::before{background:currentColor}
 #spiral .sp-zoom button[aria-pressed=true]{background:#123d49}
 #spiral .sp-zoom button:enabled:hover{background:#214b62;border-color:currentColor}
-#spiral .sp-zoom button:disabled{opacity:.45;cursor:grab}
+#spiral .sp-zoom button:disabled{opacity:.45;pointer-events:none}
 #spiral .sp-zoom button[data-larger]{--key-bg:#1262c9;--key-border:#76bfff}
 #spiral .sp-zoom button[data-smaller]{--key-bg:#c22b42;--key-border:#ff8791}
 #spiral .sp-zoom button:is([data-larger],[data-smaller]){
@@ -381,13 +391,15 @@ html.hub-lens-pinned #spiral #hub-lens-scale{color:#ffcd79}
 html.hub-lens-active #spiral .sp-view>.sp-zoom{z-index:68}
 html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:crosshair}
 #spiral #sp-transport[data-floating]{
- position:absolute;z-index:4;cursor:auto;max-height:calc(100% - var(--sp-top,0px));overflow:auto;scrollbar-width:thin;
- width:min(448px,100%);
+ position:absolute;z-index:4;cursor:auto;max-height:calc(100% - var(--sp-top,0px) - var(--rail-bottom,0px));overflow:auto;scrollbar-width:thin;
+ --room:calc(100% - var(--rail-left,0px) - var(--rail-right,0px));
+ width:min(448px,var(--room));
  container-type:inline-size;box-sizing:border-box;padding:0 6px;
- left:var(--player-x,0%);top:calc(var(--sp-top,0px) + (100% - var(--sp-top,0px) - 4px) * var(--player-y,1));
- transform:translate(calc(-1 * var(--player-x,0%)),calc(-100% * var(--player-y,1)))
+ left:calc(var(--rail-left,0px) + var(--room) * var(--player-x,0));
+ top:calc(var(--sp-top,0px) + (100% - var(--sp-top,0px) - var(--rail-bottom,0px) - 4px) * var(--player-y,1));
+ transform:translate(calc(-100% * var(--player-x,0)),calc(-100% * var(--player-y,1)))
 }
-#spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-panes button,#spiral.sp-zen .sp-marker{display:none}
+#spiral.sp-zen .sp-screen,#spiral.sp-zen .sp-marker{display:none}
 #spiral.sp-zen .sp-panes{gap:0;background:#0b1721}
 @media(max-width:450px){
  #spiral .sp-screen>.gz-hx{width:calc((100% - 12px)/7);font-size:11px;padding:0 2px}
@@ -400,39 +412,38 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 /* Retain the layout while both players and the menus are out of sight. */
 #spiral .sp-view:focus{outline:none}
 #spiral.sp-clean .sp-view>:not(.sp-panes),
-#spiral.sp-clean .sp-panes :is(button,.sp-marker){visibility:hidden;pointer-events:none}
+#spiral.sp-clean .sp-panes .sp-marker{visibility:hidden;pointer-events:none}
 
 #spiral .sp-screen [data-phases]{--c:#8fffc4;color:var(--c)}
 #spiral .sp-screen [data-phases][aria-pressed=true]{background:var(--c)}
 #spiral .sp-screen [data-phases][aria-pressed=true]::before{background:#143b36;inset:2px}
 
-#spiral.sp-wide .sp-panes.sides{background:#0b1721;gap:0}
+#spiral .sp-panes.sides{background:#0b1721;gap:0}
 
-#spiral.sp-zen #sp-transport[data-floating]{width:min(100%,clamp(268px,(100vw - 100dvh)/2,448px))}
+#spiral.sp-zen #sp-transport[data-floating]{width:min(var(--room),clamp(268px,(100vw - 100dvh)/2,448px))}
 /* Keep the same anchor at every dock position. Let the field below the strip receive input. */
 #spiral #sp-transport[data-floating][data-compact]{height:var(--expanded-height);pointer-events:none}
 #spiral :is(header,.sp-view>#sp-groups){
  position:absolute;inset:0 0 auto;z-index:6;box-sizing:border-box
 }
-#spiral .sp-panes section:nth-child(-n+3) button{top:calc(var(--sp-top,0px) + 3px)}
-#spiral .sp-panes.single section button,#spiral:is(.sp-zen,.sp-assembling) #sp-single:not([hidden]){display:none}
+#spiral:is(.sp-zen,.sp-assembling) #sp-single:not([hidden]){display:none}
 #spiral #sp-single:not([hidden]){
- position:absolute;top:calc(var(--sp-top,0px) + 4px);left:4px;z-index:3;display:flex;align-items:center;
- gap:6px;max-width:calc(100% - 8px);font:600 12px/1 system-ui
+ position:absolute;z-index:6;display:flex;gap:2px;align-items:stretch;pointer-events:none;
+ width:max-content;max-width:100%;font:600 11px/1.25 system-ui
 }
+#spiral #sp-single[data-reverse]{flex-direction:row-reverse}
 #spiral #sp-single>span{
- padding:0 9px;line-height:24px;background:#0a1927f5;box-shadow:inset 3px 0 var(--tint);
- white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+ display:flex;flex-direction:column;justify-content:center;padding:0 8px;white-space:nowrap;
+ color:#c4d3de;background:#0a1927f5;overflow:hidden
 }
-#spiral #sp-single b{color:var(--tint)}
+#spiral #sp-single b{color:var(--tint);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 #spiral #sp-single button{
- --c:#92e8ff;--gz-bg:#102638;flex:none;width:120px;height:24px;justify-content:center;
- border:0;background:var(--c);color:var(--c);font:700 13px/1 system-ui
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:0;flex:none;width:40px;height:40px;border-radius:0;pointer-events:auto;
+ color:var(--tint);background:#0a1a27;border:1px solid currentColor;font:700 10px/1 system-ui
 }
-#spiral #sp-single button:is(:hover,:focus-visible)::before{inset:2px;background:#194269}
-@media(max-width:740px) and (min-height:531px),(max-width:539px){
- #spiral .sp-panes:not(.single,.four) section:not(:first-child) button{top:3px}
-}
+#spiral #sp-single button span{font-size:20px;line-height:19px}
+#spiral #sp-single button:is(:hover,:focus-visible){background:var(--tint);color:#071923}
 
 #spiral .sp-panes.many{background:#0b1721;gap:0}
 
@@ -440,7 +451,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  position:fixed;z-index:3;box-sizing:border-box;top:38px;left:0;
  width:min(600px,100vw - 12px);height:540px;padding:5px;
  --find-width:calc(100vw - var(--find-left,0px) - var(--find-right,0px));
- --find-height:calc(100dvh - max(36px,var(--find-top,36px)));
+ --find-height:calc(100dvh - max(36px,var(--find-top,36px)) - var(--rail-bottom,0px));
  min-width:min(330px,100vw - 12px,var(--find-width));max-width:var(--find-width);
  min-height:min(230px,var(--find-height));max-height:var(--find-height);
  background:#10212ef7;border:1px solid #496980;box-shadow:0 5px 20px #0008;

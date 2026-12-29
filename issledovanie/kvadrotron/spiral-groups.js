@@ -12,6 +12,8 @@ function mountSpiralGroups(dialog){
  try{state=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}};
  const groups=[];
+ const single=q('#sp-single');
+ let topStrips=[];
  const clamp=(x,n)=>Math.max(0,Math.min(n,x));
  const bounds=()=>[Math.max(0,dialog.clientWidth-120),Math.max(0,dialog.clientHeight-24)];
  function place(g){
@@ -19,8 +21,10 @@ function mountSpiralGroups(dialog){
   else{
    const [w,h]=bounds();
    g.box.dataset.free='';
-   g.box.style.left=clamp(g.state.pos[0],w)+'px';
-   g.box.style.top=clamp(g.state.pos[1],h)+'px';
+   const x=clamp(g.state.pos[0],w);
+   const minY=Math.max(0,...topStrips.filter(r=>x<r.right&&x+120>r.left).map(r=>r.bottom+2));
+   g.box.style.left=x+'px';
+   g.box.style.top=clamp(Math.max(minY,g.state.pos[1]),h)+'px';
   }
   if(g.find||!g.open||!dialog.open)return;
   const r=g.ui.head.getBoundingClientRect(),below=dialog.clientHeight-r.bottom;
@@ -61,7 +65,9 @@ function mountSpiralGroups(dialog){
   const slot=document.createElement('div'),box=document.createElement('div');
   const find=id==='find',body=find?search:document.createElement('div');
   const prefs=state[id]??={};
-  const g={id,box,body,find,state:prefs,open:!!(prefs.open&&prefs.pin)};
+  const fixed=id==='main';
+  if(fixed)delete prefs.pos;
+  const g={id,slot,box,body,find,state:prefs,open:!!(prefs.open&&prefs.pin)};
   const ui=g.ui=ZerkGroupHeader.create({title,dualPins:true,
    onToggle:e=>{if(!ui.head.dataset.dragged&&!e.defaultPrevented)choose(g,!g.open)},
    onPin:()=>pin(g,!prefs.pin)
@@ -85,10 +91,10 @@ function mountSpiralGroups(dialog){
   }
   ui.head.setAttribute('aria-controls',body.id);
   ui.head.setAttribute('aria-label',title);
-  ui.head.title=title+' · Перетащите за название. Треугольник закрепляет группу.';
+  ui.head.title=title+(fixed?' · Нажмите, чтобы открыть меню.':' · Перетащите за название.')+' Треугольник закрепляет группу.';
   ui.head.oncontextmenu=e=>{e.preventDefault();pin(g,true)};
   ui.head.addEventListener('pointerdown',e=>{
-   if(e.button!==0||!e.isPrimary||drag||e.target.closest('.zgh-pin'))return;
+   if(fixed||e.button!==0||!e.isPrimary||drag||e.target.closest('.zgh-pin'))return;
    delete ui.head.dataset.dragged;
    const r=ui.head.getBoundingClientRect();
    drag={g,id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
@@ -104,16 +110,16 @@ function mountSpiralGroups(dialog){
   };
   ui.head.onlostpointercapture=e=>{
    if(drag?.g!==g||drag.id!==e.pointerId)return;
-   drag=null;save();
+   drag=null;layout();save();
    setTimeout(()=>{delete ui.head.dataset.dragged},0);
   };
   ui.head.addEventListener('keydown',e=>{
-   if(!e.altKey||!e.key.startsWith('Arrow'))return;
+   if(fixed||!e.altKey||!e.key.startsWith('Arrow'))return;
    e.preventDefault();e.stopPropagation();
    const r=ui.head.getBoundingClientRect(),[w,h]=bounds();
    prefs.pos=[clamp(r.left+120*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),w),
     clamp(r.top+24*((e.key==='ArrowDown')-(e.key==='ArrowUp')),h)];
-   place(g);save();
+   place(g);layout();save();
   });
   box.onpointerenter=()=>{if(!drag)box.style.zIndex=++layer};
   sync(g);
@@ -128,19 +134,30 @@ function mountSpiralGroups(dialog){
  const main=group('main',heading.textContent,'#bce6ff',[
   q('[data-close]'),...wideNav.children,q('#sp-hints'),home
  ]);
+ main.slot.prepend(q('#sp-hub'));
  main.ui.title.replaceChildren(...heading.childNodes);
  heading.remove();
  const sourceGroup=group('source','источник','#8ce2ff',[...source.querySelectorAll('[data-source],[data-custom]')]);
  group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]')]);
  group('move','движение','#ff9fad',[...motion.children]);
  const screenMenu=group('screen','экран','#94c4ff',[...screen.querySelectorAll('[data-wide]')]);
- const resetKeys=mountSpiralWindowKeys(q('#sp-window-keys'),screenMenu.state,save);
+ const zoom=state.zoom??={};
+ // Migrate the old left/right zoom position without changing the user's choice.
+ if(!zoom.edge)try{
+  const prefix='kvadrotron:classic:spiral:v1:zen-';
+  zoom.edge=localStorage.getItem(prefix+'x')==='0'?'left':'right';
+  zoom[zoom.edge]=Number(localStorage.getItem(prefix+'y')??.5);
+ }catch{}
+ const strips=[
+  mountSpiralStrip(q('#sp-window-keys'),screenMenu.state,'screenKeys','left',save,layout),
+  mountSpiralStrip(q('.sp-zoom'),zoom,'zoomKeys','right',save,layout)
+ ];
  group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
- home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, свернуть списки и поставить кнопки окон слева';
+ home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, свернуть списки и вернуть окна слева и масштаб справа';
  home.onclick=()=>{
   for(const g of groups){
    delete g.state.pos;g.state.pin=false;g.state.open=false;
@@ -148,7 +165,8 @@ function mountSpiralGroups(dialog){
    if(!g.find)g.open=false;
    sync(g);
   }
-  resetKeys();
+  for(const strip of strips)strip.reset();
+  layout();
  };
  wideNav.remove();
  dialog.addEventListener('pointerdown',e=>{
@@ -159,7 +177,110 @@ function mountSpiralGroups(dialog){
   if(!b||b.closest('#sp-list-zoom'))return;
   closeLoose();
  });
+ // Fill the gaps in the top row first, then wrap the remaining titles below.
+ function topRow(leftRail,rightRail,height){
+  const slots=groups.filter(g=>g!==main).map(g=>g.slot).filter(slot=>slot.offsetWidth);
+  const width=nav.clientWidth,gap=2;
+  if(slots.length){
+   const w=slots[0].offsetWidth,h=slots[0].offsetHeight,pitch=w+gap;
+   let next=0,left=leftRail;
+   function row(x,span,y){
+    if(span<w)return;
+    const count=Math.min(slots.length-next,Math.floor((span+gap)/pitch));
+    const origin=x+Math.max(0,(span-count*pitch+gap)/2);
+    for(let i=0;i<count;i++){
+     const slot=slots[next++];
+     slot.style.setProperty('--slot-x',origin+i*pitch+'px');
+     slot.style.setProperty('--slot-y',y+'px');
+    }
+    if(count>0)height=Math.max(height,y+h);
+   }
+   for(const r of topStrips){
+    row(left,r.left-left-gap,0);left=Math.max(left,r.right+gap);
+   }
+   row(left,width-left-rightRail,0);
+   while(next<slots.length)row(leftRail,Math.max(w,width-leftRail-rightRail),height+gap);
+  }
+  nav.style.setProperty('--row-height',height+'px');
+ }
+ // Two strips on one edge share a line when possible. On short edges give
+ // the second strip a parallel lane so every button stays reachable.
+ function dock(edge,start,end){
+  const horizontal=edge==='top'||edge==='bottom',room=end-start;
+  const line=strips.filter(s=>s.node.dataset.edge===edge&&s.node.offsetWidth);
+  for(const s of line){
+   s.start=start;
+   s.length=horizontal?s.node.offsetWidth:s.node.offsetHeight;
+   s.thickness=horizontal?s.node.offsetHeight:s.node.offsetWidth;
+   s.travel=Math.max(0,room-s.length);
+   s.offset=s.position()*s.travel;
+   s.inset=0;
+  }
+  if(line.length===2){
+   const [a,b]=line;
+   if(a.length+b.length+2>room)b.inset=a.thickness+2+(!single.hidden&&horizontal?single.offsetHeight+2:0);
+   else{
+    const [first,last]=a.offset+a.length/2<=b.offset+b.length/2?[a,b]:[b,a];
+    first.offset=Math.min(first.offset,last.travel-first.length-2);
+    last.offset=Math.max(last.offset,first.offset+first.length+2);
+   }
+  }
+  let depth=0;
+  for(const s of line){
+   depth=Math.max(depth,s.inset+s.thickness);
+   const along=start+s.offset;
+   const x=horizontal?along:edge==='left'?s.inset:view.clientWidth-s.thickness-s.inset;
+   const y=!horizontal?along:edge==='top'?s.inset:view.clientHeight-s.thickness-s.inset;
+   s.node.style.left=x+'px';s.node.style.top=y+'px';
+  }
+  return depth?depth+2:0;
+ }
+ // Keep Home aligned with the active square, facing into the viewport.
+ function placeHome(left,right){
+  const keys=strips[0].node,button=keys.children[single.dataset.field];
+  if(single.hidden||!button||!keys.offsetWidth)return;
+  const edge=keys.dataset.edge,vertical=edge==='left'||edge==='right';
+  const rect=button.getBoundingClientRect();
+  const x=rect.left,y=rect.top;
+  const size=single.querySelector('button').offsetWidth;
+  const reverse=vertical?edge==='right':x+button.offsetWidth/2>view.clientWidth/2;
+  single.toggleAttribute('data-reverse',reverse);
+  const anchor=vertical?(reverse?view.clientWidth-right-size:left):x+(button.offsetWidth-size)/2;
+  const top=vertical?y+(button.offsetHeight-size)/2:edge==='top'?y+button.offsetHeight+2:y-single.offsetHeight-2;
+  const width=single.getBoundingClientRect().width;
+  single.style.left=clamp(anchor-(reverse?width-size:0),view.clientWidth-width)+'px';
+  single.style.top=clamp(top,view.clientHeight-single.offsetHeight)+'px';
+ }
+ let lastInsets='';
  function layout(){
+  if(!dialog.open||!view.clientWidth)return;
+  dock('top',0,view.clientWidth);
+  let bottom=dock('bottom',0,view.clientWidth);
+  const keys=strips[0].node;
+  const extra=!single.hidden&&keys.offsetWidth?single.offsetHeight+2:0;
+  if(extra&&keys.dataset.edge==='bottom')bottom=Math.max(bottom,keys.offsetHeight+2+extra);
+  topStrips=strips.filter(s=>s.node.dataset.edge==='top'&&s.node.offsetWidth)
+   .map(s=>s.node.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
+  const start=Math.max(0,...topStrips.map(r=>r.bottom),keys.dataset.edge==='top'?keys.offsetHeight+extra:0);
+  const mainLeft=view.clientWidth-main.slot.offsetWidth;
+  // Only drop the title below the strip when the strip reaches its corner.
+  const mainTop=topStrips.some(r=>r.right>mainLeft)?start:0;
+  main.slot.style.setProperty('--main-top',mainTop+'px');
+  const mainBottom=mainTop+main.slot.offsetHeight;
+  if(main.slot.offsetWidth)topStrips.push(main.slot.getBoundingClientRect());
+  const rightStart=Math.max(start,mainBottom),end=view.clientHeight-bottom;
+  view.style.setProperty('--rail-height',Math.max(0,end-rightStart)+'px');
+  const left=dock('left',start,end),right=dock('right',rightStart,end);
+  topRow(left,right,rightStart);
+  placeHome(left,right);
+  const insets=[left,right,bottom,start].join('/');
+  if(lastInsets!==insets){
+   lastInsets=insets;
+   view.style.setProperty('--rail-left',left+'px');
+   view.style.setProperty('--rail-right',right+'px');
+   view.style.setProperty('--rail-bottom',bottom+'px');
+   view.dispatchEvent(new Event('spiraldock'));
+  }
   for(const g of groups)place(g);
  }
  function wide(active){
@@ -169,7 +290,10 @@ function mountSpiralGroups(dialog){
   }else if(nav.parentElement!==header)header.insertBefore(nav,toggle);
   layout();
  }
- new ResizeObserver(layout).observe(dialog);
+ const observer=new ResizeObserver(layout);
+ observer.observe(view);observer.observe(nav);observer.observe(single);
+ new MutationObserver(layout).observe(single,{attributeFilter:['data-field','hidden']});
+ for(const s of strips)observer.observe(s.node);
  window.addEventListener('resize',layout);
  return {wide,focusMain:()=>main.ui.head.focus({preventScroll:true}),focusSource:()=>sourceGroup.ui.head.focus({preventScroll:true}),
   escape(){
@@ -179,77 +303,76 @@ function mountSpiralGroups(dialog){
   }};
 }
 
-// The same six controls stay inside the view when it enters native fullscreen.
-function mountSpiralWindowKeys(keys,pref,save){
+// Drag from any square. A click without a drag keeps its original action.
+function mountSpiralStrip(node,pref,param,home,save,layout){
  'use strict';
- const track=keys.parentElement;
+ const sides={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'top',ArrowDown:'bottom'};
+ const requested=new URLSearchParams(location.search).get(param)??pref.edge;
  const clamp=n=>Math.max(0,Math.min(1,n));
- // Older links and preferences could hide the strip. Always provide a handle.
- const requested=new URLSearchParams(location.search).get('screenKeys')??pref.edge;
- let edge=requested==='top'?'top':'left';
- let positions={left:pref.left??.5,top:pref.top??.5};
+ const view=node.closest('.sp-view');
+ const strip={node,position:()=>drag?.positions[edge]??(Number.isFinite(pref[edge])?clamp(pref[edge]):.5),reset};
+ let edge=Object.values(sides).includes(requested)?requested:home;
  let drag=null,moved=false;
- function show(){
-  keys.dataset.edge=edge;
-  keys.style.setProperty('--pos',positions[edge]??.5);
- }
+ node.dataset.edge=edge;
+ const horizontal=()=>edge==='top'||edge==='bottom';
  function remember(){
-  Object.assign(pref,positions,{edge});save();
+  pref.edge=edge;save();
   const url=new URL(location.href);
-  if(url.searchParams.has('screenKeys')){
-   url.searchParams.set('screenKeys',edge);
+  if(url.searchParams.has(param)){
+   url.searchParams.set(param,edge);
    history.replaceState(history.state,'',url);
   }
  }
- const along=()=>edge==='top'?'x':'y';
- const span=box=>edge==='top'?box.width:box.height;
- keys.onpointerdown=e=>{
+ function reset(){
+  edge=node.dataset.edge=home;
+  for(const side of Object.values(sides))delete pref[side];
+  remember();
+ }
+ node.onpointerdown=e=>{
   if(e.button!==0||!e.isPrimary||drag)return;
-  const box=keys.getBoundingClientRect(),axis=along();
+  const r=node.getBoundingClientRect();
   moved=false;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge,positions:{...positions},
-   grab:(e[axis==='x'?'clientX':'clientY']-box[axis])/span(box)};
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,edge,positions:{},
+   grab:horizontal()?(e.clientX-r.left)/r.width:(e.clientY-r.top)/r.height};
   e.target.setPointerCapture(e.pointerId);
  };
- keys.onpointermove=e=>{
+ node.onpointermove=e=>{
   if(drag?.id!==e.pointerId)return;
   if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
-  moved=true;keys.dataset.drag='';
-  const area=track.getBoundingClientRect(),at={x:e.clientX-area.left,y:e.clientY-area.top};
-  // Keep the grabbed square under the pointer, even when the row turns.
-  const side=at.y+12<at.x?'top':at.x+12<at.y?'left':edge;
-  if(side!==edge){edge=side;show()}
-  const length=span(keys.getBoundingClientRect()),room=span(area)-length;
-  if(room>0)positions[edge]=clamp((at[along()]-drag.grab*length)/room);
-  show();
+  moved=true;node.dataset.drag='';
+  const area=view.getBoundingClientRect(),x=e.clientX-area.left,y=e.clientY-area.top;
+  const distance={left:x,top:y,right:area.width-x,bottom:area.height-y};
+  // A small dead band prevents repeated turns near a corner.
+  const nearest=Object.keys(distance).reduce((a,b)=>distance[a]<=distance[b]?a:b);
+  if(distance[nearest]+12<distance[edge]){
+   edge=node.dataset.edge=nearest;layout();
+  }
+  if(strip.travel){
+   drag.positions[edge]=clamp(((horizontal()?x:y)-strip.start-drag.grab*strip.length)/strip.travel);
+   layout();
+  }
  };
  function finish(e){
   if(drag?.id!==e.pointerId)return;
-  if(e.type==='pointercancel'){
-   edge=drag.edge;positions=drag.positions;show();
-  }else if(moved)remember();
-  drag=null;delete keys.dataset.drag;
+  if(e.type==='pointercancel')edge=node.dataset.edge=drag.edge;
+  else if(moved){Object.assign(pref,drag.positions);remember()}
+  drag=null;delete node.dataset.drag;layout();
  }
- keys.onpointerup=keys.onpointercancel=keys.onlostpointercapture=finish;
- keys.addEventListener('click',e=>{
+ node.onpointerup=node.onpointercancel=node.onlostpointercapture=finish;
+ node.addEventListener('click',e=>{
   if(moved&&e.detail){e.preventDefault();e.stopPropagation()}
   moved=false;
  },true);
- keys.onkeydown=e=>{
-  if(drag||e.altKey||e.ctrlKey||e.metaKey||!e.key.startsWith('Arrow'))return;
+ node.onkeydown=e=>{
+  if(drag||e.altKey||e.ctrlKey||e.metaKey||!Object.hasOwn(sides,e.key))return;
   e.preventDefault();e.stopPropagation();
-  if(e.shiftKey){
-   if(e.key==='ArrowLeft')edge='left';
-   else if(e.key==='ArrowUp')edge='top';
-   else return;
-  }else{
-   const delta=edge==='top'?(e.key==='ArrowRight')-(e.key==='ArrowLeft'):(e.key==='ArrowDown')-(e.key==='ArrowUp');
-   const room=span(track.getBoundingClientRect())-span(keys.getBoundingClientRect());
-   if(!delta||room<=0)return;
-   positions[edge]=clamp(positions[edge]+delta*12/room);
+  if(e.shiftKey)edge=node.dataset.edge=sides[e.key];
+  else{
+   const delta=horizontal()?(e.key==='ArrowRight')-(e.key==='ArrowLeft'):(e.key==='ArrowDown')-(e.key==='ArrowUp');
+   if(!delta||!strip.travel)return;
+   pref[edge]=clamp((strip.offset+delta*12)/strip.travel);
   }
-  show();remember();
+  layout();remember();
  };
- show();
- return ()=>{edge='left';positions={left:.5,top:.5};show();remember()};
+ return strip;
 }

@@ -36,7 +36,7 @@ function createSpiralSearch(dialog,host){
  const grip=el('find-resize'),sizeKey=prefKey+':size';
  const popButton=el('find-window'),windowNote=el('window-note'),body=el('find-body');
  const detached=()=>panel.ownerDocument!==document;
- const keys=el('window-keys'),zoom=dialog.querySelector('.sp-zoom');
+ const view=dialog.querySelector('.sp-view');
  let pos=[.5,0],drag=null,sizing=null;
  function setSize(w,h){
   panel.style.width=w+'px';panel.style.height=h+'px';
@@ -52,15 +52,13 @@ function createSpiralSearch(dialog,host){
  function limits(){
   // Keep the entire movable strip reachable, including the return drag.
   // Do not overwrite the user's chosen window size when the edge changes.
-  const bar=keys.getBoundingClientRect(),above=keys.dataset.edge==='top';
-  const track=keys.parentElement.getBoundingClientRect();
-  const left=!above&&bar.width?bar.right+3:track.left;
-  const right=track.width?innerWidth-track.right:0;
-  const top=Math.max(dialog.querySelector('header').offsetHeight,above?bar.bottom:0)+3;
+  const rail=side=>parseFloat(view.style.getPropertyValue('--rail-'+side))||0;
+  const left=rail('left'),right=rail('right'),bottom=rail('bottom');
+  const top=dialog.querySelector('header').offsetHeight+3;
   panel.style.setProperty('--find-left',left+'px');
   panel.style.setProperty('--find-right',right+'px');
   panel.style.setProperty('--find-top',top+'px');
-  return {left,top,w:Math.max(0,innerWidth-panel.offsetWidth-left-right),h:Math.max(0,innerHeight-panel.offsetHeight-top)};
+  return {left,top,w:Math.max(0,innerWidth-panel.offsetWidth-left-right),h:Math.max(0,innerHeight-panel.offsetHeight-top-bottom)};
  }
  function place(){
   if(detached()||panel.hidden||!dialog.open)return;
@@ -127,9 +125,9 @@ function createSpiralSearch(dialog,host){
   drag=null;panel.classList.remove('moving');savePosition();
  });
  const tracker=new ResizeObserver(place);
- tracker.observe(panel);tracker.observe(keys);tracker.observe(keys.parentElement);
+ tracker.observe(panel);tracker.observe(view);
  tracker.observe(dialog.querySelector('header'));
- new MutationObserver(place).observe(zoom,{attributeFilter:['data-edge']});
+ view.addEventListener('spiraldock',place);
  window.addEventListener('resize',place);
  // Keep original row indices. Skipping an entry must not renumber later hits.
  // Old pendulum journals kept the pendulum frame in the series and

@@ -16,6 +16,18 @@
 }
 
 #spiral .sp-group-slot{width:120px;height:24px}
+#spiral header #sp-groups{position:relative}
+#spiral #sp-groups{height:var(--row-height,24px)}
+#spiral #sp-groups .sp-group-slot{position:absolute;left:var(--slot-x);top:var(--slot-y)}
+#spiral #sp-groups [data-name=main]{
+ display:flex;gap:2px;width:172px;left:auto;right:0;top:var(--main-top,0px)
+}
+#spiral #sp-groups [data-name=main] .zgh-head{cursor:pointer}
+#spiral #sp-hub{
+ display:grid;place-items:center;width:50px;height:24px;pointer-events:auto;text-decoration:none;
+ background:#102331;color:#bce6ff;font:700 12px/1 system-ui
+}
+#spiral #sp-hub:is(:hover,:focus-visible){background:#bce6ff;color:#0b1721}
 #spiral .sp-button-group{position:relative;width:120px;z-index:4;--gz-bg:#101c27}
 #spiral .sp-button-group[data-free]{position:fixed}
 #spiral .sp-button-group .zgh-head{background:#102331;touch-action:none;user-select:none;--button-font:700 12px/1.2 system-ui}

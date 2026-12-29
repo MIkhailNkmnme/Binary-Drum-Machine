@@ -150,19 +150,22 @@ function mountSpiralPendulum(dialog,host){
  // switching fields, changing the assembly toolbar or entering fullscreen.
  const grip=el('drag'),head=grip.parentElement;
  let drag=null;
- const top=()=>Math.max(0,parseFloat(view.style.getPropertyValue('--sp-top'))||0)+4;
+ function travel(){
+  const inset=key=>parseFloat(view.style.getPropertyValue('--'+key))||0;
+  const left=inset('rail-left'),top=inset('sp-top')+4;
+  return {left,top,w:Math.max(0,view.clientWidth-left-inset('rail-right')-panel.offsetWidth),
+   h:Math.max(0,view.clientHeight-top-inset('rail-bottom')-panel.offsetHeight)};
+ }
  function place(){
   if(!active()||!dialog.open||!prefs.pos)return;
   panel.dataset.placed='';
-  const w=Math.max(0,view.clientWidth-panel.offsetWidth);
-  const h=Math.max(0,view.clientHeight-top()-panel.offsetHeight);
-  panel.style.setProperty('--spm-x',prefs.pos[0]*w+'px');
-  panel.style.setProperty('--spm-y',top()+prefs.pos[1]*h+'px');
+  const {left,top,w,h}=travel();
+  panel.style.setProperty('--spm-x',left+prefs.pos[0]*w+'px');
+  panel.style.setProperty('--spm-y',top+prefs.pos[1]*h+'px');
  }
  function position(x,y){
-  const w=Math.max(1,view.clientWidth-panel.offsetWidth);
-  const h=Math.max(1,view.clientHeight-top()-panel.offsetHeight);
-  prefs.pos=[clamp(x/w,0,1),clamp((y-top())/h,0,1)];place();
+  const {left,top,w,h}=travel();
+  prefs.pos=[clamp((x-left)/Math.max(1,w),0,1),clamp((y-top)/Math.max(1,h),0,1)];place();
  }
  function home(){
   delete prefs.pos;delete panel.dataset.placed;
