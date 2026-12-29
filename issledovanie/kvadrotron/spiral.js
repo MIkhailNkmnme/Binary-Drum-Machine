@@ -212,8 +212,6 @@ const kvSpiral=(()=>{
  strideInput.title='Битов за шаг · Колёсико или ↑ ↓';
  minus.title='Уменьшить шаг на один бит';plus.title='Увеличить шаг на один бит';
  for(const b of [minus,plus])b.setAttribute('aria-label',b.title);
- const maxSpeed=byId('sp-max');
- controls.footerSpeed.append(maxSpeed);
  player.bindSpeed(speed,speedText,true,null,true);
  function syncStride(){
   strideInput.value=stride();minus.disabled=stride()===1;plus.disabled=stride()===maxStride();
@@ -226,7 +224,6 @@ const kvSpiral=(()=>{
  function syncSpeed(){
   const value=speed.valueAsNumber,delay=player.delayAt(value);
   speedText.textContent=value===117?'Макс':value===116?'Экран':delay+' мс';
-  maxSpeed.setAttribute('aria-pressed',String(value===117));
   speed.toggleAttribute('data-screen',value===116);
   speed.toggleAttribute('data-max',value===117);
   speed.setAttribute('aria-valuetext',speedText.textContent);
@@ -338,8 +335,8 @@ const kvSpiral=(()=>{
   pendulum.place();
  }
  const wideButtons=[...view.querySelectorAll('[data-wide]')];
- const phaseButtons=[get('phases'),byId('sp-phases')];
- const levelButtons=[...root.querySelectorAll('[data-level]')];
+ const phaseButton=byId('sp-phases');
+ const levelButtons=[...view.querySelectorAll('#sp-levels [data-level]')];
  const counts=levelButtons.map(b=>+b.dataset.level);
  let levels=[],phases=false;
  function syncLevels(){
@@ -370,14 +367,14 @@ const kvSpiral=(()=>{
   if(update&&sideLayout())leaveSides();
   phases=on;
   if(update)setLevels([]);
-  for(const b of phaseButtons)b.setAttribute('aria-pressed',String(on));
+  phaseButton.setAttribute('aria-pressed',String(on));
   if(!update)return;
   const url=new URL(location.href);
   if(on)url.searchParams.set('phases','1');else url.searchParams.delete('phases');
   history.replaceState(history.state,'',url);
   setPitch(0,overview);save();
  }
- for(const b of phaseButtons)b.onclick=()=>setPhases(sideLayout()||!phases);
+ phaseButton.onclick=()=>setPhases(sideLayout()||!phases);
  let wide='',nativeOpen=false,zen=false;
  const layouts={sides:[2,2],sides64:[4,4],sides128:[4,8]};
  const layoutKeys={KeyG:'sides',KeyH:'sides64',KeyJ:'sides128'};
@@ -516,7 +513,7 @@ const kvSpiral=(()=>{
   syncZenButton();
   panes.classList.toggle('sides',sideLayout());
   if(update&&sideLayout())setLevels([]);else syncLevels();
-  for(const b of phaseButtons)b.setAttribute('aria-pressed',String(phases&&!sideLayout()));
+  phaseButton.setAttribute('aria-pressed',String(phases&&!sideLayout()));
   get('wide-native').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
   const index=wide?viewNames.indexOf(wide):-1;
   if(zen||!wide||index!==focused||!update)setPitch(0,overview);
@@ -714,7 +711,7 @@ const kvSpiral=(()=>{
  const rawFit=f=>Math.min(f.W/f.cols,f.H/f.rows);
  // Keep the centred source within the visible space between the two players.
  // The pitch is only for the overview. No cell or centre is moved in the grid.
- const sourceTools=[dialog.querySelector('#sp-pendulum'),bar,dialog.querySelector('#sp-window-keys'),zenDock];
+ const sourceTools=[dialog.querySelector('#sp-pendulum'),bar,dialog.querySelector('#sp-window-keys'),dialog.querySelector('#sp-levels'),zenDock];
  function sourceOverview(field,fit){
   if(source!=='pend'||!overview)return fit;
   const area=field.canvas.getBoundingClientRect();
@@ -1622,17 +1619,16 @@ const kvSpiral=(()=>{
   if(tipPress?.id!==e.pointerId)return;
   const click=Math.hypot(e.clientX-tipPress.x,e.clientY-tipPress.y)<=3;
   tipPress=null;
-  if(click&&speed.valueAsNumber>=116)maxSpeed.click();
+  if(click&&speed.valueAsNumber>=116){
+   speed.value=speed.valueAsNumber===117?'116':'117';
+   changeSpeed();
+  }
  });
  for(const name of ['pointercancel','lostpointercapture'])speed.addEventListener(name,e=>{
   if(tipPress?.id===e.pointerId)tipPress=null;
  });
  speed.oninput=()=>{
   if(speed.valueAsNumber>116)speed.value='116';
-  changeSpeed();
- };
- maxSpeed.onclick=()=>{
-  speed.value=speed.valueAsNumber===117?'116':'117';
   changeSpeed();
  };
  strideInput.onchange=syncStride;
@@ -1659,7 +1655,7 @@ const kvSpiral=(()=>{
    }
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(sideLayout()||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys')){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys,#sp-levels')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
@@ -1682,7 +1678,11 @@ const kvSpiral=(()=>{
   returnHash=location.hash;
   open();save();
  };
- get('close').onclick=()=>dialog.close();
+ // A plain click returns to the existing construction. Modified clicks use the link.
+ get('close').onclick=e=>{
+  if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();dialog.close();
+ };
  dialog.onclose=()=>{
   if(screenMode)leaveScreenMode();
   if(optics.lensVisible)showLens(false);

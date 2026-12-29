@@ -65,8 +65,6 @@ function mountSpiralGroups(dialog){
   const slot=document.createElement('div'),box=document.createElement('div');
   const find=id==='find',body=find?search:document.createElement('div');
   const prefs=state[id]??={};
-  const fixed=id==='main';
-  if(fixed)delete prefs.pos;
   const g={id,slot,box,body,find,state:prefs,open:!!(prefs.open&&prefs.pin)};
   const ui=g.ui=ZerkGroupHeader.create({title,dualPins:true,
    onToggle:e=>{if(!ui.head.dataset.dragged&&!e.defaultPrevented)choose(g,!g.open)},
@@ -91,10 +89,10 @@ function mountSpiralGroups(dialog){
   }
   ui.head.setAttribute('aria-controls',body.id);
   ui.head.setAttribute('aria-label',title);
-  ui.head.title=title+(fixed?' · Нажмите, чтобы открыть меню.':' · Перетащите за название.')+' Треугольник закрепляет группу.';
+  ui.head.title=title+' · Перетащите за название. Треугольник закрепляет группу.';
   ui.head.oncontextmenu=e=>{e.preventDefault();pin(g,true)};
   ui.head.addEventListener('pointerdown',e=>{
-   if(fixed||e.button!==0||!e.isPrimary||drag||e.target.closest('.zgh-pin'))return;
+   if(e.button!==0||!e.isPrimary||drag||e.target.closest('.zgh-pin'))return;
    delete ui.head.dataset.dragged;
    const r=ui.head.getBoundingClientRect();
    drag={g,id:e.pointerId,x:e.clientX,y:e.clientY,left:r.left,top:r.top};
@@ -114,7 +112,7 @@ function mountSpiralGroups(dialog){
    setTimeout(()=>{delete ui.head.dataset.dragged},0);
   };
   ui.head.addEventListener('keydown',e=>{
-   if(fixed||!e.altKey||!e.key.startsWith('Arrow'))return;
+   if(!e.altKey||!e.key.startsWith('Arrow'))return;
    e.preventDefault();e.stopPropagation();
    const r=ui.head.getBoundingClientRect(),[w,h]=bounds();
    prefs.pos=[clamp(r.left+120*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),w),
@@ -130,17 +128,14 @@ function mountSpiralGroups(dialog){
  const screen=q('.sp-screen'),wideNav=q('.sp-screen-nav');
  const length=q('[data-length]').closest('label');
  const dim=q('[data-dimension]');
- const heading=q('header strong');
- const main=group('main',heading.textContent,'#bce6ff',[
-  q('[data-close]'),...wideNav.children,q('#sp-hints'),home
- ]);
- main.slot.prepend(q('#sp-hub'));
- main.ui.title.replaceChildren(...heading.childNodes);
- heading.remove();
+ const heading=q('#sp-heading');
+ nav.prepend(heading);
  const sourceGroup=group('source','источник','#8ce2ff',[...source.querySelectorAll('[data-source],[data-custom]')]);
  group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]')]);
  group('move','движение','#ff9fad',[...motion.children]);
- const screenMenu=group('screen','экран','#94c4ff',[...screen.querySelectorAll('[data-wide]')]);
+ const screenMenu=group('screen','экран','#94c4ff',[
+  ...screen.querySelectorAll('[data-wide]'),...wideNav.children,q('#sp-hints'),home
+ ]);
  const zoom=state.zoom??={};
  // Migrate the old left/right zoom position without changing the user's choice.
  if(!zoom.edge)try{
@@ -148,16 +143,55 @@ function mountSpiralGroups(dialog){
   zoom.edge=localStorage.getItem(prefix+'x')==='0'?'left':'right';
   zoom[zoom.edge]=Number(localStorage.getItem(prefix+'y')??.5);
  }catch{}
+ const levelToggle=q('#sp-level-toggle'),levels=q('#sp-levels');
+ const levelPrefs=state.levelKeys??={};
+ const phaseStrip=mountSpiralStrip(levels,levelPrefs,'phaseKeys','left',()=>pinLevels(true),layout);
  const strips=[
   mountSpiralStrip(q('#sp-window-keys'),screenMenu.state,'screenKeys','left',save,layout),
-  mountSpiralStrip(q('.sp-zoom'),zoom,'zoomKeys','right',save,layout)
+  mountSpiralStrip(q('.sp-zoom'),zoom,'zoomKeys','right',save,layout),
+  phaseStrip
  ];
- group('view','вид','#ffcd8c',[q('[data-all]'),q('[data-phases]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
+ // Pinning the controls never changes which levels are drawn.
+ let previewTimer;
+ function showLevels(show){
+  clearTimeout(previewTimer);
+  levels.hidden=!show;
+  levelToggle.setAttribute('aria-pressed',String(!!levelPrefs.pin));
+  levelToggle.setAttribute('aria-expanded',String(show));
+  layout();
+ }
+ function pinLevels(pin){
+  levelPrefs.pin=pin;
+  showLevels(pin);save();
+ }
+ function endPreview(){
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(()=>{
+   if(levelPrefs.pin||levels.hasAttribute('data-drag')||levels.matches(':hover')||
+    levelToggle.matches(':hover,:focus-visible')||levels.querySelector(':focus-visible'))return;
+   showLevels(false);
+  },240);
+ }
+ levelToggle.onclick=()=>pinLevels(!levelPrefs.pin);
+ levelToggle.onpointerenter=e=>{if(e.pointerType!=='touch'&&!e.buttons)showLevels(true)};
+ levelToggle.onfocus=()=>{if(levelToggle.matches(':focus-visible'))showLevels(true)};
+ levels.onpointerenter=()=>clearTimeout(previewTimer);
+ for(const node of [levelToggle,levels]){
+  node.addEventListener('pointerleave',endPreview);
+  node.addEventListener('focusout',endPreview);
+  node.addEventListener('keydown',e=>{
+   if(e.key!=='Escape'||levels.hidden)return;
+   e.preventDefault();e.stopPropagation();
+   levelToggle.focus({preventScroll:true});pinLevels(false);
+  });
+ }
+ showLevels(!!levelPrefs.pin);
+ group('view','вид','#ffcd8c',[q('[data-all]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
  const find=group('find','поиск','#7effa6',[]);
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
- home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, свернуть списки и вернуть окна слева и масштаб справа';
+ home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, окна влево, масштаб вправо и свернуть полосу фаз';
  home.onclick=()=>{
   for(const g of groups){
    delete g.state.pos;g.state.pin=false;g.state.open=false;
@@ -165,8 +199,10 @@ function mountSpiralGroups(dialog){
    if(!g.find)g.open=false;
    sync(g);
   }
-  for(const strip of strips)strip.reset();
-  layout();
+  for(const strip of strips)if(strip!==phaseStrip)strip.reset();
+  delete levelPrefs.edge;
+  for(const side of ['left','top','right','bottom'])delete levelPrefs[side];
+  pinLevels(false);
  };
  wideNav.remove();
  dialog.addEventListener('pointerdown',e=>{
@@ -179,7 +215,7 @@ function mountSpiralGroups(dialog){
  });
  // Fill the gaps in the top row first, then wrap the remaining titles below.
  function topRow(leftRail,rightRail,height){
-  const slots=groups.filter(g=>g!==main).map(g=>g.slot).filter(slot=>slot.offsetWidth);
+  const slots=groups.map(g=>g.slot).filter(slot=>slot.offsetWidth);
   const width=nav.clientWidth,gap=2;
   if(slots.length){
    const w=slots[0].offsetWidth,h=slots[0].offsetHeight,pitch=w+gap;
@@ -210,14 +246,16 @@ function mountSpiralGroups(dialog){
   const line=strips.filter(s=>s.node.dataset.edge===edge&&s.node.offsetWidth);
   for(const s of line){
    s.start=start;
-   s.length=horizontal?s.node.offsetWidth:s.node.offsetHeight;
-   s.thickness=horizontal?s.node.offsetHeight:s.node.offsetWidth;
+   const rect=s.node.getBoundingClientRect();
+   s.length=horizontal?rect.width:rect.height;
+   s.thickness=horizontal?rect.height:rect.width;
    s.travel=Math.max(0,room-s.length);
    s.offset=s.position()*s.travel;
    s.inset=0;
   }
-  if(line.length===2){
-   const [a,b]=line;
+  const primary=line.filter(s=>s!==phaseStrip);
+  if(primary.length===2){
+   const [a,b]=primary;
    if(a.length+b.length+2>room)b.inset=a.thickness+2+(!single.hidden&&horizontal?single.offsetHeight+2:0);
    else{
     const [first,last]=a.offset+a.length/2<=b.offset+b.length/2?[a,b]:[b,a];
@@ -225,8 +263,18 @@ function mountSpiralGroups(dialog){
     last.offset=Math.max(last.offset,first.offset+first.length+2);
    }
   }
+  // Opening a preview must not move its trigger out from under the pointer.
+  // Keep the level row on the inside, leaving room for the single-pane badge.
   let depth=0;
   for(const s of line){
+   if(s===phaseStrip&&primary.length){
+    const windows=primary.find(bar=>bar===strips[0]);
+    if(windows&&followsWindows())s.offset=clamp(windows.offset+windows.length-s.length,s.travel);
+    if(primary.some(bar=>bar.offset<s.offset+s.length+2&&bar.offset+bar.length+2>s.offset)){
+     const badge=windows&&horizontal&&!single.hidden?windows.thickness+2+single.offsetHeight:0;
+     s.inset=Math.max(depth,badge)+2;
+    }
+   }
    depth=Math.max(depth,s.inset+s.thickness);
    const along=start+s.offset;
    const x=horizontal?along:edge==='left'?s.inset:view.clientWidth-s.thickness-s.inset;
@@ -251,13 +299,19 @@ function mountSpiralGroups(dialog){
   single.style.left=clamp(anchor-(reverse?width-size:0),view.clientWidth-width)+'px';
   single.style.top=clamp(top,view.clientHeight-single.offsetHeight)+'px';
  }
+ function followsWindows(){
+  return !levels.hasAttribute('data-drag')&&(!levelPrefs.pin||!levelPrefs.edge);
+ }
  let lastInsets='';
  function layout(){
   if(!dialog.open||!view.clientWidth)return;
-  // The title and Hub own the top-right corner. Only the upper edge is shorter.
-  const topWidth=view.clientWidth-main.slot.offsetWidth;
-  view.style.setProperty('--rail-top-width',topWidth+'px');
-  dock('top',0,topWidth);
+  // Leave the top-left title and navigation clear on both adjoining edges.
+  if(!levels.hasAttribute('data-drag')){
+   phaseStrip.align(followsWindows()?strips[0].node.dataset.edge:levelPrefs.edge);
+  }
+  const titleWidth=heading.getBoundingClientRect().width;
+  view.style.setProperty('--rail-top-width',Math.max(0,view.clientWidth-titleWidth)+'px');
+  dock('top',titleWidth,view.clientWidth);
   let bottom=dock('bottom',0,view.clientWidth);
   const keys=strips[0].node;
   const extra=!single.hidden&&keys.offsetWidth?single.offsetHeight+2:0;
@@ -265,11 +319,11 @@ function mountSpiralGroups(dialog){
   topStrips=strips.filter(s=>s.node.dataset.edge==='top'&&s.node.offsetWidth)
    .map(s=>s.node.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
   const start=Math.max(0,...topStrips.map(r=>r.bottom),keys.dataset.edge==='top'?keys.offsetHeight+extra:0);
-  if(main.slot.offsetWidth)topStrips.push(main.slot.getBoundingClientRect());
-  const rightStart=Math.max(start,main.slot.offsetHeight),end=view.clientHeight-bottom;
-  view.style.setProperty('--rail-height',Math.max(0,end-rightStart)+'px');
-  const left=dock('left',start,end),right=dock('right',rightStart,end);
-  topRow(left,right,rightStart);
+  if(titleWidth)topStrips.unshift(heading.getBoundingClientRect());
+  const leftStart=Math.max(start,heading.offsetHeight),end=view.clientHeight-bottom;
+  view.style.setProperty('--rail-height',Math.max(0,end-leftStart)+'px');
+  const left=dock('left',leftStart,end),right=dock('right',start,end);
+  topRow(left,right,leftStart);
   placeHome(left,right);
   const insets=[left,right,bottom,start].join('/');
   if(lastInsets!==insets){
@@ -289,11 +343,11 @@ function mountSpiralGroups(dialog){
   layout();
  }
  const observer=new ResizeObserver(layout);
- observer.observe(view);observer.observe(nav);observer.observe(single);
+ observer.observe(view);observer.observe(nav);observer.observe(heading);observer.observe(single);
  new MutationObserver(layout).observe(single,{attributeFilter:['data-field','hidden']});
  for(const s of strips)observer.observe(s.node);
  window.addEventListener('resize',layout);
- return {wide,focusMain:()=>main.ui.head.focus({preventScroll:true}),focusSource:()=>sourceGroup.ui.head.focus({preventScroll:true}),
+ return {wide,focusMain:()=>q('[data-close]').focus({preventScroll:true}),focusSource:()=>sourceGroup.ui.head.focus({preventScroll:true}),
   escape(){
    const g=groups.filter(g=>!g.find&&g.open&&!g.box.closest('[hidden]')).sort((a,b)=>+b.box.style.zIndex-+a.box.style.zIndex)[0];
    if(!g)return false;
@@ -308,7 +362,9 @@ function mountSpiralStrip(node,pref,param,home,save,layout){
  const requested=new URLSearchParams(location.search).get(param)??pref.edge;
  const clamp=n=>Math.max(0,Math.min(1,n));
  const view=node.closest('.sp-view');
- const strip={node,position:()=>drag?.positions[edge]??(Number.isFinite(pref[edge])?clamp(pref[edge]):.5),reset};
+ const strip={node,position:()=>drag?.positions[edge]??(Number.isFinite(pref[edge])?clamp(pref[edge]):.5),reset,
+  align(side){if(side!==edge)edge=node.dataset.edge=side}
+ };
  let edge=Object.values(sides).includes(requested)?requested:home;
  let drag=null,moved=false;
  node.dataset.edge=edge;
@@ -370,7 +426,7 @@ function mountSpiralStrip(node,pref,param,home,save,layout){
    if(!delta||!strip.travel)return;
    pref[edge]=clamp((strip.offset+delta*12)/strip.travel);
   }
-  layout();remember();
+  remember();layout();
  };
  return strip;
 }

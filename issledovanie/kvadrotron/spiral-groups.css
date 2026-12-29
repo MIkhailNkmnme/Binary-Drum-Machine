@@ -6,10 +6,7 @@
 #spiral :is(#sp-find,#sp-edit,.sp-button-group){pointer-events:auto}
 #spiral #sp-edit{padding:6px;background:#122331}
 #spiral .sp-group-slot:has(>.sp-button-group[data-free]){display:contents}
-#spiral #sp-groups [data-name=main] .zgh-title{left:20px;right:20px;font-size:10px;letter-spacing:0;text-transform:none}
-#spiral #sp-groups [data-name=main] small{font-size:9px;font-weight:500}
-#spiral.sp-wide #sp-list-main [data-close],
-#spiral:not(.sp-wide) #sp-list-main :is([data-wide-fit],[data-wide-native],[data-wide-exit]){display:none}
+#spiral:not(.sp-wide) #sp-list-screen :is([data-wide-fit],[data-wide-native],[data-wide-exit]){display:none}
 #spiral #sp-groups{
  display:flex;flex:1 1 auto;min-width:0;max-width:100%;padding:0;margin:0;border:0;align-items:center;justify-content:center;
  flex-wrap:wrap;gap:2px;background:transparent;box-sizing:border-box;pointer-events:none
@@ -19,25 +16,23 @@
 #spiral header #sp-groups{position:relative}
 #spiral #sp-groups{height:var(--row-height,24px)}
 #spiral #sp-groups .sp-group-slot{position:absolute;left:var(--slot-x);top:var(--slot-y)}
-#spiral #sp-groups [data-name=main]{
- display:flex;gap:2px;width:172px;left:auto;right:0;top:0
+#spiral #sp-heading{
+ position:absolute;top:0;left:0;display:flex;align-items:center;gap:10px;width:max-content;
+ padding:0 7px;height:24px;background:#0b1925ed;color:#e1f3ff;white-space:nowrap;font:600 12px/1 system-ui
 }
-#spiral #sp-groups [data-name=main] .zgh-head{cursor:pointer}
-#spiral #sp-hub{
- display:grid;place-items:center;width:50px;height:24px;pointer-events:auto;text-decoration:none;
- background:#102331;color:#bce6ff;font:700 12px/1 system-ui
+#spiral #sp-heading h2{margin:0;padding:0;font:700 13px/1 system-ui;letter-spacing:0}
+#spiral #sp-heading small{font:500 10px/1 system-ui;color:#a1bed3}
+#spiral #sp-heading a{
+ pointer-events:auto;display:flex;align-items:center;height:100%;color:#8cdafa;
+ text-decoration:underline;text-underline-offset:3px;text-decoration-color:#47718a
 }
-#spiral #sp-hub:is(:hover,:focus-visible){background:#bce6ff;color:#0b1721}
-@media(max-width:421px){
- #spiral #sp-groups [data-name=main]{width:146px}
- #spiral #sp-groups [data-name=main] .sp-button-group{width:106px}
- #spiral #sp-groups [data-name=main] .sp-group-list{left:auto;right:0}
- #spiral #sp-groups [data-name=main] .zgh-head{
-  width:106px;clip-path:polygon(12px 0,94px 0,106px 12px,94px 24px,12px 24px,0 12px)
+#spiral #sp-heading a:is(:hover,:focus-visible){color:#fff;text-decoration-color:currentColor}
+@media(max-width:480px){
+ #spiral #sp-heading{
+  display:grid;grid-template-rows:18px 22px;grid-template-columns:auto auto;gap:0 6px;
+  height:40px;padding:0 4px;font-size:10px
  }
- #spiral #sp-groups [data-name=main] .zgh-pin{transform:scale(.8)}
- #spiral #sp-groups [data-name=main] .zgh-title{left:17px;right:17px;font-size:9px}
- #spiral #sp-hub{width:38px;font-size:10px}
+ #spiral #sp-heading h2{grid-column:1/-1;font-size:12px}
 }
 #spiral .sp-button-group{position:relative;width:120px;z-index:4;--gz-bg:#101c27}
 #spiral .sp-button-group[data-free]{position:fixed}

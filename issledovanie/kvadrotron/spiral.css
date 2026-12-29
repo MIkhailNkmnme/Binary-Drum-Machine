@@ -288,18 +288,22 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{
- --edge:min(40px,calc((var(--rail-height,100dvh) - 10px)/6));
+#spiral #sp-window-keys{--squares:7}
+#spiral #sp-levels{--squares:8;background:#0b1721}
+#spiral #sp-levels[hidden]{display:none}
+#spiral :is(#sp-window-keys,#sp-levels){
+ --span:var(--rail-height,100dvh);
+ --edge:min(40px,calc((var(--span) - (var(--squares) - 1)*2px)/var(--squares)));
  position:absolute;
  display:flex;flex-flow:column nowrap;gap:2px;pointer-events:auto;touch-action:none;user-select:none;
  opacity:.78
 }
-#spiral :is(#sp-window-keys,.sp-zoom)[data-edge=top]{--strip-width:var(--rail-top-width,100vw)}
-#spiral #sp-window-keys:is([data-edge=top],[data-edge=bottom]){
- --edge:min(40px,calc((var(--strip-width,100vw) - 10px)/6));flex-direction:row
+#spiral :is(#sp-window-keys,#sp-levels,.sp-zoom)[data-edge=top]{--strip-width:var(--rail-top-width,100vw)}
+#spiral :is(#sp-window-keys,#sp-levels):is([data-edge=top],[data-edge=bottom]){
+ --span:var(--strip-width,100vw);flex-direction:row
 }
-#spiral #sp-window-keys:is(:hover,:focus-within,[data-drag]){opacity:1}
-#spiral #sp-window-keys button{
+#spiral :is(#sp-window-keys,#sp-levels):is(:hover,:focus-within,[data-drag]){opacity:1}
+#spiral :is(#sp-window-keys,#sp-levels) button{
  --ink:#8ff0cb;flex:none;position:relative;display:grid;place-items:center;padding:0;
  width:var(--edge);height:var(--edge);min-width:0;border:1px solid color-mix(in srgb,var(--ink) 60%,#172633);
  border-radius:0;background:#09202f;color:var(--ink);font:700 min(12px,calc(var(--edge)*.3))/1 system-ui;
@@ -312,10 +316,18 @@
 #spiral #sp-window-keys [data-wide=ab]{--ink:var(--ab);font-size:min(22px,calc(var(--edge)*.55))}
 #spiral #sp-window-keys [data-wide=xor]{--ink:#cbb1ff}
 #spiral #sp-window-keys [data-wide=four]{font-size:min(11px,calc(var(--edge)*.28))}
-#spiral #sp-window-keys button:is(:hover,:focus-visible){border-color:currentColor;background:#21455a}
-#spiral #sp-window-keys button[aria-pressed=true]{border:2px solid var(--ink);color:#071923;background:var(--ink)}
-#spiral #sp-window-keys button:active{border-width:3px}
-#spiral #sp-window-keys[data-drag] button{cursor:grabbing}
+#spiral :is(#sp-window-keys,#sp-levels) button:is(:hover,:focus-visible){border-color:currentColor;background:#21455a}
+#spiral :is(#sp-window-keys,#sp-levels) button[aria-pressed=true]{border:2px solid var(--ink);color:#071923;background:var(--ink)}
+#spiral :is(#sp-window-keys,#sp-levels) button:active{border-width:3px}
+#spiral :is(#sp-window-keys,#sp-levels)[data-drag] button{cursor:grabbing}
+
+#spiral #sp-window-keys #sp-level-toggle,#spiral #sp-levels button{
+ --ink:#cbb1ff;font-size:min(12px,calc(var(--edge)*.29));font-variant-numeric:tabular-nums
+}
+#spiral #sp-window-keys #sp-level-toggle[aria-expanded=true]:not([aria-pressed=true]){
+ box-shadow:inset 0 0 0 1px var(--ink)
+}
+#spiral #sp-levels:not([hidden]){opacity:1}
 
 /* Cross-highlight only the controls and the pane edge, never the bit raster. */
 #spiral .sp-view:has(.sp-panes section:hover) #sp-window-keys{opacity:1}
