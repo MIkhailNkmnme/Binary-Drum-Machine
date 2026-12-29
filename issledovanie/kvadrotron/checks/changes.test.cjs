@@ -9,7 +9,7 @@ const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(
 // Exercise the same split-cell renderer used by the field and PNG export.
 const ink=resolve();
 const render=vm.runInNewContext(
- `(function(bits,i,j,{step=1,compare='prev',motion='both',flip=false}={}){const count=bits.length;`+
+ `(function(bits,i,j,{step=1,compare='prev',motion='both',flip=false,delta=false,dense=false}={}){const count=bits.length;`+
  section(' function cell(',' function tripleCell(')+
  section(' const deltaA=', '\n')+
  section(' const baseline=', ' function setCompare(')+
@@ -19,7 +19,10 @@ const render=vm.runInNewContext(
    const index=Number(x>12)+2*Number(y>12);
    text[index]=t;colors[index]=this.background;
   }};
-  pairInputs({pair:true,ctx,u:24,x:0,y:0},0,0,i,j,ink,mask,flip);
+  const field={ctx,u:24,x:0,y:0,dense,pixels:Array(4).fill(null)};
+  if(delta)deltaCell(field,0,0,i,j,ink,ink,mask,flip);
+  else pairInputs({...field,pair:true},0,0,i,j,ink,mask,flip);
+  if(dense)return field.pixels.join('/');
   return [text.join(''),colors.join('/')];
  })`,
  {slot,ink,rowColors:false,cellGrid:false,side:1,darkInk:new Set(),mod:(n,m)=>(n%m+m)%m});
@@ -35,6 +38,24 @@ test('Изменения A+B · все 16 состояний и восстано
   assert.equal(colors,[ink[a==='1'?slot.a1:slot.zoomA],ink[b==='1'?slot.b1:slot.zoomB],
    ink[a===oldA?slot.p00:slot.p11],ink[b===oldB?slot.p00:slot.p11]].join('/'));
   assert.equal(render(source,1,2,{flip:true})[0],text);
+ }
+});
+test('+Δ · цвета A и B одинаковы в обоих рядах при любом масштабе',()=>{
+ for(let n=0;n<16;n++)for(const flip of [false,true]){
+  const source=n.toString(2).padStart(4,'0');
+  const [oldA,a,b,oldB]=source;
+  const expected=a+b+(a^oldA)+(b^oldB);
+  const tone=(v,i)=>i%2?(+v^flip?slot.b1:slot.zoomB):(+v^flip?slot.a1:slot.zoomA);
+  const colors=[...expected].map((v,i)=>ink[tone(v,i)]).join('/');
+  const [digits,paint]=render(source,1,2,{delta:true,flip});
+  assert.equal(digits,expected);
+  assert.equal(paint,colors);
+  assert.equal(render(source,1,2,{delta:true,dense:true,flip}),colors);
+ }
+ for(const [a,b,expected] of [[-1,2,'·1·1'],[1,-1,'0·1·']]){
+  const [digits,colors]=render('1010',a,b,{delta:true});
+  assert.equal(digits,expected);
+  assert.equal(render('1010',a,b,{delta:true,dense:true}),colors);
  }
 });
 test('Изменения A+B · пустой вход, кадр 0 и неподвижный A',()=>{

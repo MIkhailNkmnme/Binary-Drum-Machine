@@ -966,6 +966,8 @@ function createSpiralSearch(dialog,host){
    const targets=!pressed(emptyAB)&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field];
    const triple=fields.findIndex(f=>f.triple);
    if(hit.field&&triple>=0&&!targets.includes(triple))targets.push(triple);
+   const delta=fields.findIndex(f=>f.delta);
+   if(hit.field>=1&&hit.field<=3&&delta>=0&&!targets.includes(delta))targets.push(delta);
    for(const i of targets){
     const field=fields[i];if(field.section.hidden)continue;
     for(const f of field.noBase?field.corners:field.corners?[field,...field.corners]:[field]){
@@ -978,7 +980,7 @@ function createSpiralSearch(dialog,host){
        x=Math.floor(x/f.nx);y=Math.floor(y/f.ny);
       }
       const part=layer==='B'?1:layer==='A'?0:null;
-      const split=field.triple||field.pair;
+      const split=field.triple||field.pair||field.delta;
       const channel=split?([null,0,1,part,2][hit.field]??null):part;
       const w=channel===null?u:u/2,h=split?w:u;
       const l=f.x+x*u+(channel===1?w:0),t=f.y+y*u+(channel===2?h:0);

@@ -265,6 +265,7 @@ function mountSpiralGroups(dialog,enclosures){
    while(next<slots.length)row(leftRail,Math.max(w,width-leftRail-rightRail),height+gap);
   }
   nav.style.setProperty('--row-height',height+'px');
+  view.style.setProperty('--sp-top-row',height+'px');
  }
  // Two strips on one edge share a line when possible. On short edges give
  // the second strip a parallel lane so every button stays reachable.
@@ -312,7 +313,8 @@ function mountSpiralGroups(dialog,enclosures){
  }
  // Keep Home aligned with the active square, facing into the viewport.
  function placeHome(left,right){
-  const keys=strips[0].node,button=keys.children[single.dataset.field];
+  const keys=strips[0].node,button=single.dataset.paneName==='source'?keys.firstElementChild:
+   keys.querySelector('[data-wide="'+single.dataset.paneName+'"]');
   if(single.hidden||!button||!keys.offsetWidth)return;
   const edge=keys.dataset.edge,vertical=edge==='left'||edge==='right';
   const rect=button.getBoundingClientRect();

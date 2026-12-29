@@ -50,7 +50,7 @@ const SpiralPalette=(()=>{
    tab=id;
    if(id==='bits'){
     for(const [name,key] of [['Источник','src'],['A','a'],['B','b'],['XOR','xor']])line(name,[key+'0','0'],[key+'1','1']);
-    line('Крупно в + и XOR',['zoomA','A · 0','Ноль A крупно'],['zoomB','B · 0','Ноль B крупно']);
+    line('В +, +Δ и XOR',['zoomA','A · 0','Ноль A крупно'],['zoomB','B · 0','Ноль B крупно']);
     hint('При увеличении единицы берут цвета A и B.');
    }else if(id==='pairs'){
     line('+',...['00','01','10','11'].map(x=>['p'+x,x]));

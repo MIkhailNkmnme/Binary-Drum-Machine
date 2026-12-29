@@ -25,14 +25,15 @@ const kvSpiral=(()=>{
  let tableLine='',tableCode='';
  // The three-bit projection is a selectable view, not an extra input
  // to the four-pane layout, phase assembly or binary search.
- const viewNames=['source','a','b','ab','xor','triple'];
- const tripleIndex=viewNames.indexOf('triple');
+ const viewNames=['source','a','b','ab','xor','triple','delta'];
+ const tripleIndex=viewNames.indexOf('triple'),deltaIndex=viewNames.indexOf('delta');
+ let five=false,homeFive=false,scrollSize='';
  const triples=['000','011','101','110'];
- const fields=['Источник','A · Спираль','B · Зеркало ↘','A + B · Вместе','A ⊕ B · XOR','A + B + XOR'].map((title,i)=>{
+ const fields=['Источник','A · Спираль','B · Зеркало ↘','A + B · Вместе','A ⊕ B · XOR','A + B + XOR','A+B · Изменения'].map((title,i)=>{
   const section=document.createElement('section'),canvas=document.createElement('canvas');
-  const tint=['#b6edd7','#62d4ff','#ff8fb6','#ffdb75','#cbb1ff','#8cffe3'][i];
+  const tint=['#b6edd7','#62d4ff','#ff8fb6','#ffdb75','#cbb1ff','#8cffe3','#97efc0'][i];
   section.dataset.pane=viewNames[i];
-  section.hidden=i===tripleIndex;
+  section.hidden=i>=tripleIndex;
   section.style.setProperty('--tint',tint);
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title);
   canvas.onpointerleave=()=>{if(hover){hover=null;highlight()}};
@@ -40,7 +41,7 @@ const kvSpiral=(()=>{
   const markers=Array.from({length:2},()=>{
    const el=document.createElement('span');el.className='sp-marker';el.hidden=true;section.append(el);return el;
   });
-  return {section,canvas,markers,tint,flow:i===1||i===2?i:0,triple:i===tripleIndex,pair:i===3,ctx:canvas.getContext('2d'),
+  return {section,canvas,markers,tint,flow:i===1||i===2?i:0,triple:i===tripleIndex,delta:i===deltaIndex,pair:i===3,ctx:canvas.getContext('2d'),
    get title(){return canvas.getAttribute('aria-label')}};
  });
  const mod=(n,m)=>(n%m+m)%m;
@@ -261,29 +262,30 @@ const kvSpiral=(()=>{
  const sourceFold=dialog.querySelector('#sp-fold-source');
  fields[0].section.id='sp-source-pane';
  let sourceHidden=new URLSearchParams(location.search).get('sourceHidden')==='1';
- function foldSource(hide){
+ function foldSource(hide,withDelta=false){
   if(wide)setWide('');
   sourceHidden=hide;
   const url=new URL(location.href);
   if(hide)url.searchParams.set('sourceHidden','1');else url.searchParams.delete('sourceHidden');
   history.replaceState(history.state,'',url);
-  focus(-1);
+  focus(-1,true,withDelta);
  }
- sourceFold.onclick=e=>e.shiftKey?selectWindow('source'):foldSource(!fields[0].section.hidden);
+ sourceFold.onclick=e=>e.shiftKey?selectWindow('source'):foldSource(!fields[0].section.hidden,five||homeFive);
  const singleBar=dialog.querySelector('#sp-single');
  const currentPane=byId('sp-current-pane'),miniPane=byId('sp-mini-pane');
  function syncSingle(){
   const selected=fields[focused];
   syncKeys();
   const many={sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
-   (wide==='four'||sourceHidden?'4 окна':'5 окон');
+   (five?'5 · +Δ ×2':wide==='four'||sourceHidden?'4 окна':'5 окон');
   const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.title||many;
   const tint=!assembly.active()&&selected?selected.tint:'#a0e6ff';
-  currentPane.textContent=caption;
-  miniPane.textContent=!assembly.active()&&selected?['Исх','A','B','A+B','XOR','+⊕'][focused]:caption;
+  currentPane.textContent=focused===deltaIndex?'+Δ · A+B':caption;
+  miniPane.textContent=!assembly.active()&&selected?['Исх','A','B','A+B','XOR','+⊕','+Δ'][focused]:caption;
   currentPane.style.color=miniPane.style.color=tint;
   if(singleBar.hidden!==(focused<0))singleBar.hidden=focused<0;
   if(focused<0)return;
+  singleBar.dataset.paneName=viewNames[focused];
   if(+singleBar.dataset.field!==focused)singleBar.dataset.field=focused;
   singleBar.querySelector('b').textContent=selected.title;
   singleBar.style.setProperty('--tint',selected.tint);
@@ -366,27 +368,33 @@ const kvSpiral=(()=>{
  pairBar.onpointerleave=pairBar.onfocusout=releaseFilters;
  for(const b of pairButtons)b.onclick=()=>updatePairs(pairMasks[pairBar.dataset.owner]^(1<<Number(b.dataset.pairCode)));
  pairBar.querySelector('[data-pairs-all]').onclick=()=>updatePairs(15);
- function focus(i,update=true){
+ function focus(i,update=true,withDelta=false){
+  five=i===-1&&(withDelta||wide==='five');
+  if(i===-1)homeFive=five;
+  else if(i===deltaIndex)homeFive=true;
+  if(!five)scrollSize='';
+  panes.classList.toggle('five',five);
   if(update&&!wide&&dialog.open){
    const url=new URL(location.href);
-   if(i>=0)url.searchParams.set('pane',viewNames[i]);else url.searchParams.delete('pane');
+   if(i>=0||five)url.searchParams.set('pane',five?'five':viewNames[i]);else url.searchParams.delete('pane');
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   }
   toTop();
   focused=i;hover=null;panes.classList.toggle('single',i!==-1);syncSingle();showFilters();
-  const four=wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1);
+  const four=!five&&(wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1));
   panes.classList.toggle('four',four);
-  const selectedView=wide||(i>0?viewNames[i]:four?'four':'');
+  const selectedView=five?'five':wide||(i>0?viewNames[i]:four?'four':'');
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(selectedView===button.dataset.wide));
-  const collapsed=four||i>0;
+  const hideSource=four||five&&sourceHidden;
+  const collapsed=hideSource||i>0;
   sourceFold.textContent=collapsed?'▶ Исх':'◀ Исх';
   sourceFold.setAttribute('aria-expanded',String(!collapsed));
   sourceFold.setAttribute('aria-pressed',String(i===0));
-  sourceFold.setAttribute('aria-label',collapsed?'Показать источник и четыре спирали':'Свернуть источник');
+  sourceFold.setAttribute('aria-label',collapsed?(five||homeFive?'Показать источник и пять полей':'Показать источник и четыре спирали'):'Свернуть источник');
   setViewHint(sourceFold,sourceFold.getAttribute('aria-label')+' · Shift + щелчок открывает один источник');
   fields.forEach(({section,canvas},k)=>{
-   section.hidden=i===-1?k===tripleIndex||(four&&k===0):k!==i;
-   canvas.setAttribute('aria-description',fieldHelp);
+   section.hidden=i===-1?k===tripleIndex||(k===deltaIndex&&!five)||(hideSource&&k===0):k!==i;
+   canvas.setAttribute('aria-description',five&&k===0?'Колесо или перетаскивание прокручивает исходные строки независимо от спиралей.':fieldHelp);
   });
   schedule();
  }
@@ -615,6 +623,7 @@ const kvSpiral=(()=>{
  }
  function selectWindow(name){
   if(name==='four'){foldSource(true);return}
+  if(name==='five'){foldSource(false,true);return}
   if(wide)setWide('');
   focus(viewNames.indexOf(name));
  }
@@ -803,7 +812,10 @@ const kvSpiral=(()=>{
  }
  function fitSize(f){
   const fit=rawFit(f);
-  if(f===fields[0])return sourceOverview(f,fit);
+  if(f===fields[0]){
+   if(five&&!overview)return Math.max(1,Math.min(16,Math.floor(f.W/f.cols)));
+   return sourceOverview(f,fit);
+  }
   if(overview&&(fit<1||levels.length))return fit;
   return Math.min(96,Math.max(1,Math.floor(fit)));
  }
@@ -842,9 +854,11 @@ const kvSpiral=(()=>{
   get('smaller').disabled=overview||u<=1;
   get('larger').disabled=u>=96;
  }
+ const scaleFactor=f=>five&&f.delta?2:1;
  function resizeAt(f,next,anchor,point){
-  setPitch(next);
-  const u=pitch,center=centerOf(f);
+  const factor=scaleFactor(f);
+  setPitch(next/factor);
+  const u=pitch*factor,center=centerOf(f);
   const spans=[f.W,f.H],dims=[f.cols,f.rows];
   for(let i=0;i<2;i++){
    const length=dims[i]*u;
@@ -854,7 +868,7 @@ const kvSpiral=(()=>{
  }
  function magnify(f,delta,point){
   if(!f.u||!delta)return;
-  const u=pitch||f.u;
+  const factor=scaleFactor(f),u=pitch||f.u/factor;
   const next=Math.max(1,Math.min(96,delta>0?Math.floor(u)+1:Math.ceil(u)-1));
   if(outward()){
    if(delta<0&&u<=1&&rawFit(f)<1){setPitch(0,true);return}
@@ -863,9 +877,10 @@ const kvSpiral=(()=>{
   }
   if(next===u&&!overview)return;
   const center=centerOf(f);
-  const anchor=u===f.u?[(point[0]-f.x)/u+f.dx,(point[1]-f.y)/u+f.dy]:
-   [(point[0]-origin(f.W,f.cols,u,center[0]))/u,(point[1]-origin(f.H,f.rows,u,center[1]))/u];
-  resizeAt(f,next,anchor,point);
+  const size=u*factor;
+  const anchor=size===f.u?[(point[0]-f.x)/size+f.dx,(point[1]-f.y)/size+f.dy]:
+   [(point[0]-origin(f.W,f.cols,size,center[0]))/size,(point[1]-origin(f.H,f.rows,size,center[1]))/size];
+  resizeAt(f,next*factor,anchor,point);
  }
  function zoomBy(delta){
   const f=activeField();
@@ -884,6 +899,7 @@ const kvSpiral=(()=>{
   const c=f.canvas,contacts=new Map();
   let wheel=0,lastWheel=0;
   c.addEventListener('wheel',e=>{
+   if(five&&i===0&&!e.ctrlKey)return;
    if(!e.ctrlKey&&!pitch&&!zen&&dialog.scrollHeight>dialog.clientHeight+2)return;
    e.preventDefault();
    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?100:1);
@@ -904,11 +920,18 @@ const kvSpiral=(()=>{
   c.onpointerdown=e=>{
    if(e.button!==0||!f.u||contacts.size>=2)return;
    inspect(i,e);
+   if(five&&i===0&&e.pointerType==='touch')return;
    contacts.set(e.pointerId,pointer(f,e));c.setPointerCapture(e.pointerId);begin();
   };
   c.onpointermove=e=>{
    if(!contacts.has(e.pointerId)){inspect(i,e);return}
    contacts.set(e.pointerId,pointer(f,e));
+   if(five&&i===0){
+    const point=pointer(f,e);
+    const ratio=window.devicePixelRatio||1;
+    f.section.scrollBy((drag.point[0]-point[0])/ratio,(drag.point[1]-point[1])/ratio);
+    drag.point=point;return;
+   }
    if(contacts.size===1&&f.u<=rawFit(f))return;
    const g=gesture();
    if(outward()){
@@ -952,7 +975,7 @@ const kvSpiral=(()=>{
    b.style.setProperty('--text',darkInk.has(color)?'#fff':'#071923');
   }
   for(const [legend,ids] of [[normalKey,[2,1,3,0]],[tripleKey,[slot.t101,slot.t011,slot.t110,slot.t000]],
-    [xorKey,[slot.a1,slot.b1,slot.xor1]]]){
+    [deltaKey,[slot.a1,slot.zoomA,slot.b1,slot.zoomB]],[xorKey,[slot.a1,slot.b1,slot.xor1]]]){
    ids.forEach((id,i)=>{
     const label=legend.children[i],color=palette[id];
     label.style.background=color;
@@ -1093,6 +1116,27 @@ const kvSpiral=(()=>{
  }
  // When the viewport has one spare pixel, keep it in the right/bottom
  // margin. Never change a lattice index or the origin of a phase within it.
+ // Scroll the original rows independently. The backing canvas stays the
+ // size of the viewport even for long sources at high magnification.
+ const sourcePane=fields[0].section;
+ sourcePane.addEventListener('scroll',()=>{
+  if(five){hover=null;schedule()}
+ });
+ function scrollSource(f,w,h,ratio){
+  const size=[w,h,f.u,ratio,f.W,f.H].join('/');
+  if(size!==scrollSize){
+   const cx=sourcePane.scrollWidth>sourcePane.clientWidth?
+    (sourcePane.scrollLeft+sourcePane.clientWidth/2)/sourcePane.scrollWidth:.5;
+   const top=sourcePane.scrollTop/Math.max(1,sourcePane.scrollHeight);
+   sourcePane.style.setProperty('--sheet-width',Math.ceil(w*f.u/ratio)+'px');
+   sourcePane.style.setProperty('--sheet-height',Math.ceil(h*f.u/ratio)+'px');
+   sourcePane.scrollLeft=cx*sourcePane.scrollWidth-sourcePane.clientWidth/2;
+   sourcePane.scrollTop=top*sourcePane.scrollHeight;
+   scrollSize=size;
+  }
+  if(w*f.u>f.W)f.x=-Math.round(sourcePane.scrollLeft*ratio);
+  if(h*f.u>f.H)f.y=-Math.round(sourcePane.scrollTop*ratio);
+ }
  function prepare(field,w,h){
   const {canvas,ctx}=field,rect=canvas.getBoundingClientRect();
   const ratio=window.devicePixelRatio||1;
@@ -1104,10 +1148,15 @@ const kvSpiral=(()=>{
    sideLayout()&&field!==fields[0]?sideBox(fields.indexOf(field)):
    phaseBox(w,h,W,H,phases&&field!==fields[0]);
   field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
-  const u=field.u=pitch||fitSize(field),center=centerOf(field);
+  // Scale all five projections together, leaving the narrow source independent.
+  const compact=five&&field===fields[0];
+  const base=compact?Math.min(16,pitch||fitSize(field)):
+   five&&field!==fields[1]?fields[1].u:pitch||fitSize(field);
+  const u=field.u=base*scaleFactor(field),center=centerOf(field);
   const align=Number.isInteger(u)?Math.floor:x=>x;
   field.x=align(origin(W,box.cols,u,center[0]))+box.dx*u;
   field.y=align(origin(H,box.rows,u,center[1]))+box.dy*u;
+  if(compact)scrollSource(field,w,h,ratio);
   if(box.tilesX!==undefined){
    if(box.cols*u<=W)field.x=box.left?W-side*u:0;
    if(box.rows*u<=H)field.y=box.top?H-side*u:0;
@@ -1124,26 +1173,26 @@ const kvSpiral=(()=>{
   mountTiles(field,box);
   field.dense=u<6;
   // A+B stores two samples per lattice site when there is room for both.
-  field.dual=field.dense&&u>=2&&rowColors&&field===fields[3]&&!emptyAB;
+  field.dual=field.dense&&(field.delta||u>=2&&rowColors&&field===fields[3]&&!emptyAB);
   if(field.dense){
-   const stride=field===fields[0]||field.dual?2*w:w;
+   const stride=field===fields[0]||field.dual?2*w:w,height=field.delta?2*h:h;
    const layer=field.layer??=document.createElement('canvas');
-   if(!field.image||layer.width!==stride||layer.height!==h){
-    layer.width=stride;layer.height=h;
-    field.image=layer.getContext('2d').createImageData(stride,h);
+   if(!field.image||layer.width!==stride||layer.height!==height){
+    layer.width=stride;layer.height=height;
+    field.image=layer.getContext('2d').createImageData(stride,height);
     field.pixels=new Uint32Array(field.image.data.buffer);
    }else field.pixels.fill(0);
    if(field.corners){
     const atlas=field.atlas??=document.createElement('canvas');
-    if(!field.quarters||atlas.width!==stride||atlas.height!==h){
-     atlas.width=stride;atlas.height=h;
-     field.quarters=atlas.getContext('2d').createImageData(stride,h);
+    if(!field.quarters||atlas.width!==stride||atlas.height!==height){
+     atlas.width=stride;atlas.height=height;
+     field.quarters=atlas.getContext('2d').createImageData(stride,height);
      field.packed=new Uint32Array(field.quarters.data.buffer);
     }
    }
   }else{
    ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.font='bold '+Math.min(32,field.triple||field.pair||field===fields[4]?Math.max(6,Math.floor(u*.38)):Math.max(8,Math.floor(u*.52)))+'px monospace';
+   ctx.font='bold '+Math.min(32,field.triple||field.delta||field.pair||field===fields[4]?Math.max(6,Math.floor(u*.38)):Math.max(8,Math.floor(u*.52)))+'px monospace';
   }
  }
  // The origin of the spiral is the middle cell of its odd square.
@@ -1167,10 +1216,10 @@ const kvSpiral=(()=>{
  function flush(field){
   if(field.section.hidden||!field.dense||field.u<=0)return;
   const {ctx,layer,image,x,y,u}=field;
-  ctx.imageSmoothingEnabled=u<1;
+  ctx.imageSmoothingEnabled=u<(field.delta?2:1);
   if(!field.noBase){
    layer.getContext('2d').putImageData(image,0,0);
-   ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,layer.height*u);
+   ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,(field.delta?side:layer.height)*u);
   }
   if(!field.corners)return;
   for(const tiles of field.groups)packTiles(field,tiles);
@@ -1178,10 +1227,10 @@ const kvSpiral=(()=>{
  const phaseMaps=new Map();
  function packTiles(field,tiles){
   // Pack the full lattice, including transparent holes, before scaling.
-  const {nx,ny}=tiles[0],{ctx,u}=field,samples=field.dual?2:1;
+  const {nx,ny}=tiles[0],{ctx,u}=field,samples=field.dual?2:1,lines=field.delta?2:1;
   for(const q of tiles){
-   for(let r=0;r<q.rows;r++){
-    let p=((ny*r+q.ry)*side+q.rx)*samples,dst=((r+q.sy)*side+q.sx)*samples;
+   for(let r=0;r<q.rows;r++)for(let l=0;l<lines;l++){
+    let p=(((ny*r+q.ry)*lines+l)*side+q.rx)*samples,dst=(((r+q.sy)*lines+l)*side+q.sx)*samples;
     for(let c=0;c<q.cols;c++,p+=nx*samples){
      field.packed[dst++]=field.pixels[p];
      if(field.dual)field.packed[dst++]=field.pixels[p+1];
@@ -1202,8 +1251,8 @@ const kvSpiral=(()=>{
    phaseMaps.set(code,[x,y]);
   }
   const [backX,backY]=phaseMaps.get(code);
-  for(let y=0,k=0;y<side;y++){
-   const row=backY[y]*side;
+  for(let y=0,k=0;y<side;y++)for(let l=0;l<lines;l++){
+   const row=(backY[y]*lines+l)*side;
    for(let x=0;x<side;x++,k++){
     const dst=(row+backX[x])*samples,src=k*samples;
     if(field.packed[dst]!==field.pixels[src]||(field.dual&&field.packed[dst+1]!==field.pixels[src+1]))
@@ -1211,7 +1260,7 @@ const kvSpiral=(()=>{
    }
   }
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
-  for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx*samples,q.sy,q.cols*samples,q.rows,q.x,q.y,q.cols*u,q.rows*u);
+  for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx*samples,q.sy*lines,q.cols*samples,q.rows*lines,q.x,q.y,q.cols*u,q.rows*u);
  }
  function cell(field,x,y,color,text,outline=false,right=null,zero=palette[0],third=null,fourth=null,original=y*side+x){
   const {ctx,u}=field;
@@ -1229,7 +1278,7 @@ const kvSpiral=(()=>{
   const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
   // +, XOR and +⊕ share the top row. A dot denotes a missing sample.
   // In + and XOR the lower row describes the original, unpacked cell.
-  if(text.length>1&&u>=6){
+  if(text.length>1&&(u>=6||text.length===4)){
    const half=u/2,split=gap&&u>=12?1:0;
    const size=half-gap-split/2;
    for(let i=0;i<4;i++){
@@ -1276,19 +1325,35 @@ const kvSpiral=(()=>{
  function changeDigits(a,b,mask){
   return (a==null?'·':String(mask>>1))+(b==null?'·':String(mask&1));
  }
+ // Both rows of +Δ use the same ink for each source and value.
+ function inputTone(id,bit,isB,flip){
+  if(rowColors&&id>=0)return rowPaint.tone(id,bit,flip);
+  const one=(bit==='1')!==flip;
+  return isB?(one?slot.b1:slot.zoomB):(one?slot.a1:slot.zoomA);
+ }
+ function deltaCell(field,x,y,i,j,ink,rgba,mask,flip){
+  const a=bits[i],b=bits[j],da=mask&2?'1':'0',db=mask&1?'1':'0';
+  const left=inputTone(i,a,false,flip),right=inputTone(j,b,true,flip);
+  const lowerA=inputTone(i,da,false,flip),lowerB=inputTone(j,db,true,flip);
+  if(field.dense){
+   const stride=2*side,p=2*(y*stride+x);
+   if(i>=0){field.pixels[p]=rgba[left];field.pixels[p+stride]=rgba[lowerA]}
+   if(j>=0){field.pixels[p+1]=rgba[right];field.pixels[p+stride+1]=rgba[lowerB]}
+   return;
+  }
+  const text=(a??'·')+(b??'·')+changeDigits(a,b,mask);
+  cell(field,x,y,ink[left],text,false,ink[right],ink[0],ink[lowerA],ink[lowerB]);
+ }
  // Keep the overview colours separate from the two actual input bits.
  // A+B can have a lone bit on the outer ring. Leave its partner blank.
  function pairInputs(field,x,y,i,j,ink,change,flip){
   const a=bits[i],b=bits[j],showChanges=field.pair&&change!==null;
   let left,right;
-  if(rowColors){
-   if(i>=0)left=rowPaint.tone(i,a,flip);
-   if(j>=0)right=rowPaint.tone(j,b,flip);
-  }else if(change!==null&&!showChanges){
+  if(!rowColors&&change!==null&&!showChanges){
    left=deltaA[change]^(flip?3:0);right=deltaB[change]^(flip?3:0);
   }else{
-   left=(a==='1')!==flip?slot.a1:slot.zoomA;
-   right=(b==='1')!==flip?slot.b1:slot.zoomB;
+   left=inputTone(i,a,false,flip);
+   right=inputTone(j,b,true,flip);
   }
   if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)left=right=slot.lone;
   const pair=(a??'·')+(b??'·');
@@ -1361,14 +1426,16 @@ const kvSpiral=(()=>{
     if((!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi])))at(fields[3],k);
     if(paired&&pairOn('xor',bits[ai],bits[bi]))at(fields[4],k);
     if(focused===tripleIndex)at(fields[tripleIndex],k);
+    if(five||focused===deltaIndex)at(fields[deltaIndex],k);
    }
   }
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step,arrows)].filter(Boolean).join(' ');
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
-   hover?.field===3&&compare!=='off'?pairComparison(a,b):
+   hover?.field===deltaIndex||hover?.field===3&&compare!=='off'?pairComparison(a,b):
    p!==undefined?'A '+sample(a,0)+'   ·   B '+sample(b,1)+
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
+   focused===deltaIndex||five?'+Δ · '+baseline()+' → '+step+' · Вверху A и B, внизу 1 при изменении, 0 без изменения':
    arrows&&(focused===1||focused===2||focused<0)?(step===0?'Кадр 0 · Исходная раскладка без стрелок':
     'A и B · Хвост со стороны входа, наконечник указывает выход · ↩ стык цикла · Видно от 6 пикселей'):
    focused===3&&compare!=='off'?'Сверху A и B · Снизу 1 при изменении, 0 без изменения · Пусто, если бита нет':
@@ -1410,11 +1477,12 @@ const kvSpiral=(()=>{
  const deltaA=[0,0,3,3],deltaB=[0,3,0,3],deltaXor=[0,3,3,0];
  const overviewLabels=Array.from(changeKey.querySelectorAll('span'),node=>node.textContent);
  let compare='off',changes=null,rowColors=false;
+ const deltaKey=dialog.querySelector('[data-delta-key]');
  const tripleKey=dialog.querySelector('[data-triple-key]'),xorKey=dialog.querySelector('[data-xor-key]');
  function syncKeys(){
-  changeKey.hidden=compare==='off';
-  const activeKey=focused===tripleIndex?tripleKey:focused===4?xorKey:normalKey;
-  for(const label of [normalKey,tripleKey,xorKey])label.hidden=label!==activeKey||rowColors||!changeKey.hidden;
+  changeKey.hidden=compare==='off'||focused===deltaIndex;
+  const activeKey=focused===deltaIndex||five?deltaKey:focused===tripleIndex?tripleKey:focused===4?xorKey:normalKey;
+  for(const label of [normalKey,tripleKey,xorKey,deltaKey])label.hidden=label!==activeKey||rowColors||!changeKey.hidden;
   rowKey.hidden=!rowColors;
  }
  const arrowButton=dialog.querySelector('#sp-arrows');
@@ -1488,7 +1556,8 @@ const kvSpiral=(()=>{
  function render(){
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
-  const [src,A,B,both,xor,triple]=fields;
+  const [src,A,B,both,xor,triple,delta]=fields;
+  const showDelta=!delta.section.hidden,deltaRef=baseline();
   const showTriple=!triple.section.hidden;
   if(!assembly.active()&&!src.section.hidden){
    prepare(src,width,rows.length);
@@ -1508,9 +1577,9 @@ const kvSpiral=(()=>{
    });
   }
   const showA=!A.section.hidden,showB=!B.section.hidden,showBoth=!both.section.hidden,showXor=!xor.section.hidden;
-  if(!assembly.active())for(const f of [A,B,both,xor,triple])if(!f.section.hidden)prepare(f,side,side);
+  if(!assembly.active())for(const f of [A,B,both,xor,triple,delta])if(!f.section.hidden)prepare(f,side,side);
   // Статистика всегда по всему потоку, при панорамировании не меняется.
-  const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple;
+  const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple+'-'+showDelta;
   if(compare!=='off')syncChangeKey(ink,flip);
   if(statsKey!==key){
    let same=0,diff=0,alone=0,diagonal=0;
@@ -1534,7 +1603,7 @@ const kvSpiral=(()=>{
    }
    const pairs=!step&&same+diff>diagonal?
     'Совпало пар '+bAxis.sign+' '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
-   outputs.current.textContent='Кадр '+(changes?ref+' → ':'')+step;
+   outputs.current.textContent='Кадр '+(changes||showDelta?ref+' → ':'')+step;
    outputs.stats.textContent=changes?
     'Изменилось · A '+changedA+' из '+layout.capacity+' · B '+changedB+' из '+layout.capacity+' · XOR '+changedXor+' из '+(same+diff):
     pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
@@ -1549,7 +1618,7 @@ const kvSpiral=(()=>{
    return;
   }
   let x0=side,y0=side,x1=0,y1=0;
-  for(const f of [A,B,both,xor,triple])if(!f.section.hidden){
+  for(const f of [A,B,both,xor,triple,delta])if(!f.section.hidden){
    if(f.dense||f.corners){x0=y0=0;x1=y1=side;break}
    x0=Math.max(0,Math.min(x0,Math.floor(-f.x/f.u)));
    y0=Math.max(0,Math.min(y0,Math.floor(-f.y/f.u)));
@@ -1575,6 +1644,7 @@ const kvSpiral=(()=>{
     tripleCell(triple,x,y,k,i,j,ink,rgba,changes?mask:null,flip);
     continue;
    }
+   if(showDelta)deltaCell(delta,x,y,i,j,ink,rgba,changes?mask:changeMask(i,j,deltaRef),flip);
    if(i<0||j<0){
     if(showBoth&&!emptyAB){
      if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
@@ -1608,7 +1678,7 @@ const kvSpiral=(()=>{
   enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
   center.render(fields,slots,step,motion,side);
   search.paint(fields);
-  for(const f of [A,B,both,xor,triple])if(!f.section.hidden&&f.u>=6){
+  for(const f of [A,B,both,xor,triple,delta])if(!f.section.hidden&&f.u>=6){
    if(!f.noBase)drawCentre(f,side,side);
    if(f.corners)for(const tile of f.corners)drawCentre(tile,tile.cols,tile.rows);
   }
@@ -1759,6 +1829,7 @@ const kvSpiral=(()=>{
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,params.get('zen')==='1');
   const selected=viewNames.indexOf(params.get('pane'));
   if(!wide&&selected>=0)focus(selected,false);
+  else if(!wide&&params.get('pane')==='five')focus(-1,false,true);
   assembly.load(params,side);
   const initialPitch=Number(params.get('pitch'));
   if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96){
@@ -1835,6 +1906,7 @@ const kvSpiral=(()=>{
  limit.oninput=()=>build(+limit.value);limit.onchange=save;
  get('full').onclick=()=>{build(bits.length);save()};
  function showAll(){
+  if(homeFive&&focused>=0){foldSource(sourceHidden,true);return}
   if(wide)setWide('');
   foldSource(false);
  }
@@ -2031,14 +2103,16 @@ const kvSpiral=(()=>{
   const col=Math.max(360,box.cols*unit+24),first=Math.max(360,width*srcUnit+24);
   const row=Math.max(180,box.rows*unit+56);
   const body=Math.max(2*row,rows.length*srcUnit+56);
-  output.width=first+col*2;output.height=body+64;
+  const withDelta=five||focused===deltaIndex;
+  output.width=first+col*(withDelta?4:2);output.height=body+64;
   ctx.fillStyle=palette[slot.bg];ctx.fillRect(0,0,output.width,output.height);
   ctx.font='bold 20px system-ui';ctx.fillStyle=darkInk.has(palette[slot.bg])?'#ecf6ff':'#061422';
   ctx.fillText('Спираль · Кадр '+at+' · '+title,16,33,output.width-32);
   const comparing=compare!=='off',ref=baseline();
-  if(comparing){
+  if(comparing||withDelta){
    ctx.font='14px system-ui';
-   const hint=unit>=6&&focused!==tripleIndex?'В A+B сверху текущие биты, снизу изменения. 1 — изменился, 0 — без изменений.':
+   const hint=withDelta?'+Δ · Сверху A и B, снизу изменения каждого бита. 1 — изменился, 0 — без изменений.':
+    unit>=6&&focused!==tripleIndex?'В A+B сверху текущие биты, снизу изменения. 1 — изменился, 0 — без изменений.':
     'В A+B маска изменений 00 — нет, 10 — только A, 01 — только B, 11 — оба.';
    ctx.fillText(ref+' → '+at+' · '+hint,16,54,output.width-32);
   }
@@ -2046,13 +2120,15 @@ const kvSpiral=(()=>{
   const originalPair=!withTriple&&unit<6;
   const exported=fields.slice(0,tripleIndex);
   if(withTriple)exported[3]=fields[tripleIndex];
+  if(withDelta)exported.push(fields[deltaIndex]);
   const maps=exported.map((f,i)=>{
-   const x=i?first+(i%2?0:col):0,y=64+(i>2?row:0),u=i?unit:srcUnit;
-   ctx.fillStyle='#122331';ctx.fillRect(x+1,y,i?col-2:first-2,32);
+   const x=f.delta?first+col*2:i?first+(i%2?0:col):0;
+   const y=64+(i>2&&!f.delta?row:0),u=f.delta?2*unit:i?unit:srcUnit;
+   ctx.fillStyle='#122331';ctx.fillRect(x+1,y,(f.delta?2*col:i?col:first)-2,32);
    ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
    ctx.fillText(f.title,x+12,y+22,(i?col:first)-24);
    const layout=levels.length&&i?levelBox(i,2,1):sideLayout()&&i?sideBox(i):box;
-   const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false},flow:f.flow,triple:f.triple,pair:f.pair};
+   const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false},flow:f.flow,triple:f.triple,pair:f.pair,delta:f.delta};
    if(i)mountTiles(map,layout);
    return map;
   });
@@ -2098,6 +2174,14 @@ const kvSpiral=(()=>{
     if(emptyAB&&!hasPairBit(a,b))continue;
     if(a>=0&&b>=0&&!pairOn('ab',u,v))continue;
     pairInputs(maps[3],x,y,a,b,palette,mask,false);
+   }
+  }
+  if(withDelta){
+   const delta=maps.at(-1);
+   ctx.font='bold '+Math.max(6,Math.floor(delta.u*.38))+'px monospace';
+   for(let k=0;k<slots.length;k++){
+    const a=indexA(k),b=indexB(k);
+    if(a>=0||b>=0)deltaCell(delta,k%side,Math.floor(k/side),a,b,palette,null,changeMask(a,b,ref),false);
    }
   }
   enclosures.render(maps,slots,enclosureKey(),!emptyAB,true);
