@@ -41,7 +41,7 @@ const kvSpiral=(()=>{
   const markers=Array.from({length:2},()=>{
    const el=document.createElement('span');el.className='sp-marker';el.hidden=true;section.append(el);return el;
   });
-  return {section,canvas,markers,tint,flow:i===1||i===2?i:0,triple:i===tripleIndex,get pair(){return i===3&&!emptyAB},ctx:canvas.getContext('2d'),
+  return {section,canvas,markers,tint,flow:i===1||i===2?i:0,triple:i===tripleIndex,pair:i===3,ctx:canvas.getContext('2d'),
    get title(){return canvas.getAttribute('aria-label')}};
  });
  const mod=(n,m)=>(n%m+m)%m;
@@ -907,7 +907,7 @@ const kvSpiral=(()=>{
  // У мелких ячеек нет подписей. Готовим растр целиком и выводим одним
  // drawImage. Для источника храним половины клетки по X у нечётных строк.
  const palette=[...colors,'#91a6b2','#008a61','#cbb1ff'];
- // In the zoomed XOR view each operand has a dark zero and a bright one.
+ // In enlarged A+B and XOR cells each operand has a dark zero and a bright one.
  const zeroA=palette.length,zeroB=zeroA+1;
  palette.push('#246484','#87435e');
  // 97 is coprime to 256: a full turn visits every hue once. Alternate
@@ -1248,19 +1248,22 @@ const kvSpiral=(()=>{
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
   }
  }
- // XOR stays in the overview. Enlarged cells show both inputs and their paths.
- function xorInputs(field,x,y,i,j,ink,change,flip){
+ // Keep the overview colours separate from the two actual input bits.
+ // A+B can have a lone bit on the outer ring. Leave its partner blank.
+ function pairInputs(field,x,y,i,j,ink,change,flip){
   const a=bits[i],b=bits[j];
   let left,right;
   if(rowColors){
-   left=rowPaint.tone(i,a,flip);right=rowPaint.tone(j,b,flip);
+   if(i>=0)left=rowPaint.tone(i,a,flip);
+   if(j>=0)right=rowPaint.tone(j,b,flip);
   }else if(change!==null){
    left=deltaA[change]^(flip?3:0);right=deltaB[change]^(flip?3:0);
   }else{
    left=(a==='1')!==flip?2:zeroA;
    right=(b==='1')!==flip?1:zeroB;
   }
-  cell(field,x,y,ink[left],a+b,false,ink[right]);
+  if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)left=right=4;
+  cell(field,x,y,ink[left??right],(a??'·')+(b??'·'),false,ink[right??left]);
  }
  // One colour per valid A,B pair. A missing bit has no XOR, even if
  // the surviving bit is zero. The same projection is used for PNGs.
@@ -1331,7 +1334,7 @@ const kvSpiral=(()=>{
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
    arrows&&(focused===1||focused===2||focused<0)?(step===0?'Кадр 0 · Исходная раскладка без стрелок':
     'A и B · Хвост со стороны входа, наконечник указывает выход · ↩ стык цикла · Видно от 6 пикселей'):
-   focused===4||focused===3&&!emptyAB?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
+   focused===4||focused===3?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
     '01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид'):
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Квадраты переключают окна';
@@ -1524,28 +1527,30 @@ const kvSpiral=(()=>{
    }
    if(i<0||j<0){
     if(showBoth&&!emptyAB){
-     const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
-     if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
-     else if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],(u??'·')+(v??'·'),false,rowColors?ink[color]:null,ink[flip?3:0]);
+     if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+     else{
+      const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
+      if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
+      else both.pixels[k]=rgba[color];
+     }
     }
     continue;
    }
    const bit=u!==v;
    if(showBoth&&(!emptyAB||bit)&&pairOn('ab',u,v)){
-    if(rowColors&&!emptyAB){
-     if(both.dual){both.pixels[2*k]=rgba[ca];both.pixels[2*k+1]=rgba[cb]}
-     else if(both.dense)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
-     else cell(both,x,y,ink[ca],u+v,false,ink[cb]);
-    }else{
+    if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+    else if(both.dual){both.pixels[2*k]=rgba[ca];both.pixels[2*k+1]=rgba[cb]}
+    else if(rowColors&&!emptyAB)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
+    else{
      const color=rowColors?ca:changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
-     if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],emptyAB?u:u+v,false,null,ink[flip?3:0]);
+     both.pixels[k]=rgba[color];
     }
    }
    if(showXor&&pairOn('xor',u,v)){
     if(xor.dense){
      const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?6:0);
      xor.pixels[k]=rgba[color];
-    }else xorInputs(xor,x,y,i,j,ink,changes?mask:null,flip);
+    }else pairInputs(xor,x,y,i,j,ink,changes?mask:null,flip);
    }
   }
   syncScale();
@@ -1957,7 +1962,7 @@ const kvSpiral=(()=>{
    ctx.fillText(ref+' → '+at+' · Серый — без изменений, жёлтый — изменение. В A+B голубой — только A, розовый — только B, жёлтый — оба.',16,54,output.width-32);
   }
   const withTriple=focused===tripleIndex;
-  const originalPair=!withTriple&&(unit<6||emptyAB);
+  const originalPair=!withTriple&&unit<6;
   const exported=fields.slice(0,tripleIndex);
   if(withTriple)exported[3]=fields[tripleIndex];
   const maps=exported.map((f,i)=>{
@@ -2006,15 +2011,12 @@ const kvSpiral=(()=>{
     const a=indexA(k),b=indexB(k),u=bits[a],v=bits[b];
     if(a<0&&b<0)continue;
     const x=k%side,y=Math.floor(k/side),mask=comparing?changeMask(a,b,ref):null;
-    if(unit>=6&&a>=0&&b>=0&&pairOn('xor',u,v))xorInputs(maps[4],x,y,a,b,palette,mask,false);
+    if(unit>=6&&a>=0&&b>=0&&pairOn('xor',u,v))pairInputs(maps[4],x,y,a,b,palette,mask,false);
     if(originalPair)continue;
     if(withTriple){tripleCell(maps[3],x,y,k,a,b,palette,null,mask,false);continue}
+    if(emptyAB&&!hasPairBit(a,b))continue;
     if(a>=0&&b>=0&&!pairOn('ab',u,v))continue;
-    const text=(u??'·')+(v??'·');
-    if(rowColors){
-     const ca=a>=0?palette[rowPaint.tone(a,u,false)]:null,cb=b>=0?palette[rowPaint.tone(b,v,false)]:null;
-     cell(maps[3],x,y,ca||cb,text,false,cb||ca);
-    }else cell(maps[3],x,y,palette[mask??(a<0||b<0?loneColor(a):2*(+u)+(+v))],text);
+    pairInputs(maps[3],x,y,a,b,palette,mask,false);
    }
   }
   enclosures.render(maps,slots,enclosureKey(),!emptyAB,true);

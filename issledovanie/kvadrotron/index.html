@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.246</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.247</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=231">
-  <script defer src="catalog.js?v=246"></script>
+  <script defer src="catalog.js?v=247"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -27,7 +27,7 @@
   <link rel="stylesheet" media="not all" href="four-assembly.css?v=241">
   <script defer src="zoom-strip.js?v=1"></script>
   <script defer src="../../mayatnik/hub-optics.js?v=227"></script>
-  <script defer src="four.js?v=246"></script>
+  <script defer src="four.js?v=247"></script>
   <script defer src="dock.js?v=231"></script>
   <link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">
   <script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
@@ -43,7 +43,7 @@
   <script defer src="four-assembly.js?v=241"></script>
   <script defer src="spiral-enclosures.js?v=244"></script>
   <script defer src="four-enclosures.js?v=244"></script>
-  <script defer src="four-workspace.js?v=246"></script>
+  <script defer src="four-workspace.js?v=247"></script>
   <script defer src="kvadrotron.js?v=231"></script>
   <script defer src="panels.js?v=227"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
@@ -63,13 +63,13 @@
   <link rel="stylesheet" href="spiral-pendulum.css?v=227">
   <script defer src="spiral-pendulum.js?v=227"></script>
   <script defer src="spiral-arrivals.js?v=246"></script>
-  <script defer src="spiral.js?v=246"></script>
+  <script defer src="spiral.js?v=247"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.246</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.247</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -334,8 +334,8 @@
     </details>
     <a href="?v=167#spiral/serp/40/820/both/0" target="_blank" rel="noopener">Спираль · Своя последовательность и шесть заготовок Серпинского ↗</a>
     <a href="../filmoskop/index.html?v=4" target="_blank" rel="noopener">Зеркалиус · Фильмоскоп · 01 · Девять уровней ромба ♫ ↗</a>
-    <a href="?v=246#four45" target="_blank" rel="noopener">Квадроромб · Квадрат из дыр ↗</a>
-    <a href="?v=246#fourpm" target="_blank" rel="noopener">Ромб-2 · +3 и −3 ↗</a>
+    <a href="?v=247#four45" target="_blank" rel="noopener">Квадроромб · Квадрат из дыр ↗</a>
+    <a href="?v=247#fourpm" target="_blank" rel="noopener">Ромб-2 · +3 и −3 ↗</a>
     <a href="?v=173#dock35" target="_blank" rel="noopener">Кадры 3 и 5 · ЛевПрав и ПравЛев до нуля ↗</a>
     <a href="?v=173#dock" target="_blank" rel="noopener">Стыковка · Дыры Маятника и кубы ромба ↗</a>
     <a href="?v=169#levels9" target="_blank" rel="noopener">9 уровней · Окно кадров и высота единиц ↗</a>
@@ -944,8 +944,8 @@
   <header>
     <div id="sp-heading">
       <a id="sp-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">Хаб</a>
-      <a data-close href="./?v=246" title="Вернуться в Кватроскоп I">Кватро</a>
-      <h2>Спираль <small>v0.246</small></h2>
+      <a data-close href="./?v=247" title="Вернуться в Кватроскоп I">Кватро</a>
+      <h2>Спираль <small>v0.247</small></h2>
     </div>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <div role="group" aria-label="Источник">
@@ -1173,7 +1173,7 @@
       </div>
       <output data-offsets></output>
       <output data-balance aria-label="Баланс выбранных битов"></output>
-      <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Сверху A и B · С кадра 1 внизу видны стороны прихода. ↑ сверху, → справа, ↓ снизу, ← слева. • на месте, ↩ стык цикла.</div>
+      <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>При увеличении A слева голубой, B справа розовый. Нули темнее. С кадра 1 под битами видны стороны прихода. ↑ сверху, → справа, ↓ снизу, ← слева. • на месте, ↩ стык цикла.</div>
       <div class="sp-key" data-xor-key hidden><b>A · слева</b><b>B · справа</b><b>0 темнее, 1 ярче</b>При увеличении видны два входных бита сверху. С кадра 1 внизу видны стрелки к предыдущим клеткам. • на месте, ↩ стык цикла. При уменьшении виден результат XOR.</div>
       <div class="sp-key" data-triple-key hidden><b>101 · A и XOR</b><b>011 · B и XOR</b><b>110 · A и B</b><b>000 · нули</b>Сверху A и B · Снизу слева XOR · Справа пусто</div>
       <div class="sp-row-key" hidden>Цвет строки источника · 0 темнее, 1 светлее. В «+», XOR и «+⊕» сверху слева A, справа B. В «+⊕» снизу слева XOR. Единица XOR окрашена по строке, из которой она пришла.</div>
