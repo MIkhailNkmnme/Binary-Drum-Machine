@@ -103,7 +103,7 @@ function createSpiralAssembly(dialog,button,refresh){
  const bitCount=Array.from({length:16},(_,v)=>Number(!!(v&3))+Number(!!(v>>2)));
  function frame(width,bits,indexA,indexB,changes,flip,rgba,dA,dB,dX,emptyAB,rowPaint){
   if(side!==width)allocate(width);
-  const inv=flip?3:0;
+  const inv=flip?3:0,{slot}=SpiralPalette;
   for(let p=0;p<n;p++){
    const i=indexA(p),j=indexB(p),a=i<0?0:bits[i]==='1'?2:1,b=j<0?0:bits[j]==='1'?2:1;
    const mask=changes?changes[p]:0;
@@ -116,10 +116,10 @@ function createSpiralAssembly(dialog,button,refresh){
     continue;
    }
    const ca=(a===2)!==flip?2:0,cb=(b===2)!==flip?1:0;
-   colors[p]=a?rgba[changes?dA[mask]^inv:ca]:0;
-   colors[n+p]=b?rgba[changes?dB[mask]^inv:cb]:0;
-   colors[2*n+p]=(emptyAB?a&&b&&a!==b:a||b)?rgba[changes?mask^inv:!a?1:!b?2:ca+cb]:0;
-   colors[3*n+p]=a&&b?rgba[changes?dX[mask]^inv:(a!==b)!==flip?6:0]:0;
+   colors[p]=a?rgba[changes?dA[mask]^inv:ca?slot.a1:slot.a0]:0;
+   colors[n+p]=b?rgba[changes?dB[mask]^inv:cb?slot.b1:slot.b0]:0;
+   colors[2*n+p]=(emptyAB?a&&b&&a!==b:a||b)?rgba[changes?mask^inv:!a?slot.b1:!b?slot.a1:ca+cb]:0;
+   colors[3*n+p]=a&&b?rgba[changes?dX[mask]^inv:(a!==b)!==flip?slot.xor1:slot.xor0]:0;
   }
   for(const t of pieces){
    for(let k=0;k<half;k++){

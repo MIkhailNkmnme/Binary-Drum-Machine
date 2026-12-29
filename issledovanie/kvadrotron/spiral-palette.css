@@ -1,0 +1,56 @@
+/* Colour samples keep their actual fill in every state. */
+#spiral #sp-palette{
+ position:fixed;z-index:92;width:min(308px,100vw);max-height:100dvh;box-sizing:border-box;
+ border:1px solid #45667b;background:#0d1c28;color:#d8eaf7;font:600 12px/1.35 "Segoe UI",system-ui,sans-serif;
+ box-shadow:0 4px 22px #0008;user-select:none;overscroll-behavior:contain
+}
+#spiral #sp-palette:not([hidden]){display:flex;flex-direction:column}
+#sp-palette .ink-head{display:flex;align-items:center;justify-content:space-between;padding:5px 8px 5px 11px;color:#ffcd8c;cursor:move;touch-action:none;background:#122635;border-bottom:1px solid #304c60}
+#sp-palette .ink-head b{font-size:13px}
+#sp-palette .ink-body{display:grid;gap:8px;overflow:auto;padding:9px;scrollbar-width:thin}
+#spiral #sp-palette :is(button,input){border-radius:2px;border:1px solid #446479;background:#112635;color:#ddedf9;min-width:0;height:26px;font:inherit;padding:0 5px;text-align:center}
+#spiral #sp-palette .ink-normal{color:#ffcd8c}
+#spiral #sp-palette [hidden]{display:none}
+#spiral #sp-palette button:hover{border-color:#e3f7ff}
+#spiral #sp-palette :is(button,input,.ink-sv):focus-visible{outline:2px solid #fff;outline-offset:1px}
+#spiral #sp-palette button[data-ink-close]{font-size:17px;line-height:1;width:26px;height:23px}
+#spiral #sp-palette button[aria-pressed=true]{background:#ffcd8c;border-color:#ffcd8c;color:#08131b}
+#sp-palette :is(.ink-tabs,.ink-rgb,.ink-footer,.ink-swatches){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+#sp-palette .ink-list{display:grid;align-content:start;gap:4px;min-height:167.5px}
+#sp-palette .ink-line{display:flex;align-items:center;gap:5px}
+#sp-palette .ink-line span{width:34%;flex:none;color:#b5cddd;font-size:11px}
+#spiral #sp-palette :is(button[data-ink-key],.ink-swatches button){
+ color:var(--digit);background:var(--sample);border-color:#95b8d069;flex:1;position:relative;font-weight:700
+}
+#spiral #sp-palette .ink-bg button{width:100%;height:29px}
+#spiral #sp-palette :is(button[data-ink-key],.ink-swatches button):is(:hover,[aria-pressed=true]){
+ box-shadow:inset 0 0 0 1px #091722,0 0 0 1px white;border-color:white
+}
+#sp-palette [data-ink-key][aria-pressed=true]::after{content:"";position:absolute;right:2px;top:2px;width:0;height:0;border:4px solid transparent;border-top-color:var(--digit);border-right-color:var(--digit)}
+#sp-palette .ink-hint{color:#a8c3d6;font:500 11px/1.4 "Segoe UI",system-ui,sans-serif;margin-top:1px}
+#sp-palette .ink-row{display:flex;align-items:center;gap:5px}
+#spiral #sp-palette .ink-row input{width:44px}
+#spiral #sp-palette .ink-row button{width:26px}
+#sp-palette .ink-editor{display:grid;gap:6px;border-top:1px solid #345065;padding-top:8px}
+#sp-palette .ink-readout{display:flex;align-items:center;gap:6px}
+#sp-palette .ink-readout i{background:var(--sample);border:1px solid #83a5ba;width:22px;height:22px;flex:none}
+#sp-palette .ink-readout b{font-size:12px;flex:1}
+#spiral #sp-palette .ink-readout input{width:81px;font:bold 13px monospace}
+#spiral #sp-palette input[aria-invalid=true]{border-color:#ff8d9c}
+#sp-palette .ink-sv{height:82px;min-height:42px;position:relative;cursor:crosshair;touch-action:none;background:linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,transparent),hsl(var(--hue) 100% 50%)}
+#sp-palette .ink-sv i{display:block;position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:8px;height:8px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #142331,inset 0 0 0 1px #142331}
+#spiral #sp-palette .ink-hue{appearance:none;width:100%;height:14px;border:none;margin:2px 0;padding:0;touch-action:none;background:linear-gradient(to right,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+#sp-palette .ink-hue::-webkit-slider-thumb{appearance:none;width:8px;height:18px;border:2px solid white;box-shadow:0 0 0 1px #122432;background:transparent;cursor:ew-resize}
+#spiral #sp-palette .ink-rgb label{flex-wrap:nowrap;justify-content:center}
+#spiral #sp-palette .ink-rgb input{width:65%;font:bold 13px monospace}
+#sp-palette .ink-rgb label:first-child{color:#ff9199}
+#sp-palette .ink-rgb label:nth-child(2){color:#92efc6}
+#sp-palette .ink-rgb label:last-child{color:#91ccff}
+#spiral #sp-palette .ink-swatches button{height:22px}
+#sp-palette small{color:#ffbf90;font-size:11px}
+@media(max-height:520px){
+ #sp-palette .ink-sv{height:44px}
+ #sp-palette .ink-body{gap:5px}
+}
+#spiral .sp-panes section,#spiral.sp-zen .sp-panes,#spiral .sp-panes:is(.sides,.many),#spiral .sp-view{background:var(--sp-void,#0b1721)}
+#spiral #sp-assembly{background:var(--sp-void,#07141e)}

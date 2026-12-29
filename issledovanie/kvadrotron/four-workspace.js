@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=44">Квадротрон</a><strong>Квадроромб <small>v0.247</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=45">Квадротрон</a><strong>Квадроромб <small>v0.248</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -207,13 +207,13 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=247'),link('Спирали','./?v=247#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=248'),link('Спирали','./?v=248#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=247');
+  const page=link('Отдельная страница ↗','four.html?v=248');
   page.target='_blank';page.rel='noopener';
   const update=()=>{
-   const url=new URL('four.html?v=247',location.href);
+   const url=new URL('four.html?v=248',location.href);
    url.searchParams.set('four',JSON.stringify(share()));
    for(const [key,value] of new URLSearchParams(location.search))if(key.startsWith('four-'))url.searchParams.set(key,value);
    page.href=url.href;

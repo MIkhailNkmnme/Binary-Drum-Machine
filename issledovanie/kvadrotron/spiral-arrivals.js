@@ -54,6 +54,11 @@ const SpiralArrivals=(()=>{
  // the number last so the arrow cannot obscure the value of the bit.
  const dx=[0,0,1,0,-1],dy=[0,-1,0,1,0];
  const sprites=new Map();
+ let arrows,bases,lines;
+ function setColors(nextArrows,nextBases,nextLines){
+  arrows=nextArrows;bases=nextBases;lines=nextLines;
+  sprites.clear();
+ }
  function overlay(ctx,x,y,w,i,entry,exit){
   if(!entry||!exit||entry===still||w<6)return;
   const size=Math.min(128,Math.ceil(w)),key=size*128+i*64+entry*8+exit;
@@ -74,7 +79,7 @@ const SpiralArrivals=(()=>{
     g.lineTo(.43*a,.43*b);g.lineTo(.22*a+.19*b,.22*b-.19*a);
    }
    g.lineWidth=.15;g.strokeStyle='#04111c';g.stroke();
-   g.lineWidth=.083;g.strokeStyle=i?'#ffe2ef':'#dcfaff';g.stroke();
+   g.lineWidth=.083;g.strokeStyle=lines[i];g.stroke();
    if(w>=9){
     // Keep the line faint behind the numeral, even over a dark source row.
     g.globalCompositeOperation='destination-out';
@@ -84,7 +89,7 @@ const SpiralArrivals=(()=>{
    if(entry===wrap||exit===wrap){
     g.font='bold 0.43px system-ui';g.textBaseline='middle';g.textAlign='center';
     g.lineWidth=.055;g.strokeStyle='#04111c';g.strokeText('↩',-.28,-.28,.4);
-    g.fillStyle='white';g.fillText('↩',-.28,-.28,.4);
+    g.fillStyle=lines[i];g.fillText('↩',-.28,-.28,.4);
    }
    if(sprites.size>=384)sprites.clear();
    sprites.set(key,tile);
@@ -97,15 +102,15 @@ const SpiralArrivals=(()=>{
  // Draw the direction independently of the current font and bit palette.
  function paint(ctx,x,y,w,i,v){
   if(!v||w<=0)return;
-  ctx.fillStyle=i?'#381f31':'#0e2b3b';ctx.fillRect(x,y,w,w);
-  ctx.fillStyle=i?'#ff94bd':'#6cdaff';
+  ctx.fillStyle=bases[i];ctx.fillRect(x,y,w,w);
+  ctx.fillStyle=arrows[i];
   const cx=x+w/2,cy=y+w/2;
   if(v===still){
    ctx.beginPath();ctx.arc(cx,cy,Math.max(.65,w*.145),0,Math.PI*2);ctx.fill();return;
   }
   if(v===wrap){
    if(w>=7)ctx.fillText('↩',cx,cy,w);
-   else{ctx.fillRect(x+.15*w,y+.25*w,w*.7,w*.5);ctx.fillStyle=i?'#381f31':'#0e2b3b';ctx.fillRect(x+.35*w,y+.35*w,w*.3,w*.3)}
+   else{ctx.fillRect(x+.15*w,y+.25*w,w*.7,w*.5);ctx.fillStyle=bases[i];ctx.fillRect(x+.35*w,y+.35*w,w*.3,w*.3)}
    return;
   }
   const dx=v===right?1:v===left?-1:0,dy=v===down?1:v===up?-1:0;
@@ -122,6 +127,6 @@ const SpiralArrivals=(()=>{
   ctx.lineTo(cx+dy*tip,cy-dx*tip);
   ctx.closePath();ctx.fill();
  }
- return {path,paint,overlay};
+ return {path,paint,overlay,setColors};
 })();
 if(typeof module!=='undefined')module.exports=SpiralArrivals;
