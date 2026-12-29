@@ -1552,6 +1552,9 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
     & .ls-depth-steps button:nth-child(even):not([aria-pressed=true]) { color:#7cdbff; }
     & .ls-depth-steps button:nth-child(odd):not([aria-pressed=true]) { color:#9ae5c9; }
     & input[type=number] { height:28px; width:70px; }
+    & [data-layer-tools]:not([hidden]) { display:flex; align-items:center; gap:1px; }
+    & [data-layers] { width:28px; height:28px; padding:0; background:#112331; color:#acd9f4; border:1px solid #44657a; cursor:pointer; }
+    & [data-layers]:hover { border-color:#a6dcf9; }
     & .ls-depth-body {
       display:grid; flex:1; min-height:140px; gap:1px; background:#37526a;
       --fold-size:min(28px,8vw);
@@ -1585,7 +1588,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & section:first-child { background:#112331; color:#e1ebf4; box-shadow:inset -1px 0 #577b94; }
       & section:nth-child(4) { color:#d4b6ff; }
       & section:nth-child(5) { color:#ffacbe; }
-      & section:nth-child(6) { color:#92ebbd; }
+      & section:nth-child(6) { color:#ffdb75; }
+      & section:nth-child(7) { color:#92ebbd; }
       & small { color:#a5c0d1; font-size:11px; font-variant-numeric:tabular-nums; }
       & section:not(:first-child) canvas { cursor:grab; }
       & section:not(:first-child) canvas:active { cursor:grabbing; }

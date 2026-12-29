@@ -648,6 +648,9 @@
       q.delete('powers');
       const excelMode=team.excelDepth?.mode();
       if(excelMode)q.set('excelMode',excelMode);
+      const layer=team.excelDepth?.spiralLayer();
+      if(excelMode==='spiral'&&layer!=null)q.set('excelLayer',layer);
+      else q.delete('excelLayer');
       if(excelMode==='split'||excelMode==='right'||excelMode==='down')q.set('excelPhase',team.excelDepth.phase());
       else q.delete('excelPhase');
       if(excelMode==='twist') q.set('twist','1');
@@ -825,6 +828,10 @@
         <div class="ls-direction"><button type="button" data-return>← К шкале</button></div>
         <strong>Excel · 3D</strong>
         <label><span data-count-label>Чисел</span> <input data-numbers type="number" min="1" max="65536" step="1"></label>
+        <span data-layer-tools hidden>
+          <label>Слой Y <input data-layer type="number" min="0" step="1" placeholder="Все" title="Номер числа для отдельного показа в 3D"></label>
+          <button type="button" data-layers title="Показать все слои" aria-label="Показать все слои">×</button>
+        </span>
         <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
           <button type="button" data-play aria-label="Пуск по шагам">▶</button>
           <button type="button" data-next aria-label="Следующий шаг">+</button></div>
@@ -846,6 +853,7 @@
           <button type="button" data-depth-mode="twist">Закрутка</button>
           <button type="button" data-depth-mode="parity" title="Чётное число оставляет 0, нечётное — 1">Закрутка 0/1</button>
           <button type="button" data-depth-mode="decrement" title="При выходе число уменьшается на 1. В клетке остаётся бит его чётности">−1</button>
+          <button type="button" data-depth-mode="spiral" title="−1 по квадратной спирали · новый виток без перезаписи следа 0/1">Спираль</button>
           <button type="button" data-depth-mode="split" title="Нижняя 1 уходит влево, верхний 0 даёт две единицы">Деление 0</button>
           <button type="button" data-depth-mode="right" title="Если прямо над 1 стоит 0, единица уходит вправо, ноль спускается на её место">1 вправо</button>
           <button type="button" data-depth-mode="down" title="При двух единицах нижняя идёт вниз, оставляет 0 и на следующем ходу идёт вправо">1 вниз</button>
@@ -866,7 +874,7 @@
     const body=get('.ls-depth-body');
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
     const short={all:'Все',flat:'Исх.',xz:'X/Z',twist:'Закр.',parity:'Закр. 01',decrement:'−1',
-      split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
+      spiral:'Спираль',split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
     for(const button of modeButtons){
       const full=button.textContent;
       button.title=button.title?full+' · '+button.title:full;
@@ -876,7 +884,7 @@
     const layout=variants.filter(item=>item.kind!=='chain');
     // Keep old excelMode=queue links readable without adding a panel or a button.
     variants.push({kind:'queue',title:'По очереди'});
-    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+[0-7]$/.test(key)));
+    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+[0-8]$/.test(key)));
     function titleState(button,label,open){
       button.setAttribute('aria-expanded',String(open));
       button.title=(open?'Свернуть':'Развернуть')+' · '+label;
@@ -901,9 +909,18 @@
     let mode=initial==='all'||variants.some(item=>item.kind===initial)?initial:
       query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
     const maxTurns=Number(input.max);
+    const layerInput=get('[data-layer]');
+    layerInput.value=query?.get('excelLayer')||'';
+    const spiralLayer=()=>layerInput.value!==''&&layerInput.validity.valid?layerInput.valueAsNumber:null;
+    layerInput.onchange=()=>{
+      if(!layerInput.validity.valid)layerInput.value='';
+      hover=null;refresh();save();
+    };
+    get('[data-layers]').onclick=()=>{layerInput.value='';layerInput.onchange()};
     let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
-    const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||mode==='decrement';
+    const subtracts=kind=>kind==='decrement'||kind==='spiral';
+    const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||subtracts(mode);
     const pairMode=kind=>kind==='split'||kind==='right'||kind==='down';
     const phaseNames=()=>mode==='down'?['Старт','1 ↓','След 0','1 →','0 ↓']:
       ['До хода','Выход 1',mode==='right'?'0 вниз':'Деление 0'];
@@ -949,9 +966,19 @@
     const lastStep=()=>pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
-    function decrementPoint(i,k,flat){
+    // Кольцо r занимает ходы (2r−1)² ... (2r+1)²−1.
+    // Ось Y остаётся номером исходной строки. Нечётные отражены по X и Z.
+    const spiralRing=k=>Math.floor((Math.sqrt(k)+1)/2);
+    function decrementPoint(i,k,flat,spiral){
       const side=i%2?-1:1;
       if(flat)return {x:side*k,z:0};
+      if(spiral&&k){
+        const r=spiralRing(k),d=k-(2*r-1)**2+1;
+        if(d<=2*r)return {x:side*r,z:side*(d-r)};
+        if(d<=4*r)return {x:side*(3*r-d),z:side*r};
+        if(d<=6*r)return {x:-side*r,z:side*(5*r-d)};
+        return {x:side*(d-7*r),z:-side*r};
+      }
       const corner=k%4;
       return {x:corner===1||corner===2?side:0,z:corner>=2?side:0};
     }
@@ -971,7 +998,9 @@
         const kind=kindAt(index);
         const title=all?col.title:variants.find(item=>item.kind===kind).title;
         const label=paths[mode]?['Старт','Ход','Итог'][index]:split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
-        const key=mode+index,open=!folded.has(key);
+        // Сохранённые all5…all7 принадлежат трём прежним примерам.
+        const key=all?'all'+['flat','xz','twist','parity','decrement','split','right','down','spiral'].indexOf(kind):mode+index;
+        const open=!folded.has(key);
         col.section.dataset.window=key;
         col.section.classList.toggle('ls-collapsed',!open);
         const weight=all||split||mode==='flat'?1:index===0?2:3;
@@ -993,7 +1022,7 @@
           col.note.textContent='Ход '+Math.min(turn,count)+' / '+count+(turn>=count?' · готово':'');
           continue;
         }
-        const perTurn=kind==='decrement';
+        const perTurn=subtracts(kind);
         const total=perTurn?n:limit;
         const reached=perTurn?Math.min(turn,n):stage;
         col.note.textContent=(perTurn?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
@@ -1030,11 +1059,15 @@
       };
     }
     function refreshMotion(n){
-      const available=mode==='all'||mode==='decrement';
+      const available=mode==='all'||subtracts(mode);
+      const caption=mode==='spiral'?'Ходы · Спираль':'Ходы −1';
+      motionTitle.textContent=caption;
+      motionButton.title=caption;
+      motionButton.setAttribute('aria-label',caption);
       motionButton.disabled=!available;
       motion.hidden=!available;
       motionButton.setAttribute('aria-pressed',String(available&&motionEnabled));
-      titleState(motionTitle,'Ходы −1',motionEnabled);
+      titleState(motionTitle,caption,motionEnabled);
       motion.classList.toggle('ls-collapsed',!motionEnabled);
       viewport.hidden=!motionEnabled;
       body.classList.toggle('ls-with-motion',available);
@@ -1042,7 +1075,8 @@
       motionCount=n;
     }
     function motionDirection(i,k){
-      const from=decrementPoint(i,k-1,false),to=decrementPoint(i,k,false);
+      const spiral=mode==='spiral';
+      const from=decrementPoint(i,k-1,false,spiral),to=decrementPoint(i,k,false,spiral);
       if(from.x!==to.x)return to.x>from.x?'+X':'−X';
       return to.z>from.z?'+Z':'−Z';
     }
@@ -1065,7 +1099,7 @@
       const last=Math.min(n,first+Math.ceil(viewport.clientWidth/width)+1);
       const top=Math.max(start,start+Math.floor(viewport.scrollTop/height)-1);
       const bottom=Math.min(n,top+Math.ceil(viewport.clientHeight/height)+1);
-      const key=[n,turn,height,first,last,top,bottom].join('/');
+      const key=[mode,n,turn,height,first,last,top,bottom].join('/');
       if(motionKey!==key){
         motionKey=key;
         const gap='<i aria-hidden="true" style="flex:0 0 '+(first-1)*width+'px"></i>';
@@ -1105,7 +1139,7 @@
       const row=e.target.closest('[data-source]');
       const value=row?Number(row.dataset.source):null;
       if(value===hover)return;
-      hover=value;hoverIndex=mode==='all'?columns.length-1:1;
+      hover=value;hoverIndex=mode==='all'?columns.findIndex(col=>col.kind==='decrement'):1;
       schedule();
     };
     viewport.onpointerleave=()=>{hover=null;schedule();};
@@ -1140,6 +1174,9 @@
       if(progress&&!extend)turn=Math.min(turn,n);
       get('[data-count-label]').textContent=mode==='chain'?'Ходов':'Чисел';
       input.value=mode==='chain'?turns:n;
+      get('[data-layer-tools]').hidden=mode!=='spiral';
+      layerInput.max=n;
+      if(!layerInput.validity.valid)layerInput.value='';
       steps.inert=progress;
       slider.parentElement.inert=!progress;
       for(const button of modeButtons)button.setAttribute('aria-pressed',String(button.dataset.depthMode===mode));
@@ -1167,7 +1204,7 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===currentStep()));
       trace.setAttribute('aria-pressed',String(showTrace));
-      trace.textContent=mode==='parity'||mode==='decrement'||mode==='all'?'След 0/1':'След 0';
+      trace.textContent=mode==='parity'||subtracts(mode)||mode==='all'?'След 0/1':'След 0';
       trace.title='Показать или скрыть следы в освобождённых клетках';
       if(split||mode==='flat'){
         get('.ls-depth-status strong').textContent=split?phases[splitPhase]:'Исходная · Шаг '+stage+' / '+limit;
@@ -1176,6 +1213,7 @@
       if(progress){
         const bits=turn===0?'1':(showTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
         const status=mode==='all'?'Общий ход '+turn:mode==='chain'?'Ход '+turn+' · '+bits:
+          mode==='spiral'?'Ход '+turn+' · Виток '+spiralRing(Math.min(turn,spiralLayer()??n))+' · −1 до нуля':
           mode==='decrement'?'Ход '+turn+' · −1 до нуля':
           turn?'Ход '+turn+' · '+turn+(turn%2?' ← влево':' → вправо'):'Ход 0 · все числа в центре';
         get('.ls-depth-status strong').textContent=status;
@@ -1247,8 +1285,9 @@
         if(columns[index].section.hidden||canvas.hidden)continue;
         const flat=index===0&&!pairMode(mode),w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
-        const decrement=kind==='decrement',split=pairMode(kind);
-        const rows=kind==='down'?3:split?2:chain?1:n+1;
+        const decrement=subtracts(kind),spiral=kind==='spiral',split=pairMode(kind);
+        const layer=mode==='spiral'&&!flat?spiralLayer():null;
+        const rows=layer!==null?1:kind==='down'?3:split?2:chain?1:n+1;
         const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
         const highlight=hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
@@ -1266,12 +1305,13 @@
         const cells=paths[kind]?pairAt(kind,phase):null;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const rx=split?1:decrement?(flat?turn+.5:1.5):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
-        const rz=flat?0:decrement?1.5:chain||queue||split ? .5:Math.floor(half/2)+.5;
+        const reach=spiral?spiralRing(Math.min(turn,layer??n))+.5:1.5;
+        const rx=split?1:decrement?(flat?turn+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
+        const rz=flat?0:decrement?reach:chain||queue||split ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
         const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
         const unit=Math.min(split?120:70,Math.max(.001,(w-20)/width),Math.max(.001,(mainH-14)/height))*zoom;
-        const offset=split?(rows-1)/2:focus*(rows-1);
+        const offset=layer??(split?(rows-1)/2:focus*(rows-1));
         const faces=cubeFaces(axes,unit);
         const points=[],pick=picks[index]=[];
         // On an axial view a trail and a number may share the entire face.
@@ -1280,9 +1320,9 @@
         const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
-        const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*half+2)/cp);
+        const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*(spiral?reach:half)+2)/cp);
         function add(i,row,trail,value=i,y=i){
-          const {x,z}=decrement?decrementPoint(i,row,flat):
+          const {x,z}=decrement?decrementPoint(i,row,flat,spiral):
             chain?{x:i,z:0}:queue||split?{x:row,z:0}:excelPoint(row,flat,twist);
           const u=x-origin,v=chain?0:y-offset;
           const px=w/2+(c*u-s*z)*unit,py=mainH/2+(v*cp+(s*u+c*z)*sp)*unit;
@@ -1305,13 +1345,21 @@
           const start=turn&&!showTrace?1:0;
           if(alongX)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
-        }else for(let i=Math.max(n>=2?0:1,Math.floor(offset-radius));i<=Math.min(n,offset+radius);i++){
+        }else for(let i=layer??Math.max(n>=2?0:1,Math.floor(offset-radius));i<=(layer??Math.min(n,offset+radius));i++){
           if(decrement){
             const moved=Math.min(turn,i);
-            if(showTrace&&unit>=3){
-              // The unfolded row keeps the full trace. In 3D a new lap
-              // replaces the old occupant of each of the four cells.
-              const first=flat?0:Math.max(0,moved-3);
+            if(spiral&&layer===null&&alongY&&showTrace){
+              // С торца каждый шаг k встречается на двух лучах, по одному
+              // на чётность. Достаточно ближайшего следа на каждом из них.
+              if(sp>0){
+                if(i>0&&i-1<turn)add(i,i-1,true,1);
+                if(i>1&&i-2<turn)add(i,i-2,true,2);
+              }else if(i>=n-1){
+                for(let k=0;k<moved;k++)add(i,k,true,i-k);
+              }
+            }else if(showTrace&&(unit>=3||spiral&&(layer!==null||n<=512))){
+              // Только замкнутый путь −1 повторно занимает четыре клетки.
+              const first=flat||spiral?0:Math.max(0,moved-3);
               for(let k=first;k<moved;k++)add(i,k,true,i-k);
             }
             add(i,moved,false,i-moved);
@@ -1340,7 +1388,8 @@
           const base=chain?chainBit(i)==='0':!value;
           const color=active?'#ffe48c':base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
           if(unit<3){
-            ctx.fillStyle=color;ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
+            ctx.fillStyle=trail?(one?'#155746':'#193042'):color;
+            ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
           const path=new Path2D();
           ctx.globalAlpha=trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
@@ -1378,7 +1427,8 @@
         info.textContent=hover===1?'Исходная единица':hover===0?'Верхний 0 и две единицы из него':
           ['Сверху 0, снизу 1','Под нулём освободилась клетка','Одна 1 сверху и две снизу · XOR = 1'][splitPhase];
       }else if(hover===null){
-        info.textContent=all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
+        info.textContent=mode==='spiral'?'След 0/1 · поворот после 1, 1, 2, 2, 3, 3… клеток':
+          all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
           mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
           ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
       }else if(kind==='chain'){
@@ -1386,6 +1436,10 @@
       }else{
         const row=rowAt(hover,stage);
         const coords=k=>{
+          if(k==='spiral'){
+            const moved=Math.min(hover,turn),p=decrementPoint(hover,moved,false,true);
+            return 'X '+p.x+' · Z '+p.z+' · число '+(hover-moved)+' · следов '+moved;
+          }
           if(k==='decrement'){
             const value=Math.max(0,hover-turn);
             if(!turn||!hover)return 'число '+value;
@@ -1512,7 +1566,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
+    return {snapshot,spiralLayer,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
