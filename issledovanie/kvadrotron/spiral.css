@@ -216,6 +216,12 @@
  #spiral #sp-marks .sp-match small{display:block}
 }
 #spiral .sp-query[data-pend] .sp-word-editor{--frame:98px}
+@container sp-query (max-width:325px){
+ #spiral .sp-query .sp-word-editor{--number:36px;--gutter:calc(113px + var(--frame))}
+ #spiral .sp-query[data-pend] .sp-word-editor{--frame:80px}
+ #spiral #sp-marks .sp-match{font-size:9px;grid-template-columns:26px var(--frame) 1fr}
+ #spiral #sp-marks span::before{font-size:9px}
+}
 #spiral .sp-word-editor:focus-within{border-color:var(--a)}
 #spiral #sp-words:focus{outline:none}
 #spiral .sp-word-editor:has([aria-invalid=true]){border-color:#ff8fb6}
@@ -433,8 +439,10 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-find{
  position:fixed;z-index:3;box-sizing:border-box;top:38px;left:0;
  width:min(600px,100vw - 12px);height:540px;padding:5px;
- min-width:min(330px,100vw - 12px);max-width:100vw;
- min-height:min(230px,100dvh - 36px);max-height:calc(100dvh - 36px);
+ --find-width:calc(100vw - var(--find-left,0px) - var(--find-right,0px));
+ --find-height:calc(100dvh - max(36px,var(--find-top,36px)));
+ min-width:min(330px,100vw - 12px,var(--find-width));max-width:var(--find-width);
+ min-height:min(230px,var(--find-height));max-height:var(--find-height);
  background:#10212ef7;border:1px solid #496980;box-shadow:0 5px 20px #0008;
  cursor:grab;user-select:none
 }
@@ -448,7 +456,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-find-handle #sp-find-window{font:600 11px/1 system-ui;color:#9fe7ff;border-color:#49809c;padding:0 7px}
 #spiral #sp-find-window:is(:hover,:focus-visible){background:#24485c}
 #spiral.sp-window #sp-find{
- inset:0!important;width:100%!important;height:100%!important;max-height:none;min-height:0;min-width:0;
+ inset:0!important;width:100%!important;height:100%!important;max-height:none;max-width:none;min-height:0;min-width:0;
  cursor:auto;border:0;box-shadow:none
 }
 #spiral.sp-window #sp-find :is(#sp-find-resize,#sp-find-home,#sp-find-hide){display:none}

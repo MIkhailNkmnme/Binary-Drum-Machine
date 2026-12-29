@@ -36,6 +36,7 @@ function createSpiralSearch(dialog,host){
  const grip=el('find-resize'),sizeKey=prefKey+':size';
  const popButton=el('find-window'),windowNote=el('window-note'),body=el('find-body');
  const detached=()=>panel.ownerDocument!==document;
+ const keys=el('window-keys'),zoom=dialog.querySelector('.sp-zoom');
  let pos=[.5,0],drag=null,sizing=null;
  function setSize(w,h){
   panel.style.width=w+'px';panel.style.height=h+'px';
@@ -49,13 +50,22 @@ function createSpiralSearch(dialog,host){
   if(Array.isArray(saved)&&saved.length===2&&saved.every(Number.isFinite))pos=saved;
  }catch{}
  function limits(){
-  const top=Math.min(dialog.querySelector('header').offsetHeight+3,Math.max(0,innerHeight-panel.offsetHeight));
-  return {top,w:Math.max(0,innerWidth-panel.offsetWidth),h:Math.max(0,innerHeight-panel.offsetHeight-top)};
+  // Keep the entire movable strip reachable, including the return drag.
+  // Do not overwrite the user's chosen window size when the edge changes.
+  const bar=keys.getBoundingClientRect(),above=keys.dataset.edge==='top';
+  const track=keys.parentElement.getBoundingClientRect();
+  const left=!above&&bar.width?bar.right+3:track.left;
+  const right=track.width?innerWidth-track.right:0;
+  const top=Math.max(dialog.querySelector('header').offsetHeight,above?bar.bottom:0)+3;
+  panel.style.setProperty('--find-left',left+'px');
+  panel.style.setProperty('--find-right',right+'px');
+  panel.style.setProperty('--find-top',top+'px');
+  return {left,top,w:Math.max(0,innerWidth-panel.offsetWidth-left-right),h:Math.max(0,innerHeight-panel.offsetHeight-top)};
  }
  function place(){
   if(detached()||panel.hidden||!dialog.open)return;
-  const {top,w,h}=limits();
-  panel.style.left=w*pos[0]+'px';panel.style.top=top+h*pos[1]+'px';
+  const {left,top,w,h}=limits();
+  panel.style.left=left+w*pos[0]+'px';panel.style.top=top+h*pos[1]+'px';
  }
  function savePosition(){
   try{localStorage.setItem(positionKey,JSON.stringify(pos))}catch{}
@@ -63,8 +73,8 @@ function createSpiralSearch(dialog,host){
  // Keep the opposite corner in place while the editor grows.
  function resizeWindow(box,dw,dh){
   setSize(Math.min(innerWidth,Math.max(0,box.width+dw)),Math.min(innerHeight,Math.max(0,box.height+dh)));
-  const {top,w,h}=limits();
-  pos=[w?Math.min(1,box.left/w):.5,h?Math.min(1,Math.max(0,(box.top-top)/h)):0];
+  const {left,top,w,h}=limits();
+  pos=[w?Math.min(1,Math.max(0,(box.left-left)/w)):.5,h?Math.min(1,Math.max(0,(box.top-top)/h)):0];
   place();
  }
  function saveSize(){
@@ -107,8 +117,8 @@ function createSpiralSearch(dialog,host){
  });
  panel.addEventListener('pointermove',e=>{
   if(drag?.id!==e.pointerId)return;
-  const {top,w,h}=limits(),bound=x=>Math.max(0,Math.min(1,x));
-  if(w)pos[0]=bound((e.clientX-drag.x)/w);
+  const {left,top,w,h}=limits(),bound=x=>Math.max(0,Math.min(1,x));
+  if(w)pos[0]=bound((e.clientX-drag.x-left)/w);
   if(h)pos[1]=bound((e.clientY-drag.y-top)/h);
   place();
  });
@@ -117,7 +127,9 @@ function createSpiralSearch(dialog,host){
   drag=null;panel.classList.remove('moving');savePosition();
  });
  const tracker=new ResizeObserver(place);
- tracker.observe(panel);tracker.observe(dialog.querySelector('header'));
+ tracker.observe(panel);tracker.observe(keys);tracker.observe(keys.parentElement);
+ tracker.observe(dialog.querySelector('header'));
+ new MutationObserver(place).observe(zoom,{attributeFilter:['data-edge']});
  window.addEventListener('resize',place);
  // Keep original row indices. Skipping an entry must not renumber later hits.
  // Old pendulum journals kept the pendulum frame in the series and
