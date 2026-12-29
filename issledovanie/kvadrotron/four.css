@@ -101,11 +101,24 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 }
 #kv-four .fk-brand button:is(:hover,[aria-pressed=true]){color:#ffdc88;border-color:currentColor}
 #kv-four .fk-group,#kv-four .fk-player{position:absolute;z-index:1}
-#kv-four .fk-group{width:120px;height:24px}
+#kv-four .fk-group{width:120px;height:24px;--gz-bg:#1b2430;--gz-n:12px;--gz-w:120px;pointer-events:none}
 #kv-four .fk-group .zgh-head{touch-action:none;--button-font:700 12px/1.1 'Segoe UI',system-ui}
 #kv-four .fk-group .zgh-title{text-transform:none}
-#kv-four .fk-group .zgh-head:is(:hover,:focus-visible){background:#264154}
-#kv-four .fk-group .zgh-head[aria-expanded=true]{background:color-mix(in srgb,var(--c) 17%,#101d29)}
+#kv-four .fk-group :is(.zgh-head,.fk-body){pointer-events:auto}
+#kv-four .fk-group .zgh-mini{
+ width:34px;margin:auto;padding:0;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%)
+}
+#kv-four .fk-group .zgh-head:is(:hover,:focus-visible,:active){background:var(--c);outline:0}
+#kv-four .fk-group .zgh-head:is(:hover,:focus-visible,:active)::before{
+ content:"";position:absolute;inset:0 1.5px;background:#1b2430;clip-path:inherit
+}
+#kv-four .fk-group .zgh-head:active::before{inset:3px}
+#kv-four .fk-group>svg{display:none;position:absolute;top:0;left:0;width:120px;height:24px;overflow:visible;pointer-events:none}
+#kv-four .fk-stack[data-open]>svg{display:block;fill:#0e1116}
+#kv-four .fk-stack>svg path{fill:none;stroke:var(--c);stroke-width:2}
+#kv-four .fk-stack[data-open] .zgh-head:not(:active){background:transparent}
+#kv-four .fk-stack[data-open] .zgh-head:not(:active)::before{display:none}
+#kv-four .fk-stack[data-open] .zgh-head:focus-visible .zgh-title{text-decoration:underline}
 #kv-four .fk-body{
  position:absolute;top:25px;width:max-content;max-width:calc(var(--fk-room,100vw) - 4px);
  background:#0c1b28f5;border:1px solid #304959;border-top-color:var(--c);
@@ -119,12 +132,41 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 #kv-four [data-group=layers] [data-layers]{grid-template-columns:auto minmax(66px,1fr) 54px 58px;gap:4px;margin:6px 0 0}
 #kv-four [data-group=layers] [data-src]{width:142px}
 #kv-four .fk-search{min-width:0}
-#kv-four [data-group=analysis] .fk-body:has([data-analysis][hidden]){width:max-content;padding:2px;border:0}
-#kv-four .fk-body .fk-search>[data-search]{margin:0 auto}
+#kv-four .fk-body .fk-search>[data-search]{width:120px;margin:0 auto}
 #kv-four .fk-body [data-analysis]{margin-top:7px}
-#kv-four .fk-view .fk-filter{padding:0;margin:0;border:0;width:246px}
-#kv-four .fk-scenes{display:grid;gap:2px}
-#kv-four .fk-scenes .gz-hx{width:202px;color:var(--c);margin:0;text-decoration:none;font:600 12px/1 system-ui}
+/* Button lists use one 120 × 24 column. Only the layer editor and the
+   expanded analysis form need the extra width for their numeric controls. */
+#kv-four .fk-group.fk-stack .fk-body{
+ top:26px;width:120px;padding:0;border:0;background:none;box-shadow:none;
+ overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory
+}
+#kv-four .fk-stack[data-above] .fk-body{top:auto;bottom:26px}
+#kv-four .fk-stack :is(.fk-scenes,.fk-filter,[data-counts],.fk-others){
+ display:grid;grid-template-columns:120px;gap:2px;width:120px;padding:0;margin:0;border:0
+}
+#kv-four .fk-stack .fk-others>span{display:none}
+#kv-four .fk-stack .fk-others .gz-pair{width:120px;height:24px;scroll-snap-align:start}
+#kv-four .fk-group .fk-body :is(.fk-scenes,.fk-filter,.fk-search) .gz-hx:not([data-left],[data-right]){
+ --gz-bg:#1b2430;min-width:0;height:24px;margin-block:0;text-decoration:none;
+ font:600 12px/1 'Segoe UI',system-ui;font-variant-numeric:tabular-nums;color:var(--c);
+ text-shadow:none;box-shadow:none;outline:none;user-select:none;scroll-snap-align:start;
+ background:var(--gz-bg)
+}
+#kv-four .fk-stack .fk-body .gz-hx:not(.gz-half){width:120px;margin-inline:0;padding:0 11px}
+#kv-four .fk-stack .fk-body .gz-hx span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kv-four .fk-stack .fk-body .fk-others button.gz-half{font-size:11px;padding:0}
+#kv-four .fk-stack .fk-body .fk-filter button[data-count]{font-size:11px}
+#kv-four .fk-stack .fk-others button.gz-h1{width:calc(50% + 3px);margin-left:-7px}
+#kv-four .fk-stack .fk-others button.gz-h0{width:calc(50% + 4px)}
+#kv-four .fk-group .fk-body .gz-hx:not([data-left],[data-right])::before{background:var(--gz-bg);inset:0;clip-path:inherit}
+#kv-four .fk-group .fk-body .gz-hx:focus-visible span{text-decoration:none}
+#kv-four .fk-group .fk-body .gz-hx:is(:hover,:focus-visible,[aria-pressed=true],:active):not([data-left],[data-right]){
+ background:var(--c)
+}
+#kv-four .fk-group .fk-body .gz-hx:is(:hover,:focus-visible)::before{inset:0 1.5px}
+#kv-four .fk-group .fk-body .gz-hx[data-was-on][aria-pressed=false]:hover:not(:active,:focus-visible)::before{inset:0}
+#kv-four .fk-group .fk-body .gz-hx[aria-pressed=true]::before{inset:2px}
+#kv-four .fk-group .fk-body .gz-hx:active::before{inset:3px}
 #kv-four .fk-brand [data-turn][aria-pressed=true]{border-color:#ffdc88;background:#302a20}
 #kv-four .fk-view [data-hover]{left:calc(var(--fk-left) + 6px);bottom:calc(var(--fk-bottom) + 4px);top:auto;font:12px/1.2 monospace;padding:3px 5px}
 #kv-four .fk-view [data-hover]:empty{display:none}

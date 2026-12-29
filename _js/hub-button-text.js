@@ -2,7 +2,7 @@
 (function(root,factory){
   const api=factory();
   if(typeof module==='object'&&module.exports)module.exports=api;
-  else{root.HubButtonText=api;const start=()=>{if(document.body.dataset.miScope!=='mayatnik')api.observe(document);};if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});}
+  else{root.HubButtonText=api;if(document.currentScript?.hasAttribute('data-manual'))return;const start=()=>{if(document.body.dataset.miScope!=='mayatnik')api.observe(document);};if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});}
 })(typeof globalThis==='object'?globalThis:this,function(){
   'use strict';
   const controls='button,[role="button"],a.menu-btn,.gz-hx,.gz-half,.gz-vh,.gz-vt,summary,label.hubRhomb,.panel-title';

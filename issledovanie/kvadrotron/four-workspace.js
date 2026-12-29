@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Вместе 4');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=28">Квадротрон</a><strong>Вместе 4</strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=32">Квадротрон</a><strong>Вместе 4</strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -78,6 +78,26 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   view.style.setProperty('--fk-bottom',(edge==='bottom'?rect.height+2:0)+'px');
  }
  const narrow=()=>view.clientWidth<900;
+ const caption=window.HubButtonText.shortCaption;
+ const icons={scenes:'◇',layers:'▤',colors:'◈',analysis:'⊡'};
+ // One contour for the header and every visible 120 × 24 row, including
+ // the split row. The two open brackets sit outside the button hit areas.
+ function contour(g,above,height){
+  const {outline}=g;
+  const stamp=[above,height,g.state.mini].join('/');
+  if(outline.dataset.shape===stamp)return;
+  outline.dataset.shape=stamp;
+  const top=above?-height-2:0,last=above?0:height+2;
+  const right=[],left=[];
+  for(let y=top;y<=last;y+=26){
+   right.push([122,y+12]);left.push([-2,y+12]);
+   if(y<last){right.push([116,y+25]);left.push([4,y+25])}
+  }
+  const points=[[12,top],[108,top],...right,[119,last+25],[108,last+36],
+   [12,last+36],[1,last+25],...left.reverse()];
+  outline.firstChild.setAttribute('points',points.map(p=>p.join(',')).join(' '));
+  outline.lastChild.setAttribute('d','M1 '+(top+12)+'l11 -11h96l11 11M1 '+(last+25)+'l11 11h96l11 -11');
+ }
  function draggable(grip,item){
   let drag;
   const raise=()=>{item.node.style.zIndex=++level};
@@ -109,15 +129,25 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  function position(g){
   const w=roomW,h=roomH;
   const {node,body}=g;
-  if(body)body.style.maxHeight=Math.max(36,h-32)+'px';
+  if(body){
+   node.classList.toggle('fk-stack',g.column||g.id==='analysis'&&el('analysis').hidden);
+   body.style.maxHeight=Math.max(36,h-32)+'px';
+  }
   const [x,y]=g.state.xy||g.place(w,h,node.offsetWidth,node.offsetHeight);
   const left=clamp(g.state.xy?x-insetX:x,w-node.offsetWidth);
-  const top=clamp(g.state.xy?y-insetY:y,h-node.offsetHeight);
+  const cap=g.open&&node.classList.contains('fk-stack')?13:0;
+  const top=clamp(g.state.xy?y-insetY:y,h-node.offsetHeight-cap);
   node.style.left=(insetX+left)+'px';node.style.top=(insetY+top)+'px';
   if(body){
-   const above=body.scrollHeight>h-top-26&&top>h-top-26;
+   const column=node.classList.contains('fk-stack');
+   const above=body.scrollHeight+(column?13:0)>h-top-26&&top>h-top-26;
    node.toggleAttribute('data-above',above);
-   body.style.maxHeight=Math.max(30,(above?top:h-top-24)-3)+'px';
+   if(column&&g.open){
+    const room=above?top:h-top-37;
+    const rows=Math.max(1,Math.floor(room/26));
+    body.style.maxHeight=(rows*26-2)+'px';
+    contour(g,above,body.offsetHeight);
+   }else body.style.maxHeight=Math.max(30,(above?top:h-top-24)-3)+'px';
    const edge=g.align==='end'?120-body.offsetWidth:g.align==='center'?(120-body.offsetWidth)/2:0;
    body.style.left=(clamp(left+edge,w-body.offsetWidth)-left)+'px';
   }
@@ -130,24 +160,40 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  function expand(g,on){
   g.open=on;
   g.body.hidden=!on;
-  g.ui.sync({open:on,pinned:!!g.state.pin});
+  g.node.toggleAttribute('data-open',on);
+  g.ui.sync({open:on,pinned:!!g.state.pin,mini:!!g.state.mini});
   if(on)g.node.style.zIndex=++level;
  }
  function group(id,title,color,items,place,align='start',initial=false){
   const node=make('div','fk-group'),body=make('div','fk-body'),state=prefs[id]??={};
   node.style.setProperty('--c',color);node.dataset.group=id;
   body.id='four-'+id;body.append(...items);
-  const g={node,body,state,place,align,initial};
+  const outline=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  outline.setAttribute('aria-hidden','true');
+  for(const shape of ['polygon','path'])outline.append(document.createElementNS(outline.namespaceURI,shape));
+  node.append(outline);
+  const g={node,body,state,place,align,initial,outline,id,column:id==='colors'||id==='scenes'};
   function toggle(on){
-   if(on&&narrow())for(const other of groups)if(other!==g&&other.body&&!other.state.pin)expand(other,false);
+   if(on&&!state.pin)for(const other of groups)if(other!==g&&other.body&&other.open&&!other.state.pin){
+    other.state.open=false;expand(other,false);
+   }
    state.open=on;expand(g,on);layout();save();
   }
-  const ui=g.ui=ZerkGroupHeader.create({title,dualPins:true,
+  const ui=g.ui=ZerkGroupHeader.create({title:caption(title),icon:icons[id],dualPins:true,
    onToggle:()=>{if(!ui.head.dataset.dragged)toggle(!g.open)},
    onPin:()=>{state.pin=!state.pin;toggle(g.open||state.pin)}
   });
   ui.head.setAttribute('aria-controls',body.id);
-  ui.head.title='Нажмите для раскрытия. Перетаскивайте за название.';
+  ui.head.setAttribute('aria-label',title);
+  ui.head.title=title+' · Нажмите для раскрытия. Тяните за заголовок. Правая кнопка сворачивает заголовок в ромб.';
+  listen(ui.head,'contextmenu',e=>{
+   e.preventDefault();state.mini=!state.mini;ui.sync({mini:state.mini});layout();save();
+  });
+  // A toggled-off control stays unlit until the pointer actually leaves.
+  for(const button of body.querySelectorAll('button.gz-hx')){
+   listen(button,'pointerdown',()=>{button.toggleAttribute('data-was-on',button.getAttribute('aria-pressed')==='true')});
+   listen(button,'pointerleave',()=>button.removeAttribute('data-was-on'));
+  }
   node.append(ui.head,body);view.append(node);groups.push(g);
   draggable(ui.head,g);
   expand(g,state.open??(initial&&!narrow()));
@@ -158,26 +204,39 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=231'),link('Спирали','./?v=231#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=235'),link('Спирали','./?v=235#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=2');
+  const page=link('Отдельная страница ↗','four.html?v=3');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=2&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=3&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
  const guide=el('guide');
  guide.className='gz-hx';guide.innerHTML='<span>Как считаем ↗</span>';
  scenes.append(guide);
+ const names={pm:'Ромб-2 · ±3',pair:'±K · 0°',prevset:'Серп · K, K−1',transfer:'Черновик 2 ↗'};
+ for(const button of scenes.children){
+  const label=button.firstElementChild,full=label.textContent;
+  button.title=button.title||full;button.setAttribute('aria-label',full);
+  const action=Object.keys(names).find(key=>button.hasAttribute('data-'+key));
+  label.textContent=caption(names[action]||(full==='Отдельная страница ↗'?'Страница ↗':full));
+ }
  const search=dialog.querySelector('.fk-search');
+ const searchButton=el('search');
+ searchButton.firstElementChild.textContent=caption('Поиск · выкл');
  const layers=el('layers');
  const source=el('src').closest('.fk-row');
  const filter=dialog.querySelector('.fk-filter');
+ for(const button of filter.querySelectorAll('.gz-half')){
+  const label=button.firstElementChild;
+  button.setAttribute('aria-label',button.title);label.textContent=caption(label.textContent);
+ }
  group('scenes','Варианты','#9ac6ff',[scenes],(w)=>narrow()?[3,33]:[w/2-60,4],'center');
  group('layers','Слои','#7ceac3',[source,layers],()=>narrow()?[3,60]:[8,43],'start',true);
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?33:8],'end',true);
- group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?60:colors.open&&!colors.state.xy?148:36],'end',true);
+ group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?60:colors.open&&!colors.state.xy?178:36],'end',true);
 
  // Use the same controls and geometry as the Spiral player. Shadow DOM
  // keeps their IDs separate from the stream player in the parent document.
@@ -268,7 +327,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   strip.reset();
   for(const g of groups){
    delete g.state.xy;
-   if(g.body){delete g.state.pin;delete g.state.open;expand(g,g.initial&&!narrow())}
+   if(g.body){delete g.state.pin;delete g.state.open;delete g.state.mini;expand(g,g.initial&&!narrow())}
   }
   save();layout();
  });

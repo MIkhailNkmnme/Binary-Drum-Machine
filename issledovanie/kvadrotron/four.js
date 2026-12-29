@@ -384,6 +384,7 @@ const kvFour=(()=>{
     button.setAttribute('aria-pressed',chosen);
     button.title=(chosen?'Снять выделение':colorMask?'Добавить к выделению':'Выделить')+' · '+(i+1)+' × 1';
    });
+   el('hide').parentElement.classList.toggle('gz-bs',!asOne);
    el('hide').setAttribute('aria-pressed',!asOne);
    el('one').setAttribute('aria-pressed',asOne);
   }
@@ -653,11 +654,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=2#four45':'../../mayatnik/romb-2.html?v=1270',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=3#four45':'../../mayatnik/romb-2.html?v=1270',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=231#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=235#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -668,7 +669,9 @@ const kvFour=(()=>{
    search=!search;
    const button=el('search');
    button.setAttribute('aria-pressed',search);
-   button.firstChild.textContent=search?'Поиск дыр · вкл':'Поиск дыр · выкл';
+   const label=search?'Поиск дыр · вкл':'Поиск дыр · выкл';
+   button.firstChild.textContent=workspace?window.HubButtonText.shortCaption(search?'Поиск · вкл':'Поиск · выкл'):label;
+   button.setAttribute('aria-label',label);
    button.title=search?'Остановить поиск дыр и квадратов':'Включить поиск дыр и квадратов на каждом кадре';
    el('analysis').hidden=!search;
    if(!search){pick.replaceChildren();el('report').textContent=el('detail').textContent=''}
