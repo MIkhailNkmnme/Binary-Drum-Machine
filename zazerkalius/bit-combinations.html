@@ -1,0 +1,110 @@
+<!-- Зазеркалиус · Комбинаторика сборки · v0.001 -->
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Комбинаторика сборки · Зазеркалиус v0.001</title>
+<link rel="stylesheet" href="../_js/grozd.css?v=11">
+<link rel="stylesheet" href="bit-combinations.css?v=1">
+<script src="bit-combinations.js?v=1" defer></script>
+<script src="bit-combinations-ui.js?v=1" defer></script>
+</head>
+<body>
+<main>
+<nav>
+  <a href="Zerkalius-zazerkalius.html"><svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
+  <a href="bit-split.html?v=9#assemble">← Сборка</a>
+  <a href="../issledovanie/Zerkalius-issledovanie.html#bit-combinations">Исследования</a>
+  <span>v0.001</span>
+</nav>
+<header><h1>Комбинаторика сборки</h1>
+<p>Сколько способов собрать строку из фрагментов? Меняйте длины и смотрите, что умножается.</p></header>
+<div class="examples">
+  <span>Примеры</span>
+  <a href="#six" data-preset="six">6 строк по 10</a>
+  <a href="#mixed" data-preset="mixed">6 по 10 и 5 по 5</a>
+  <a href="#seven" data-preset="seven">Строки от 2 до 70</a>
+  <a href="#long" data-preset="long">10–15 частей</a>
+  <a id="share" href="#settings" title="Скопировать ссылку на текущие условия">Ссылка на расчёт ↗</a>
+</div>
+<div id="notice" role="status"></div>
+<div class="layout">
+<form id="settings" autocomplete="off">
+  <h2>Условия</h2>
+  <label for="lengths">Длины исходных строк</label>
+  <textarea id="lengths" spellcheck="false" rows="2" aria-describedby="help">6×10</textarea>
+  <small id="help">Каждая длина через пробел или группы вида 6×10, 5×5. Первое число в группе задаёт количество строк.</small>
+  <output id="summary"></output>
+  <div class="grid">
+    <span></span><span>от</span><span>до</span>
+    <span>Число частей</span>
+    <input id="minParts" type="number" min="1" max="256" value="5" aria-label="Минимум частей">
+    <input id="maxParts" type="number" min="1" max="256" value="5" aria-label="Максимум частей">
+    <span>Длина части</span>
+    <input id="minLen" type="number" min="1" max="256" value="1" aria-label="Минимальная длина части">
+    <input id="maxLen" type="number" min="1" max="256" value="2" aria-label="Максимальная длина части">
+  </div>
+  <label class="wide">Длина результата <input id="target" type="number" min="0" max="256" value="7"></label>
+  <small>0 — любая длина. Фиксированная длина до 256 символов.</small>
+  <label class="check"><input id="reuse" type="checkbox" checked>Можно повторять строки</label>
+  <label class="check"><input id="different" type="checkbox">Одна часть другой длины</label>
+  <div id="special" hidden>
+    <div class="grid"><span>Длина от и до</span>
+      <input type="number" id="specialMin" min="1" max="256" value="2" aria-label="Минимальная длина особой части">
+      <input type="number" id="specialMax" min="1" max="256" value="7" aria-label="Максимальная длина особой части">
+    </div>
+    <label class="check"><input id="anyOrder" type="checkbox" checked>На любом месте</label>
+    <label class="wide" id="place" hidden>Место слева, с 1<input id="position" type="number" min="1" max="256" value="1"></label>
+  </div>
+  <p id="error" role="alert"></p>
+  <small>Расчёт обновляется при вводе. Значения символов вводить не нужно.</small>
+</form>
+<article>
+  <div class="answer">
+  <div class="kicker" id="what">Способов сборки</div>
+  <output id="total" aria-live="polite">…</output>
+  <div id="power"></div>
+  <p id="compare"></p>
+  </div>
+  <div id="details" hidden>
+    <section id="byParts" hidden>
+      <h2>По числу частей</h2>
+      <div class="scroll"><table><thead><tr><th>Частей</th><th>Способов</th></tr></thead><tbody id="counts"></tbody></table></div>
+    </section>
+    <section>
+      <h2><i>01</i> Откуда берутся варианты</h2>
+      <div class="inspect">
+        <label>Строка <select id="source"></select></label>
+        <label>Длина части <select id="size"></select></label>
+      </div>
+      <div id="cells" aria-hidden="true"></div>
+      <label id="slide"><input type="range" id="start" min="1" max="9" value="3" aria-label="Первый символ вырезки"><span id="cursor"></span></label>
+      <p id="explain"></p>
+      <div id="windowCounts"></div>
+    </section>
+    <section>
+      <h2><i>02</i> Как растёт число сборок</h2>
+      <div id="product"></div>
+    </section>
+  </div>
+</article>
+</div>
+<section class="lesson">
+<h2>Два способа, одна строка</h2>
+<div class="proof">
+  <div class="same"><div><b>01</b><em>101</em></div><div><b>011</b><em>01</em></div></div>
+  <p>Граница между частями сдвинулась на один бит. Обе сборки дают <strong>01101</strong>.
+  Калькулятор различает номер исходной строки, начало и длину каждой вырезки. Совпадающие значения битов он не объединяет. В <a href="bit-split.html?v=9#assemble">«Сборке»</a> можно проверить сами биты.</p>
+</div>
+<details><summary>Как проверить расчёт вручную</summary>
+<p>Длина строки L, длина фрагмента k. Начинаем с позиции 1 и заканчиваем на L − k + 1. При L &lt; k нет ни одной позиции. Складываем числа позиций по всем строкам и получаем S(k). Вырезка не переходит через край строки.</p>
+<p>Когда строки можно повторять, для одного порядка длин перемножаем S(k) всех частей. Для разных порядков складываем произведения. Если задана итоговая длина, оставляем только подходящие суммы длин.</p>
+<p>Удобно считать по шагам. Для нуля частей есть один способ получить пустую строку. Чтобы получить s символов за n шагов, берём для каждого k число способов получить s − k символов за n − 1 шагов, умножаем на S(k) и складываем.</p>
+<p>Без повторов каждую исходную строку можно пропустить или взять из неё одну вырезку. Затем учитываем все порядки выбранных строк. Особая часть занимает ровно одно место. Если её диапазон пересекается с обычным, подходящую сборку считаем один раз, даже когда роль особой части можно отдать разным местам.</p>
+<p>Все количества вычисляются целыми числами. Интервал между степенями двойки показывает масштаб числа способов. <a href="bit-combinations.js?v=1">Исходный код расчёта</a></p>
+</details>
+</section>
+</main>
+</body>
+</html>

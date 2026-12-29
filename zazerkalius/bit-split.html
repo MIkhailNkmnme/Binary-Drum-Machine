@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.008 -->
+<!-- Зазеркалиус · Разложение на части · v0.009 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение и сборка · Зазеркалиус v0.008</title>
+<title>Разложение и сборка · Зазеркалиус v0.009</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -185,7 +185,8 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.008</span>
+  <a href="bit-combinations.html?v=1" style="color:var(--c)">Комбинаторика ↗</a>
+  <span class="ver">v0.009</span>
 </nav>
 <h1 id="heading">Разложение на части</h1>
 <div id="modes" aria-label="Режим">
@@ -234,6 +235,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   <label class="caption" for="pool">Из каких частей?</label>
   <textarea id="pool" rows="2" autocomplete="off" spellcheck="false" placeholder="010 0110"></textarea>
   <p class="hint">Разделяйте части пробелом, запятой или новой строкой.</p>
+  <p class="hint"><a id="countLengths" style="color:var(--c)" href="bit-combinations.html?v=1" title="Передать в калькулятор длины строк, длину результата и разрешение повторов">Посчитать способы по длинам ↗</a></p>
   <div class="bar">
     <button type="button" class="gz-hx" id="fromSplit" title="Взять части из выбранного разложения"><span>Из частей</span></button>
     <span class="hint" id="poolTotal"></span>
@@ -971,6 +973,17 @@ el('source').onchange = () => {
 function startAssembly(options) {
   const parts = options.pool.split(/[\s,;|+]+/).filter(Boolean);
   const target = Number(options.target);
+  const link = el('countLengths');
+  link.hidden = !parts.length || parts.length > 256 || parts.some(p => !/^[01]+$/.test(p) || p.length>1000000)
+    || !Number.isInteger(target) || target<1 || target>256;
+  if (!link.hidden) {
+    const sizes = parts.map(p => p.length);
+    const maxLen = Math.min(target, Math.max(...sizes));
+    link.href = 'bit-combinations.html?v=1#' + new URLSearchParams({
+      from:'assembly', lengths:sizes.join(' '), target, reuse:Number(options.repeat),
+      minLen:1, maxLen, minParts:Math.ceil(target/maxLen), maxParts:target
+    });
+  }
   el('fragmentHelp').hidden = !options.fragments;
   el('poolTotal').textContent = '';
   if (!parts.length || parts.some(s => !/^[01]+$/.test(s))) return message('Введите двоичные части через пробел, например 010 0110.');

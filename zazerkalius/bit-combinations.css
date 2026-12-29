@@ -1,0 +1,102 @@
+/* Зазеркалиус · Комбинаторика сборки v0.001 */
+:root{color-scheme:dark;--bg:#0b1017;--panel:#101925;--paper:#0e151f;--line:#2b394a;--ink:#ecf1f8;--hint:#acbace;--mint:#64e4ce;--gold:#ffbf73;--mono:"DejaVu Sans Mono",Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1160px;width:94%;margin:auto;padding:22px 0 45px}
+nav,.examples,.inspect,.wide,.check,#slide{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav, .examples{font:14px/1.5 var(--mono);color:var(--hint);gap:10px 24px}
+nav a:first-child{margin-right:auto;color:var(--ink)}
+nav svg{vertical-align:middle;margin-right:10px}
+a{color:var(--mint);text-underline-offset:4px}
+nav a,.examples a{text-decoration:none;color:var(--hint)}
+a:hover,.examples a:hover,.examples [aria-current]{color:var(--mint);text-decoration:underline}
+header{margin:30px 0 20px}
+h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.045em;line-height:1.1;margin:0 0 10px}
+h2{font:600 19px/1.35 var(--mono);margin:0 0 16px}
+p{margin:8px 0 0}
+header p,small,nav,#compare,.inspect,#cursor,.lesson p{color:var(--hint)}
+.examples{padding:12px 0;border-top:1px solid var(--line);font-size:13px}
+.examples span{color:var(--gold)}
+#share{margin-left:auto;color:var(--mint)}
+#notice:not(:empty){margin-bottom:12px;color:var(--gold)}
+.layout{display:grid;grid-template-columns:minmax(325px,32%) minmax(0,1fr);border:1px solid var(--line);background:var(--panel)}
+form,article{min-width:0;padding:clamp(16px,2.5vw,29px)}
+article{background:var(--paper);border-left:1px solid var(--line)}
+form{font-size:15px}
+small{display:block;font-size:13px;margin:6px 0}
+input,textarea,select{background:#080f18;color:var(--ink);border:1px solid #405066;border-radius:0;text-align:center;padding:6px 3px;min-width:0;max-width:100%;font:16px var(--mono);accent-color:var(--mint)}
+textarea{display:block;width:100%;margin:6px 0;text-align:left;resize:vertical;min-height:56px;padding:10px;font:18px/1.2 var(--mono);color:var(--mint)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+input[type=checkbox]{height:18px;width:18px;flex:none;margin:0}
+#summary{display:block;font:14px/1.5 var(--mono);color:var(--mint);padding:4px 0 16px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:9px 6px;align-items:center;margin:12px 0}
+.grid span:not(:first-child):nth-child(-n+3){font-size:13px;color:var(--hint);text-align:center}
+.wide{justify-content:space-between}
+.wide input{width:130px}
+.check{gap:9px;cursor:pointer;margin:9px 0;min-height:30px}
+#special{padding:2px 0 12px;border-top:1px solid var(--line)}
+#error{color:#ffc48a}
+form>small:last-child{border-top:1px solid var(--line);padding-top:15px;margin-top:17px}
+.kicker{font:14px/1.4 var(--mono);color:var(--mint)}
+#total{display:block;font:600 clamp(32px,5.1vw,65px)/1.25 var(--mono);letter-spacing:-.045em;color:var(--mint);margin:4px 0;overflow-wrap:anywhere}
+#total.medium{font-size:clamp(20px,3vw,36px)}
+#total.long{font-size:clamp(15px,2vw,22px);max-height:185px;overflow:auto}
+#power,.formula{color:var(--gold);font:17px/1.5 var(--mono);overflow-wrap:anywhere}
+article p,.lesson p{overflow-wrap:anywhere;font-size:15px;line-height:1.55}
+section{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+i{font-style:normal;font-weight:400;color:var(--mint);margin-right:6px}
+.inspect{gap:10px 24px;font-size:14px}
+select{padding:5px 8px;margin-left:5px}
+#cells{display:flex;gap:3px;margin-top:16px;touch-action:pan-y;cursor:crosshair}
+#cells span{flex:1;min-width:0;display:grid;place-items:center;height:38px;border:1px solid #3a526c;background:#19283a;color:var(--hint);font:14px var(--mono)}
+#cells .on,.same b,.pair{background:var(--mint);border-color:var(--mint);color:#081821}
+#slide{font:13px var(--mono);margin:8px 0 10px}
+input[type=range]{height:26px;flex:1;padding:0;margin:0;cursor:pointer}
+#windowCounts{display:flex;flex-wrap:wrap;gap:7px 17px;margin-top:12px;font:14px/1.5 var(--mono);color:var(--mint);max-height:120px;overflow:auto}
+#windowCounts .picked{color:var(--gold)}
+strong{color:var(--ink)}
+.patterns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 18px;margin:15px 0 12px}
+.pattern{display:flex;gap:3px}
+.pattern span{background:var(--mint);height:18px;min-width:2px}
+.pattern .double,.same em{background:var(--gold);color:#0b1017}
+.formula{margin-top:14px}
+.chain{display:flex;flex-wrap:wrap;gap:6px 15px;margin-top:12px;font:14px/1.5 var(--mono)}
+.chain span{display:grid;border-top:2px solid var(--mint);padding-top:4px}
+.chain span.two{border-color:var(--gold)}
+.chain small{margin:0}
+.scroll{overflow:auto;max-height:245px}
+table{width:100%;border-collapse:collapse;font:14px/1.5 var(--mono);table-layout:fixed}
+th,td{text-align:right;padding:5px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{color:var(--hint);font-weight:400;background:var(--paper);position:sticky;top:0}
+th:first-child,td:first-child{width:72px;text-align:left}
+td:last-child{color:var(--mint)}
+.lesson{margin-top:24px}
+.proof{display:flex;align-items:center;gap:30px}
+.proof p{margin:0}
+.same{display:grid;gap:6px}
+.same div{display:flex;gap:4px}
+.same b,.same em{padding:4px 8px;font:19px var(--mono);letter-spacing:.2em}
+details{max-width:850px;margin:20px 0}
+summary{cursor:pointer;color:var(--mint)}
+@media(max-width:850px){
+  .layout{grid-template-columns:1fr}
+  article{display:contents}
+  .answer,#details{background:var(--paper);padding:16px}
+  .answer{order:-1;border-bottom:1px solid var(--line)}
+  #details>section:first-of-type:not([hidden]),#byParts[hidden]+section{margin:0;padding:0;border:0}
+  main{max-width:680px}
+  #share{margin-left:0}
+  .proof{align-items:flex-start;flex-direction:column;gap:12px}
+  #total{font-size:clamp(26px,8.6vw,48px)}
+  nav,.examples{gap:9px 15px;font-size:13px}
+  header{margin:20px 0}
+  .patterns{gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pattern{gap:2px}
+  .check{min-height:36px}
+  select,input[type=number]{min-height:38px}
+  .grid{margin-top:6px}
+  #cells{gap:2px}
+  #cells span{font-size:11px;height:32px}
+  h2{font-size:16px}
+}
