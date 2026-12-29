@@ -787,7 +787,12 @@ window.RhombTransport = (() => {
           brandAnchor.toggleAttribute("data-at-zero",atZero);
           if (atZero) x=playBounds.resetX;
         }
-        if (serpBrand) brandAnchor.style.setProperty("--hub-target-x",x+"px");
+        if (serpBrand) {
+          // In Draft 2 only the frame track and the grip use this coordinate.
+          // Inheriting it from the whole player restyles every button per frame.
+          (hubPlayer ? brandAnchor : frameControl).style.setProperty("--hub-target-x",x+"px");
+          if (!hubPlayer) grip.style.setProperty("--hub-target-x",x+"px");
+        }
         if (hubPlayer) {
           // Only the calculated tip travels. Both readouts stay at the destination.
           brandAnchor.style.setProperty("--hub-actual-x",(actualFrame.hidden ? x : actualX)+"px");

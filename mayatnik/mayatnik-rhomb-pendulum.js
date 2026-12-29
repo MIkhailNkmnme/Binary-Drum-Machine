@@ -17147,9 +17147,10 @@
     const parity = !area?.rowMap && scale < 1 ? renderedRowParity(fieldRowOrigin()) : -1;
     const preferAxis = searchPixel && marks.axis?.size;
     const priority = paintPriorities.get(output);
-    // Для обычной ручной записи проверяем отсутствие раскраски и поиска
-    // один раз на кадр. Выбор фазы, соседней клетки и палитра остаются общими.
-    const plainHand=steering && !(paint.seedBaseRow>=0) && !activeWaveBlock && !renderingPhaseSource && !hiddenCheckerBits &&
+    // Decide once per raster whether the two base inks suffice. Projection,
+    // sampling, empty cells and pixel priority are shared with the full painter.
+    const plainBits = (steering || (draftTwo && mainTab && !fieldWave?.values)) &&
+      !(paint.seedBaseRow>=0) && !activeWaveBlock && !renderingPhaseSource && !hiddenCheckerBits &&
       !marks && !difference && !emptyLayers && !paintBitTarget && !paint.holeInk && !paint.levelInk &&
       !paint.areaInk && !paint.fillInk && !paint.fillOnly && !paint.searchSelection &&
       !options.markRepeats && !options.apexPaint && !inkLab?.active && !onlyPatternCells() &&
@@ -17191,7 +17192,7 @@
           displayed++;
           bit = val[sourceRow + ++col];
         }
-        if (plainHand) {
+        if (plainBits) {
           if (bit>=0) putPaintPixel(output,priority,out+px,bit?one:zero,baseBitRank);
           continue;
         }
@@ -17258,9 +17259,12 @@
   }
 
   function syncLibraryMarkers() {
+    if (!libraryMarkers.length && libraryMarkerKey === "empty") return;
     const first = Number(frameSlider.min), last = Number(frameSlider.max);
     const tracks = frameControls.map(control => control.querySelector(".romb-frame-track")).filter(Boolean);
-    const key = JSON.stringify([first,last,tracks.map(track => track.clientWidth),libraryMarkers.map(item => [item.id,item.frame])]);
+    const key = libraryMarkers.length
+      ? JSON.stringify([first,last,tracks.map(track => track.clientWidth),libraryMarkers.map(item => [item.id,item.frame])])
+      : "empty";
     if (key === libraryMarkerKey) return;
     libraryMarkerKey = key;
     if (libraryJump) libraryJump.hidden = true;
@@ -17379,7 +17383,7 @@
         const overlaps = left !== undefined && targetLeft < left + labelWidth + 4 && targetLeft + targetWidth > left - 4;
         targetValue.classList.toggle("romb-slider-value-lower", overlaps);
       }
-      positionSpeedLabel();
+      if (!draftTwo || !mainTab) positionSpeedLabel();
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
@@ -19530,6 +19534,7 @@
     return cancel;
   }
 
+  let tabLayoutQueued = false;
   function mountTopTab(button,name,label,container=button,caption=label) {
     const key = (rankPlayer ? "ranks-" : hubPlayer ? "hub-" : "")+"romb-"+name+"-tab-position";
     button.className = "romb-top-tab";
@@ -19567,6 +19572,7 @@
     if (tab.position === null && ["wave","manual","builder","stack","levels","size"].includes(name)) {
       const phase = topTabs.find(item => item.name === "phase");
       if (phase?.position != null && phase.edge==="top") {
+        if (phase.width == null) placeTopTabs();
         const step = (phase.width + (flushTabs ? 0 : 3)) / Math.max(1, document.documentElement.clientWidth - phase.width);
         tab.position = clamp(phase.position + (topTabOrder.indexOf(name) - topTabOrder.indexOf("phase")) * step, 0, 1);
       }
@@ -19641,7 +19647,12 @@
         else restoreExactScale();
       }
     }, {capture:true});
-    placeTopTabs();
+    // Mounting the whole tab row is synchronous. Measure it together before paint.
+    if (!flushTabs) placeTopTabs();
+    else if (!tabLayoutQueued) {
+      tabLayoutQueued = true;
+      queueMicrotask(() => { tabLayoutQueued = false; placeTopTabs(); });
+    }
   }
 
   function mountManualTab() {
@@ -23782,7 +23793,7 @@
     if (!draftTwo || !mainTab || scenePlayer) return;
     const enabled = playbackGroupActivity();
     const boardTop = fieldBoard.getBoundingClientRect().top;
-    let opened = false;
+    const toOpen = [];
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not([hidden], [data-romb-exclusive=true])");
     for (const group of groups) {
       const head = group.querySelector(':scope > .zgh-head[aria-expanded="false"]');
@@ -23790,12 +23801,11 @@
       const active = enabled[group.dataset.rombGroup] ?? Array.from(
         group.querySelectorAll('.romb-group-content button[aria-pressed="true"]:enabled')
       ).some(button => !button.closest('.romb-group-content [hidden], .romb-route-options'));
-      if (active) {
-        head.click();
-        opened = true;
-      }
+      if (active) toOpen.push(head);
     }
-    if (opened && mobileDraft?.matches && boardTop < innerHeight) {
+    // Read all group rectangles before opening any panels.
+    for (const head of toOpen) head.click();
+    if (toOpen.length && mobileDraft?.matches && boardTop < innerHeight) {
       // The mobile grid packs its columns after ResizeObserver measures the panels.
       byId("romb-controls").addEventListener("romb-tab-layout", () => {
         const shift = fieldBoard.getBoundingClientRect().top - boardTop;
@@ -29769,6 +29779,8 @@
       toggleAdjacent, stepAdjacent
     });
     ({speedDecoration,frameDecoration,playSteps} = controls);
+    // The speed pointer follows speed changes and its own track width, not frames.
+    if (draftTwo && mainTab) new ResizeObserver(positionSpeedLabel).observe(speed);
     playStepButtons.push(...controls.playStepButtons);
     return controls;
 
