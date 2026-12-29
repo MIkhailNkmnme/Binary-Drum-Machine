@@ -64,15 +64,7 @@ const kvSpiral=(()=>{
    return line;
   });
  }
- function extend(result,n){
-  while(result.length<n){
-   const prev=result.at(-1);
-   let line='';
-   for(let x=0;x<=prev.length;x++)line+=Number(prev[x-1]||0)^Number(prev[x]||0);
-   result.push(line);
-  }
-  return result;
- }
+ const {extend,sierpinski}=KvSearchSource;
  function parseRows(text){
   if(text.length>2100000)throw Error('Слишком длинная запись.');
   const lines=text.split(/\r?\n/),out=[];
@@ -88,22 +80,6 @@ const kvSpiral=(()=>{
   }
   if(!total)throw Error('Введите нули и единицы.');
   return out;
- }
- function sierpinski(kind,n){
-  if(kind==='serp-carpet'){
-   let grid=['1'];
-   for(let i=0;i<n;i++){
-    const full=grid.map(r=>r.repeat(3));
-    grid=full.concat(grid.map(r=>r+'0'.repeat(r.length)+r),full);
-   }
-   return grid;
-  }
-  const compact=extend(['1'],n);
-  if(kind==='serp-up')return compact.reverse();
-  if(kind==='serp-not')return compact.map(line=>line.replace(/[01]/g,b=>b==='0'?'1':'0'));
-  if(kind==='serp')return compact;
-  const full=compact.map(line=>line.split('').join('0'));
-  return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
  }
  // A moving source replaces the bit stream without resetting the spiral
  // clock, its zoom or the selected comparison. Advance both in one render.
@@ -182,20 +158,9 @@ const kvSpiral=(()=>{
   }));
   const r=Math.ceil((Math.sqrt(n)-1)/2);
   side=2*r+1;phaseMaps.clear();
-  slots=new Int32Array(side*side).fill(-1);positions=new Int32Array(slots.length);
+  slots=new Int32Array(side*side).fill(-1);positions=KvSearchSource.squarePath(side);
   mirroredPath=null;sourcePaths={};
-  let x=0,y=0,dx=0,dy=-1,run=1,remaining=1,legs=0;
-  // Complete the final ring for searching either layer. Only actual bits occupy slots.
-  for(let i=0;i<positions.length;i++){
-   positions[i]=(y+r)*side+x+r;
-   if(i<count)slots[positions[i]]=i;
-   x+=dx;y+=dy;
-   if(!--remaining){
-    [dx,dy]=[-dy,dx];
-    if(++legs%2===0)run++;
-    remaining=run;
-   }
-  }
+  for(let i=0;i<count;i++)slots[positions[i]]=i;
   slider.max=frame.max=count-1;
   for(const b of [play,back,next,slider,frame,strideInput,...root.querySelectorAll('.romb-frame-zone')])b.disabled=count===1;
   syncStride();

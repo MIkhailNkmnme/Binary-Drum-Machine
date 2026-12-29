@@ -53,7 +53,7 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=238#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=239#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
@@ -329,7 +329,7 @@ const kvFour=(()=>{
    if(ink[i]&channels)counts[values[m]]++;
   }
   const totals=xorModes.map(mode=>freq.reduce((sum,n,m)=>sum+n*mode.values[m],0));
-  const result={mask,ink,channels,values,counts,totals,w,radius,diagonalRadius,tips,squares};
+  const result={mask,ink,channels,values,xor,counts,totals,w,radius,diagonalRadius,tips,squares};
   if(!search)return result;
   // Test square boundaries and solid blocks on the current output bits.
   for(const s of squares){
@@ -438,7 +438,7 @@ const kvFour=(()=>{
    rasterDirty=true;draw();
   }
   syncColors();
-  let workspace,search=false,savedPick=0;
+  let workspace,finder,search=false,savedPick=0;
   const controls=el('layers');
   controls.replaceChildren();
   const layers=Array.from('ABCD',(id,i)=>{
@@ -497,6 +497,11 @@ const kvFour=(()=>{
     layers:layers.map(l=>({on:l.on.checked,follow:l.follow.value,n:+l.value.value,q:+l.angle.value}))};
   }
   function restore(v){
+   if(rows!==v.rows){
+    rows=v.rows;limit=Math.max(6,2*rows-1);
+    streams={pend:pendulum(rows,limit),pendR:pendulum(rows,limit,'pendR')};
+   }
+   if(v.src!=='romb')direction=v.src;
    colorMask=v.colorMask??colorMask;asOne=v.asOne??asOne;
    if(!draft){xor=v.xor??xor;soloBit=null}
    syncColors();
@@ -569,6 +574,7 @@ const kvFour=(()=>{
    counters.forEach((button,i)=>{
     if(!button.hidden)button.firstChild.textContent=xor?'XOR '+(1-i)+'  ·  '+fmt(counts[1-i]):(i+1)+' × 1  ·  '+fmt(counts[i+1]);
    });
+   finder?.changed();
    workspace?.syncXor(xor,totals);
    workspace?.sync();
    el('hover').textContent='';
@@ -673,7 +679,37 @@ const kvFour=(()=>{
      ctx.lineWidth=1/scale;ctx.strokeStyle='#09141d';ctx.stroke();
     });
    }
+   finder?.paint(ctx);
    workspace?.refreshLens();
+  }
+  function revealMatch(points){
+   const {radius}=model,c=turn?Math.SQRT1_2:1,s=turn?Math.SQRT1_2:0;
+   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+   for(const [col,row] of points){
+    const x=(col-radius)*c-(row-radius)*s,y=(col-radius)*s+(row-radius)*c;
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+   }
+   const dpr=window.devicePixelRatio||1;
+   const fit=Math.min(32,canvas.clientWidth*dpr/(right-left+4),canvas.clientHeight*dpr/(bottom-top+4));
+   pitch=fit>=1?Math.floor(fit):1/Math.ceil(1/fit);
+   dx=-(left+right)*pixelScale()/2;dy=-(top+bottom)*pixelScale()/2;
+   draw();
+  }
+  function matchImage(title,at,mark){
+   const output=document.createElement('canvas'),raw=document.createElement('canvas'),{w}=model;
+   const unit=Math.max(1,Math.min(20,Math.floor(3200/(turn?w*Math.SQRT2:w))));
+   const size=Math.ceil(unit*w*(turn?Math.SQRT2:1));
+   output.width=Math.max(380,size);output.height=size+32;
+   const out=output.getContext('2d');
+   out.fillStyle='#04090e';out.fillRect(0,0,output.width,output.height);
+   out.fillStyle='#deedf8';out.font='bold 14px system-ui';
+   out.fillText('Квадроромб · '+title+' · кадр '+at,8,21,output.width-16);
+   raster(raw,model,paint,workspace.inverted);
+   out.translate(output.width/2,32+size/2);
+   if(turn)out.rotate(Math.PI/4);
+   out.scale(unit,unit);out.imageSmoothingEnabled=false;
+   out.drawImage(raw,-w/2,-w/2);mark(out,true);
+   return output;
   }
   click('average',()=>setPitch(1));
   function fit(){setPitch(null)}
@@ -706,11 +742,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=238#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=239#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=238#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=239#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -768,7 +804,7 @@ const kvFour=(()=>{
   });
   const observer=new ResizeObserver(draw);
   function close(){
-   stop();workspace?.destroy();observer.disconnect();ctrl.abort();canvas.width=1;dialog.replaceChildren();
+   stop();finder?.destroy();workspace?.destroy();observer.disconnect();ctrl.abort();canvas.width=1;dialog.replaceChildren();
    if(draft)transport.release();
   }
   if(draft){
@@ -780,17 +816,23 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Квадроромб ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=238#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=239#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,
     seek:value=>{num.value=value;build()},
+    waiting:()=>finder?.waiting(),escapeFind:()=>finder?.escape(),
     share:snapshot,setPitch,adjust,xorModes,selectXor,repaint(){rasterDirty=true;draw()}
    });
   }
   src.value=direction;num.value=n;
   if(initial)restore(initial);
   else setup(preset==='#four45'?'first':preset==='#fourpm'?'pm':'prev');
+  if(workspace){
+   finder=mountFourFind({...workspace.find,canvas,model:()=>model,snapshot,restore,stop,draw,
+    reveal:revealMatch,image:matchImage});
+   finder.opened();
+  }
   observer.observe(canvas);
   return {close};
  }

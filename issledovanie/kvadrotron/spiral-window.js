@@ -1,7 +1,7 @@
 // Move the live controls, leaving workers, playback and state in the opener.
 'use strict';
-function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked}){
- const slot=document.createComment('Спираль · '+title);
+function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked,appName='Спираль'}){
+ const slot=document.createComment(appName+' · '+title);
  panel.before(slot);
  let popup=null,doc=null,watch=null;
  function owns(){
@@ -28,12 +28,13 @@ function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked}){
    popup=window.open('','_blank','popup,resizable=yes,scrollbars=yes,width='+width+',height='+height);
    if(!popup){blocked();return}
    const win=popup;
-   doc=win.document;doc.title=title+' · Спираль';doc.documentElement.lang='ru';
+   doc=win.document;doc.title=title+' · '+appName;doc.documentElement.lang='ru';
    doc.body.id=bodyId;doc.body.className='sp-window';
    const meta=doc.createElement('meta');
    meta.name='viewport';meta.content='width=device-width, initial-scale=1';
    doc.head.append(meta);
-   for(const source of document.head.querySelectorAll('link[rel="stylesheet"]')){
+   const stylesRoot=panel.getRootNode()===document?document.head:panel.getRootNode();
+   for(const source of stylesRoot.querySelectorAll('link[rel="stylesheet"]')){
     const name=new URL(source.href).pathname.split('/').pop();
     if(!styles.includes(name))continue;
     try{
@@ -57,6 +58,7 @@ function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked}){
    dock();blocked();
   }
  }
- window.addEventListener('pagehide',()=>dock());
- return {open,focus,dock,active:()=>!!popup};
+ const leave=()=>dock();
+ window.addEventListener('pagehide',leave);
+ return {open,focus,dock,active:()=>!!popup,destroy(){dock();window.removeEventListener('pagehide',leave)}};
 }

@@ -1,19 +1,172 @@
-// Спираль · журнал и адаптер к штатному worker поиска Ромба-2.
+// The two workspaces use the same editor, presets, workers and archive format.
+const KvSearchSource=(()=>{
+ function extend(result,n){
+  while(result.length<n){
+   const prev=result.at(-1);
+   let line='';
+   for(let x=0;x<=prev.length;x++)line+=Number(prev[x-1]||0)^Number(prev[x]||0);
+   result.push(line);
+  }
+  return result;
+ }
+ function sierpinski(kind,n){
+  if(kind==='serp-carpet'){
+   let grid=['1'];
+   for(let i=0;i<n;i++){
+    const full=grid.map(r=>r.repeat(3));
+    grid=full.concat(grid.map(r=>r+'0'.repeat(r.length)+r),full);
+   }
+   return grid;
+  }
+  const compact=extend(['1'],n);
+  if(kind==='serp-up')return compact.reverse();
+  if(kind==='serp-not')return compact.map(line=>line.replace(/[01]/g,b=>b==='0'?'1':'0'));
+  if(kind==='serp')return compact;
+  const full=compact.map(line=>line.split('').join('0'));
+  return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
+ }
+ // The centre is a cell of the odd square. Complete the last ring
+ // even if some or all of its positions carry no sample.
+ function squarePath(side){
+  const r=(side-1)/2,positions=new Int32Array(side*side);
+  let x=0,y=0,dx=0,dy=-1,run=1,remaining=1,legs=0;
+  for(let i=0;i<positions.length;i++){
+   positions[i]=(y+r)*side+x+r;
+   x+=dx;y+=dy;
+   if(!--remaining){
+    [dx,dy]=[-dy,dx];
+    if(++legs%2===0)run++;
+    remaining=run;
+   }
+  }
+  return positions;
+ }
+ return {extend,sierpinski,squarePath};
+})();
+const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" aria-controls="sp-find" aria-expanded="false" title="Поиск последовательностей Ромба‑2 и найденные кадры"><span>⌕ Поиск</span></button>
+    <div id="sp-find" hidden role="region" aria-label="Поиск по спиралям">
+      <div id="sp-find-handle">
+        <span>✥　Поиск</span>
+        <small>Поле · Кадр · Метод · №</small>
+        <button type="button" id="sp-find-window" aria-label="Открыть поиск в отдельном окне" title="Открыть поиск в отдельном окне">↗ Окно</button>
+        <button type="button" id="sp-find-home" aria-label="Вернуть размер и положение поиска" title="Вернуть исходный размер и положение поиска">↺</button>
+        <button type="button" id="sp-find-hide" aria-label="Свернуть поиск" title="Свернуть поиск">×</button>
+        <output id="sp-window-note" role="status" hidden>Окно не открылось. Разрешите всплывающие окна для сайта и нажмите «↗ Окно» ещё раз.</output>
+      </div>
+      <div id="sp-find-body">
+      <div class="sp-query">
+        <div class="sp-word-editor">
+          <div class="sp-mark-clip" aria-hidden="true"><div id="sp-marks"></div></div>
+          <textarea id="sp-words" wrap="off" rows="3" spellcheck="false" autocomplete="off" aria-label="Последовательности для поиска, по одной на строку" placeholder="Введите 0 и 1, каждая строка отдельно"></textarea>
+        </div>
+        <div class="sp-find-row">
+          <button type="button" class="gz-hx" id="sp-sequences" aria-controls="sp-seq-list" aria-expanded="false"><span>Последовательность ▾</span></button>
+          <div id="sp-seq-list" role="group" aria-label="Последовательности поиска" hidden></div>
+          <button type="button" class="gz-hx" id="sp-run" aria-pressed="false" title="Искать в этом кадре и на каждом следующем · Ctrl + Enter"><span>Искать</span></button>
+          <button type="button" id="sp-expand-words" aria-expanded="false" aria-controls="sp-full-list" aria-label="Развернуть список строк" title="Развернуть список на всё окно">⛶</button>
+        </div>
+      </div>
+      <dialog id="sp-full-list" aria-label="Искомые строки"></dialog>
+      <div class="sp-options">
+        <div class="sp-find-row">
+          <label>Поле <select id="sp-target">
+            <option value="3" selected>A+B · Вместе</option>
+            <option value="every">Все сразу</option>
+            <option value="all">A, B и XOR</option><option value="1">A · Спираль</option>
+            <option value="2">B · Зеркало</option><option value="4">XOR</option><option value="0">Источник</option>
+          </select></label>
+          <select id="sp-pair-mode" aria-label="Чтение A+B" title="Чтение совмещённой спирали">
+            <option value="pair">A затем B</option>
+            <option value="all">Все сразу</option>
+            <option value="separate">Раздельно</option>
+            <option value="or">ИЛИ</option>
+            <option value="and">И</option>
+          </select>
+          <select id="sp-direction" aria-label="Направление поиска">
+            <option value="all">Все прямые</option>
+            <option value="combined">Все сразу · 4 + 2</option>
+            <optgroup label="Сквозная спираль из центра">
+              <option value="spiral">↻ ↺ Обе спирали</option>
+              <option value="cw">↻ По часовой</option>
+              <option value="ccw">↺ Против часовой</option>
+            </optgroup>
+            <option value="row">→ По рядам</option>
+            <option value="col">↓ По столбцам</option><option value="diag">↘ Диагональ</option>
+            <option value="antidiag">↙ Противодиагональ</option>
+          </select>
+        </div>
+        <div class="sp-find-row">
+          <button type="button" title="Пропустить первый бит каждой строки запроса" data-flag="skipFirstBit" aria-pressed="false">Без 1-го бита</button>
+          <button type="button" data-flag="inverse" aria-pressed="false">Инверсия</button>
+          <button type="button" data-flag="reverse" aria-pressed="false">Реверс</button>
+          <button type="button" data-flag="half" aria-pressed="false">Полуинверсия</button>
+        </div>
+        <div class="sp-find-row">
+          <button type="button" title="Читать все биты линии" data-flag="unmasked" aria-pressed="true">Без маски</button>
+          <button type="button" title="Читать второй, четвёртый и следующие чётные биты" data-flag="mask01" aria-pressed="false">01</button>
+          <button type="button" title="Читать первый, третий и следующие нечётные биты" data-flag="mask10" aria-pressed="false">10</button>
+          <button type="button" title="Сравнивать только биты, совпадающие с реверсом строки" data-flag="rowReverseMask" aria-pressed="false">Маска реверса</button>
+        </div>
+        <div class="sp-find-row">
+          <b>Пустоты</b>
+          <button type="button" id="sp-empty-source" data-flag="emptySource" aria-pressed="false">Источник · 0</button>
+          <button type="button" id="sp-empty-ab" data-flag="emptyAB" aria-pressed="false">A+B · 00 и 11 пусты, 01=0, 10=1</button>
+        </div>
+        <div class="sp-find-row">
+          <button type="button" id="sp-pause-hit" aria-pressed="false">Пауза при находке</button>
+          <button type="button" class="gz-hx" id="sp-restart" title="Искать все строки с текущего кадра. Сохранённые кадры останутся в журнале."><span>Заново</span></button>
+        </div>
+        <output id="sp-remaining"></output>
+      </div>
+      <div class="sp-hits">
+        <div class="sp-find-row">
+          <output id="sp-result" role="status">Каждую строку ищем до первой находки</output>
+          <button type="button" class="gz-hx" id="sp-png" disabled title="Сохранить полный кадр с подсветкой в PNG"><span>↓ PNG</span></button>
+        </div>
+        <div class="sp-find-row">
+          <select id="sp-hit" aria-label="Совпадения в текущем кадре" disabled></select>
+          <button type="button" class="gz-hx" id="sp-locate" disabled title="Приблизить выбранное совпадение"><span>⌖ Показать</span></button>
+        </div>
+        <div class="sp-find-row">
+          <select id="sp-frames" aria-label="Сохранённые кадры Спирали"><option>Найденные кадры</option></select>
+          <button type="button" class="gz-hx" id="sp-restore" disabled title="Открыть сохранённый кадр с подсветкой и настройками поиска"><span>К кадру</span></button>
+        </div>
+        <div class="sp-find-row"><small id="sp-storage">Кадры с находками сохраняются в этом браузере</small></div>
+      </div>
+      </div>
+      <button type="button" id="sp-find-resize" aria-label="Изменить размер поиска перетаскиванием или стрелками" title="Потяните за угол или нажмите стрелки, чтобы изменить размер">↘</button>
+    </div>
+`;
+const kvSearchSlot=document.getElementById('sp-search-slot');
+if(kvSearchSlot)kvSearchSlot.outerHTML=kvSearchForm;
+const kvSearchWorker=new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
+
+// Журнал и адаптер к штатному worker поиска Ромба-2.
 function createSpiralSearch(dialog,host){
  'use strict';
- const workerURL=new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
+ const workerURL=kvSearchWorker;
+ const custom=!!host.fields;
+ const active=()=>custom?dialog.isConnected:dialog.open;
  const el=name=>dialog.querySelector('#sp-'+name);
- const toggle=el('find-toggle'),panel=el('find'),words=el('words'),run=el('run');
+ const toggle=host.toggle||el('find-toggle'),panel=el('find'),words=el('words'),run=el('run');
  const pairMode=el('pair-mode'),direction=el('direction'),target=el('target'),pause=el('pause-hit');
  const pressed=button=>button.getAttribute('aria-pressed')==='true';
  const setPressed=(button,on)=>button.setAttribute('aria-pressed',String(!!on));
  const flags=[...panel.querySelectorAll('[data-flag]')];
  const emptySource=el('empty-source'),emptyAB=el('empty-ab');
  const viewSource=el('view-source'),viewAB=el('view-ab');
- viewSource.onclick=()=>emptySource.click();
- viewAB.onclick=()=>emptyAB.click();
+ if(custom){
+  emptySource.closest('.sp-find-row').hidden=true;
+  target.replaceChildren(...host.fields.map(([id,label])=>new Option(label,String(id))));
+  panel.setAttribute('aria-label','Поиск по Квадроромбу');
+  el('frames').setAttribute('aria-label','Сохранённые кадры Квадроромба');
+ }else{
+  viewSource.onclick=()=>emptySource.click();
+  viewAB.onclick=()=>emptyAB.click();
+ }
  function syncEmpties(){
   pairMode.hidden=pressed(emptyAB)||!hasPair(target.value);
+  if(custom)return;
   viewSource.setAttribute('aria-pressed',String(pressed(emptySource)));
   viewAB.setAttribute('aria-pressed',String(pressed(emptyAB)));
   host.setEmpties(pressed(emptySource),pressed(emptyAB));
@@ -21,11 +174,11 @@ function createSpiralSearch(dialog,host){
  const skip=flags.find(node=>node.dataset.flag==='skipFirstBit');
  const result=el('result'),list=el('hit'),locate=el('locate'),png=el('png');
  const frames=el('frames'),restore=el('restore'),storage=el('storage');
- const labels=['Источник','A','B','A+B','XOR'],arrows={0:'→',2:'↓',1:'↘','-1':'↙',cw:'↻',ccw:'↺'};
+ const labels=host.labels||['Источник','A','B','A+B','XOR'],arrows={0:'→',2:'↓',1:'↘','-1':'↙',cw:'↻',ccw:'↺'};
  const spiralModes={spiral:['cw','ccw'],cw:['cw'],ccw:['ccw']};
- const prefKey='kvadrotron:spiral:search:v1';
+ const prefKey=host.prefKey||'kvadrotron:spiral:search:v1';
  const workers=[];
- const hasPair=id=>id==='3'||id==='every';
+ const hasPair=id=>!custom&&(id==='3'||id==='every');
  const readings={empty:'01=0, 10=1',pair:'A затем B',or:'ИЛИ',and:'И',separate:'Раздельно',all:'Все сразу'};
  let settings=null,busy=false,hits=[],chosen=-1,series=null,queued=0,restoring=0;
  let firstOpen=true,pass=null,queryKey='';
@@ -36,7 +189,8 @@ function createSpiralSearch(dialog,host){
  const grip=el('find-resize'),sizeKey=prefKey+':size';
  const popButton=el('find-window'),windowNote=el('window-note'),body=el('find-body');
  const detached=()=>panel.ownerDocument!==document;
- const view=dialog.querySelector('.sp-view');
+ const view=host.view||dialog.querySelector('.sp-view');
+ const heading=host.heading||dialog.querySelector('header');
  let pos=[.5,0],drag=null,sizing=null;
  function setSize(w,h){
   panel.style.width=w+'px';panel.style.height=h+'px';
@@ -54,14 +208,14 @@ function createSpiralSearch(dialog,host){
   // Do not overwrite the user's chosen window size when the edge changes.
   const rail=side=>parseFloat(view.style.getPropertyValue('--rail-'+side))||0;
   const left=rail('left'),right=rail('right'),bottom=rail('bottom');
-  const top=dialog.querySelector('header').offsetHeight+3;
+  const top=(custom?heading.getBoundingClientRect().bottom:heading.offsetHeight)+3;
   panel.style.setProperty('--find-left',left+'px');
   panel.style.setProperty('--find-right',right+'px');
   panel.style.setProperty('--find-top',top+'px');
   return {left,top,w:Math.max(0,innerWidth-panel.offsetWidth-left-right),h:Math.max(0,innerHeight-panel.offsetHeight-top-bottom)};
  }
  function place(){
-  if(detached()||panel.hidden||!dialog.open)return;
+  if(detached()||panel.hidden||!active())return;
   const {left,top,w,h}=limits();
   panel.style.left=left+w*pos[0]+'px';panel.style.top=top+h*pos[1]+'px';
  }
@@ -126,7 +280,7 @@ function createSpiralSearch(dialog,host){
  });
  const tracker=new ResizeObserver(place);
  tracker.observe(panel);tracker.observe(view);
- tracker.observe(dialog.querySelector('header'));
+ tracker.observe(heading);
  view.addEventListener('spiraldock',place);
  window.addEventListener('resize',place);
  // Keep original row indices. Skipping an entry must not renumber later hits.
@@ -276,7 +430,7 @@ function createSpiralSearch(dialog,host){
   alignMarks();
  }
  words.addEventListener('scroll',alignMarks,{passive:true});
- new ResizeObserver(sizeMarks).observe(words);
+ const marksTracker=new ResizeObserver(sizeMarks);marksTracker.observe(words);
  // The gutter has no editable characters. Scroll it together with the bits.
  marks.addEventListener('wheel',e=>{
   if(e.ctrlKey||!e.deltaY||words.scrollHeight<=words.clientHeight)return;
@@ -363,15 +517,15 @@ function createSpiralSearch(dialog,host){
  full.oncancel=e=>{e.preventDefault();resizeList(false)};
  let scroll,windowTracker;
  const toolWindow=mountSpiralWindow(panel,{
-  title:'Поиск',bodyId:'spiral',styles:['grozd.css','spiral.css','spiral-groups.css'],
+  title:'Поиск',appName:host.appName,bodyId:'spiral',styles:['grozd.css','spiral.css','spiral-groups.css'],
   before(){
    resizeList(false);hideMenu();windowTracker?.disconnect();windowTracker=null;
    scroll=[words.scrollTop,words.scrollLeft,body.scrollTop];
    drag=sizing=null;panel.classList.remove('moving');
   },
   after(win){
-   popButton.textContent=win?'↙ В Спираль':'↗ Окно';
-   popButton.setAttribute('aria-label',win?'Вернуть поиск в Спираль':'Открыть поиск в отдельном окне');
+   popButton.textContent=win?'↙ В '+(host.appName||'Спираль'):'↗ Окно';
+   popButton.setAttribute('aria-label',win?'Вернуть поиск в '+(host.appName||'Спираль'):'Открыть поиск в отдельном окне');
    popButton.title=popButton.getAttribute('aria-label');
    toggle.setAttribute('aria-expanded',String(!win&&!panel.hidden));
    if(win){
@@ -381,7 +535,7 @@ function createSpiralSearch(dialog,host){
    }else place();
    words.scrollTop=scroll[0];words.scrollLeft=scroll[1];body.scrollTop=scroll[2];
    sizeMarks();
-   if(dialog.open&&!panel.hidden)popButton.focus({preventScroll:true});
+   if(active()&&!panel.hidden)popButton.focus({preventScroll:true});
   },
   blocked(){windowNote.hidden=false}
  });
@@ -455,12 +609,12 @@ function createSpiralSearch(dialog,host){
   if(busy)stopWorkers();
   busy=false;
  }
- function clear(){
+ function clear(redraw=true){
   marks.querySelector('.picked')?.classList.remove('picked');
   hits=[];chosen=-1;list.removeAttribute('title');list.replaceChildren(new Option('Совпадения',''));
   png.disabled=list.disabled=locate.disabled=true;
   toggle.dataset.total=settings&&pass?String(pass.seen.size):'';
-  host.draw();
+  if(redraw)host.draw();
  }
  function disable(){
   cancel();setRunning(null);clear();
@@ -579,6 +733,7 @@ function createSpiralSearch(dialog,host){
   // Both passes share the same frame, excluded rows and saved result.
   if(path==='combined')return searchRounds('all').concat(searchRounds('spiral'));
   const {target:id,pairMode:mode}=settings;
+  if(custom)return host.targets(id).map(field=>[{field,mode:path}]);
   const every=id==='every',mixed=every||mode==='all';
   const first=[],rest=[];
   if(hasPair(id)&&settings.emptyAB){
@@ -602,7 +757,7 @@ function createSpiralSearch(dialog,host){
  }
  function scan(){
   queued=0;
-  if(!dialog.open||!settings)return;
+  if(!active()||!settings)return;
   busy=true;
   try{
    const {frameKey:step,state,title}=host.snapshot();
@@ -662,13 +817,13 @@ function createSpiralSearch(dialog,host){
    next();
   }catch(error){fail(error)}
  }
- function changed(delay=0){
+ function changed(delay=0,redraw=true){
   restoring++;
   if(!settings){
    if(markedPass&&!samePass(host.snapshot().state))clearMarks();
    return;
   }
-  cancel();clear();message('Поиск…');
+  cancel();clear(redraw);message('Поиск…');
   // Keep the transport on this frame until all requested projections finish.
   queued=setTimeout(scan,delay);
  }
@@ -678,7 +833,7 @@ function createSpiralSearch(dialog,host){
  const pageSize=50;
  function connect(){
   return database??=new Promise((resolve,reject)=>{
-   const request=indexedDB.open('kvadrotron-spiral-frames',1);
+   const request=indexedDB.open(host.database||'kvadrotron-spiral-frames',1);
    request.onupgradeneeded=()=>{
     const db=request.result;
     db.createObjectStore('series',{autoIncrement:true});
@@ -851,6 +1006,7 @@ function createSpiralSearch(dialog,host){
  function paint(fields,exporting=false){
   function draw(hit,selected){
    const cells=points(hit);
+   if(host.paintHit){host.paintHit(fields,hit,cells,selected,exporting);return}
    const targets=!pressed(emptyAB)&&(hit.field===1||hit.field===2)?[hit.field,3]:[hit.field];
    const triple=fields.findIndex(f=>f.triple);
    if(hit.field&&triple>=0&&!targets.includes(triple))targets.push(triple);
@@ -895,7 +1051,7 @@ function createSpiralSearch(dialog,host){
    canvas.toBlob(blob=>{
     if(!blob){storageNote('Не удалось записать PNG',true);return}
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='spiral-'+step+'.png';
+    a.href=URL.createObjectURL(blob);a.download=(host.filePrefix||'spiral')+'-'+step+'.png';
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
    },'image/png');
   }catch(error){storageNote('PNG · '+error.message,true)}
@@ -911,6 +1067,7 @@ function createSpiralSearch(dialog,host){
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();start()}
  };
  function syncFieldUrl(){
+  if(custom)return;
   const url=new URL(location.href);
   url.searchParams.set('direction',direction.value);
   url.searchParams.set('empty',String(Number(pressed(emptySource))+2*Number(pressed(emptyAB))));
@@ -940,7 +1097,7 @@ function createSpiralSearch(dialog,host){
    if(saved&&!saved.default90&&saved.text===ZZ_INITIAL_ROWS.join('\n')){saved.text=defaultRows.join('\n');saved.skipFirstBit=false}
    if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
    if(saved)apply(saved);
-   const params=new URLSearchParams(location.search);
+   const params=new URLSearchParams(custom?'':location.search);
    const field=params.get('field'),reading=params.get('pair'),mode=params.get('direction');
    if([...direction.options].some(opt=>opt.value===mode))direction.value=mode;
    const id=field==='ab'?'3':field;
@@ -956,10 +1113,15 @@ function createSpiralSearch(dialog,host){
    resume();
    const direct=new URLSearchParams(location.search).get('find')==='1';
    expand(direct||!!saved?.open);
-   if(direct||saved?.enabled)start();
+   if((direct&&!custom)||saved?.enabled)start();
   }else changed();
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
   close(){toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
-  escape(){if(detached()||panel.hidden)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
+  destroy(){
+   this.close();tracker.disconnect();marksTracker.disconnect();toolWindow.destroy();
+   view.removeEventListener('spiraldock',place);window.removeEventListener('resize',place);
+   database?.then(db=>db.close(),()=>{});
+  },
+  escape(){if(detached()||panel.hidden||full.open)return false;expand(false);dialog.querySelector('[data-name=find] .zgh-head')?.focus();return true}};
 }

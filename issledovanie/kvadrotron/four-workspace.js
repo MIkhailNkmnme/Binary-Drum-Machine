@@ -1,7 +1,7 @@
 'use strict';
 // Shared by the stand-alone page and the Kvatroskop dialog.
 // Romb-2 supplies its own transport when this view is embedded in the draft.
-function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,setPitch,adjust,xorModes,selectXor,repaint}){
+function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting,escapeFind,share,setPitch,adjust,xorModes,selectXor,repaint}){
  const make=(name,cls)=>{const node=document.createElement(name);node.className=cls;return node};
  const header=dialog.querySelector('header'),aside=dialog.querySelector('aside');
  const view=make('div','fk-view sp-view'),stage=canvas.parentElement;
@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=35">Квадротрон</a><strong>Квадроромб <small>v0.238</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=36">Квадротрон</a><strong>Квадроромб <small>v0.239</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -73,6 +73,9 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   roomW=w-(vertical?rect.width+2:0);
   roomH=h-(vertical?0:rect.height+2);
   brand.style.left=(insetX+4)+'px';brand.style.top=(insetY+(w<900?1:4))+'px';
+  for(const side of ['left','top','right','bottom']){
+   view.style.setProperty('--rail-'+side,(side===edge?(vertical?rect.width:rect.height)+2:0)+'px');
+  }
   view.style.setProperty('--fk-room',roomW+'px');
   view.style.setProperty('--fk-left',insetX+'px');
   view.style.setProperty('--fk-bottom',(edge==='bottom'?rect.height+2:0)+'px');
@@ -155,7 +158,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  function layout(){
   dock();
   for(const g of groups)position(g);
-  placeAverage();
+  view.dispatchEvent(new Event('spiraldock'));placeAverage();
  }
  function expand(g,on){
   g.open=on;
@@ -204,12 +207,12 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=238'),link('Спирали','./?v=238#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=239'),link('Спирали','./?v=239#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=238');
+  const page=link('Отдельная страница ↗','four.html?v=239');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=238&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=239&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
@@ -267,6 +270,15 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?35:8],'end',true);
  group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?178:36],'end',true);
 
+ const findButton=make('button','fk-find-toggle gz-hx');
+ findButton.type='button';findButton.innerHTML='<span>⌕ Поиск</span>';
+ findButton.title='Поиск последовательностей · Перетащите кнопку для перемещения';
+ findButton.setAttribute('aria-expanded','false');view.append(findButton);
+ const findItem={node:findButton,state:prefs.find??={},place:w=>[w-(narrow()?126:258),narrow()?87:8]};
+ groups.push(findItem);draggable(findButton,findItem);
+ listen(findButton,'click',e=>{
+  if(findButton.dataset.dragged){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
  // Use the same controls and geometry as the Spiral player. Shadow DOM
  // keeps their IDs separate from the stream player in the parent document.
  const bar=make('div','fk-player');
@@ -334,6 +346,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  function schedule(){
   clearTimeout(timer);
   if(playing)timer=setTimeout(()=>{
+   if(waiting()){schedule();return}
    seek(Math.min(limit(),+num.value+stride()));
    if(+num.value>=limit())pause();else schedule();
   },player.delayAt(+speed.value));
@@ -440,6 +453,10 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  listen(document,'keydown',e=>{
   if(!view.isConnected||e.ctrlKey||e.metaKey||e.altKey)return;
   const target=e.composedPath()[0];
+  if(e.key==='Escape'&&mode!==2&&escapeFind()){
+   e.preventDefault();e.stopPropagation();return;
+  }
+  if(e.target.closest('.fk-finder'))return;
   if(e.key==='Escape'&&optics.lensVisible){
    e.preventDefault();e.stopPropagation();showLens(false);lens.focus({preventScroll:true});return;
   }
@@ -464,7 +481,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   else manual(+num.value+(e.key==='ArrowRight'?1:-1)*stride());
  },true);
  layout();
- return {layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
+ return {find:{view,heading:brand,toggle:findButton},layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
   destroy(){
    clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});

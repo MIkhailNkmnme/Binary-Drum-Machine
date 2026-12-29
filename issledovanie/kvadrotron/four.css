@@ -102,6 +102,15 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 }
 #kv-four .fk-brand button:is(:hover,[aria-pressed=true]){color:#ffdc88;border-color:currentColor}
 #kv-four .fk-group,#kv-four .fk-player{position:absolute;z-index:1}
+#kv-four .fk-view .fk-find-toggle{
+ position:absolute;z-index:2;--c:#91ecb9;width:120px;height:24px;touch-action:none;
+ color:var(--c);font:700 12px/1 'Segoe UI',system-ui;gap:6px;cursor:grab
+}
+#kv-four .fk-find-toggle:is([aria-expanded=true],.on){background:var(--c)}
+#kv-four .fk-find-toggle:is([aria-expanded=true],.on)::before{inset:2px}
+#kv-four .fk-find-toggle.on::after{position:relative;content:attr(data-total)}
+#kv-four .fk-finder{position:absolute;inset:0;z-index:5000;pointer-events:none}
+#kv-four .fk-clean :is(.fk-finder,.fk-find-toggle){display:none}
 #kv-four .fk-group{width:120px;height:24px;--gz-bg:#1b2430;--gz-n:12px;--gz-w:120px;pointer-events:none}
 #kv-four .fk-group .zgh-head{touch-action:none;--button-font:700 12px/1.1 'Segoe UI',system-ui}
 #kv-four .fk-group .zgh-title{text-transform:none}
