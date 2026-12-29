@@ -115,3 +115,18 @@ test('repeated lengths may interleave when reordered', () => {
   assert.deepEqual(actual('100100', rules, {}), []);
   check('010101', [{ length: 2, count: 3, ones: 1 }], { ring: true });
 });
+
+test('automatic lengths use all bits and put the extra bits last', () => {
+  const evenRows = vm.runInContext('evenRows', context);
+  const sizes = (n,k) => Array.from(evenRows(n,k), ([size,count]) => Array(count).fill(size)).flat();
+  assert.deepEqual(sizes(7,2), [3,4]);
+  assert.deepEqual(sizes(8,2), [4,4]);
+  assert.deepEqual(sizes(8,3), [2,3,3]);
+  assert.deepEqual(sizes(3,4), []);
+  for (let n=1; n<=100; n++) for (let k=1; k<=n; k++) {
+    const split = sizes(n,k);
+    assert.equal(split.length,k);
+    assert.equal(split.reduce((a,b) => a+b,0),n);
+    assert.ok(Math.min(...split)>0 && Math.max(...split)-Math.min(...split)<=1);
+  }
+});

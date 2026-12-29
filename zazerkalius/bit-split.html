@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.001 -->
+<!-- Зазеркалиус · Разложение на части · v0.002 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение на части · Зазеркалиус v0.001</title>
+<title>Разложение на части · Зазеркалиус v0.002</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -37,6 +37,22 @@ textarea {resize:vertical; text-align:left; padding:10px 13px; font-size:21px; m
 .rule {margin-bottom:7px}
 .rule input::placeholder {color:#8a9ab0}
 #balance {margin:12px 0 4px}
+#quantity {width:74px; font-size:18px}
+#sizes {display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; font:17px var(--mono)}
+#sizes input {width:76px; font-size:19px; border-bottom:2px solid currentColor}
+#sizes input:read-only {background:transparent}
+#quick .hint {margin-top:14px}
+#exact {margin-bottom:0}
+#details {margin-top:12px}
+@media(max-width:460px) {
+  #quick .caption {font-size:14px}
+  #quantity {width:50px}
+  section {margin-top:14px; padding-top:14px}
+  #quick .hint {margin-top:9px}
+}
+#details .hint {margin-top:10px}
+#result {display:flex; flex-direction:column}
+#parts {order:-1}
 .options {display:grid; gap:9px}
 .options label {display:flex; align-items:center; gap:10px; cursor:pointer; min-height:28px}
 [type=checkbox] {margin:0; width:18px; height:18px; accent-color:var(--c)}
@@ -92,7 +108,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.001</span>
+  <span class="ver">v0.002</span>
 </nav>
 <h1>Разложение на части</h1>
 <div class="layout">
@@ -103,7 +119,23 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   </div>
   <textarea id="bits" rows="1" inputmode="numeric" spellcheck="false" placeholder="1001100" aria-describedby="totals"></textarea>
   <p id="totals"></p>
+  <section id="quick">
+    <div class="bar">
+      <label for="quantity" class="caption">Сколько частей?</label>
+      <div class="bar">
+        <button class="gz-hx icon" type="button" id="less" title="Уменьшить число частей"><span>−</span></button>
+        <input id="quantity" inputmode="numeric" value="2" autocomplete="off">
+        <button class="gz-hx icon" type="button" id="more" title="Увеличить число частей"><span>+</span></button>
+      </div>
+    </div>
+    <p class="hint" id="lengthHint"></p>
+    <div id="sizes"></div>
+  </section>
   <section>
+    <div class="options">
+      <label id="exact"><input type="checkbox" id="manual">Задать нули и единицы</label>
+    </div>
+    <div id="details" hidden>
     <div class="bar">
       <h2>Части</h2>
       <button class="gz-hx" id="add" type="button" title="Добавить строку условий"><span>＋ Строк</span></button>
@@ -111,7 +143,9 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
     <div class="grid labels"><span>Длина</span><span>Кол-во</span><span>Нулей</span><span>Единиц</span></div>
     <div id="rules"></div>
     <p id="balance"></p>
-    <p class="hint">Нули и единицы задаются для каждой части. Укажите одно из двух чисел или оставьте оба поля пустыми для любого состава.</p>
+    <button class="gz-hx" type="button" id="rest" title="Добавить оставшиеся биты отдельной частью" hidden><span></span></button>
+    <p class="hint">Укажите нули или единицы для одной части. Пустые поля допускают любой состав.</p>
+    </div>
   </section>
   <section class="options">
     <label><input type="checkbox" id="ring">По кольцу с любого бита</label>
@@ -142,6 +176,14 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 </main>
 <script id="solver">
 'use strict';
+// Более длинные части идут последними, поэтому 7 бит дают 3 + 4.
+function evenRows(n, count) {
+  if (!Number.isSafeInteger(count) || count < 1 || count > n) return [];
+  const size = Math.floor(n / count), extra = n % count;
+  const rows = [[size, count-extra, '', '']];
+  if (extra) rows.push([size+1, extra, '', '']);
+  return rows;
+}
 // Радиусы палиндромов в строке с промежутками между битами (Манакер).
 function radii(text) {
   const radius = new Uint32Array(2 * text.length + 1);
@@ -215,12 +257,66 @@ function* solve(bits, rules, {ring, reorder, mirror}) {
 <script>
 'use strict';
 const el = id => document.getElementById(id);
-const example = {bits:'1001100', rules:[[3,1,'',1],[4,1,'',2]], ring:true, reorder:false, mirror:false};
+const example = {bits:'1001100', quantity:2, manual:false, rules:[], ring:true, reorder:false, mirror:false};
 const storeKey = 'zz.bitSplit.1';
-const flags = ['ring','reorder','mirror'];
+const flags = ['ring','reorder','mirror','manual'];
 const fields = ['Длина','Количество','Нулей','Единиц'];
 const palette = ['#64e4ce','#ffbf73','#a8b6ff','#ff92b2','#c6e38a','#84d3ff'];
 let iterator, timer, paused, answers, bits, index, pieces, pageSize, offset, nextPage;
+let quickRows = [], preferredCount;
+function clearUnusedRows() {
+  if (el('manual').checked || !el('rules').childElementCount) return;
+  if (read().rules.every(r => !r[2] && !r[3])) el('rules').replaceChildren();
+}
+function resetSizes() {
+  const n = el('bits').value.replace(/\s/g,'').length;
+  quickRows = evenRows(n, Number(el('quantity').value));
+  renderSizes();
+}
+function renderSizes() {
+  const box = el('sizes');
+  box.replaceChildren();
+  const count = Number(el('quantity').value);
+  el('lengthHint').textContent = '';
+  if (!quickRows.length) return;
+  if (count > 32) {
+    box.textContent = quickRows.map(([len,qty]) => len + ' × ' + qty).join(' + ');
+    el('lengthHint').textContent = 'Длина × количество';
+    return;
+  }
+  const sizes = quickRows.flatMap(([len,qty]) => Array(qty).fill(len));
+  el('lengthHint').textContent = count === 1 ? 'Длина' : 'Измените длину любой части. Остальные подстроятся.';
+  sizes.forEach((size,i) => {
+    const input = document.createElement('input');
+    input.value = size;
+    input.inputMode = 'numeric';
+    input.readOnly = count === 1;
+    input.style.color = palette[i % palette.length];
+    input.setAttribute('aria-label','Длина части ' + (i+1));
+    if (i) box.append('+');
+    box.append(input);
+  });
+}
+function resizePart(target) {
+  const inputs = [...el('sizes').querySelectorAll('input')];
+  const i = inputs.indexOf(target), other = inputs.length - 1;
+  const size = Number(target.value);
+  if (!/^\d+$/.test(target.value) || size < 1 || size > bits.length - other) {
+    quickRows = [];
+    return;
+  }
+  // Сохраняем введённые длины слева, пока хватает битов для остальных.
+  let remaining = bits.length - size, left = other;
+  quickRows = inputs.map((input,j) => {
+    if (j === i) return [size,1,'',''];
+    const want = j < i && left > 1 && /^\d+$/.test(input.value) ? Number(input.value) : Math.floor(remaining/left);
+    const len = Math.max(1, Math.min(want || 1, remaining-left+1));
+    input.value = len;
+    remaining -= len;
+    left--;
+    return [len,1,'',''];
+  });
+}
 function addRow(values) {
   const row = document.createElement('div');
   row.className = 'grid rule';
@@ -242,13 +338,19 @@ function addRow(values) {
 }
 function load(state) {
   el('bits').value = state.bits;
+  preferredCount = state.preferredCount ?? state.quantity ?? 2;
+  el('quantity').value = state.quantity ?? preferredCount;
   el('rules').replaceChildren();
   state.rules.forEach(addRow);
+  if (state.sizes?.length) {
+    quickRows = state.sizes;
+    renderSizes();
+  } else resetSizes();
   flags.forEach(key => el(key).checked = state[key]);
   calculate();
 }
 function read() {
-  const state = {bits:el('bits').value, rules:[]};
+  const state = {bits:el('bits').value, rules:[], quantity:el('quantity').value, preferredCount, sizes:quickRows};
   flags.forEach(key => state[key] = el(key).checked);
   const rows = [...el('rules').children];
   rows.forEach((row,i) => {
@@ -281,6 +383,19 @@ function calculate() {
   answers = [];
   offset = index = 0;
   paused = nextPage = false;
+  el('quick').hidden = state.manual;
+  el('details').hidden = !state.manual;
+  el('less').disabled = +state.quantity <= 1;
+  el('more').disabled = +state.quantity >= n;
+  el('rest').hidden = true;
+  if (!n) return message('Введите двоичное число.');
+  if (/[^01]/.test(bits)) return message('Можно использовать только 0, 1 и пробелы между битами.');
+  if (!state.manual) {
+    if (!/^\d+$/.test(state.quantity) || +state.quantity < 1 || +state.quantity > n)
+      return message('Сколько частей? Выберите от 1 до ' + n + '.');
+    if (!quickRows.length) return message('Длина этой части может быть от 1 до ' + (n-state.quantity+1) + '.');
+    state.rules = quickRows;
+  }
   const rules = [];
   let length = 0, min = 0, max = 0, count = 0;
   for (const [i,values] of state.rules.entries()) {
@@ -297,10 +412,13 @@ function calculate() {
     min += (required ?? 0) * qty;
     max += (required ?? len) * qty;
   }
-  if (!n) return message('Введите двоичное число.');
-  if (/[^01]/.test(bits)) return message('Можно использовать только 0, 1 и пробелы между битами.');
   el('balance').textContent = 'Частей ' + count + ' · битов ' + length + ' из ' + n;
-  if (length !== n) return message('В числе ' + n + ' бит, а по условиям нужно ' + length + '. Измените длину или количество частей.');
+  if (length < n) {
+    el('rest').hidden = false;
+    el('rest').querySelector('span').textContent = '+ ' + (n-length) + ' бит';
+    return message('Осталось битов — ' + (n-length) + '. Их можно добавить отдельной частью.');
+  }
+  if (length > n) return message('Не хватает битов — ' + (length-n) + '. Уменьшите длину или количество частей.');
   if (ones < min || ones > max) return message('В числе ' + ones + ' единиц. По условиям нужно ' + (min === max ? min : 'от ' + min + ' до ' + max) + '.');
   if (state.mirror && rules.some(r => r.length % 2 === 0 && r.ones % 2 === 1))
     return message('В палиндроме чётной длины число единиц должно быть чётным.');
@@ -410,7 +528,37 @@ function draw(start,lengths) {
   svg.innerHTML = content;
 }
 el('settings').onsubmit = e => { e.preventDefault(); calculate(); };
-el('settings').oninput = calculate;
+el('settings').oninput = ({target}) => {
+  if (target === el('manual') && target.checked && !el('rules').childElementCount) {
+    const rows = quickRows.length ? quickRows : [[bits.length || 1,1,'','']];
+    if (+el('quantity').value <= 32) {
+      for (const [len,qty] of rows) for (let i=0; i<qty; i++) addRow([len,1,'','']);
+    } else rows.forEach(addRow);
+  }
+  if (target === el('bits') || target === el('quantity')) {
+    if (target === el('bits')) {
+      const n = target.value.replace(/\s/g,'').length;
+      el('quantity').value = n ? Math.min(n, +preferredCount || 2) : preferredCount;
+    } else preferredCount = target.value;
+    clearUnusedRows();
+    resetSizes();
+  }
+  if (target.parentElement === el('sizes')) {
+    clearUnusedRows();
+    resizePart(target);
+  }
+  calculate();
+};
+function changeCount(delta) {
+  el('quantity').value = Math.max(1,Math.min(bits.length,(Number(el('quantity').value) || 1) + delta));
+  preferredCount = el('quantity').value;
+  clearUnusedRows();
+  resetSizes();
+  calculate();
+}
+el('less').onclick = () => changeCount(-1);
+el('more').onclick = () => changeCount(1);
+el('rest').onclick = () => el('add').click();
 el('add').onclick = () => {
   const remaining = bits.length - read().rules.reduce((n,v) => n + v[0]*v[1],0);
   addRow([remaining > 0 ? remaining : '',1,'','']);
@@ -448,8 +596,13 @@ let initial;
 try { initial = JSON.parse(localStorage.getItem(storeKey)); } catch {}
 const incoming = new URLSearchParams(location.hash.slice(1)).get('bits');
 if (incoming !== null) {
-  initial = incoming === example.bits ? example : {...example, bits:incoming, rules:[[incoming.length || 1,1,'','']], ring:false};
+  initial = incoming === example.bits ? example : {...example, bits:incoming, quantity:Math.min(2,incoming.length || 1), ring:false};
   try { history.replaceState(null,'',location.pathname+location.search); } catch {}
+}
+// Сохранённая таблица прежней версии доступна при включении ручного режима.
+if (initial && initial.manual === undefined) {
+  initial.manual = false;
+  initial.quantity = Math.min(2, initial.bits.replace(/\s/g,'').length || 2);
 }
 load(initial || example);
 </script>
