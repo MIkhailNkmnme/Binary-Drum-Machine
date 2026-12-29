@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.255</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.256</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=231">
-  <script defer src="catalog.js?v=255"></script>
+  <script defer src="catalog.js?v=256"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="spiral.css?v=255">
   <link rel="stylesheet" href="zoom-strip.css?v=1">
   <link rel="stylesheet" href="spiral-groups.css?v=227">
-  <script defer src="spiral-groups.js?v=253"></script>
+  <script defer src="spiral-groups.js?v=256"></script>
   <link rel="stylesheet" href="spiral-enclosures.css?v=249">
   <script defer src="spiral-strobe.js?v=227"></script>
   <link rel="stylesheet" href="spiral-info.css?v=227" id="sp-info-style">
@@ -66,16 +66,16 @@
   <script defer src="spiral-pendulum.js?v=227"></script>
   <link rel="stylesheet" href="spiral-palette.css?v=249">
   <script defer src="spiral-palette.js?v=255"></script>
-  <script defer src="spiral-layout.js?v=250"></script>
+  <script defer src="spiral-layout.js?v=256"></script>
   <script defer src="spiral-axis.js?v=249"></script>
   <script defer src="spiral-arrivals.js?v=250"></script>
-  <script defer src="spiral.js?v=255"></script>
+  <script defer src="spiral.js?v=256"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.255</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.256</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -950,8 +950,8 @@
   <header>
     <div id="sp-heading">
       <a id="sp-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">Хаб</a>
-      <a data-close href="./?v=255" title="Вернуться в Кватроскоп I">Кватро</a>
-      <h2>Спираль <small>v0.255</small></h2>
+      <a data-close href="./?v=256" title="Вернуться в Кватроскоп I">Кватро</a>
+      <h2>Спираль <small>v0.256</small></h2>
     </div>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <div role="group" aria-label="Источник">
@@ -1004,6 +1004,7 @@
       <button type="button" class="gz-hx" data-wide="sides128" title="128 фаз и четыре спирали в центре · J" aria-label="Раскладка 64 + 4 + 64" aria-keyshortcuts="J"><span>64 + 4 + 64</span></button>
       <button type="button" id="sp-colors" aria-controls="sp-palette" aria-expanded="false" title="Цвета битов, пар, стрелок, строк и фона · HEX и RGB">Цвета</button>
       <button type="button" id="sp-row-colors" data-compare="rows" aria-pressed="false" title="256 цветов по строкам источника · 0 темнее, 1 светлее · Повторное нажатие вернёт обычную раскраску">Цвет строк</button>
+      <button type="button" id="sp-order" aria-pressed="false" title="В +, +Δ и увеличенном XOR слева бит с меньшим номером в источнике · Повторное нажатие вернёт A слева">A ⇄ B по №</button>
       <button type="button" id="sp-arrows" aria-pressed="false" title="Ход битов в A и B с кадра 1 · Хвост показывает вход, наконечник — выход · От 6 пикселей на клетку">Стрелки A и B</button>
       <button type="button" id="sp-cell-grid" aria-pressed="true" title="Показать или убрать промежутки между клетками при увеличении. Цифры остаются на месте.">Границы ячеек</button>
       <button type="button" id="sp-view-source" aria-pressed="false" title="В источнике скрыть нули и пропускать их в поиске">Пустоты · Источник</button>
@@ -1186,11 +1187,12 @@
       </div>
       <output data-offsets></output>
       <output data-balance aria-label="Баланс выбранных битов"></output>
-      <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>При увеличении A слева, B справа. Изменить цвета можно в меню «Вид → Цвета». С кадра 1 в «+» под битами видны стороны прихода. В XOR снизу цвет прежнего бита, цифра 1 при изменении, 0 без изменения. ↑ сверху, → справа, ↓ снизу, ← слева. • на месте, ↩ стык цикла.</div>
-      <div class="sp-key" data-xor-key hidden><b>A · слева</b><b>B · справа</b><b>XOR · 1</b>Сверху текущие A и B. Снизу цвет показывает прежний бит. Цифра 1 означает, что бит изменился, 0 — что остался прежним. По умолчанию сравнение с предыдущим кадром, «С 0» выбирает начальный. В обзоре виден результат XOR.</div>
+      <div class="sp-key"><b>10 · A</b><b>01 · B</b><b>11 · обе</b><b>00 · нули</b>Изменить цвета можно в меню «Вид → Цвета». С кадра 1 в «+» под битами видны стороны прихода. В XOR снизу цвет прежнего бита, цифра 1 при изменении, 0 без изменения. ↑ сверху, → справа, ↓ снизу, ← слева. • на месте, ↩ стык цикла.</div>
+      <div class="sp-key" data-xor-key hidden><b>A</b><b>B</b><b>XOR · 1</b>Сверху текущие A и B. Снизу цвет показывает прежний бит. Цифра 1 означает, что бит изменился, 0 — что остался прежним. По умолчанию сравнение с предыдущим кадром, «С 0» выбирает начальный. В обзоре виден результат XOR.</div>
       <div class="sp-key" data-delta-key hidden><b>A · 1</b><b>A · 0</b><b>B · 1</b><b>B · 0</b>Сверху текущие A и B. Снизу цвет показывает прежний бит. Цифра 1 означает, что бит изменился, 0 — что остался прежним. Сравнение с предыдущим кадром или «С 0».</div>
       <div class="sp-key" data-triple-key hidden><b>101 · A и XOR</b><b>011 · B и XOR</b><b>110 · A и B</b><b>000 · нули</b>Сверху A и B · Снизу слева XOR · Справа пусто</div>
-      <div class="sp-row-key" hidden>Цвет строки источника · свои оттенки 0 и 1. В «+», XOR и «+⊕» сверху слева A, справа B. В XOR и «+Δ» снизу яркость показывает прежний бит, цифра — изменился ли он. В «+⊕» снизу слева XOR. Единица XOR окрашена по строке, из которой она пришла.</div>
+      <div class="sp-row-key" hidden>Цвет строки источника · свои оттенки 0 и 1. В «+», XOR и «+⊕» сверху видны биты A и B. В XOR и «+Δ» снизу яркость показывает прежний бит, цифра — изменился ли он. В «+⊕» снизу слева XOR. Единица XOR окрашена по строке, из которой она пришла.</div>
+      <output id="sp-order-info"></output>
       <output data-stats></output>
       <output data-info></output>
     </section>

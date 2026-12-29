@@ -251,4 +251,5 @@
  updateEnclosures();
  enclosureDiagram('enc-strip',SpiralEnclosures.scan(encGrid,1,1,12),143,219,86,6,12);
  mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,pairColor});
+ mountLargeFields(spiral(28),large,stream.length);
 })();

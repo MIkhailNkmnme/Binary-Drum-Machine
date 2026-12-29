@@ -9,7 +9,7 @@ const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(
 // Exercise the same split-cell renderer used by the field and PNG export.
 const ink=resolve();
 const render=vm.runInNewContext(
- `(function(bits,i,j,{step=1,compare='prev',motion='both',flip=false,delta=false,dense=false}={}){const count=bits.length;`+
+ `(function(bits,i,j,{step=1,compare='prev',motion='both',flip=false,delta=false,dense=false,sourceOrder=false}={}){const count=bits.length;`+
  section(' function cell(',' function tripleCell(')+
  section(' const deltaA=', '\n')+
  section(' const baseline=', ' function setCompare(')+
@@ -25,7 +25,7 @@ const render=vm.runInNewContext(
   if(dense)return field.pixels.join('/');
   return [text.join(''),colors.join('/')];
  })`,
- {slot,ink,rowColors:false,cellGrid:false,side:1,darkInk:new Set(),mod:(n,m)=>(n%m+m)%m});
+ {slot,ink,SpiralLayout:require('../spiral-layout.js'),rowColors:false,cellGrid:false,side:1,darkInk:new Set(),mod:(n,m)=>(n%m+m)%m});
 
 test('Изменения A+B · все 16 состояний и восстановление опорного кадра',()=>{
  for(let n=0;n<16;n++){
@@ -92,4 +92,20 @@ test('Изменения A+B · пустой вход, кадр 0 и непод�
  assert.equal(render('0110',1,2,{step:0})[0],'1111');
  assert.equal(render('0110',1,2,{step:0,compare:'zero'})[0],'1100');
  assert.equal(render('0111',1,2,{step:2,compare:'zero'})[0],'1101');
+});
+
+test('Порядок по № · вход, прежний цвет и изменение переходят вместе',()=>{
+ for(let n=0;n<16;n++)for(const delta of [false,true]){
+  const bits=n.toString(2).padStart(4,'0');
+  for(const [i,j] of [[3,0],[2,1],[0,3],[1,1],[-1,1],[1,-1]]){
+   const [digits,paint]=render(bits,i,j,{delta});
+   const cols=i>=0&&j>=0&&j<i?[1,0,3,2]:[0,1,2,3];
+   const expected=cols.map(c=>digits[c]).join('');
+   const colors=cols.map(c=>paint.split('/')[c]).join('/');
+   const [label,tones]=render(bits,i,j,{delta,sourceOrder:true});
+   assert.equal(label,expected);
+   assert.equal(tones,colors);
+   if(delta)assert.equal(render(bits,i,j,{delta,sourceOrder:true,dense:true}),colors);
+  }
+ }
 });

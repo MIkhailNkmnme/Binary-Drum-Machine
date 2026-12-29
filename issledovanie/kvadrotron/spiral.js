@@ -1266,13 +1266,13 @@ const kvSpiral=(()=>{
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
   for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx*samples,q.sy*lines,q.cols*samples,q.rows*lines,q.x,q.y,q.cols*u,q.rows*u);
  }
- function cell(field,x,y,color,text,outline=false,right=null,zero=palette[0],third=null,fourth=null,original=y*side+x){
+ function cell(field,x,y,color,text,outline=false,right=null,zero=palette[0],third=null,fourth=null,swapped=false,original=y*side+x){
   const {ctx,u}=field;
   if(u<=0)return;
   if(field.corners){
    for(const tiles of field.groups){
     const {nx,ny}=tiles[0];
-    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline,right,zero,third,fourth,original);
+    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline,right,zero,third,fourth,swapped,original);
    }
    if(field.noBase)return;
   }
@@ -1286,7 +1286,8 @@ const kvSpiral=(()=>{
    const half=u/2,split=gap&&u>=12?1:0;
    const size=half-gap-split/2;
    for(let i=0;i<4;i++){
-    const px=l+(i%2?half+split/2:gap),py=t+(i>1?half+split/2:gap);
+    // Move whole columns only at paint time. Bits, flags and arrows keep their input identity.
+    const px=l+((i^swapped)&1?half+split/2:gap),py=t+(i>1?half+split/2:gap);
     if(i>=2&&text.length===2&&text[i-2]!=='·'){
      const direction=arrivals.code(original,i-2,motion,step);
      if(direction){
@@ -1338,32 +1339,34 @@ const kvSpiral=(()=>{
   const one=(bit==='1')!==flip;
   return isB?(one?slot.b1:slot.zoomB):(one?slot.a1:slot.zoomA);
  }
+ function swapInputs(i,j){return sourceOrder&&SpiralLayout.bFirst(i,j)}
  function deltaCell(field,x,y,i,j,ink,rgba,mask,flip){
+  const swapped=swapInputs(i,j);
   const a=bits[i],b=bits[j];
-  const left=inputTone(i,a,false,flip),right=inputTone(j,b,true,flip);
+  const topA=inputTone(i,a,false,flip),topB=inputTone(j,b,true,flip);
   const lowerA=inputTone(i,referenceBit(a,mask>>1),false,flip);
   const lowerB=inputTone(j,referenceBit(b,mask&1),true,flip);
   if(field.dense){
-   const stride=2*side,p=2*(y*stride+x);
-   if(i>=0){field.pixels[p]=rgba[left];field.pixels[p+stride]=rgba[lowerA]}
-   if(j>=0){field.pixels[p+1]=rgba[right];field.pixels[p+stride+1]=rgba[lowerB]}
+   const stride=2*side,p=2*(y*stride+x),pa=p+Number(swapped),pb=p+Number(!swapped);
+   if(i>=0){field.pixels[pa]=rgba[topA];field.pixels[pa+stride]=rgba[lowerA]}
+   if(j>=0){field.pixels[pb]=rgba[topB];field.pixels[pb+stride]=rgba[lowerB]}
    return;
   }
   const text=(a??'·')+(b??'·')+changeDigits(a,b,mask);
-  cell(field,x,y,ink[left],text,false,ink[right],ink[0],ink[lowerA],ink[lowerB]);
+  cell(field,x,y,ink[topA],text,false,ink[topB],ink[0],ink[lowerA],ink[lowerB],swapped);
  }
  // Keep the overview colours separate from the two actual input bits.
  // A+B can have a lone bit on the outer ring. Leave its partner blank.
  function pairInputs(field,x,y,i,j,ink,change,flip){
   const a=bits[i],b=bits[j];
-  let left=inputTone(i,a,false,flip),right=inputTone(j,b,true,flip);
-  if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)left=right=slot.lone;
-  const pair=(a??'·')+(b??'·');
+  let topA=inputTone(i,a,false,flip),topB=inputTone(j,b,true,flip);
+  if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)topA=topB=slot.lone;
+  const pair=(a??'·')+(b??'·'),swapped=swapInputs(i,j);
   if(change!==null){
    const invert=flip?3:0;
-   cell(field,x,y,ink[left],pair+changeDigits(a,b,change),false,ink[right],ink[0],
-    ink[deltaA[change]^invert],ink[deltaB[change]^invert]);
-  }else cell(field,x,y,ink[left],pair,false,ink[right]);
+   cell(field,x,y,ink[topA],pair+changeDigits(a,b,change),false,ink[topB],ink[0],
+    ink[deltaA[change]^invert],ink[deltaB[change]^invert],swapped);
+  }else cell(field,x,y,ink[topA],pair,false,ink[topB],ink[0],null,null,swapped);
  }
  // One colour per valid A,B pair. A missing bit has no XOR, even if
  // the surviving bit is zero. The same projection is used for PNGs.
@@ -1436,9 +1439,11 @@ const kvSpiral=(()=>{
   }
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step,arrows)].filter(Boolean).join(' ');
+  const order=sourceOrder&&a>=0&&b>=0&&[3,4,deltaIndex,largeXorIndex].includes(hover?.field)
+   ?(swapInputs(a,b)?'Слева B · Справа A · ':'Слева A · Справа B · '):'';
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
-   hover?.field===deltaIndex||hover?.field===4||hover?.field===largeXorIndex||hover?.field===3&&compare!=='off'?pairComparison(a,b):
-   p!==undefined?'A '+sample(a,0)+'   ·   B '+sample(b,1)+
+   hover?.field===deltaIndex||hover?.field===4||hover?.field===largeXorIndex||hover?.field===3&&compare!=='off'?order+pairComparison(a,b):
+   p!==undefined?order+'A '+sample(a,0)+'   ·   B '+sample(b,1)+
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
    focused===deltaIndex||gridMode||focused===4?(focused===4?'XOR':gridMode==='six'?'+Δ и XOR':'+Δ')+' · '+baseline()+' → '+step+
     ' · Сверху A и B. Снизу цвет показывает прежний бит, цифра — изменился ли он. 1 — да, 0 — нет.':
@@ -1491,6 +1496,22 @@ const kvSpiral=(()=>{
   for(const label of [normalKey,tripleKey,xorKey,deltaKey])label.hidden=label!==activeKey||rowColors||!changeKey.hidden;
   rowKey.hidden=!rowColors;
  }
+ const orderButton=dialog.querySelector('#sp-order'),orderInfo=dialog.querySelector('#sp-order-info');
+ let sourceOrder=false;
+ function setOrder(enabled){
+  sourceOrder=enabled;
+  orderButton.setAttribute('aria-pressed',String(enabled));
+  orderInfo.textContent='В «+», «+Δ» и увеличенном XOR '+(enabled?
+   'слева бит с меньшим номером в источнике. При равенстве слева A. Запись пар и фильтры всегда в порядке AB.':
+   'слева A, справа B.');
+ }
+ orderButton.onclick=()=>{
+  setOrder(!sourceOrder);
+  const url=new URL(location.href);
+  if(sourceOrder)url.searchParams.set('order','source');else url.searchParams.delete('order');
+  history.replaceState(history.state,'',url);
+  schedule();
+ };
  const arrowButton=dialog.querySelector('#sp-arrows');
  let arrows=false;
  function setArrows(enabled,save=false){
@@ -1671,7 +1692,10 @@ const kvSpiral=(()=>{
    const bit=u!==v;
    if(showBoth&&(!emptyAB||bit)&&pairOn('ab',u,v)){
     if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
-    else if(both.dual){both.pixels[2*k]=rgba[ca];both.pixels[2*k+1]=rgba[cb]}
+    else if(both.dual){
+     const swapped=swapInputs(i,j);
+     both.pixels[2*k]=rgba[swapped?cb:ca];both.pixels[2*k+1]=rgba[swapped?ca:cb];
+    }
     else if(rowColors&&!emptyAB)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
     else{
      const color=rowColors?ca:changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
@@ -1752,12 +1776,12 @@ const kvSpiral=(()=>{
  }
  dialog.querySelector('#sp-sources').onclick=()=>{
   const n=source.startsWith('serp')&&source!=='serp-carpet'?+size.value:5;
-  window.open('../spiral-512/?v=49&depth='+n+'#sources','_blank','noopener');
+  window.open('../spiral-512/?v=50&depth='+n+'#sources','_blank','noopener');
  };
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/?v=49&source=current#build',location.href),bAxis.id));
+  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/?v=50&source=current#build',location.href),bAxis.id));
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
@@ -1830,6 +1854,7 @@ const kvSpiral=(()=>{
   let grid=params.get('grid');
   if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
   setCellGrid(grid!=='0');
+  setOrder(params.get('order')==='source');
   setArrows(params.get('arrows')==='1');
   setCompare(params.get('compare'),false);
   enclosures.load(params);
@@ -2122,12 +2147,13 @@ const kvSpiral=(()=>{
   ctx.fillText('Спираль · Кадр '+at+' · '+title,16,33,output.width-32);
   const comparing=compare!=='off',ref=baseline();
   const splitLabel=withDelta?(unit>=6||withLargeXor&&unit>=3?'XOR и +Δ':'+Δ'):focused===4&&unit>=6?'XOR':'';
-  if(comparing||splitLabel){
+  if(comparing||splitLabel||sourceOrder&&unit>=6){
    ctx.font='14px system-ui';
    const hint=splitLabel?splitLabel+' · Сверху A и B. Снизу цвет показывает прежний бит, цифра 1 — изменение, 0 — без изменения.':
     unit>=6&&focused!==tripleIndex?'В A+B сверху текущие биты, снизу изменения. 1 — изменился, 0 — без изменений.':
     'В A+B маска изменений 00 — нет, 10 — только A, 01 — только B, 11 — оба.';
-   ctx.fillText(ref+' → '+at+' · '+hint,16,54,output.width-32);
+   const note=sourceOrder?'В +, +Δ и XOR слева меньший № в источнике. ':'';
+   ctx.fillText(note+(comparing||splitLabel?ref+' → '+at+' · '+hint:''),16,54,output.width-32);
   }
   const withTriple=focused===tripleIndex;
   const originalPair=!withTriple&&unit<6;

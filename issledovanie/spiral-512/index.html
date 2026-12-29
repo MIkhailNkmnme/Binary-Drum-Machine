@@ -7,28 +7,32 @@
 <title>Как строятся четыре спирали · 512 рядов · Исследования Зеркалиуса</title>
 <meta name="description" content="От треугольника Серпинского до зеркала, встречного движения и XOR. Построение до последнего бита, заполнение квадрата и точный разбор кадра 3505.">
 <link rel="stylesheet" href="../../_js/grozd.css">
-<link rel="stylesheet" href="style.css?v=49">
+<link rel="stylesheet" href="style.css?v=50">
 <script defer src="../kvadrotron/spiral-enclosures.js?v=232"></script>
 <script defer src="../kvadrotron/spiral-axis.js?v=249"></script>
-<script defer src="../kvadrotron/spiral-layout.js?v=250"></script>
+<script defer src="../kvadrotron/spiral-layout.js?v=256"></script>
 <script defer src="../kvadrotron/spiral-sources.js?v=252"></script>
 <script defer src="source-rhombs.js?v=49"></script>
 <script defer src="construction.js?v=49"></script>
-<script defer src="figures.js?v=48"></script>
+<script defer src="../kvadrotron/field-palette.js?v=249"></script>
+<script defer src="../kvadrotron/spiral-palette.js?v=255"></script>
+<script defer src="large-fields.js?v=50"></script>
+<script defer src="figures.js?v=50"></script>
 </head>
 <body>
-<header><a href="../Zerkalius-issledovanie.html?v=356#spiral-512">← Исследования</a><a href="../kvadrotron/?v=234#spiral/serp/512/131328/both/3505">Кватроскоп I ↗</a></header>
+<header><a href="../Zerkalius-issledovanie.html?v=358#spiral-512">← Исследования</a><a href="../kvadrotron/?v=234#spiral/serp/512/131328/both/3505">Кватроскоп I ↗</a></header>
 <main>
 <section class="hero">
  <div><p class="over">Зеркалиус &nbsp; / &nbsp; Кватроскоп I</p>
  <h1>Как строятся<br>четыре спирали</h1>
  <p class="lead">Укладка A идёт от центра вверх. Первый шаг B зависит от выбранной оси отражения. Две укладки дают ещё две картины. Одна сохраняет обе цифры в клетке, другая показывает, где они различаются.</p>
  <a class="jump" href="#build">▶ Построить по битам</a><br>
+ <a class="jump" href="#large-fields">Разобрать большие поля +Δ и XOR ↓</a><br>
  <a class="jump" href="../kvadrotron/?v=234&amp;wide=four#spiral/serp/512/131328/both/3505">Открыть все четыре · шаг 3505 ↗</a></div>
  <figure><canvas id="hero" width="726" height="726" role="img" aria-label="Совмещённые спирали на шаге 3505"></canvas>
  <figcaption>A + B &nbsp; / &nbsp; 512 рядов &nbsp; / &nbsp; 131 328 битов</figcaption></figure>
 </section>
-<nav><a href="#source">01 Поток</a><a href="#sources">Два ромба</a><a href="#build">Построить по шагам</a><a href="#path">02 Укладка</a><a href="#mirror">03 Зеркало</a><a href="#move">04 Сдвиг</a><a href="#xor">05 XOR</a><a href="#frame">06 Кадр 3505</a><a href="#pendulum">Маятник</a><a href="#holes-494">Центр A · 494</a><a href="#center">Два контура</a><a href="#enclosures">Окружения · 1104</a><a href="#levels">Фазы</a><a href="#assembly">Сборка</a><a href="#find">Поиск</a></nav>
+<nav><a href="#source">01 Поток</a><a href="#sources">Два ромба</a><a href="#build">Построить по шагам</a><a href="#path">02 Укладка</a><a href="#mirror">03 Зеркало</a><a href="#move">04 Сдвиг</a><a href="#xor">05 XOR</a><a href="#large-fields">Большие +Δ и XOR</a><a href="#frame">06 Кадр 3505</a><a href="#pendulum">Маятник</a><a href="#holes-494">Центр A · 494</a><a href="#center">Два контура</a><a href="#enclosures">Окружения · 1104</a><a href="#levels">Фазы</a><a href="#assembly">Сборка</a><a href="#find">Поиск</a></nav>
 <section id="source">
 <h2><i>01</i> Откуда берутся биты</h2>
 <p>Возьмём «Серпи → Сжатый». Наверху одна единица. Каждый следующий ряд длиннее на один бит. Для нового бита сравниваем двух соседей над ним. Одинаковые дают 0, разные дают 1. За краями предыдущего ряда для этого расчёта берём нули.</p>
@@ -189,7 +193,7 @@
 </section>
 <section id="xor">
 <h2><i>05</i> Чем «Вместе» отличается от XOR</h2>
-<p>При увеличении в «+» верхние четверти клетки заняты A слева и B справа, нижние пусты. По цвету можно отличить 10 от 01. XOR оставляет один бит, показывающий различие. По одной единице XOR уже нельзя узнать, какой слой содержал единицу.</p>
+<p>В обычном режиме «+» сверху показаны биты A и B. С кадра 1 под ними видны стрелки прихода. По цвету можно отличить 10 от 01. XOR оставляет один бит, показывающий различие. По одной единице XOR уже нельзя узнать, какой слой содержал единицу.</p>
 <table><thead><tr><th>A</th><th>B</th><th>Вместе</th><th>XOR</th><th>+⊕</th><th>На шаге 3505</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>0</td><td><b class="chip grey">00</b></td><td>0</td><td><b class="chip grey">000</b></td><td>95 186</td></tr>
@@ -197,10 +201,44 @@
 <tr><td>0</td><td>1</td><td><b class="chip pink">01</b></td><td>1</td><td><b class="chip pink">011</b></td><td>16 078</td></tr>
 <tr><td>1</td><td>1</td><td><b class="chip gold">11</b></td><td>0</td><td><b class="chip gold">110</b></td><td>3 385</td></tr>
 </tbody></table>
-<p id="xor-inputs"><b>Как читать поле XOR.</b> До 6 пикселей на клетку виден один результат. Увеличьте клетку до 6 пикселей, чтобы увидеть её входы. Сверху слева A, справа B. В обычной раскраске у A голубые оттенки, у B розовые. Ноль тёмный, единица яркая. Две нижние четверти без заливки. С 12 пикселей видны цифры. Кнопка «01» ставит размер 24 пикселя.</p>
+<p id="xor-inputs"><b>Как читать поле XOR.</b> До 6 пикселей на клетку виден один результат. Увеличьте клетку до 6 пикселей, чтобы увидеть её входы. По умолчанию сверху слева A, справа B. В обычной раскраске у A голубые оттенки, у B розовые. Ноль тёмный, единица яркая. Под каждым битом цвет показывает его прежнее значение, а цифра сообщает, изменился ли бит. <a href="#large-fields">Разобрать клетку ↘</a>. С 12 пикселей видны цифры. Кнопка «01» ставит размер 24 пикселя.</p>
 <p id="pairs">Первая цифра пары берётся из A, вторая из B. Откройте <a href="../kvadrotron/?v=234&amp;pane=ab&amp;empty=0&amp;pitch=16#spiral/serp/16/136/both/13">«+»</a> или <a href="../kvadrotron/?v=234&amp;pane=xor&amp;pitch=16#spiral/serp/16/136/both/13">XOR</a> на шаге 13. Здесь 21 пара 00, 28 пар 10, 31 пара 01 и 41 пара 11. Выключите 00 и 11. При увеличении в XOR останется 59 пар. В одних единица слева, в других справа. На <a href="../kvadrotron/?v=234&amp;pane=xor&amp;xorPairs=10,01&amp;pitch=5#spiral/serp/16/136/both/13">масштабе 5 пикселей</a> все они дают единицу. Вернуть все пары можно кнопкой «Все». Выбор для каждого поля сохраняется отдельно в адресе страницы.</p>
-<p><b>Пустота и ноль различаются.</b> Если последнему кольцу не хватило битов и в клетке есть только один слой, при увеличении видно только его четверть. XOR там пуст. При отсутствии обоих слоёв клетка пуста во всех видах.</p>
+<p><b>Пустота и ноль различаются.</b> Если последнему кольцу не хватило битов и в клетке есть только один слой, в «+Δ» виден только его столбец. XOR там пуст. При отсутствии обоих слоёв клетка пуста во всех видах.</p>
 <p><a href="../kvadrotron/?v=234&amp;pane=triple&amp;pitch=24#spiral/serp/512/131328/both/3505">Открыть «+⊕» на кадре 3505 ↗</a>. Читайте A и B сверху, XOR под A. Нижняя правая четверть остаётся пустой. По тройке видно, какие именно два бита равны единице. При 000 единиц нет. Все четыре тройки имеют чётное число единиц.</p>
+</section>
+<section id="large-fields">
+<h2>Как строятся большие поля <span class="gold">+Δ</span> и <span class="lilac">XOR</span></h2>
+<p>Выберите клетку на любом поле. Рамки отмечают одно и то же место. Меняйте кадр, чтобы увидеть, как меняются два бита в этой точке.</p>
+<figure class="demo" id="big-demo">
+ <div class="controls">
+  <label><select id="big-source" aria-label="Источник"><option value="7">7 рядов · 28 битов</option><option value="512">512 рядов · 131 328 битов</option></select></label>
+  <button type="button" class="gz-hx" id="big-prev" aria-label="Предыдущий кадр"><span>‹</span></button>
+  <label>Кадр <input type="number" min="0" max="27" value="2" id="big-step"></label>
+  <button type="button" class="gz-hx" id="big-next" aria-label="Следующий кадр"><span>›</span></button>
+  <input type="range" min="0" max="27" value="2" id="big-range" aria-label="Кадр спирали">
+  <label><input id="big-zero" type="checkbox"> С 0</label>
+  <label><input id="big-order" type="checkbox"> По №</label>
+ </div>
+ <div class="big-boards">
+  <div><h3 class="gold">+Δ <span>с изменениями</span></h3><canvas id="big-delta" width="504" height="504" tabindex="0" aria-label="Поле A и B с изменениями. Стрелки выбирают клетку"></canvas></div>
+  <div><h3 class="lilac">XOR <label><input id="big-overview" type="checkbox"> Обзор</label></h3><canvas id="big-xor" width="504" height="504" tabindex="0" aria-label="Поле XOR. Стрелки выбирают клетку"></canvas></div>
+  <div class="big-detail">
+   <h3 id="big-coord"></h3>
+   <div id="big-read" aria-live="polite"></div>
+   <div class="big-cell" id="big-cell"></div>
+   <div id="big-result"></div>
+  </div>
+ </div>
+ <div class="controls">
+  <button type="button" class="gz-hx" id="big-center"><span>Центр</span></button>
+  <button type="button" class="gz-hx" id="big-edge"><span>Без пары</span></button>
+  <span id="big-crop"></span>
+  <a id="big-open">Открыть этот кадр во «Все 6» ↗</a>
+ </div>
+</figure>
+<p><b>Сверху</b> стоят текущие биты. <b>Снизу</b> фон сохраняет цвет бита из предыдущего кадра, а цифра показывает изменение. При переходе 1 → 0 снизу на ярком фоне стоит 1. При 1 → 1 тот же фон сохраняется с цифрой 0. «С 0» берёт для сравнения кадр 0. В начале цикла предыдущим считается последний кадр.</p>
+<p><b>Почему видны полосы?</b> Тёмно-голубой означает ноль A, тёмно-розовый — ноль B. Если A всегда слева, пары 00 образуют полосы даже там, где все биты равны. Включите «По №», чтобы слева оказался бит с меньшим номером в исходном потоке. Вместе с битом перемещается вся его колонка. При равных номерах A остаётся слева. В <a href="?v=50&amp;bigStep=16&amp;order=source#large-fields">центре кадра 16</a> первым стоит B №13, за ним A №17. Здесь номера источника начинаются с 1, как в «Сведениях» плеера. Запись AB всегда читается в порядке A, B.</p>
+<p><b>Когда поля совпадают?</b> В раскладке «Все 6» сторона клетки обоих больших полей увеличена вдвое. При наличии обоих битов и включённых парах крупные клетки одинаковы. Нажмите «Без пары», чтобы увидеть одинокий бит на краю. «+Δ» его сохраняет, XOR оставляет пустоту. Включите «Обзор» для показа результата XOR одним битом, как при размере клетки меньше 6 пикселей.</p>
 </section>
 <section id="frame">
 <h2><i>06</i> Разбираем кадр 3505</h2>
@@ -453,5 +491,5 @@
 <li>Выберите запись и нажмите «К кадру». Чтобы сохранить картинку отдельно, нажмите «↓ PNG».</li></ol>
 </section>
 </main>
-<footer><a href="#top">↑ К началу</a><a href="../kvadrotron-guide.html#spiral-sources">Справка</a><a href="../kvadrotron/spiral.js?v=252">Построение · JS</a><a href="construction.js?v=49">Плеер · JS</a><a href="figures.js?v=48">Схемы · JS</a><a href="../kvadrotron/spiral-enclosures.js?v=232">Поиск окружений · JS</a><span>29.12.2026 · v0.049</span></footer>
+<footer><a href="#top">↑ К началу</a><a href="../kvadrotron-guide.html#spiral-sources">Справка</a><a href="../kvadrotron/spiral.js?v=256">Построение · JS</a><a href="construction.js?v=49">Плеер · JS</a><a href="figures.js?v=50">Схемы · JS</a><a href="large-fields.js?v=50">Большие поля · JS</a><a href="../kvadrotron/spiral-enclosures.js?v=232">Поиск окружений · JS</a><span>29.12.2026 · v0.050</span></footer>
 </body></html>

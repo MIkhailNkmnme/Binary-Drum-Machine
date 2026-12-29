@@ -19,6 +19,8 @@ const SpiralLayout=(()=>{
   }
   return {side,capacity,visit,write};
  }
- return {plan};
+ // Keep a lone input in its own column. Equal source indices keep A first.
+ function bFirst(i,j){return j>=0&&j<i}
+ return {plan,bFirst};
 })();
 if(typeof module!=='undefined')module.exports=SpiralLayout;
