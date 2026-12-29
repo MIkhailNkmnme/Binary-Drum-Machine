@@ -58,6 +58,17 @@ test('+Δ · цвета A и B одинаковы в обоих рядах пр�
   assert.equal(render('1010',a,b,{delta:true,dense:true}),colors);
  }
 });
+test('XOR крупно · смена обоих входов видна, даже если результат XOR тот же',()=>{
+ for(const [from,to,flags] of [['00','11','11'],['10','01','11'],['11','10','01'],['00','10','10'],['10','10','00']]){
+  const source=from[0]+to+from[1];
+  const [digits]=render(source,1,2,{delta:true});
+  assert.equal(digits,to+flags);
+  assert.equal(digits[2]^digits[3],(from[0]^from[1])^(to[0]^to[1]));
+ }
+ assert.equal(render('0110',1,2,{delta:true,motion:'mirror'})[0],'1101');
+ assert.equal(render('0110',1,2,{delta:true,step:0})[0],'1111');
+ assert.equal(render('0110',1,2,{delta:true,step:0,compare:'zero'})[0],'1100');
+});
 test('Изменения A+B · пустой вход, кадр 0 и неподвижный A',()=>{
  assert.equal(render('0110',-1,2)[0],'·1·1');
  assert.equal(render('1001',1,-1)[0],'0·1·');

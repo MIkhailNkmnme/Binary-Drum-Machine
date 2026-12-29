@@ -1277,7 +1277,7 @@ const kvSpiral=(()=>{
   }
   const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
   // +, XOR and +⊕ share the top row. A dot denotes a missing sample.
-  // In + and XOR the lower row describes the original, unpacked cell.
+  // Only ordinary + uses arrows. XOR and +Δ supply four digits.
   if(text.length>1&&(u>=6||text.length===4)){
    const half=u/2,split=gap&&u>=12?1:0;
    const size=half-gap-split/2;
@@ -1325,7 +1325,7 @@ const kvSpiral=(()=>{
  function changeDigits(a,b,mask){
   return (a==null?'·':String(mask>>1))+(b==null?'·':String(mask&1));
  }
- // Both rows of +Δ use the same ink for each source and value.
+ // In +Δ and enlarged XOR both rows use the same ink per input and value.
  function inputTone(id,bit,isB,flip){
   if(rowColors&&id>=0)return rowPaint.tone(id,bit,flip);
   const one=(bit==='1')!==flip;
@@ -1347,21 +1347,15 @@ const kvSpiral=(()=>{
  // Keep the overview colours separate from the two actual input bits.
  // A+B can have a lone bit on the outer ring. Leave its partner blank.
  function pairInputs(field,x,y,i,j,ink,change,flip){
-  const a=bits[i],b=bits[j],showChanges=field.pair&&change!==null;
-  let left,right;
-  if(!rowColors&&change!==null&&!showChanges){
-   left=deltaA[change]^(flip?3:0);right=deltaB[change]^(flip?3:0);
-  }else{
-   left=inputTone(i,a,false,flip);
-   right=inputTone(j,b,true,flip);
-  }
+  const a=bits[i],b=bits[j];
+  let left=inputTone(i,a,false,flip),right=inputTone(j,b,true,flip);
   if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)left=right=slot.lone;
   const pair=(a??'·')+(b??'·');
-  if(showChanges){
+  if(change!==null){
    const invert=flip?3:0;
    cell(field,x,y,ink[left],pair+changeDigits(a,b,change),false,ink[right],ink[0],
     ink[deltaA[change]^invert],ink[deltaB[change]^invert]);
-  }else cell(field,x,y,ink[left??right],pair,false,ink[right??left]);
+  }else cell(field,x,y,ink[left],pair,false,ink[right]);
  }
  // One colour per valid A,B pair. A missing bit has no XOR, even if
  // the surviving bit is zero. The same projection is used for PNGs.
@@ -1432,14 +1426,15 @@ const kvSpiral=(()=>{
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step,arrows)].filter(Boolean).join(' ');
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
-   hover?.field===deltaIndex||hover?.field===3&&compare!=='off'?pairComparison(a,b):
+   hover?.field===deltaIndex||hover?.field===4||hover?.field===3&&compare!=='off'?pairComparison(a,b):
    p!==undefined?'A '+sample(a,0)+'   ·   B '+sample(b,1)+
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
    focused===deltaIndex||five?'+Δ · '+baseline()+' → '+step+' · Вверху A и B, внизу 1 при изменении, 0 без изменения':
    arrows&&(focused===1||focused===2||focused<0)?(step===0?'Кадр 0 · Исходная раскладка без стрелок':
     'A и B · Хвост со стороны входа, наконечник указывает выход · ↩ стык цикла · Видно от 6 пикселей'):
    focused===3&&compare!=='off'?'Сверху A и B · Снизу 1 при изменении, 0 без изменения · Пусто, если бита нет':
-   focused===4||focused===3?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
+   focused===4?'XOR · '+baseline()+' → '+step+' · 01 показывает A и B сверху, их изменения снизу · 1 изменился, 0 без изменения':
+   focused===3?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
     '01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид'):
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Квадраты переключают окна';
@@ -1543,12 +1538,14 @@ const kvSpiral=(()=>{
   const title=baseline()+' → '+step;
   if(changeKey.firstElementChild.textContent!==title)changeKey.firstElementChild.textContent=title;
   const enlarged=focused===3&&fields[3].u>=6&&!assembly.active();
-  const order=enlarged?[0,3,flip?slot.zoomA:slot.a1,flip?slot.zoomB:slot.b1]:[0,3,2,1];
-  const labels=enlarged?['0 · без смены','1 · смена','A сверху','B сверху']:overviewLabels;
+  const xorLarge=focused===4&&fields[4].u>=6&&!assembly.active();
+  const order=xorLarge?(flip?[slot.zoomA,slot.a1,slot.zoomB,slot.b1]:[slot.a1,slot.zoomA,slot.b1,slot.zoomB]):
+   enlarged?[0,3,flip?slot.zoomA:slot.a1,flip?slot.zoomB:slot.b1]:[0,3,2,1];
+  const labels=xorLarge?['A · 1','A · 0','B · 1','B · 0']:enlarged?['0 · без смены','1 · смена','A сверху','B сверху']:overviewLabels;
   for(let i=0;i<4;i++){
    const item=changeKey.children[i+1];
    if(item.textContent!==labels[i])item.textContent=labels[i];
-   const swatch=item.style,color=ink[order[i]^(flip&&(!enlarged||i<2)?3:0)];
+   const swatch=item.style,color=ink[order[i]^(flip&&!xorLarge&&(!enlarged||i<2)?3:0)];
    if(swatch.getPropertyValue('--swatch')!==color)swatch.setProperty('--swatch',color);
   }
  }
@@ -1579,7 +1576,8 @@ const kvSpiral=(()=>{
   const showA=!A.section.hidden,showB=!B.section.hidden,showBoth=!both.section.hidden,showXor=!xor.section.hidden;
   if(!assembly.active())for(const f of [A,B,both,xor,triple,delta])if(!f.section.hidden)prepare(f,side,side);
   // Статистика всегда по всему потоку, при панорамировании не меняется.
-  const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple+'-'+showDelta;
+  const splitChanges=showDelta||showXor&&!xor.dense;
+  const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple+'-'+splitChanges;
   if(compare!=='off')syncChangeKey(ink,flip);
   if(statsKey!==key){
    let same=0,diff=0,alone=0,diagonal=0;
@@ -1603,7 +1601,7 @@ const kvSpiral=(()=>{
    }
    const pairs=!step&&same+diff>diagonal?
     'Совпало пар '+bAxis.sign+' '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
-   outputs.current.textContent='Кадр '+(changes||showDelta?ref+' → ':'')+step;
+   outputs.current.textContent='Кадр '+(changes||splitChanges?ref+' → ':'')+step;
    outputs.stats.textContent=changes?
     'Изменилось · A '+changedA+' из '+layout.capacity+' · B '+changedB+' из '+layout.capacity+' · XOR '+changedXor+' из '+(same+diff):
     pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
@@ -1629,7 +1627,8 @@ const kvSpiral=(()=>{
    const k=y*side+x;
    const i=indexA(k),j=indexB(k);
    if(i<0&&j<0)continue;
-   const u=bits[i],v=bits[j],mask=changes?changes[k]:0;
+   const u=bits[i],v=bits[j];
+   const mask=changes?changes[k]:splitChanges?changeMask(i,j,deltaRef):0;
    const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
    const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
    if(i>=0&&showA){
@@ -1644,7 +1643,7 @@ const kvSpiral=(()=>{
     tripleCell(triple,x,y,k,i,j,ink,rgba,changes?mask:null,flip);
     continue;
    }
-   if(showDelta)deltaCell(delta,x,y,i,j,ink,rgba,changes?mask:changeMask(i,j,deltaRef),flip);
+   if(showDelta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip);
    if(i<0||j<0){
     if(showBoth&&!emptyAB){
      if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
@@ -1670,7 +1669,7 @@ const kvSpiral=(()=>{
     if(xor.dense){
      const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?slot.xor1:slot.xor0);
      xor.pixels[k]=rgba[color];
-    }else pairInputs(xor,x,y,i,j,ink,changes?mask:null,flip);
+    }else deltaCell(xor,x,y,i,j,ink,rgba,mask,flip);
    }
   }
   syncScale();
@@ -2168,7 +2167,7 @@ const kvSpiral=(()=>{
     const a=indexA(k),b=indexB(k),u=bits[a],v=bits[b];
     if(a<0&&b<0)continue;
     const x=k%side,y=Math.floor(k/side),mask=comparing?changeMask(a,b,ref):null;
-    if(unit>=6&&a>=0&&b>=0&&pairOn('xor',u,v))pairInputs(maps[4],x,y,a,b,palette,mask,false);
+    if(unit>=6&&a>=0&&b>=0&&pairOn('xor',u,v))deltaCell(maps[4],x,y,a,b,palette,null,mask??changeMask(a,b,ref),false);
     if(originalPair)continue;
     if(withTriple){tripleCell(maps[3],x,y,k,a,b,palette,null,mask,false);continue}
     if(emptyAB&&!hasPairBit(a,b))continue;

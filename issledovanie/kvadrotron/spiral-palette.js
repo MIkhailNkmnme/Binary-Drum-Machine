@@ -61,7 +61,7 @@ const SpiralPalette=(()=>{
     line('Стрелка',['arrowA','↑ A'],['arrowB','↑ B']);
     line('Фон стрелки',['baseA','A'],['baseB','B']);
     line('Поверх бита',['lineA','A'],['lineB','B']);
-    hint('В «+» и XOR стрелки появляются с кадра 1. При сравнении в «+» под битами видны изменения. Для линий поверх отдельных полей включите «Стрелки A и B» в меню «Вид».');
+    hint('В «+» стрелки появляются с кадра 1. В увеличенном XOR и «+Δ» снизу видны изменения A и B. Для линий поверх отдельных полей включите «Стрелки A и B» в меню «Вид».');
    }else{
     const control=document.createElement('div');control.className='ink-row';list.append(control);
     const jump=n=>{
