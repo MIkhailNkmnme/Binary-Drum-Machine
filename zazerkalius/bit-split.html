@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.005 -->
+<!-- Зазеркалиус · Разложение на части · v0.006 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение и сборка · Зазеркалиус v0.005</title>
+<title>Разложение и сборка · Зазеркалиус v0.006</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -157,13 +157,18 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 .building .line button:hover {background:#243748}
 .building .line {letter-spacing:.04em}
 #assemblyBack {margin-bottom:12px}
+#fragmentHelp {margin:0 0 2px 28px; text-align:left}
+#origins {font:16px/1.7 var(--mono); color:var(--muted); overflow-wrap:anywhere; max-height:160px; overflow:auto}
+#origins strong {font-weight:bold}
+#origins small {font:12px system-ui,sans-serif}
+#origins span {display:inline-block; max-width:100%}
 </style>
 </head>
 <body>
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.005</span>
+  <span class="ver">v0.006</span>
 </nav>
 <h1 id="heading">Разложение на части</h1>
 <div id="modes" aria-label="Режим">
@@ -189,6 +194,8 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
       <input id="target" inputmode="numeric" value="7" autocomplete="off">
     </div>
     <div class="options">
+      <label><input type="checkbox" id="fragments">Использовать фрагменты частей</label>
+      <p id="fragmentHelp" class="hint" hidden>Из каждой части берём подряд идущие биты или всю часть. Без повторов каждую можно взять один раз.</p>
       <label><input type="checkbox" id="repeat" checked>Можно повторять части</label>
       <label><input type="checkbox" id="requireAll">Использовать все введённые части</label>
       <label><input type="checkbox" id="differentCuts">Показывать разные разбиения одного числа</label>
@@ -256,6 +263,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
   <p id="message" hidden></p>
   <div id="result" hidden>
     <svg id="graphic" viewBox="-165 -165 330 330" role="img" aria-label="Исходные биты по часовой стрелке, цвет показывает часть"></svg>
+    <div id="origins" hidden></div>
     <div id="combined" hidden></div>
     <p id="shift"></p>
     <div id="parts"></div>
@@ -357,9 +365,111 @@ function* solve(bits, rules, {ring, reorder, mirror, needle = '', whole = false}
     }
   }
 }
+// Каждый выбор берёт один непустой непрерывный участок исходной части.
+function* assembleFragments(parts, target, repeat, requireAll, differentCuts) {
+  // При свободных повторах любая строка из доступных битов достижима.
+  // Показываем её один раз, подбирая самые длинные подходящие участки.
+  if (repeat && !requireAll && !differentCuts) {
+    const alphabet = new Set(parts.join(''));
+    let word = (alphabet.has('0') ? '0' : '1').repeat(target);
+    while (true) {
+      const cuts = [], origins = [], taken = new Set();
+      for (let pos=0; pos<target;) {
+        let best = 0, source = -1;
+        for (let i=0;i<parts.length;i++) {
+          let lo = 0, hi = Math.min(parts[i].length,target-pos);
+          while (lo < hi) {
+            const mid = Math.ceil((lo+hi)/2);
+            if (parts[i].includes(word.slice(pos,pos+mid))) lo = mid;
+            else hi = mid-1;
+          }
+          if (lo > best || (lo === best && taken.has(source) && !taken.has(i))) {
+            best = lo;
+            source = i;
+          }
+        }
+        cuts.push(word.slice(pos,pos+best));
+        origins.push(source);
+        taken.add(source);
+        pos += best;
+        if (cuts.length % 2048 === 0) yield null;
+      }
+      yield {parts:cuts, origins};
+      const zero = word.lastIndexOf('0');
+      if (alphabet.size === 1 || zero < 0) return;
+      word = word.slice(0,zero) + '1' + '0'.repeat(target-zero-1);
+    }
+  }
+  // С ограничениями важен источник каждого фрагмента, даже если биты равны.
+  const used = new Uint32Array(parts.length), seen = new Set(), visitedPrefixes = new Set();
+  const cuts = [], origins = [];
+  let missing = parts.length;
+  let capacity = parts.reduce((s,p) => s+p.length,0);
+  if ((!repeat && target > capacity) || (requireAll && target < missing)) return;
+  let steps = 0;
+  function* choices(left) {
+    const visited = new Set();
+    for (let i=0; i<parts.length; i++) {
+      const fresh = !used[i], src = parts[i];
+      if (!fresh && !repeat) continue;
+      const key = (fresh ? '+' : '-') + src;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      const min = repeat ? 1 : Math.max(1,left-(capacity-src.length));
+      const reserve = requireAll ? missing-Number(fresh) : 0;
+      for (let len=Math.min(src.length,left-reserve);len>=min;len--) {
+        const emitted = new Set();
+        for (let j=0; j+len<=src.length; j++) {
+          if (++steps % 2048 === 0) yield null;
+          const value = src.slice(j,j+len);
+          if (emitted.has(value)) continue;
+          emitted.add(value);
+          yield {i,value};
+        }
+      }
+    }
+  }
+  let left = target;
+  const stack = [choices(left)];
+  while (stack.length) {
+    const {done,value} = stack[stack.length-1].next();
+    if (!done && !value) {yield null; continue;}
+    if (!done) {
+      const {i,value:fragment} = value;
+      if (!used[i]++) {missing--; capacity -= parts[i].length;}
+      cuts.push(fragment);
+      origins.push(i);
+      left -= fragment.length;
+      const key = !left || (visitedPrefixes.size < 50000 && target-left < 512)
+        ? cuts.join(differentCuts ? '|' : '') : null;
+      if (left) {
+        // При одинаковом начале и одинаковом наборе использованных источников
+        // допустимые продолжения совпадают независимо от порядка выбора.
+        const memoize = key !== null && key.length + parts.length < 512;
+        const state = memoize && key + ':' + Array.from(used,x => x ? 1 : 0).join('');
+        if (!memoize || !visitedPrefixes.has(state)) {
+          if (memoize) visitedPrefixes.add(state);
+          stack.push(choices(left));
+          continue;
+        }
+      } else if (!seen.has(key)) {
+        seen.add(key);
+        yield {parts:cuts.slice(),origins:origins.slice()};
+      }
+    } else {
+      stack.pop();
+      if (!stack.length) break;
+    }
+    const i = origins.pop();
+    left += cuts.pop().length;
+    if (!--used[i]) {missing++; capacity += parts[i].length;}
+  }
+}
+
 // Перебор в глубину без рекурсии. Биты внутри каждой части не меняются.
-function* assemble(parts, target, {repeat=true, requireAll=false, differentCuts=false} = {}) {
+function* assemble(parts, target, {repeat=true, requireAll=false, differentCuts=false, fragments=false} = {}) {
   if (!Number.isSafeInteger(target) || target < 1 || !parts.length || parts.some(p => !/^[01]+$/.test(p))) return;
+  if (fragments) return yield* assembleFragments(parts,target,repeat,requireAll,differentCuts);
   const counts = new Map();
   for (const p of parts) counts.set(p, (counts.get(p) || 0) + 1);
   const choices = [...counts.keys()];
@@ -538,7 +648,7 @@ function load(state, selected) {
   if (state.assembly) {
     el('pool').value = state.assembly.pool;
     el('target').value = state.assembly.target;
-    for (const key of ['repeat','requireAll','differentCuts']) el(key).checked = state.assembly[key];
+    for (const key of ['repeat','requireAll','differentCuts','fragments']) el(key).checked = state.assembly[key];
     splitParts = state.assembly.splitParts;
     splitIndex = state.assembly.splitIndex || 0;
   }
@@ -559,7 +669,7 @@ function read() {
   const state = {bits:el('bits').value, needle:el('needle').value.trim(), rules:[], quantity:el('quantity').value, preferredCount, sizes:quickRows};
   state.building = building;
   state.assembly = {pool:el('pool').value, target:el('target').value, splitParts, splitIndex,
-    repeat:el('repeat').checked, requireAll:el('requireAll').checked, differentCuts:el('differentCuts').checked};
+    fragments:el('fragments').checked, repeat:el('repeat').checked, requireAll:el('requireAll').checked, differentCuts:el('differentCuts').checked};
   flags.forEach(key => state[key] = el(key).checked);
   const rows = [...el('rules').children];
   rows.forEach((row,i) => {
@@ -620,6 +730,7 @@ el('source').onchange = () => {
 function startAssembly(options) {
   const parts = options.pool.split(/[\s,;|+]+/).filter(Boolean);
   const target = Number(options.target);
+  el('fragmentHelp').hidden = !options.fragments;
   el('poolTotal').textContent = '';
   if (!parts.length || parts.some(s => !/^[01]+$/.test(s))) return message('Введите двоичные части через пробел, например 010 0110.');
   const total = parts.reduce((sum,p) => sum+p.length,0);
@@ -628,8 +739,9 @@ function startAssembly(options) {
     return message('Введите целую длину результата в битах, начиная с 1.');
   if (!options.repeat && target > total)
     return message('Без повторов доступно битов — ' + total + '. Включите повторы или добавьте части.');
-  if (options.requireAll && target < total)
-    return message('Для всех частей нужно хотя бы ' + total + ' бит.');
+  const minimum = options.fragments ? parts.length : total;
+  if (options.requireAll && target < minimum)
+    return message('Для всех частей нужно хотя бы ' + minimum + ' бит.');
   if (target > 1000000) return message('Одна сборка в браузере ограничена 1 000 000 бит. Уменьшите длину результата.');
   iterator = assemble(parts,target,options);
   batchSize = Math.max(1,Math.min(100000,Math.floor(4000000/target)));
@@ -767,11 +879,42 @@ function partsOf({start,lengths,parts}) {
   let pos = 0;
   return lengths.map(len => { const s = rotated.slice(pos,pos+len); pos += len; return s; });
 }
+function showOrigins(origins) {
+  const box = el('origins');
+  box.replaceChildren();
+  box.hidden = !origins;
+  if (!origins) return;
+  const sources = el('pool').value.split(/[\s,;|+]+/).filter(Boolean);
+  // Выделяем первое вхождение, если участок повторяется в одном источнике.
+  const item = (j) => {
+    const s = sources[origins[j]], part = pieces[j], k = s.indexOf(part);
+    if (k < 0) throw Error('Фрагмент отсутствует в источнике');
+    const span = document.createElement('span'), strong = document.createElement('strong');
+    span.title = 'Часть № ' + (origins[j]+1) + ', биты с ' + k + ' по ' + (k+part.length-1) + ' (от нуля)';
+    strong.textContent = '[' + part + ']';
+    strong.style.color = palette[j % palette.length];
+    span.append(s.slice(0,k),strong,s.slice(k+part.length));
+    if (j) box.append(' + ');
+    box.append(span);
+  };
+  let shown = 0;
+  function more() {
+    const end = Math.min(shown + 40,origins.length);
+    while (shown < end) item(shown++);
+    if (shown < origins.length) {
+      const next = rowButton('Ещё','Показать следующие источники','gz-hx',() => {next.remove();more();});
+      box.append(next);
+    }
+  }
+  more();
+  box.scrollTop = 0;
+}
 function show(i) {
   index = i;
   el('pick').value = i+1;
   const {start,lengths} = answers[i], n = building ? Number(el('target').value) : bits.length;
   pieces = partsOf(answers[i]);
+  showOrigins(answers[i].origins);
   if (!el('savedOnly').checked) {
     el('rows').style.height = answers.length * rowHeight + 'px';
     const list = el('list');
@@ -1073,7 +1216,18 @@ if (initial && initial.manual === undefined) {
   initial.manual = false;
   initial.quantity = Math.min(2, initial.bits.replace(/\s/g,'').length || 2);
 }
-load(initial || example);
+if (location.hash === '#fragments') {
+  const state = initial || example;
+  if (initial) {
+    trail.push({state:initial, selected:0, savedOnly:false});
+    rememberTrail();
+  }
+  load({...state, building:true, assembly:{...state.assembly, pool:'0011 010', target:'4',
+    repeat:false, fragments:true, requireAll:true, differentCuts:false}});
+  const at = answers.findIndex(a => a.parts.join('') === '0111');
+  if (at >= 0) show(at);
+  try { history.replaceState(null,'',location.pathname+location.search); } catch {}
+} else load(initial || example);
 if (location.hash === '#assemble') {
   if (!building) el('buildMode').click();
   try { history.replaceState(null,'',location.pathname+location.search); } catch {}

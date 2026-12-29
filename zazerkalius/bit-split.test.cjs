@@ -187,3 +187,47 @@ test('assembly versus independent exhaustive enumeration', () => {
       }
   }
 });
+
+test('0111 from 0011 and 010 uses contiguous fragments of both sources', () => {
+  const pool = ['0011','010'];
+  for (const repeat of [true,false]) {
+    const options = {fragments:true, repeat, requireAll:!repeat};
+    const rows = Array.from(assemble(pool,4,options)).filter(Boolean);
+    const row = rows.find(a => a.parts.join('')==='0111');
+    assert.deepEqual(Array.from(row.parts), ['011','1']);
+    assert.deepEqual(Array.from(row.origins), [0,1]);
+  }
+  assert.ok(!assemblies(pool,4,{fragments:false}).includes('0111'));
+  assert.deepEqual(assemblies(['010'],2,{fragments:true,repeat:false}),['01','10']);
+});
+
+test('fragment sets and origins agree with all contiguous intervals for small inputs', () => {
+  for (const pool of [['00'],['01','10'],['0','0','1'],['001','10']]) {
+    for (let n=1;n<=5;n++) for (const repeat of [true,false])
+      for (const requireAll of [true,false]) for (const differentCuts of [true,false]) {
+        const found = new Set(), actual = [];
+        const key = path => path.join(differentCuts ? '|' : '');
+        function visit(path, left, used) {
+          if (!left) {
+            if (!requireAll || used.size === pool.length) found.add(key(path));
+            return;
+          }
+          pool.forEach((p,i) => {
+            if (!repeat && used.has(i)) return;
+            for (let a=0; a<p.length; a++) for (let b=a+1;b<=p.length && b-a<=left;b++)
+              visit(path.concat(p.slice(a,b)),left-(b-a),new Set([...used,i]));
+          });
+        }
+        visit([],n,new Set());
+        for (const row of assemble(pool,n,{repeat,requireAll,differentCuts,fragments:true})) {
+          if (!row) continue;
+          const distinct = new Set(row.origins);
+          if (!repeat) assert.equal(distinct.size,row.parts.length);
+          if (requireAll) assert.equal(distinct.size,pool.length);
+          row.parts.forEach((s,i)=>assert.ok(s.length && pool[row.origins[i]].includes(s)));
+          actual.push(key(row.parts));
+        }
+        assert.deepEqual(actual.sort(),[...found].sort());
+      }
+  }
+});
