@@ -6115,6 +6115,9 @@ function paintSpace(state=cameraState()){
  const resolve=v=>{probe.style.color=v;return getComputedStyle(probe).color};
  const black=solidBits||!abc&&!single&&cross&&(source.some(l=>showOnesOnBlack(l.size))||(!state.partLayers&&sizes.some((s,i)=>showOnesOnBlack(s)&&visibleMask(i))));
  const fg=resolve('var(--foreground)'),bg=black?'#000000':kvPalette.field,muted=resolve('var(--muted-foreground)');
+ // A pan or pinch moves the raster within a fixed viewport. Keep the
+ // exposed area the same colour, without letting thumbnails change it.
+ if(!preview)space.toggleAttribute('data-black',black);
  if(black){c.fillStyle=bg;c.fillRect(0,0,w,h)}
  const palette=[bg,resolve(ink(1,2)),resolve(ink(2,2))];
  const side=mode==='side'||mode==='right',flat=side||mode==='top'||mode==='bottom'||mode==='diamond';
