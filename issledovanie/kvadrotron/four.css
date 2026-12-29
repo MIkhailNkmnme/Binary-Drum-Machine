@@ -102,15 +102,16 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 }
 #kv-four .fk-brand button:is(:hover,[aria-pressed=true]){color:#ffdc88;border-color:currentColor}
 #kv-four .fk-group,#kv-four .fk-player{position:absolute;z-index:1}
-#kv-four .fk-view .fk-find-toggle{
+#kv-four .fk-view :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle){
  position:absolute;z-index:2;--c:#91ecb9;width:120px;height:24px;touch-action:none;
  color:var(--c);font:700 12px/1 'Segoe UI',system-ui;gap:6px;cursor:grab
 }
-#kv-four .fk-find-toggle:is([aria-expanded=true],.on){background:var(--c)}
-#kv-four .fk-find-toggle:is([aria-expanded=true],.on)::before{inset:2px}
+#kv-four .fk-view .fk-assembly-toggle{--c:#d4b7ff}
+#kv-four :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle):is([aria-expanded=true],.on){background:var(--c)}
+#kv-four :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle):is([aria-expanded=true],.on)::before{inset:2px}
 #kv-four .fk-find-toggle.on::after{position:relative;content:attr(data-total)}
 #kv-four .fk-finder{position:absolute;inset:0;z-index:5000;pointer-events:none}
-#kv-four .fk-clean :is(.fk-finder,.fk-find-toggle){display:none}
+#kv-four .fk-clean :is(.fk-finder,.fk-signs,.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle){display:none}
 #kv-four .fk-group{width:120px;height:24px;--gz-bg:#1b2430;--gz-n:12px;--gz-w:120px;pointer-events:none}
 #kv-four .fk-group .zgh-head{touch-action:none;--button-font:700 12px/1.1 'Segoe UI',system-ui}
 #kv-four .fk-group .zgh-title{text-transform:none}
@@ -223,3 +224,28 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 @media(max-width:840px){
  #kv-four .fk-view [data-hover]{bottom:calc(var(--fk-bottom) + 122px)}
 }
+
+#kv-four .fk-view .fk-sign-toggle{--c:#ffd477}
+#kv-four .fk-signs{
+ position:absolute;z-index:4500!important;--c:#ffcf72;--gz-n:10px;--gz-h:24px;
+ width:min(280px,100%);max-height:calc(100% - 6px);overflow:auto;
+ box-sizing:border-box;padding:9px 12px 12px;background:#0d1a26f7;
+ border:1px solid #3d5d71;box-shadow:0 6px 24px #0008;font:600 12px/1.4 'Segoe UI',system-ui
+}
+#kv-four .fk-signs :is(.sign-head,.sign-row,.sign-sample){display:flex;align-items:center;gap:5px;justify-content:space-between}
+#kv-four .fk-signs .sign-head{color:#ffdc8c;padding-bottom:6px;border-bottom:1px solid var(--line)}
+#kv-four .fk-signs .sign-head b{flex:auto;touch-action:none;cursor:grab;line-height:24px}
+#kv-four .fk-signs :is(.sign-row,.sign-sample){margin:8px 0}
+#kv-four .fk-signs :is(select,input){flex:1;height:26px}
+#kv-four .fk-signs [data-s=list]{width:100%}
+#kv-four .fk-signs [data-s=position]::before{content:'';display:inline-block;width:11px;height:11px;background:var(--sign-color);margin-right:5px;vertical-align:-1px}
+#kv-four .fk-signs .gz-hx{color:var(--c);width:120px}
+#kv-four .fk-signs .gz-hx[aria-pressed=true]::before{inset:2px}
+#kv-four .fk-signs .gz-hx:disabled{opacity:.5;cursor:default}
+#kv-four .fk-signs :is([data-s=back],[data-s=next],[data-s=close]){width:32px;--gz-n:5px;font-size:16px}
+#kv-four .fk-signs .sign-sample{justify-content:space-evenly}
+#kv-four .fk-signs .sign-sample>div{display:grid;text-align:center;gap:6px;overflow-wrap:anywhere;width:120px}
+#kv-four .fk-signs canvas{max-width:100px;max-height:98px;object-fit:contain}
+#kv-four .fk-signs p{color:#83eac1;margin:7px 0;overflow-wrap:anywhere}
+#kv-four .fk-signs small{color:#adc1d6;font-size:11px}
+#kv-four canvas.fk-picking{outline:2px solid #ffdb80;outline-offset:-2px}

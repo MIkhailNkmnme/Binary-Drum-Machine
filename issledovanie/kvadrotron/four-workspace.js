@@ -1,7 +1,7 @@
 'use strict';
 // Shared by the stand-alone page and the Kvatroskop dialog.
 // Romb-2 supplies its own transport when this view is embedded in the draft.
-function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting,escapeFind,share,setPitch,adjust,xorModes,selectXor,repaint}){
+function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting,escapeFind,assemblyFrame,assemblyExample,drawField,revealSign,share,setPitch,adjust,xorModes,selectXor,repaint}){
  const make=(name,cls)=>{const node=document.createElement(name);node.className=cls;return node};
  const header=dialog.querySelector('header'),aside=dialog.querySelector('aside');
  const view=make('div','fk-view sp-view'),stage=canvas.parentElement;
@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=37">Квадротрон</a><strong>Квадроромб <small>v0.240</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=38">Квадротрон</a><strong>Квадроромб <small>v0.241</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -207,12 +207,12 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=240'),link('Спирали','./?v=240#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=241'),link('Спирали','./?v=241#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=240');
+  const page=link('Отдельная страница ↗','four.html?v=241');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=240&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=241&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
@@ -269,6 +269,29 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  }
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?35:8],'end',true);
  group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?178:36],'end',true);
+
+ const signButton=make('button','fk-sign-toggle gz-hx'),signPanel=make('div','fk-signs');
+ signButton.type='button';signButton.innerHTML='<span>⌕ Знаки</span>';
+ signButton.title='Поиск букв, цифр и символов по всему полю · Перетащите кнопку для перемещения';
+ signButton.setAttribute('aria-expanded','false');
+ signPanel.hidden=true;view.append(signButton,signPanel);
+ const signItem={node:signButton,state:prefs.signButton??={},place:w=>narrow()?[w-126,139]:[w-258,64]};
+ const signBox={node:signPanel,state:prefs.signBox??={},place:(w,h,sw)=>[w-sw-(narrow()?6:46),narrow()?169:250]};
+ const signs=FourSigns.mount({panel:signPanel,toggle:signButton,canvas,read:assemblyFrame,listen,
+  draw:drawField,reveal:revealSign,stop:()=>pause(),layout});
+ groups.push(signItem,signBox);draggable(signButton,signItem);draggable(signs.grip,signBox);
+
+ const assemblyButton=make('button','fk-assembly-toggle gz-hx');
+ assemblyButton.type='button';
+ assemblyButton.innerHTML='<span>△ Сборка ↗</span>';
+ assemblyButton.title='Сборка ромбов из центра текущего кадра · Перетащите кнопку для перемещения';
+ assemblyButton.setAttribute('aria-expanded','false');view.append(assemblyButton);
+ const assemblyItem={node:assemblyButton,state:prefs.assembly??={},place:w=>narrow()?[w-126,113]:[w-258,36]};
+ groups.push(assemblyItem);draggable(assemblyButton,assemblyItem);
+ const assembly=FourAssembly.mount(assemblyButton,{read:assemblyFrame,example:assemblyExample,
+  seek:n=>manual(n),play:()=>toggle(),playing:()=>playing});
+ listen(assemblyButton,'click',()=>{if(!assemblyButton.dataset.dragged)assembly.open()});
+ listen(window,'pagehide',assembly.close);
 
  const findButton=make('button','fk-find-toggle gz-hx');
  findButton.type='button';findButton.innerHTML='<span>⌕ Поиск</span>';
@@ -352,7 +375,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   },player.delayAt(+speed.value));
  }
  function setPlaying(on){
-  playing=on;
+  playing=on;assembly.syncPlay();
   play.setAttribute('aria-pressed',String(on));play.setAttribute('aria-label',on?'Пауза':'Пуск');
   play.title=(on?'Пауза':'Пуск')+' · Пробел или двойной щелчок по полю';
   if(on&&+num.value>=limit())seek(0);
@@ -431,6 +454,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  function screen(n){
   clearTimeout(reveal);
   if(n===2&&optics.lensVisible)showLens(false);
+  if(n===2&&!signPanel.hidden&&canvas.classList.contains('fk-picking'))signs.escape();
   mode=n;view.classList.toggle('fk-clean',mode===2);
   zen.setAttribute('aria-pressed',String(mode!==0));
   zen.setAttribute('aria-label',mode?'Дзен · Скрыть кнопки':'Дзен · На весь экран с кнопками');
@@ -453,10 +477,10 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  listen(document,'keydown',e=>{
   if(!view.isConnected||e.ctrlKey||e.metaKey||e.altKey)return;
   const target=e.composedPath()[0];
-  if(e.key==='Escape'&&mode!==2&&escapeFind()){
+  if(e.key==='Escape'&&mode!==2&&(signs.escape()||escapeFind())){
    e.preventDefault();e.stopPropagation();return;
   }
-  if(e.target.closest('.fk-finder'))return;
+  if(e.target.closest('.fk-finder,.fk-signs'))return;
   if(e.key==='Escape'&&optics.lensVisible){
    e.preventDefault();e.stopPropagation();showLens(false);lens.focus({preventScroll:true});return;
   }
@@ -481,9 +505,9 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   else manual(+num.value+(e.key==='ArrowRight'?1:-1)*stride());
  },true);
  layout();
- return {find:{view,heading:brand,toggle:findButton},layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
+ return {signs,find:{view,heading:brand,toggle:findButton},refreshAssembly:assembly.refresh,layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
   destroy(){
-   clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
+   assembly.close();clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   }};
 }
