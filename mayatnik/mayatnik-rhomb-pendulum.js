@@ -7633,11 +7633,24 @@
     return limitPixelScale(scale, camera);
   }
 
+  // The Zen canvas reaches the screen edge even when the player overlays it.
+  // Only automatic framing reserves the visible controls. Hidden hit targets
+  // keep their rectangles for input, but take no space away from the drawing.
+  function zenFieldBottom(height) {
+    if (!root.classList.contains("romb-zen-controls")) return height;
+    const footer = parseFloat(fieldBoard.style.getPropertyValue("--romb-bottom-space")) || 42;
+    return Math.max(1, height - footer);
+  }
+
   function fieldFitRect() {
     if (hubTreeActive()) return canvas.getBoundingClientRect();
     if (canCompareScale()) return fieldBoard.getBoundingClientRect();
     // The comparison takes space from the canvas after the scale is chosen.
     const assembly = fieldBoard.dataset.assembly;
+    if (fieldBoard.hasAttribute("data-zen-field")) {
+      const {width, height} = fieldBoard.getBoundingClientRect();
+      return {width, height:zenFieldBottom(height)};
+    }
     if (!assembly && (zen || sidePhaseLayout)) return fieldBoard.getBoundingClientRect();
     const rect = fieldStage.getBoundingClientRect();
     if (!sidePhaseLayout || !assembly || zoomMode !== "compare" || fieldBoard.hasAttribute("data-assembly-stack")) return rect;
@@ -14097,6 +14110,9 @@
         pendingSharedView = null;
         if (hubPlayer) syncTransport();
       }
+      fieldBoard.toggleAttribute("data-zen-field", zen && draftTwo && mainTab && !scenePlayer &&
+        !assembly && !wave && !multiplePhaseView() && !frameSequenceActive() && !options.cornerPhases &&
+        !fieldStack?.active && !manualFilm?.active && !fieldTurn?.active && !view.gifCrop.enabled);
       let selectedScale = samplePhaseFactor && canCompareScale() ? 1 / samplePhaseFactor : selectedFieldScale(bounds);
       const compare = selectedScale < 1 && canCompareScale();
       const halfPhases = multiplePhaseView();
@@ -14342,7 +14358,8 @@
           if (movableField && !shortField) liftStop = fieldLiftStop(rect);
           if (shortField || (movableField && fieldCenterReferenceHeight)) {
             const dock = play.getBoundingClientRect();
-            const dockTop = dock.height ? dock.top : innerHeight;
+            const dockTop = fieldBoard.hasAttribute("data-zen-field") ? zenFieldBottom(innerHeight)
+              : dock.height ? dock.top : innerHeight;
             const visibleBottom = Math.min(rect.bottom, innerHeight, dockTop) - (zen ? 0 : 1 / ratio);
             const visibleTop = Math.max(rect.top, 0);
             const printedHeight = (printedField.bottom - printedField.top) * cssScale;
@@ -14353,7 +14370,7 @@
                 // repaints and subsequent manual drags retain the user's offset.
                 const start=zen ? 0 : Math.max(upperPlayerStart(),builder?.motionEditing ? builder.inset : 0);
                 const end=zen || !dock.height ? innerHeight : Math.min(innerHeight,dock.bottom);
-                const layout=[zen,innerWidth,innerHeight,start,end,rect.height,printedHeight].join("/");
+                const layout=[zen,innerWidth,innerHeight,start,end,rect.height,zen ? visibleBottom : 0,printedHeight].join("/");
                 if (shortFieldLayout!==layout) {
                   const middle=clamp((start+end)/2,visibleTop+printedHeight/2,visibleBottom-printedHeight/2);
                   view.y=(printedField.top+printedField.bottom)/2+(canvasCenter-middle)/cssScale;
