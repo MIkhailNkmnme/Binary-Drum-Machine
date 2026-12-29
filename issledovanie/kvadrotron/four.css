@@ -81,3 +81,58 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 @media(max-width:720px){
  #romb-field-stage #kv-four[open]{grid-template-rows:auto minmax(220px,46dvh) auto}
 }
+
+/* Full field for Kvatroskop and the independent page. Romb-2 has its own rails. */
+#kv-four .fk-search>[data-search]{width:148px;--c:#c6a8ff;margin:0 auto 5px}
+#kv-four [data-analysis][hidden],#kv-four.fk-wide [hidden]{display:none!important}
+#kv-four.fk-wide{display:block;overflow:hidden;color-scheme:dark}
+#kv-four.fk-wide :where(.fk-view,.fk-view>section){position:absolute;inset:0;overflow:hidden;background:#04090e}
+#kv-four .fk-view{--gz-h:24px;--gz-bg:#142635;user-select:none}
+#kv-four .fk-view *{box-sizing:border-box}
+#kv-four .fk-brand{
+ position:absolute;left:4px;top:4px;display:flex;gap:9px;align-items:center;
+ padding:4px 6px;background:#0b1928ed;font:600 12px/19px 'Segoe UI',system-ui;color:#c4e3f2
+}
+#kv-four .fk-brand strong{margin:0;font-size:14px}
+#kv-four .fk-brand a{margin:0;color:#80d6ff;text-underline-offset:3px}
+#kv-four .fk-brand button{
+ font:inherit;min-width:23px;color:#aae7ec;background:#0f2535;
+ border:1px solid #386273;padding:0 5px;cursor:pointer
+}
+#kv-four .fk-brand button:is(:hover,[aria-pressed=true]){color:#ffdc88;border-color:currentColor}
+#kv-four .fk-group,#kv-four .fk-player{position:absolute;z-index:1}
+#kv-four .fk-group{width:120px;height:24px}
+#kv-four .fk-group .zgh-head{touch-action:none;--button-font:700 12px/1.1 'Segoe UI',system-ui}
+#kv-four .fk-group .zgh-title{text-transform:none}
+#kv-four .fk-group .zgh-head:is(:hover,:focus-visible){background:#264154}
+#kv-four .fk-group .zgh-head[aria-expanded=true]{background:color-mix(in srgb,var(--c) 17%,#101d29)}
+#kv-four .fk-body{
+ position:absolute;top:25px;width:max-content;max-width:calc(100vw - 4px);
+ background:#0c1b28f5;border:1px solid #304959;border-top-color:var(--c);
+ padding:7px;overflow:auto;scrollbar-width:thin;box-shadow:0 3px 12px #0005
+}
+#kv-four [data-above] .fk-body{top:auto;bottom:25px;border-bottom-color:var(--c);border-top-color:#304959}
+#kv-four .fk-body .fk-row{gap:4px;margin:0}
+#kv-four .fk-body :is(input[type=number],select){height:25px;padding:1px 2px;font-size:12px}
+#kv-four .fk-body input[type=number]{width:54px}
+#kv-four [data-group=layers] .fk-body,#kv-four [data-group=analysis] .fk-body{width:290px}
+#kv-four [data-group=layers] [data-layers]{grid-template-columns:auto minmax(66px,1fr) 54px 58px;gap:4px;margin:6px 0 0}
+#kv-four [data-group=layers] [data-src]{width:142px}
+#kv-four .fk-search{min-width:0}
+#kv-four [data-group=analysis] .fk-body:has([data-analysis][hidden]){width:max-content;padding:2px;border:0}
+#kv-four .fk-body .fk-search>[data-search]{margin:0 auto}
+#kv-four .fk-body [data-analysis]{margin-top:7px}
+#kv-four .fk-view .fk-filter{padding:0;margin:0;border:0;width:246px}
+#kv-four .fk-scenes{display:grid;gap:2px}
+#kv-four .fk-scenes .gz-hx{width:202px;color:var(--c);margin:0;text-decoration:none;font:600 12px/1 system-ui}
+#kv-four .fk-view [data-tools]{position:static;flex-wrap:nowrap;gap:3px}
+#kv-four .fk-percent{min-width:48px;text-align:center;font:600 12px/1 monospace;color:#9fdae3}
+#kv-four .fk-view [data-hover]{left:6px;bottom:4px;top:auto;font:12px/1.2 monospace;padding:3px 5px}
+#kv-four .fk-view [data-hover]:empty{display:none}
+#kv-four .fk-player{width:min(440px,100% - 6px);container-type:inline-size}
+#kv-four .fk-view.fk-clean :is(.fk-group,.fk-player,.fk-brand,[data-hover]){visibility:hidden;pointer-events:none}
+#kv-four .fk-view:fullscreen{width:100%;height:100%}
+@media(max-width:840px){
+ #kv-four .fk-brand{top:1px;left:2px;padding:2px 4px;gap:6px}
+ #kv-four .fk-view [data-hover]{bottom:122px}
+}

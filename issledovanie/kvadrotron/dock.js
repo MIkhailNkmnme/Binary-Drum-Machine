@@ -401,8 +401,10 @@ const kvDock=(()=>{
   });
   togglePair(location.hash==='#dock35');pause();
   press('bottom',false);press('only',false);press('turn',false);dialog.showModal();observer.observe(scene);observer.observe(strip);
-  run();
-  if(['#four','#four45','#fourpm'].includes(location.hash))openFour(location.hash);
+  if(['#four','#four45','#fourpm'].includes(location.hash)){
+   document.getElementById('kv-four').addEventListener('close',()=>{if(dialog.open)run()},{once:true,signal:stop.signal});
+   openFour(location.hash);
+  }else run();
  }
  return mount;
 })();

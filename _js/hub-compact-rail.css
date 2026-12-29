@@ -63,6 +63,7 @@ body.hubShardUI #hubSidebarMenu.hubRailCompact {
   cursor:grab;font:600 13px/1.1 Consolas,monospace;color:var(--rail-ink);background:currentColor;
   clip-path:polygon(0 0,100% 0,50% 100%);pointer-events:auto;touch-action:none
 }
+#hubSidebarMenu.hubRailCompact #crField #pnKvadrotron summary{font-size:10px;letter-spacing:-.2px;padding-top:3px}
 #crField summary::-webkit-details-marker{display:none}
 #hubSidebarMenu.hubRailCompact #crField summary:before{
   content:"";position:absolute;inset:1px 2px;clip-path:inherit;z-index:-1;

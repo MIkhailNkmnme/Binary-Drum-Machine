@@ -5,7 +5,12 @@
     "Ромбовый Маятник": "M12 2 22 12 12 22 2 12Z M5 12Q8 6 12 12T19 12",
     "Черновик 2": "M9 4 17 12 9 20 1 12Z M14 8Q14 4 18 4T21 9L15 16H22",
     "Маятник 3D": "M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22",
+    "Вместе 4": "M12 2 22 12 12 22 2 12ZM2 12H22M12 2V22M7 7 17 17M17 7 7 17",
+    "Стыковка": "M2 4 10 12 2 20M22 4 14 12 22 20M5 12H19",
+    "Кватроскоп": "M12 2 22 7V17L12 22 2 17V7ZM2 7 12 12 22 7M12 12V22M7 5 17 10V20M17 5 7 10V20",
+    "Каталог Квадротрона": "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z",
     "Квадротрон": "M12 2 22 12 12 22 2 12ZM12 7 17 12 12 17 7 12ZM12 2V7M2 12H7M17 12H22M12 17V22",
+    "Спирали": "M22 21H3V3H21V17H7V7H17V13H11V11",
     "Спираль": "M22 21H3V3H21V17H7V7H17V13H11V11",
     "Спираль 0": "M13 19H2V4H18V10H7V14H10M19 13a3 4 0 1 0 .01 0",
     "Плеер": "M5 3 20 12 5 21Z",
@@ -241,7 +246,7 @@
     const back=layouts.filter(l=>!l.panel.hasAttribute("data-current"));
     layouts.forEach(l=>{
       const i=back.indexOf(l);
-      const offset=i<0?0:(i===0?-spread:spread);
+      const offset=i<0?0:spread*(2*i/Math.max(1,back.length-1)-1);
       l.fit(center-l.panel.offsetLeft+offset,width,gap);
     });
     rail.style.setProperty("--stack-top",(h+gap)+"px");
@@ -318,6 +323,7 @@
         link.append(diamond);
       }
       layouts=[...rail.querySelectorAll(".hubRailWindow")].filter(c=>c.querySelector("a.hubPg:not([hidden])")).map(spiral);
+      rail.style.setProperty("--rail-columns",layouts.length);
       rail.parentElement.classList.add("hubRailReady");
     }
     let preview=null, hideTimer;
@@ -388,7 +394,7 @@
         clearTimeout(hideTimer);
         hideTimer=setTimeout(()=>showPreview(null),220);
       });
-      // Три заголовка управляют одной стопкой. Два дальних слоя видны,
+      // Заголовки управляют одной стопкой. Задние слои видны,
       // но не участвуют в выборе ссылок мышью или клавиатурой.
       let current=null,locked=null,closeTimer;
       function select(group) {

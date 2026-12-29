@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#04090e">
+<title>Вместе 4 · Квадротрон · Зеркалиус</title>
+<meta name="description" content="Наложение четырёх кадров Маятника и Ромба-2. Выбор слоёв, углов и цветов, поиск дыр и квадратов.">
+<style>html,body{margin:0;background:#04090e;color:#bfdfef;color-scheme:dark}a{color:#91d6fe}</style>
+<link rel="stylesheet" href="../../_js/grozd.css?v=50">
+<link rel="stylesheet" href="../../_js/group-header.css?v=2">
+<link rel="stylesheet" href="four.css?v=230">
+<script defer src="../../mayatnik/mayatnik-core.js?v=170"></script>
+<script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
+<script defer src="../../_js/group-header.js?v=2"></script>
+<script defer src="four.js?v=230"></script>
+<script defer src="four-workspace.js?v=230"></script>
+</head>
+<body>
+<main id="kv-four" aria-label="Вместе 4 · Квадротрон">
+ <noscript>Для построения четырёх слоёв включите JavaScript. <a href="../../">Хаб</a></noscript>
+</main>
+<template id="kv-player-template">
+    <div id="romb-frame-control" class="romb-frame-control">
+      <div class="romb-play-reset">
+        <button id="romb-play" aria-pressed="false" aria-keyshortcuts="Space"></button>
+        <button id="romb-reset"><span aria-hidden="true">↺</span><span>Сброс</span></button>
+      </div>
+      <div class="romb-step-count">
+        <button id="romb-step-back" title="Шаг назад · ←" aria-label="Шаг назад"></button>
+        <button id="romb-step-minus"></button>
+        <input id="romb-step-size" type="text" inputmode="numeric" maxlength="5" aria-label="Проходов за шаг" value="1">
+        <button id="romb-step-plus"></button>
+        <button id="romb-step" title="Шаг вперёд · →" aria-label="Шаг вперёд"></button>
+      </div>
+      <div class="romb-frame-scrubber">
+        <div class="romb-frame-track">
+          <input id="romb-frame-slider" class="romb-frame-slider" type="range" min="1" value="1" aria-label="Шаг потока">
+        </div>
+      </div>
+      <div class="romb-frame-speed">
+        <span id="romb-speed-value"></span>
+        <div class="value-control"><input id="romb-speed" type="range" min="0" max="117" value="36" aria-label="Скорость воспроизведения"></div>
+      </div>
+    </div>
+    </template>
+</body>
+</html>

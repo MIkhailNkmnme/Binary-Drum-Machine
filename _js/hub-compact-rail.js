@@ -4,19 +4,22 @@ window.mountHubCompactRail = function(rail,icons) {
   const key="hub.compact.1";
   const read=()=>{try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}};
   const saved=read();
+  const panels=["pnDraft","pnSign","pnMain","pnKvadrotron"].map(id=>rail.querySelector("#"+id)).filter(Boolean);
+  const intervals=panels.length-1;
   const forms=["lower","strip","split"];
   const state={
     form:forms.includes(saved.form)?saved.form:"split", upper:saved.upper===true,
     alternate:saved.alternate===true, heads:saved.visible===undefined||saved.heads!==false,
     visible:saved.visible!==false,
-    positions:Array.isArray(saved.positions)&&saved.positions.length===3&&saved.positions.every(Number.isFinite)?saved.positions:null,
+    positions:Array.isArray(saved.positions)&&[3,panels.length].includes(saved.positions.length)&&saved.positions.every(Number.isFinite)?saved.positions:null,
     pins:new Set(Array.isArray(saved.pins)?saved.pins:[])
   };
   function save(){
     try{localStorage.setItem(key,JSON.stringify({...state,pins:[...state.pins]}))}catch{}
   }
   const host=rail.parentElement;
-  const panels=["pnDraft","pnSign","pnMain"].map(id=>rail.querySelector("#"+id));
+  if(state.pins.delete("Спираль"))state.pins.add("Спирали");
+  if(state.pins.delete("Квадротрон"))state.pins.add("Каталог Квадротрона");
   const controls=document.createElement("div");
   controls.className="crTools";
   controls.setAttribute("data-user-label","");
@@ -149,23 +152,35 @@ window.mountHubCompactRail = function(rail,icons) {
   function layout(){
     if(field.hidden||!field.clientWidth)return;
     const view=field.clientWidth;
-    const compact=Math.max(0,Math.min(72,Math.floor((view-186)/2)));
-    const gap=all?Math.min(295,Math.max(260,Math.floor((view-48)/3))):compact;
+    const compact=Math.max(0,Math.min(72,Math.floor((view-186)/intervals)));
+    const gap=all?Math.min(295,Math.max(260,Math.floor((view-48)/panels.length))):compact;
     // Запас справа нужен для самой длинной подписи текущего режима.
     const longest=Math.max(...entries.map(e=>state.form==="split"?Math.max(...lines(e.name).map(p=>p.length)):e.name.length));
-    width=Math.min(90+longest*9.15,all?gap-34:Math.max(176,view-2*gap-25));
+    width=Math.min(90+longest*9.15,all?gap-34:Math.max(176,view-intervals*gap-25));
     const right=Math.max(16,view-width-6);
+    // Extend an old three-rail layout without moving its existing anchors.
+    if(!all&&state.positions?.length===3&&panels.length===4){
+      const xs=state.positions.map(x=>Math.max(16,Math.min(right,x)));
+      const free=[16,...xs,right].sort((a,b)=>a-b);
+      let next=Math.max(...xs)+gap;
+      if(next>right){
+        const distance=x=>Math.min(...xs.map(y=>Math.abs(x-y)));
+        next=free.slice(1).map((x,i)=>(x+free[i])/2).concat(16,right)
+          .sort((a,b)=>distance(b)-distance(a))[0];
+      }
+      state.positions.push(next);
+    }
     positions=panels.map((panel,i)=>{
       const x=all?58+i*gap:Math.max(16,Math.min(right,state.positions?.[i]??16+i*gap));
       panel.style.left=(x-58)+"px";
       return x;
     });
     controls.style.left=(all?0:Math.min(view-98,Math.max(...positions)+52))+"px";
-    const gaps=[Math.abs(positions[1]-positions[0]),Math.abs(positions[2]-positions[1])].map(Math.round);
-    range.max=Math.floor((right-16)/2);
-    range.value=(gaps[0]+gaps[1])/2;
+    const gaps=positions.slice(1).map((x,i)=>Math.round(Math.abs(x-positions[i])));
+    range.max=Math.floor((right-16)/intervals);
+    range.value=gaps.reduce((sum,n)=>sum+n,0)/intervals;
     range.disabled=all;
-    controls.querySelector("output").textContent=gaps[0]===gaps[1]?gaps[0]+" пкс":gaps.join(" / ");
+    controls.querySelector("output").textContent=gaps.every(n=>n===gaps[0])?gaps[0]+" пкс":gaps.join(" / ");
     rail.classList.toggle("crWide",Math.min(...gaps)>158);
     rail.classList.toggle("crAll",all);
     rail.classList.toggle("crNoHeads",!state.heads);
@@ -214,7 +229,7 @@ window.mountHubCompactRail = function(rail,icons) {
   });
   range.oninput=()=>{
     const d=Number(range.value);
-    state.positions=[16,16+d,16+2*d];layout();save();
+    state.positions=panels.map((_,i)=>16+i*d);layout();save();
   };
   document.addEventListener("pointerdown",e=>{
     if(!controls.contains(e.target))showSettings(false);

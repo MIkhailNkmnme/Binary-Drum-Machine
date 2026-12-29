@@ -14,7 +14,7 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   --cluster:100px;
   --rail-gradient:linear-gradient(180deg,#20374a,#0d1b29 46%,#102031 65%,#1b3247);
   position:absolute; inset:var(--move-y,0px) auto 0 calc(6px + env(safe-area-inset-left,0px) + var(--move-x,0px)); display:grid;
-  grid-template-columns:repeat(3,var(--cluster)); grid-template-rows:minmax(0,1fr);
+  grid-template-columns:repeat(var(--rail-columns,3),var(--cluster)); grid-template-rows:minmax(0,1fr);
   gap:4px; pointer-events:none;
 }
 /* Keep the old handle in the DOM for the sidebar initialiser. */
@@ -29,6 +29,8 @@ body.hubShardUI #hubSidebarMenu.hubRailReady {
   grid-row:1; position:relative; min-height:0; align-self:stretch;
   background:none; border:none; padding:0; overflow:visible;
 }
+#pnKvadrotron { --rail-ink:#76ceff; --rail-face:#0d2639; --rail-active:#19547b; }
+#hubSidebarMenu.hubRailReady .hubRailScroll > #pnKvadrotron > summary {font-size:min(12px,calc(var(--cluster) / 8))}
 #pnMain { --rail-ink:#ffad69; --rail-face:#271d17; --rail-active:#663a1b; }
 #pnSign { --rail-ink:#5ce8dc; --rail-face:#082526; --rail-active:#115551; }
 #pnDraft { --rail-ink:#c6a9ff; --rail-face:#211b32; --rail-active:#4d3375; }
@@ -180,14 +182,14 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-moving] > .hubPgText {
 }
 @media(max-width:599px) {
   body.hubMenuOpen:not(.hubLayerZen):not(.hubPhaseView) #hubRhombSceneFrame:not(.hub-presets-open) { --rail-depth:80px; }
-  #hubSidebarMenu.hubRailReady .hubRailScroll { --cluster:78px; }
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --cluster:min(78px,calc((100vw - 70px) / 4)); }
   body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText {
     --cut:16px; font-size:14px; line-height:15px; padding-inline:6px 20px;
   }
 }
 @media(max-width:309px) {
   #hubSidebarMenu.hubRailReady .hubRailScroll > .ver { left:calc(100% + 2px); font-size:9px; }
-  #hubSidebarMenu.hubRailReady .hubRailScroll { --cluster:68px; }
+  #hubSidebarMenu.hubRailReady .hubRailScroll { --cluster:calc((100vw - 56px) / 4); }
 }
 @media(prefers-reduced-motion:reduce) {
   #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText { transition:none!important; }
