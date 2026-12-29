@@ -137,7 +137,14 @@ const kvSpiral=(()=>{
           'Единиц '+fmt(ones)+' ('+share(ones)+')','Баланс (1 − 0) '+(diff>0?'+':'')+fmt(diff)];
  }
  let mirroredPath,sourcePaths,emptySource=false,emptyAB=false;
- let bAxis=SpiralAxis.get('diag'),reflect;
+ let bAxis=SpiralAxis.get('diag'),reflect,layout,keepSquare=false;
+ const squareButton=dialog.querySelector('#sp-square');
+ squareButton.onclick=()=>{
+  keepSquare=!keepSquare;
+  build(count,step);
+  history.replaceState(history.state,'',layout.write(new URL(location.href)));
+  save();
+ };
  const pressAxis=SpiralAxis.buttons(dialog.querySelector('[aria-label="Сдвиг за один шаг"]'),id=>{
   setAxis(id,true);
   // Rebuild the geometric caches at the same place in both clocks.
@@ -167,13 +174,18 @@ const kvSpiral=(()=>{
   outputs.balance.replaceChildren(...balance(bits,n).map(text=>{
    const span=document.createElement('span');span.textContent=text;return span;
   }));
-  const r=Math.ceil((Math.sqrt(n)-1)/2);
-  side=2*r+1;phaseMaps.clear();
+  layout=SpiralLayout.plan(n,keepSquare);
+  side=layout.side;phaseMaps.clear();
+  squareButton.setAttribute('aria-pressed',String(keepSquare));
+  const squareSide=keepSquare?side:SpiralLayout.plan(n,true).side;
+  const hint='Сохранить квадрат · '+squareSide+' × '+squareSide+' · После заполнения продолжать с места №0';
+  setViewHint(squareButton,hint);
   slots=new Int32Array(side*side).fill(-1);positions=KvSearchSource.squarePath(side);
   reflect=SpiralAxis.map(side,bAxis.id);
-  arrivals=SpiralArrivals.path(positions,count,side,reflect);
+  arrivals=SpiralArrivals.path(positions,layout.capacity,side,reflect,count);
   mirroredPath=null;sourcePaths={};
-  for(let i=0;i<count;i++)slots[positions[i]]=i;
+  // Keep all source indices. Only the last visit to a cell is visible.
+  for(let i=0;i<layout.capacity;i++)slots[positions[i]]=layout.visit(i);
   slider.max=frame.max=count-1;
   for(const b of [play,back,next,slider,frame,strideInput,...root.querySelectorAll('.romb-frame-zone')])b.disabled=count===1;
   syncStride();
@@ -1327,12 +1339,15 @@ const kvSpiral=(()=>{
     const row=starts.findLastIndex(start=>start<=id);
     mark(fields[0],sourceX(row)+(id-starts[row])*sourceGap,row);
    }
-   const pa=p??positions[mod(selected-shiftA(),count)];
-   const pb=p??reflect(positions[mod(selected+step,count)]);
+   const place=k=>k<count-layout.capacity?-1:positions[k%layout.capacity];
+   const pa=p??place(mod(selected-shiftA(),count));
+   const mirrored=p===undefined?place(mod(selected+step,count)):-1;
+   const pb=p??(mirrored<0?-1:reflect(mirrored));
    const at=(f,k)=>mark(f,k%side,Math.floor(k/side));
-   if(a>=0)at(fields[1],pa);
-   if(b>=0)at(fields[2],pb);
+   if(a>=0&&pa>=0)at(fields[1],pa);
+   if(b>=0&&pb>=0)at(fields[2],pb);
    for(const k of new Set([pa,pb])){
+    if(k<0)continue;
     const ai=indexA(k),bi=indexB(k),paired=ai>=0&&bi>=0;
     if((!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi])))at(fields[3],k);
     if(paired&&pairOn('xor',bits[ai],bits[bi]))at(fields[4],k);
@@ -1499,10 +1514,11 @@ const kvSpiral=(()=>{
     'Совпало пар '+bAxis.sign+' '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
    outputs.current.textContent='Кадр '+(changes?ref+' → ':'')+step;
    outputs.stats.textContent=changes?
-    'Изменилось · A '+changedA+' из '+count+' · B '+changedB+' из '+count+' · XOR '+changedXor+' из '+(same+diff):
+    'Изменилось · A '+changedA+' из '+layout.capacity+' · B '+changedB+' из '+layout.capacity+' · XOR '+changedXor+' из '+(same+diff):
     pairs+'Клетки XOR 0 · '+same+' / XOR 1 · '+diff+' / Без пары · '+alone;
    if(showTriple)outputs.stats.textContent=(changes?outputs.stats.textContent+' · ':'')+
     triples.map((text,i)=>text+' × '+totals[i]).join(' · ')+' · Без пары '+alone;
+   if(keepSquare)outputs.stats.textContent='Квадрат '+side+' × '+side+' · Заменено '+(count-layout.capacity)+' · '+outputs.stats.textContent;
    statsKey=key;
   }
   if(assembly.active()){
@@ -1633,7 +1649,7 @@ const kvSpiral=(()=>{
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=SpiralAxis.write(new URL('../spiral-512/?v=47&source=current#build',location.href),bAxis.id);
+  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/?v=48&source=current#build',location.href),bAxis.id));
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
@@ -1657,6 +1673,7 @@ const kvSpiral=(()=>{
  // Keep historical searches and centre snapshots distinct without
  // changing any positional fields in the old player links.
  function withAxis(state){
+  if(keepSquare)state=[...state,'square=1'];
   return bAxis.id==='diag'?state:[...state,'bAxis='+bAxis.id];
  }
  function save(){
@@ -1673,8 +1690,11 @@ const kvSpiral=(()=>{
   else try{state=JSON.parse(localStorage.getItem(key))||[]}catch{}
   const tag=Array.isArray(state)&&String(state.at(-1)).match(/^bAxis=(diag|anti|h|v)$/);
   if(tag)state=state.slice(0,-1);
+  const squareTag=Array.isArray(state)&&state.at(-1)==='square=1';
+  if(squareTag)state=state.slice(0,-1);
   const axisParam=new URLSearchParams(location.search).get('bAxis');
   setAxis(tag?tag[1]:restoring?'diag':axisParam,restoring||!!tag);
+  keepSquare=squareTag||(!restoring&&new URLSearchParams(location.search).get('square')==='1');
   const [src,n,take,mode,at,text]=Array.isArray(state)?state:[];
   showPanel(null);
   let error='';
@@ -1688,6 +1708,7 @@ const kvSpiral=(()=>{
   }
   if(src==='pend')pendulum.configure(state);
   setMotion(mode);readSource(error?'triangle':src,n,take);
+  if(restoring||squareTag)history.replaceState(history.state,'',layout.write(new URL(location.href)));
   if(source==='pend'&&state[8]!==undefined&&count===bits.length){
    pendLimit=number(state[8],count,1568771,undefined);
   }
@@ -1959,7 +1980,7 @@ const kvSpiral=(()=>{
   state[4]=0;
   if(source==='pend'){state[2]=pendLimit??0;state[5]=0}
   const name=fields[0].title.replace('Источник · ','');
-  return {state:withAxis(state),step,frameKey,title:name+' · B '+bAxis.sign+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
+  return {state:withAxis(state),step,frameKey,title:name+(keepSquare?' · Квадрат '+side+' × '+side:'')+' · B '+bAxis.sign+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
  }
  function reveal(i,points){
   focus(i);
@@ -2089,7 +2110,8 @@ const kvSpiral=(()=>{
    if(state[0]==='pend'&&typeof at==='string'){
     const [k,shift]=at.split('/').map(Number);
     state[5]=k;state[4]=shift;
-    if(state[2])state[8]=state[2];else state[2]=undefined;
+    // The optional limit must come before the saved square and axis tags.
+    if(state[2])state.splice(8,0,state[2]);else state[2]=undefined;
    }else state[4]=at;
    open(state,true);save();
   }
@@ -2097,7 +2119,7 @@ const kvSpiral=(()=>{
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
-  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
+  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
   stop:pausePlayers,
   restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });

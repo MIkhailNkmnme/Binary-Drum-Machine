@@ -150,6 +150,13 @@ li::marker{color:var(--gold)}
 #walk #walk-axes button{width:36px;--c:var(--pink,#ff8fb6);font-weight:700}
 #walk #walk-axes button[aria-pressed=true]{background:#ff8fb6;color:#081724}
 #walk #walk-axes button[aria-pressed=true]::before{background:#ff8fb6}
+#walk-source{max-width:min(26ch,55vw)}
+@media(min-width:1050px){
+ .walk-settings{column-gap:10px}
+ #walk .walk-settings label{gap:4px}
+ #walk #walk-axes button{width:32px}
+ #walk #walk-shift{width:8ch}
+}
 #walk button.gz-hx{
  width:41px;height:32px;--gz-n:7px;--c:var(--blue);--gz-bg:#142b3b;justify-content:center;
  padding:0;background:#43677c;font-size:19px;cursor:pointer;color:#d9f3ff

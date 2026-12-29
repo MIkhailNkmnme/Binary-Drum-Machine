@@ -1,6 +1,6 @@
 'use strict';
 // The shift chooses which bits travel. The construction clock only reveals slots.
-function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,grey,pairColor}){
+function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,pairColor}){
  const el=name=>document.getElementById('walk-'+name);
  const box=document.getElementById('walk'),source=el('source'),shift=el('shift'),only=el('mirror');
  const range=el('range'),count=el('count'),play=el('play'),unit=el('unit'),delay=el('delay');
@@ -16,52 +16,69 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
    if(data.rows.every(row=>/^[01]+$/.test(row))&&data.state[2]>0&&data.state[2]<=length&&
       data.offsets.length===data.rows.length&&data.width>0&&data.gap>0){
     snapshot=data;
+    if(data.state[2]<length)source.add(new Option('Выбрано · '+fmt(data.state[2])+' из '+fmt(length),'limited'),0);
     source.add(new Option('Текущий кадр','current'),0);
-    source.value='current';
+    source.value=params.get('limited')==='1'&&data.state[2]<length?'limited':'current';
    }
   }catch{}
   if(!snapshot){
-   document.querySelector('.walk-intro').textContent='Кадр доступен только в исходной вкладке построения. Откройте «По шагам» из Спирали ещё раз. Сейчас показан пример на 25 битах.';
+   document.querySelector('.walk-intro').textContent='Кадр доступен только в исходной вкладке построения. Откройте «По шагам» из Спирали ещё раз. Сейчас показан пример на 28 битах.';
   }
- }else if(['8','16','64','512'].includes(params.get('rows')))source.value=params.get('rows');
- const current=()=>source.value==='current';
+ }else if(['7','8','16','64','512'].includes(params.get('rows')))source.value=params.get('rows');
+ const current=()=>source.value==='current'||source.value==='limited';
+ const keep=el('square');
+ keep.checked=params.get('square')==='1';
+ function link(url){return SpiralLayout.plan(n,keep.checked).write(SpiralAxis.write(url,axis.id))}
+ function remember(){
+  const url=link(new URL(location.href));
+  const set=(key,value)=>value?url.searchParams.set(key,value):url.searchParams.delete(key);
+  set('source',current()?'current':'');
+  set('limited',source.value==='limited'?'1':'');
+  set('rows',current()||source.value==='7'?'':source.value);
+  set('shift',current()?String(s):s);
+  set('motion',only.checked?'mirror':current()?'both':'');
+  url.searchParams.set('built',placed);
+  history.replaceState(history.state,'',url);
+ }
  let axis=SpiralAxis.get(params.get('bAxis')),reflect;
  const pressAxis=SpiralAxis.buttons(el('axes'),id=>{
   axis=SpiralAxis.get(id);
-  const url=SpiralAxis.write(new URL(location.href),id);
-  url.searchParams.set('built',placed);
-  history.replaceState(history.state,'',url);
-  setGeometry();
+  remember();setGeometry();
   updateLink();render(placed);
  },true);
  function setGeometry(){
   // The examples elsewhere on this page always use the original diagonal.
-  model=axis.id!=='diag'||current()?spiral(n,stream,axis.id):n===25?small:n===131328?large:spiral(n,stream);
+  model=!keep.checked&&axis.id==='diag'&&!current()&&n===131328?large:spiral(n,stream,axis.id,keep.checked);
   reflect=SpiralAxis.map(model.side,axis.id);
+  el('verb').textContent=model.capacity<n?'Прочитано':'Уложено';
+  const dim=model.side+' × '+model.side;
+  el('size').textContent=(current()?snapshot.title.replace('Источник · ','')+' · ':'Поле ')+dim;
+  // Keep a boundary at the end of each pass, including a partial last one.
+  legs=[0];rings=[0];
+  for(let base=0;base<n;base+=model.capacity){
+   const end=Math.min(n,base+model.capacity);
+   legs.push(base+1);rings.push(base+1);
+   for(let leg=0;legs.at(-1)<end;leg++)legs.push(Math.min(end,legs.at(-1)+1+Math.floor(leg/2)));
+   for(let side=3;rings.at(-1)<end;side+=2)rings.push(Math.min(end,base+side*side));
+  }
   pressAxis(axis.id);
   if(el('first-step'))el('first-step').textContent='От центра A идёт вверх, B — '+axis.first+'.';
   raster=null;
  }
  function choose(initial=false){
   stop();
-  const toy=source.value==='25';
-  lines=current()?snapshot.rows:rows.slice(0,toy?7:+source.value);
+  lines=current()?snapshot.rows:rows.slice(0,+source.value);
   stream=lines.join('');
   starts=[];
   let index=0;
   for(const row of lines){starts.push(index);index+=row.length}
-  n=current()?snapshot.state[2]:toy?25:stream.length;
+  n=source.value==='limited'?snapshot.state[2]:stream.length;
   setGeometry();
   count.max=range.max=String(n);
   shift.max=n-1;
   el('total').textContent=fmt(n);
-  el('size').textContent=current()?snapshot.title.replace('Источник · ',''):'Поле '+model.side+' × '+model.side;
-  // Boundaries count placed bits, including the centre. Keep an incomplete last leg.
-  legs=[0,1];rings=[0,1];
-  for(let leg=0;legs.at(-1)<n;leg++)legs.push(Math.min(n,legs.at(-1)+1+Math.floor(leg/2)));
-  for(let side=3;rings.at(-1)<n;side+=2)rings.push(Math.min(n,side*side));
-  only.checked=current()?snapshot.state[3]==='mirror':initial&&params.get('motion')==='mirror';
-  shift.value=current()?snapshot.state[4]:initial?clamp(params.get('shift'),n-1):0;
+  only.checked=initial&&params.has('motion')?params.get('motion')==='mirror':current()&&snapshot.state[3]==='mirror';
+  shift.value=initial&&params.has('shift')?clamp(params.get('shift'),n-1):current()?snapshot.state[4]:0;
   prepareFeed();
   placed=initial&&params.has('built')?clamp(params.get('built'),n):1;
   changeFrame();
@@ -74,8 +91,9 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
  }
  function updateLink(){
   const state=current()?[...snapshot.state]:['serp',lines.length,n];
+  state[2]=n;
   state[3]=only.checked?'mirror':'both';state[4]=s;
-  el('return').href=SpiralAxis.write(new URL('../kvadrotron/?v=249&overview=1#spiral/'+state.join('/'),location.href),axis.id);
+  el('return').href=link(new URL('../kvadrotron/?v=250&overview=1#spiral/'+state.join('/'),location.href));
  }
  function square(ctx,size){
   if(ctx.canvas.width!==size||ctx.canvas.height!==size)ctx.canvas.width=ctx.canvas.height=size;
@@ -154,9 +172,8 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   box.focus({preventScroll:true});
  };
  function values(p){
-  const a=model.a[p],b=model.b[p];
-  const {u,v}=model.read(p,s,only.checked);
-  return [a>=0&&a<placed?u:null,b>=0&&b<placed?v:null];
+  const {u,v}=model.read(p,s,only.checked,placed);
+  return [u??null,v??null];
  }
  function colors(u,v){
   const both=u!==null&&v!==null;
@@ -200,7 +217,8 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
    for(let t=0;t<4;t++)raster.layers[t].pixels[p]=rgba[paint[t]];
   };
   for(let k=Math.min(raster.end,placed);k<Math.max(raster.end,placed);k++){
-   update(path[k]);update(reflect(path[k]));
+   const p=path[k%model.capacity];
+   update(p);update(reflect(p));
   }
   raster.end=placed;
   boards.forEach((ctx,t)=>ctx.putImageData(raster.layers[t].image,radius-r,radius-r));
@@ -208,7 +226,7 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
  function drawBoards(){
   const {r,path}=model;
   // Include the next cell so the direction of the following step stays visible.
-  const [x,y]=model.point(Math.min(placed,n-1));
+  const [x,y]=model.point(Math.min(placed,model.capacity-1));
   radius=el('auto').checked?Math.min(r,Math.max(2,Math.abs(x-r),Math.abs(y-r))):r;
   const side=radius*2+1,dense=side>61,pitch=dense?1:Math.floor(510/side);
   for(const ctx of boards)square(ctx,side*pitch);
@@ -217,10 +235,11 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
    mark(boards[t],(p%model.side-r+radius)*pitch,(Math.floor(p/model.side)-r+radius)*pitch,pitch,color,next);
   }
   if(placed<n){
-   frame(0,path[placed],'#fff',true);frame(1,reflect(path[placed]),'#fff',true);
+   const next=path[placed%model.capacity];
+   frame(0,next,'#fff',true);frame(1,reflect(next),'#fff',true);
   }
   if(!placed)return;
-  const a=path[placed-1],b=reflect(a);
+  const a=path[(placed-1)%model.capacity],b=reflect(a);
   frame(0,a,gold);frame(1,b,gold);
   for(const p of new Set([a,b])){
    const color=a===b?gold:p===a?blue:pink;
@@ -238,21 +257,28 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
    story.textContent='Нажмите + или «Пуск». Первое место имеет номер 0. У него координаты (0, 0).';
    return;
   }
-  const k=placed-1,[cx,cy]=model.point(k),x=cx-model.r,y=cy-model.r;
-  const [px,py]=model.point(Math.max(0,k-1)),dx=cx-px,dy=cy-py;
-  const slot=el('order').checked&&radius>7?'№ '+fmt(k)+' · ':'';
+  const k=placed-1,place=k%model.capacity,[cx,cy]=model.point(k),x=cx-model.r,y=cy-model.r;
+  const [px,py]=model.point(Math.max(0,place-1)),dx=cx-px,dy=cy-py;
+  const slot=el('order').checked&&radius>7?'№ '+fmt(place)+' · ':'';
   a.textContent=slot+arrow(dx,dy)+' ('+x+', '+y+')';
   const [bx,by]=axis.xy(x,y),[bdx,bdy]=axis.xy(dx,dy);
   b.textContent=slot+arrow(bdx,bdy)+' ('+bx+', '+by+')';
   showFeed((k+(only.checked?0:s))%n,(k+n-s)%n);
   const leg=legs.findIndex(v=>v>=placed)-1;
   const ring=Math.max(Math.abs(x),Math.abs(y));
-  where.textContent='Место '+fmt(k)+' · '+(ring?'виток '+ring:'центр');
-  const [u,v]=values(model.path[k]);
+  where.textContent='Место '+fmt(place)+' · '+(ring?'виток '+ring:'центр');
+  const p=model.path[place],[u,v]=values(p);
   const pair=v!==null?'В клетке A пара '+u+v+' даёт XOR '+Number(u!==v)+'.':
-   model.b[model.path[k]]<0?'В этой клетке нет места B.':'Сюда ещё придёт B с места '+fmt(model.b[model.path[k]])+'.';
+   model.b[p]<0?'В этой клетке нет места B.':'Сюда ещё придёт B с места '+fmt(model.b[p])+'.';
   let note;
-  if(placed===n)note='Готово. Битов в каждой спирали — '+fmt(n)+'.';
+  if(k>=model.capacity){
+   const previous=model.read(p,s,only.checked,k),q=reflect(p);
+   const oldB=model.read(q,s,only.checked,k).v,newB=model.read(q,s,only.checked,placed).v;
+   note='Замена на месте №'+fmt(place)+' · A '+previous.u+' → '+u+' · B '+oldB+' → '+newB+'.';
+   if(placed===n)note+=' Готово. Прочитано '+fmt(n)+', в каждой спирали '+fmt(model.capacity)+' клеток.';
+  }
+  else if(placed===n)note='Готово. Битов в каждой спирали — '+fmt(n)+'.';
+  else if(placed===model.capacity)note='Квадрат заполнен. Следующий бит заменит бит в центре на месте №0.';
   else if(!k)note='Дальше A идёт вверх, B — '+axis.first+'. Оба пути растут от центра.';
   else if(placed===(2*ring+1)**2)note='Замкнулся квадрат '+(2*ring+1)+' × '+(2*ring+1)+'. Дальше начинается новый виток.';
   else{
@@ -295,8 +321,9 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   timer=setTimeout(tick,+delay.value);
  }
  function jump(value){stop();render(value)}
- source.onchange=()=>choose();
- shift.onchange=only.onchange=changeFrame;
+ source.onchange=()=>{choose();remember()};
+ keep.onchange=()=>{remember();setGeometry();updateLink();render(placed)};
+ shift.onchange=only.onchange=()=>{changeFrame();remember()};
  el('order').onchange=el('auto').onchange=()=>render(placed);
  el('first').onclick=()=>jump(0);
  el('last').onclick=()=>jump(n);
@@ -322,7 +349,8 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   const x=Math.floor((e.clientX-rect.left)*side/rect.width)+model.r-radius;
   const y=Math.floor((e.clientY-rect.top)*side/rect.height)+model.r-radius;
   const p=y*model.side+x,a=model.a[p],b=model.b[p];
-  const slot=t===0?a:t===1?b:t===3&&Math.min(a,b)<0?-1:Math.max(a,b);
+  const visible=slot=>Math.max(slot,model.visit(slot,placed));
+  const slot=t===0?visible(a):t===1?visible(b):t===3&&Math.min(a,b)<0?-1:Math.max(visible(a),visible(b));
   if(slot<0)return;
   jump(slot+1);
   box.focus({preventScroll:true});

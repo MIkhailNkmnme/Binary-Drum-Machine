@@ -4,7 +4,7 @@ const SpiralArrivals=(()=>{
  'use strict';
  const up=1,right=2,down=3,left=4,still=5,wrap=6;
  const labels=['','↑ сверху','→ справа','↓ снизу','← слева','• на месте','↩ стык цикла'];
- function path(positions,count,side,reflect=p=>(p%side)*side+Math.floor(p/side)){
+ function path(positions,count,side,reflect=p=>(p%side)*side+Math.floor(p/side),sourceLength=count){
   const a=new Uint8Array(side*side),b=new Uint8Array(side*side);
   const exitA=new Uint8Array(a.length),exitB=new Uint8Array(b.length);
   function from(p,prev){
@@ -16,13 +16,18 @@ const SpiralArrivals=(()=>{
     default:throw Error('Несмежные клетки внутри витка');
    }
   }
+  // With overwrites, only the last count visits are present. At the
+  // seam a bit enters from the stream and another leaves the field.
+  const cut=sourceLength>count?sourceLength%count:-1;
+  const last=cut<0?-1:(cut+count-1)%count;
   for(let s=0;s<count;s++){
    const p=positions[s],q=reflect(p);
    // A traverses its path backwards. B advances along the selected reflection.
-   a[p]=count===1?still:s+1===count?wrap:from(p,positions[s+1]);
-   b[q]=count===1?still:s===0?wrap:from(q,reflect(positions[s-1]));
-   exitA[p]=count===1?still:s===0?wrap:from(p,positions[s-1]);
-   exitB[q]=count===1?still:s+1===count?wrap:from(q,reflect(positions[s+1]));
+   const start=s===0||s===cut,end=s+1===count||s===last;
+   a[p]=sourceLength===1?still:end?wrap:from(p,positions[s+1]);
+   b[q]=sourceLength===1?still:start?wrap:from(q,reflect(positions[s-1]));
+   exitA[p]=sourceLength===1?still:start?wrap:from(p,positions[s-1]);
+   exitB[q]=sourceLength===1?still:end?wrap:from(q,reflect(positions[s+1]));
   }
   function code(p,i,motion,step){
    // Кадр 0 — исходная раскладка, в том числе при возврате по циклу.
@@ -40,11 +45,14 @@ const SpiralArrivals=(()=>{
    const v=code(p,i,motion,step);
    if(!v||v===still)return labels[v];
    const prev=i===0?positions[0]:reflect(positions[count-1]);
-   if(!flow)return v===wrap?labels[v]+' '+relative(prev):labels[v];
+   const pos=i===0?p:reflect(p);
+   const enters=cut>=0&&pos===positions[i===0?last:cut];
+   const leaves=cut>=0&&pos===positions[i===0?cut:last];
+   if(!flow)return enters?'↩ из потока':v===wrap?labels[v]+' '+relative(prev):labels[v];
    const out=departure(p,i,motion,step);
    const next=i===0?positions[count-1]:reflect(positions[0]);
-   const start=v===wrap?'↩ из '+relative(prev):labels[v].slice(2);
-   const end=out===wrap?'↩ в '+relative(next):['','вверх','вправо','вниз','влево'][out];
+   const start=enters?'из потока':v===wrap?'↩ из '+relative(prev):labels[v].slice(2);
+   const end=leaves?'в поток':out===wrap?'↩ в '+relative(next):['','вверх','вправо','вниз','влево'][out];
    return start+' → '+end;
   }
   return {code,departure,describe};

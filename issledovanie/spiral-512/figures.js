@@ -11,27 +11,28 @@
   rows.push(line);
  }
  const stream=rows.join('');
- function spiral(n,bits=stream,axis="diag"){
-  const r=Math.ceil((Math.sqrt(n)-1)/2),side=2*r+1;
+ function spiral(n,bits=stream,axis="diag",keepSquare=false){
+  const {side,capacity,visit}=SpiralLayout.plan(n,keepSquare),r=(side-1)/2;
   const reflect=SpiralAxis.map(side,axis);
-  const a=new Int32Array(side*side).fill(-1),b=a.slice(),path=new Int32Array(n);
+  const a=new Int32Array(side*side).fill(-1),b=a.slice(),path=new Int32Array(capacity);
   let x=r,y=r,leg=0,count=0;
   const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
-  while(count<n){
+  while(count<capacity){
    const [dx,dy]=dirs[leg%4];
-   for(let j=0;j<1+Math.floor(leg/2)&&count<n;j++){
+   for(let j=0;j<1+Math.floor(leg/2)&&count<capacity;j++){
     a[y*side+x]=b[reflect(y*side+x)]=count;
     path[count++]=y*side+x;x+=dx;y+=dy;
    }
    leg++;
   }
-  function read(p,s,only=false){
-   const i=a[p]<0?-1:(a[p]+(only?0:s))%n;
-   const j=b[p]<0?-1:(b[p]+n-s)%n;
+  function read(p,s,only=false,placed=n){
+   const av=visit(a[p],placed),bv=visit(b[p],placed);
+   const i=av<0?-1:(av+(only?0:s))%n;
+   const j=bv<0?-1:(bv+n-s)%n;
    return {i,j,u:bits[i],v:bits[j]};
   }
-  const point=k=>[path[k]%side,Math.floor(path[k]/side)];
-  return {a,b,side,r,path,point,read};
+  const point=k=>[path[k%capacity]%side,Math.floor(path[k%capacity]/side)];
+  return {a,b,side,r,path,point,read,visit,capacity};
  }
  const small=spiral(25),large=spiral(stream.length);
  function svg(id,w,h,label,body){
@@ -249,5 +250,5 @@
  encCorner.oninput=encRule.onchange=encDozen.onchange=updateEnclosures;
  updateEnclosures();
  enclosureDiagram('enc-strip',SpiralEnclosures.scan(encGrid,1,1,12),143,219,86,6,12);
- mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,grey,pairColor});
+ mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,pairColor});
 })();

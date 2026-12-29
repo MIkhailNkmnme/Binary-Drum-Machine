@@ -326,7 +326,7 @@ function mountSpiralCenter(dialog,button,host){
  async function toFiles(files,item,input,folder,sourceFile){
   const canvas=document.createElement('canvas'),digit=n=>n<0?'.':String(n);
   const info={frame:item.step,pendulum:item.pend,field:title(item.ops[item.source]),rule:item.rule,motion:item.motion,
-   source:sourceFile,bAxis:input.bAxis||'diag',sourceKind:input.state[0],bitCount:input.state[2],side:item.n,center:(item.n-1)/2,
+   source:sourceFile,bAxis:input.bAxis||'diag',keepSquare:!!input.keepSquare,sourceKind:input.state[0],bitCount:input.state[2],side:item.n,center:(item.n-1)/2,
    topLeft:[item.offset,item.offset],cropWidth:item.w,coordinates:'X вправо, Y вниз, от нуля',
    windows:item.ops.map(title),empty:'.',pair:'A+B записано парами AB',rings:item.rings,
    zones:['снаружи','внутри','первый контур','между контурами','второй контур']};
@@ -462,7 +462,7 @@ function mountSpiralCenter(dialog,button,host){
    const input=host.input(),[kind,rows,count,,,frame,direction,shape]=input.state;
    let store={saved:new Set()},pend;
    if(kind==='pend'){
-    const id=[rows,count,frame,direction,shape,input.bAxis].join('/');
+    const id=[rows,count,frame,direction,shape,input.bAxis,input.keepSquare].join('/');
     if(!pendSources.has(id))pendSources.set(id,store);
     store=pendSources.get(id);
     pend={rows,frame,direction,shape,columnStep:frame===1?2:1};
