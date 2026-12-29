@@ -649,7 +649,7 @@
       const excelMode=team.excelDepth?.mode();
       if(excelMode)q.set('excelMode',excelMode);
       const layer=team.excelDepth?.spiralLayer();
-      if(excelMode==='spiral'&&layer!=null)q.set('excelLayer',layer);
+      if(layer!=null)q.set('excelLayer',layer);
       else q.delete('excelLayer');
       if(team.excelDepth?.showSpiralOnes())q.set('excelOnes','1');
       else q.delete('excelOnes');
@@ -856,6 +856,9 @@
           <button type="button" data-depth-mode="parity" title="Чётное число оставляет 0, нечётное — 1">Закрутка 0/1</button>
           <button type="button" data-depth-mode="decrement" title="При выходе число уменьшается на 1. В клетке остаётся бит его чётности">−1</button>
           <button type="button" data-depth-mode="spiral" title="−1 по квадратной спирали · новый виток без перезаписи следа 0/1">Спираль</button>
+          <button type="button" data-depth-mode="stairs" title="Одна спираль от −X для всех чисел · конечные нули касаются рёбрами">Лестница</button>
+          <button type="button" data-depth-mode="sides" title="Старты по кругу · влево, вперёд, вправо, назад">4 стороны</button>
+          <button type="button" data-depth-mode="snakes" title="Нечётные стартуют влево, чётные вправо · зеркальные витки и встречный обход четырёх сторон">Две змеи</button>
           <button type="button" data-depth-mode="split" title="Нижняя 1 уходит влево, верхний 0 даёт две единицы">Деление 0</button>
           <button type="button" data-depth-mode="right" title="Если прямо над 1 стоит 0, единица уходит вправо, ноль спускается на её место">1 вправо</button>
           <button type="button" data-depth-mode="down" title="При двух единицах нижняя идёт вниз, оставляет 0 и на следующем ходу идёт вправо">1 вниз</button>
@@ -877,7 +880,7 @@
     const body=get('.ls-depth-body');
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
     const short={all:'Все',flat:'Исх.',xz:'X/Z',twist:'Закр.',parity:'Закр. 01',decrement:'−1',
-      spiral:'Спираль',split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
+      spiral:'Спираль',stairs:'Лестница',sides:'4 стороны',snakes:'Две змеи',split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
     for(const button of modeButtons){
       const full=button.textContent;
       button.title=button.title?full+' · '+button.title:full;
@@ -887,7 +890,8 @@
     const layout=variants.filter(item=>item.kind!=='chain');
     // Keep old excelMode=queue links readable without adding a panel or a button.
     variants.push({kind:'queue',title:'По очереди'});
-    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+[0-8]$/.test(key)));
+    const foldOrder=['flat','xz','twist','parity','decrement','split','right','down','spiral','stairs','sides','snakes'];
+    const folded=new Set((query?.get('excelFold')||'').split('.').filter(key=>/^[a-z]+(?:\d|1[01])$/.test(key)));
     function titleState(button,label,open){
       button.setAttribute('aria-expanded',String(open));
       button.title=(open?'Свернуть':'Развернуть')+' · '+label;
@@ -917,6 +921,7 @@
     let showSpiralOnes=query?.get('excelOnes')==='1';
     onesButton.onclick=()=>{
       showSpiralOnes=!showSpiralOnes;
+      if(showSpiralOnes&&isSpiral(mode))showTrace=true;
       hover=null;refresh();save();
     };
     layerInput.value=query?.get('excelLayer')||'';
@@ -928,7 +933,8 @@
     get('[data-layers]').onclick=()=>{layerInput.value='';layerInput.onchange()};
     let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
-    const subtracts=kind=>kind==='decrement'||kind==='spiral';
+    const isSpiral=kind=>kind==='spiral'||kind==='stairs'||kind==='sides'||kind==='snakes';
+    const subtracts=kind=>kind==='decrement'||isSpiral(kind);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||subtracts(mode);
     const pairMode=kind=>kind==='split'||kind==='right'||kind==='down';
     const phaseNames=()=>mode==='down'?['Старт','1 ↓','След 0','1 →','0 ↓']:
@@ -976,17 +982,49 @@
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
     // Кольцо r занимает ходы (2r−1)² ... (2r+1)²−1.
-    // Ось Y остаётся номером исходной строки. Нечётные отражены по X и Z.
+    // Ось Y остаётся номером исходной строки. Вращаем весь путь вокруг Y.
     const spiralRing=k=>Math.floor((Math.sqrt(k)+1)/2);
-    function decrementPoint(i,k,flat,spiral){
+    // Четыре входа на широкую спираль. Пятый шаг всех длинных путей — (2,1).
+    // До этой точки используем только соседние клетки внутри первого витка.
+    const entriesXZ=[
+      [[0,-1],[1,-1],[1,0],[1,1],[2,1]],
+      [[-1,0],[-1,1],[0,1],[1,1],[2,1]],
+      [[0,1],[1,1],[1,2],[2,2],[2,1]],
+      [[1,0],[1,1],[1,2],[2,2],[2,1]]
+    ];
+    // Короткие ряды заканчиваются до общего входа.
+    const shortXZ=[null,null,[[0,1],[-1,1]],[[1,0],[1,1],[0,1]]];
+    function widePoint(i,k){
+      if(k<=5){
+        const [x,z]=(shortXZ[i]||entriesXZ[i%4])[k-1];
+        return {x,z};
+      }
+      // Два участка длины 2p+1. Предыдущие пары занимают 2p² шагов.
+      const p=Math.floor(Math.sqrt((k-1)/2)),sign=p%2?-1:1;
+      const t=k-2*p*p,len=2*p+1;
+      return {x:sign*(p-Math.min(t,len)),z:sign*(Math.max(0,t-len)-p)};
+    }
+    const spiralRadius=(kind,k)=>kind==='sides'?Math.ceil(Math.sqrt(k/2)):spiralRing(k);
+    function decrementPoint(i,k,flat,kind){
       const side=i%2?-1:1;
       if(flat)return {x:side*k,z:0};
-      if(spiral&&k){
+      if(isSpiral(kind)&&k){
+        if(kind==='sides')return widePoint(i,k);
         const r=spiralRing(k),d=k-(2*r-1)**2+1;
-        if(d<=2*r)return {x:side*r,z:side*(d-r)};
-        if(d<=4*r)return {x:side*(3*r-d),z:side*r};
-        if(d<=6*r)return {x:-side*r,z:side*(5*r-d)};
-        return {x:side*(d-7*r),z:-side*r};
+        const x=d<=2*r?r:d<=4*r?3*r-d:d<=6*r?-r:d-7*r;
+        const z=d<=2*r?d-r:d<=4*r?r:d<=6*r?5*r-d:-r;
+        if(kind==='stairs')return {x:-x,z:-z};
+        if(kind==='snakes'){
+          // В паре (1,2), (3,4)… чётная повторяет весь путь нечётной зеркально по X.
+          const start=Math.ceil(i/2),mirror=i%2===0?-1:1;
+          switch(start%4){
+            case 1:return {x:-mirror*x,z:-z};
+            case 2:return {x:-mirror*z,z:x};
+            case 3:return {x:mirror*x,z};
+            case 0:return {x:mirror*z,z:-x};
+          }
+        }
+        return {x:side*x,z:side*z};
       }
       const corner=k%4;
       return {x:corner===1||corner===2?side:0,z:corner>=2?side:0};
@@ -1008,13 +1046,13 @@
         const title=all?col.title:variants.find(item=>item.kind===kind).title;
         const label=paths[mode]?['Старт','Ход','Итог'][index]:split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
         // Сохранённые all5…all7 принадлежат трём прежним примерам.
-        const key=all?'all'+['flat','xz','twist','parity','decrement','split','right','down','spiral'].indexOf(kind):mode+index;
+        const key=all?'all'+foldOrder.indexOf(kind):mode+index;
         const open=!folded.has(key);
         col.section.dataset.window=key;
         col.section.classList.toggle('ls-collapsed',!open);
         const weight=all||split||mode==='flat'?1:index===0?2:3;
         tracks.push(open?'minmax(0,'+weight+'fr)':'var(--fold-size)');
-        col.heading.textContent=all?short[kind]:split?label:kind==='flat'||index===0?'Исх. X':'3D · '+(short[kind]||title);
+        col.heading.textContent=all?short[kind]:split?label:index===0&&isSpiral(kind)?'Развёртка':kind==='flat'||index===0?'Исх. X':'3D · '+(short[kind]||title);
         titleState(col.heading,label,open);
         col.canvas.hidden=!open;
         col.canvas.setAttribute('aria-label',label);
@@ -1040,7 +1078,9 @@
     }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
-    let zoom=q>=1&&q<=20?q:1,showTrace=t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
+    let zoom=q>=1&&q<=20?q:1,showTrace=mode==='stairs'?t===1:t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
+    // Пример с лестницей открывается только с концами. Не меняем след в других режимах.
+    let otherTrace=mode==='stairs';
     // Show the unfolded history even after the 3D path revisits a cell.
     const motionButton=get('[data-motion]');
     const motion=document.createElement('aside');
@@ -1059,7 +1099,7 @@
     const headerHeight=26;
     function motionLayout(){
       const digits=String(motionCount).length;
-      const start=motionCount>=2||mode==='spiral'?0:1,rows=motionCount+1-start;
+      const start=motionCount>=2||isSpiral(mode)?0:1,rows=motionCount+1-start;
       return {
         start,rows,
         height:clamp(Math.floor((viewport.clientHeight-headerHeight)/rows),19,28),
@@ -1069,7 +1109,7 @@
     }
     function refreshMotion(n){
       const available=mode==='all'||subtracts(mode);
-      const caption=mode==='spiral'?'Ходы · Спираль':'Ходы −1';
+      const caption=isSpiral(mode)?'Ходы · '+short[mode]:'Ходы −1';
       motionTitle.textContent=caption;
       motionButton.title=caption;
       motionButton.setAttribute('aria-label',caption);
@@ -1084,8 +1124,7 @@
       motionCount=n;
     }
     function motionDirection(i,k){
-      const spiral=mode==='spiral';
-      const from=decrementPoint(i,k-1,false,spiral),to=decrementPoint(i,k,false,spiral);
+      const from=decrementPoint(i,k-1,false,mode),to=decrementPoint(i,k,false,mode);
       if(from.x!==to.x)return to.x>from.x?'+X':'−X';
       return to.z>from.z?'+Z':'−Z';
     }
@@ -1183,7 +1222,7 @@
       if(progress&&!extend)turn=Math.min(turn,n);
       get('[data-count-label]').textContent=mode==='chain'?'Ходов':'Чисел';
       input.value=mode==='chain'?turns:n;
-      get('[data-layer-tools]').hidden=mode!=='spiral';
+      get('[data-layer-tools]').hidden=!isSpiral(mode);
       layerInput.max=n;
       if(!layerInput.validity.valid)layerInput.value='';
       steps.inert=progress;
@@ -1213,9 +1252,9 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===currentStep()));
       trace.setAttribute('aria-pressed',String(showTrace));
-      trace.textContent=mode==='spiral'&&!showSpiralOnes?'След 0':
+      trace.textContent=isSpiral(mode)&&!showSpiralOnes?'След 0':
         mode==='parity'||subtracts(mode)||mode==='all'?'След 0/1':'След 0';
-      onesButton.hidden=mode!=='spiral'&&mode!=='all';
+      onesButton.hidden=!isSpiral(mode)&&mode!=='all';
       onesButton.setAttribute('aria-pressed',String(showSpiralOnes));
       onesButton.title=(showSpiralOnes?'Скрыть':'Показать')+' единицы в спирали · след и текущее число 1';
       trace.title='Показать или скрыть следы в освобождённых клетках';
@@ -1226,7 +1265,7 @@
       if(progress){
         const bits=turn===0?'1':(showTrace?'0':'')+(turn<=32?'1'.repeat(turn):'1111…1111');
         const status=mode==='all'?'Общий ход '+turn:mode==='chain'?'Ход '+turn+' · '+bits:
-          mode==='spiral'?'Ход '+turn+' · Виток '+spiralRing(Math.min(turn,spiralLayer()??n))+' · −1 до нуля':
+          isSpiral(mode)?'Ход '+turn+' · '+(mode==='sides'?'Радиус ':'Виток ')+spiralRadius(mode,Math.min(turn,spiralLayer()??n))+' · −1 до нуля':
           mode==='decrement'?'Ход '+turn+' · −1 до нуля':
           turn?'Ход '+turn+' · '+turn+(turn%2?' ← влево':' → вправо'):'Ход 0 · все числа в центре';
         get('.ls-depth-status strong').textContent=status;
@@ -1298,8 +1337,8 @@
         if(columns[index].section.hidden||canvas.hidden)continue;
         const flat=index===0&&!pairMode(mode),w=canvas.clientWidth,h=canvas.clientHeight;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
-        const decrement=subtracts(kind),spiral=kind==='spiral',split=pairMode(kind);
-        const layer=mode==='spiral'&&!flat?spiralLayer():null;
+        const decrement=subtracts(kind),spiral=isSpiral(kind),split=pairMode(kind);
+        const layer=isSpiral(mode)&&!flat?spiralLayer():null;
         const rows=layer!==null?1:kind==='down'?3:split?2:chain?1:n+1;
         const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
@@ -1318,7 +1357,7 @@
         const cells=paths[kind]?pairAt(kind,phase):null;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const reach=spiral?spiralRing(Math.min(turn,layer??n))+.5:1.5;
+        const reach=spiral?spiralRadius(kind,Math.min(turn,layer??n))+.5:1.5;
         const rx=split?1:decrement?(flat?turn+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
         const rz=flat?0:decrement?reach:chain||queue||split ? .5:Math.floor(half/2)+.5;
         const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
@@ -1337,7 +1376,7 @@
         function add(i,row,trail,value=i,y=i){
           // Фильтруем до выбора ближайшего кубика, не сдвигая путь и не закрывая дальние нули.
           if(spiral&&!showSpiralOnes&&(trail?value%2===1:value===1))return;
-          const {x,z}=decrement?decrementPoint(i,row,flat,spiral):
+          const {x,z}=decrement?decrementPoint(i,row,flat,kind):
             chain?{x:i,z:0}:queue||split?{x:row,z:0}:excelPoint(row,flat,twist);
           const u=x-origin,v=chain?0:y-offset;
           const px=w/2+(c*u-s*z)*unit,py=mainH/2+(v*cp+(s*u+c*z)*sp)*unit;
@@ -1364,12 +1403,15 @@
           if(decrement){
             const moved=Math.min(turn,i);
             if(spiral&&layer===null&&alongY&&showTrace){
-              // С торца каждый шаг k встречается на двух лучах, по одному
-              // на чётность. Достаточно ближайшего следа на каждом из них.
-              if(sp>0){
-                if(i>0&&i-1<turn)add(i,i-1,true,1);
-                if(i>1&&i-2<turn)add(i,i-2,true,2);
-              }else if(i>=n-1){
+              // С торца нужен ближайший видимый след каждого направления.
+              // Для единственного старта учитываем и соседний бит при скрытых 1.
+              const span=kind==='snakes'?8:kind==='sides'?4:kind==='stairs'&&showSpiralOnes?1:2;
+              if(kind==='sides'&&i<=8){
+                // Короткие входы не повторяются в дальних слоях.
+                for(let k=0;k<moved;k++)add(i,k,true,i-k);
+              }else if(sp>0){
+                for(let v=1;v<=span&&v<=i;v++)if(i-v<turn)add(i,i-v,true,v);
+              }else if(i>n-span){
                 for(let k=0;k<moved;k++)add(i,k,true,i-k);
               }
             }else if(showTrace&&(unit>=3||spiral&&(layer!==null||n<=512))){
@@ -1401,7 +1443,8 @@
           const one=trail&&(kind==='parity'||decrement)&&value%2===1;
           const active=i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
           const base=chain?chainBit(i)==='0':!value;
-          const color=active?'#ffe48c':base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
+          const snake=kind==='snakes'&&i>0;
+          const color=active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
           if(unit<3){
             ctx.fillStyle=trail?(one?'#155746':'#193042'):color;
             ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
@@ -1422,7 +1465,7 @@
             ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
           }
           if(unit>=10){
-            ctx.fillStyle=one?'#d0ffe0':trail?'#9eb9ca':active||base?'#101820':'#ffffff';
+            ctx.fillStyle=one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
             ctx.fillText(chain?chainBit(i):trail?String(+one):String(value),px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
@@ -1442,7 +1485,10 @@
         info.textContent=hover===1?'Исходная единица':hover===0?'Верхний 0 и две единицы из него':
           ['Сверху 0, снизу 1','Под нулём освободилась клетка','Одна 1 сверху и две снизу · XOR = 1'][splitPhase];
       }else if(hover===null){
-        info.textContent=mode==='spiral'?(showSpiralOnes?'С единицами':'Без единиц')+' · поворот после 1, 1, 2, 2, 3, 3… клеток':
+        info.textContent=mode==='stairs'?'Общий старт влево · конечные нули идут по ступеням':
+          mode==='sides'?'Старты · влево, вперёд, вправо, назад · С 5-го хода общий путь · Нули по спирали 1, 1, 3, 3, 5, 5…':
+          mode==='snakes'?'Нечётные голубые · влево, вперёд, вправо, назад   |   Чётные оранжевые · вправо, вперёд, влево, назад':
+          mode==='spiral'?(showSpiralOnes?'С единицами':'Без единиц')+' · поворот после 1, 1, 2, 2, 3, 3… клеток':
           all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
           mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
           ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
@@ -1451,8 +1497,8 @@
       }else{
         const row=rowAt(hover,stage);
         const coords=k=>{
-          if(k==='spiral'){
-            const moved=Math.min(hover,turn),p=decrementPoint(hover,moved,false,true);
+          if(isSpiral(k)){
+            const moved=Math.min(hover,turn),p=decrementPoint(hover,moved,false,k);
             return 'X '+p.x+' · Z '+p.z+' · число '+(hover-moved)+' · следов '+moved;
           }
           if(k==='decrement'){
@@ -1525,6 +1571,7 @@
       if(button.dataset.depthMode!==mode&&pairMode(button.dataset.depthMode)){
         splitPhase=button.dataset.depthMode==='split'?2:0;
       }
+      if((button.dataset.depthMode==='stairs')!==(mode==='stairs'))[showTrace,otherTrace]=[otherTrace,showTrace];
       mode=button.dataset.depthMode;
       if(useTurns()){
         turn=mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
