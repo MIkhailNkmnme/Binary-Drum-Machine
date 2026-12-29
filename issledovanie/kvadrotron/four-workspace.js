@@ -1,7 +1,7 @@
 'use strict';
 // Shared by the stand-alone page and the Kvatroskop dialog.
 // Romb-2 supplies its own transport when this view is embedded in the draft.
-function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,setPitch,adjust,repaint}){
+function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,setPitch,adjust,xorModes,selectXor,repaint}){
  const make=(name,cls)=>{const node=document.createElement(name);node.className=cls;return node};
  const header=dialog.querySelector('header'),aside=dialog.querySelector('aside');
  const view=make('div','fk-view sp-view'),stage=canvas.parentElement;
@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=34">Квадротрон</a><strong>Квадроромб <small>v0.237</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=35">Квадротрон</a><strong>Квадроромб <small>v0.238</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -79,7 +79,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  }
  const narrow=()=>view.clientWidth<900;
  const caption=window.HubButtonText.shortCaption;
- const icons={scenes:'◇',layers:'▤',colors:'◈',analysis:'⊡'};
+ const icons={scenes:'◇',layers:'▤',colors:'◈',xor:'⊕',analysis:'⊡'};
  // One contour for the header and every visible 120 × 24 row, including
  // the split row. The two open brackets sit outside the button hit areas.
  function contour(g,above,height){
@@ -172,7 +172,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   outline.setAttribute('aria-hidden','true');
   for(const shape of ['polygon','path'])outline.append(document.createElementNS(outline.namespaceURI,shape));
   node.append(outline);
-  const g={node,body,state,place,align,initial,outline,id,column:id==='colors'||id==='scenes'};
+  const g={node,body,state,place,align,initial,outline,id,column:['colors','scenes','xor'].includes(id)};
   function toggle(on){
    if(on&&!state.pin)for(const other of groups)if(other!==g&&other.body&&other.open&&!other.state.pin){
     other.state.open=false;expand(other,false);
@@ -204,12 +204,12 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=237'),link('Спирали','./?v=237#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=238'),link('Спирали','./?v=238#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=237');
+  const page=link('Отдельная страница ↗','four.html?v=238');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=237&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=238&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
@@ -235,6 +235,35 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  }
  group('scenes','Варианты','#9ac6ff',[scenes],(w)=>narrow()?[3,35]:[w/2-60,4],'center');
  group('layers','Слои','#7ceac3',[source,layers],()=>narrow()?[3,61]:[8,46],'start',true);
+ const xorList=make('div','fk-xor');
+ const xorButtons=xorModes.map(({mask,label})=>{
+  const button=make('button','gz-hx'),text=document.createElement('span');
+  button.type='button';button.dataset.xor=mask;
+  button.setAttribute('aria-label',mask===15?'Все 4 · A ⊕ B ⊕ C ⊕ D':label);
+  button.append(text);xorList.append(button);
+  listen(button,'click',()=>selectXor(mask));
+  return button;
+ });
+ const xorGroup=group('xor','XOR','#cbb1ff',[xorList],
+  (w,h)=>narrow()?[3,87]:h<364?[306,46]:[8,248],'start',true);
+ function syncXor(active,totals){
+  const mode=xorModes.find(m=>m.mask===active);
+  const title=mode?'XOR · '+mode.label:'XOR';
+  if(xorGroup.ui.title.textContent!==title){
+   xorGroup.ui.title.textContent=title;
+   xorGroup.ui.head.setAttribute('aria-label',title);
+  }
+  xorButtons.forEach((button,i)=>{
+   const {mask,label}=xorModes[i],on=active===mask;
+   const total=totals[i].toLocaleString('ru-RU');
+   const line=label+' · '+total;
+   if(button.firstChild.textContent!==line)button.firstChild.textContent=line;
+   if(button.getAttribute('aria-pressed')!==String(on)){
+    button.setAttribute('aria-pressed',on);
+    button.title=on?'Вернуть обычное наложение':'XOR включённых слоёв · '+(mask===15?'A ⊕ B ⊕ C ⊕ D':label)+' · Число единиц';
+   }
+  });
+ }
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?35:8],'end',true);
  group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?178:36],'end',true);
 
@@ -435,7 +464,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   else manual(+num.value+(e.key==='ArrowRight'?1:-1)*stride());
  },true);
  layout();
- return {layout,pause,sync,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
+ return {layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
   destroy(){
    clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});

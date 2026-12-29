@@ -142,12 +142,12 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
  overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory
 }
 #kv-four .fk-stack[data-above] .fk-body{top:auto;bottom:26px}
-#kv-four .fk-stack :is(.fk-scenes,.fk-filter,[data-counts],.fk-others){
+#kv-four .fk-stack :is(.fk-scenes,.fk-xor,.fk-filter,[data-counts],.fk-others){
  display:grid;grid-template-columns:120px;gap:2px;width:120px;padding:0;margin:0;border:0
 }
 #kv-four .fk-stack .fk-others>span{display:none}
 #kv-four .fk-stack .fk-others .gz-pair{width:120px;height:24px;scroll-snap-align:start}
-#kv-four .fk-group .fk-body :is(.fk-scenes,.fk-filter,.fk-search) .gz-hx:not([data-left],[data-right]){
+#kv-four .fk-group .fk-body :is(.fk-scenes,.fk-xor,.fk-filter,.fk-search) .gz-hx:not([data-left],[data-right]){
  --gz-bg:#1b2430;min-width:0;height:24px;margin-block:0;text-decoration:none;
  font:600 12px/1 'Segoe UI',system-ui;font-variant-numeric:tabular-nums;color:var(--c);
  text-shadow:none;box-shadow:none;outline:none;user-select:none;scroll-snap-align:start;
@@ -156,7 +156,8 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 #kv-four .fk-stack .fk-body .gz-hx:not(.gz-half){width:120px;margin-inline:0;padding:0 11px}
 #kv-four .fk-stack .fk-body .gz-hx span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #kv-four .fk-stack .fk-body .fk-others button.gz-half{font-size:11px;padding:0}
-#kv-four .fk-stack .fk-body .fk-filter button[data-count]{font-size:11px}
+#kv-four .fk-stack .fk-body :is(.fk-xor button,.fk-filter button[data-count]){font-size:11px}
+#kv-four .fk-group .fk-body .fk-xor button.gz-hx[aria-pressed=true]{--gz-bg:#392e51}
 #kv-four .fk-stack .fk-others button.gz-h1{width:calc(50% + 3px);margin-left:-7px}
 #kv-four .fk-stack .fk-others button.gz-h0{width:calc(50% + 4px)}
 #kv-four .fk-group .fk-body .gz-hx:not([data-left],[data-right])::before{background:var(--gz-bg);inset:0;clip-path:inherit}
