@@ -10,7 +10,7 @@
   const gridColor='#395266',ink='#e2f6ff',cyan='#78dcff',mint='#75efc4',gold='#ffda77';
   const pair=p=>'('+p.x+', '+p.z+')';
   const range=(a,b)=>a===b?String(a):a+'–'+b;
-  const link=(i,kind,layer=false)=>'level-scale.html?v=1264&display=excel&excel3d=1&excelMode='+kind+
+  const link=(i,kind,layer=false)=>'level-scale.html?v=1265&display=excel&excel3d=1&excelMode='+kind+
     '&n='+Math.max(1,n,i)+'&excelMoves=0&excelOnes=1&excelTurn='+i+'&excelRow='+kind+'.'+(i+1)+
     (layer?'&excelLayer='+i:'')+'&excelCamera=0,1.5707963267948966,'+
     (layer&&kind==='snakes'&&i>=169&&i<=lastInnerSnake?1.5:1)+',1,0.5';

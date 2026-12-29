@@ -813,6 +813,94 @@
     return faces;
   }
 
+  // При наклоне один куб закрывает части нескольких других. Каждый пиксель
+  // задаёт луч. Пересекаем его с силуэтом куба один раз, а не с каждой гранью.
+  function drawXorProjection(ctx,points,faces,unit,ratio,pick){
+    if(!points.length)return;
+    const edges=[];
+    let tx=0,ty=0,halfWidth=0,halfHeight=0;
+    for(const face of faces)for(let j=0;j<4;j++){
+      let [x,y]=face.points[j],[u,v]=face.points[(j+1)%4];
+      if(face.label){tx+=x/4;ty+=y/4}
+      halfWidth=Math.max(halfWidth,Math.abs(x));
+      halfHeight=Math.max(halfHeight,Math.abs(y));
+      if(y===v)continue;
+      if(y>v){[x,u]=[u,x];[y,v]=[v,y]}
+      edges.push({x:x*ratio,y:y*ratio,end:v*ratio,slope:(u-x)/(v-y)});
+    }
+    let left=ctx.canvas.width,top=ctx.canvas.height,right=0,bottom=0;
+    for(const p of points){
+      left=Math.min(left,Math.floor((p.px-halfWidth)*ratio));
+      top=Math.min(top,Math.floor((p.py-halfHeight)*ratio));
+      right=Math.max(right,Math.ceil((p.px+halfWidth)*ratio));
+      bottom=Math.max(bottom,Math.ceil((p.py+halfHeight)*ratio));
+    }
+    left=Math.max(0,left);top=Math.max(0,top);
+    const w=Math.min(ctx.canvas.width,right)-left,h=Math.min(ctx.canvas.height,bottom)-top;
+    if(w<=0||h<=0)return;
+    const image=ctx.createImageData(w,h),data=image.data;
+    const front=new Uint32Array(w*h),changes=new Uint8Array(w*h+1);
+    const dy=halfHeight*ratio;
+    for(let id=0;id<points.length;id++){
+      const p=points[id],cx=p.px*ratio-left,cy=p.py*ratio-top;
+      const end=Math.min(h,Math.ceil(cy+dy-.5));
+      for(let row=Math.max(0,Math.ceil(cy-dy-.5));row<end;row++){
+        const y=row+.5-cy;
+        let lo=Infinity,hi=-Infinity;
+        for(const e of edges){
+          if(y<e.y||y>=e.end)continue;
+          const x=cx+e.x+(y-e.y)*e.slope;
+          lo=Math.min(lo,x);hi=Math.max(hi,x);
+        }
+        // Полуоткрытый интервал по центрам пикселей. Соседние кубы
+        // не удваивают общий край, два совпавших следа гасят друг друга.
+        const a=row*w+Math.max(0,Math.ceil(lo-.5)),b=row*w+Math.min(w,Math.ceil(hi-.5));
+        if(a>=b)continue;
+        front.fill(id+1,a,b);
+        if(p.bit){changes[a]^=1;changes[b]^=1}
+      }
+    }
+    let bit=0;
+    for(let k=0;k<front.length;k++){
+      bit^=changes[k];
+      changes[k]=bit;
+      const id=front[k];
+      if(!id)continue;
+      const edge=unit>=5&&(k%w===0||front[k-1]!==id||front[k-w]!==id||
+        k%w===w-1||!front[k+1]||!front[k+w]);
+      const rgb=bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
+      data[4*k]=rgb>>16;data[4*k+1]=(rgb>>8)&255;data[4*k+2]=rgb&255;data[4*k+3]=255;
+    }
+    ctx.putImageData(image,left,top);
+    function pixel(x,y){
+      const col=Math.floor(x)-left,row=Math.floor(y)-top;
+      return col<0||col>=w||row<0||row>=h?-1:row*w+col;
+    }
+    pick.ray=(x,y)=>{
+      const k=pixel(x,y);
+      return front[k]?{i:points[front[k]-1].i,bit:changes[k]}:null;
+    };
+    if(unit<10)return;
+    // Подпись ставим внутри однородной области. У границ доступна подсказка под указателем.
+    const radius=Math.min(10,unit*.22)*ratio;
+    const anchors=[[tx,ty],[0,0],...faces.filter(f=>!f.label).map(f=>
+      f.points.reduce(([a,b],[x,y])=>[a+x/4,b+y/4],[0,0]))];
+    for(let j=0;j<points.length;j++){
+      for(const [ox,oy] of anchors){
+        const x=points[j].px+ox,y=points[j].py+oy,k=pixel(x*ratio,y*ratio);
+        if(front[k]!==j+1)continue;
+        const inside=(a,b)=>{
+          const p=pixel(x*ratio+a,y*ratio+b);
+          return front[p]===j+1&&changes[p]===changes[k];
+        };
+        if(!inside(radius,0)||!inside(-radius,0)||!inside(0,radius)||!inside(0,-radius))continue;
+        ctx.fillStyle=changes[k]?'#d0ffe0':'#bfd4e2';
+        ctx.fillText(String(changes[k]),x,y,unit*.8);
+        break;
+      }
+    }
+  }
+
   // Excel starts in the future +1 column. Even numbers move right on step 1.
   function excelPoint(row,flat,twist) {
     const d=Math.abs(row),sign=Math.sign(-row);
@@ -938,6 +1026,8 @@
           <button type="button" data-motion title="Показать или скрыть строки движения в −1">Ходы −1</button>
           <button type="button" data-trace>След 0</button>
           <button type="button" data-spiral-ones hidden aria-label="Единицы спирали">1</button>
+          <button type="button" data-xor-glasses title="Показать XOR битов в 3D. У движущегося числа берётся бит чётности.">XOR-очки</button>
+          <button type="button" data-xor-mode>Луч</button>
           <button type="button" data-fit-depth>Вписать</button></div>
       </div>
       <div class="ls-depth-body"></div>`;
@@ -995,6 +1085,12 @@
       query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
     const maxTurns=Number(input.max);
     const onesButton=get('[data-spiral-ones]');
+    const glasses=get('[data-xor-glasses]'),xorMode=get('[data-xor-mode]');
+    const xorTip=document.createElement('output');
+    xorTip.className='ls-xor-tip';xorTip.hidden=true;panel.append(xorTip);
+    let xorOn=['ray','cell'].includes(query?.get('excelXor')),xorRay=query?.get('excelXor')!=='cell';
+    glasses.onclick=()=>{xorOn=!xorOn;refresh();save()};
+    xorMode.onclick=()=>{xorRay=!xorRay;xorOn=true;refresh();save()};
     let showSpiralOnes=query?.get('excelOnes')==='1';
     onesButton.onclick=()=>{
       showSpiralOnes=!showSpiralOnes;
@@ -1117,6 +1213,8 @@
     const spiralLayer=()=>onlyRow&&!rowTools.hidden?rowIndex:null;
     function saveRows(q){
       tools3d.serialize(q);
+      if(xorOn)q.set('excelXor',xorRay?'ray':'cell');
+      else q.delete('excelXor');
       const turns=[];
       for(const [kind,angles] of rowAngles)for(const [i,angle] of angles)turns.push(kind+'.'+(i+1)+'.'+angle);
       if(turns.length)q.set('excelRots',turns.join(','));
@@ -1570,6 +1668,13 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===currentStep()));
       trace.setAttribute('aria-pressed',String(showTrace));
+      xorTip.hidden=true;
+      glasses.hidden=xorMode.hidden=mode==='flat';
+      glasses.setAttribute('aria-pressed',String(xorOn));
+      xorMode.textContent=xorRay?'Луч':'Ячейка';
+      xorMode.title=xorRay?'XOR всей цепочки вдоль взгляда. Нажмите для XOR внутри каждой ячейки.':
+        'XOR внутри каждой ячейки. Нажмите для XOR вдоль взгляда.';
+      xorMode.setAttribute('aria-label',xorMode.title);
       trace.textContent=isSpiral(mode)&&!showSpiralOnes?'След 0':
         mode==='parity'||subtracts(mode)||mode==='all'?'След 0/1':'След 0';
       onesButton.hidden=!isSpiral(mode)&&mode!=='all';
@@ -1636,6 +1741,7 @@
       for(const [index,canvas] of canvases.entries()){
         if(columns[index].section.hidden||canvas.hidden)continue;
         const flat=index===0&&!pairMode(mode),w=canvas.clientWidth,h=canvas.clientHeight;
+        const xor=xorOn&&!flat,through=xor&&xorRay;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
         const decrement=subtracts(kind),spiral=isSpiral(kind),split=pairMode(kind);
         const cut=flat||split?null:tools3d.cut;
@@ -1690,7 +1796,7 @@
         // On an axial view a trail and a number may share the entire face.
         // Keep the nearest number, or a bit if only trails occupy this ray.
         const alongY=Math.abs(cp)<1e-8;
-        const seenTrails=spiral&&layer===null&&alongY&&showTrace?new Map():null;
+        const seenTrails=!xor&&spiral&&layer===null&&alongY&&showTrace?new Map():null;
         const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
@@ -1711,10 +1817,20 @@
           const cell=(row===i||i<=lastInnerSnake)&&rowBends?.get(i)?.path.get(row);
           const hit=cell?.repeatAt!=null;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value,hit,visits:cell?.visits??2};
-          if(hit)repeatedBits.push(point);
+          if(xor){
+            // Повторные посещения одной клетки имеют одинаковую чётность.
+            const bit=chain?+chainBit(i):trail&&kind!=='parity'&&!decrement?0:value&1;
+            point.bit=hit&&point.visits%2===0?0:bit;
+          }else if(hit)repeatedBits.push(point);
           if(!rays){points.push(point);return;}
           const key=alongY?x+','+z:(chain?0:y)+','+(alongZ?x:z);
           const old=rays.get(key);
+          if(xor&&old){
+            const front=point.d>old.d?point:old;
+            if(through)front.bit=old.bit^point.bit;
+            rays.set(key,front);
+            return;
+          }
           if(!old||(old.hit!==hit?hit:old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
         if(cells){
@@ -1775,9 +1891,17 @@
         if(rays)for(const point of rays.values())points.push(point);
         points.sort((a,b)=>a.d-b.d);
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
-        for(const {px,py,i,trail,value,hit,visits} of points){
+        if(through&&!rays){
+          drawXorProjection(ctx,points,faces,unit,ratio,pick);
+          if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
+          scene?.overlay();
+          continue;
+        }
+        for(const point of points){
+          const {px,py,i,value,visits}=point;
+          const trail=xor||point.trail,hit=!xor&&point.hit;
           // Keep the source row for selection and the pre-move value for its trail.
-          const one=trail&&(kind==='parity'||decrement)&&value%2===1;
+          const one=xor?point.bit:trail&&(kind==='parity'||decrement)&&value%2===1;
           const selected=spiral&&rowKind===kind&&rowIndex===i;
           const active=selected||i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
           const base=chain?chainBit(i)==='0':!value;
@@ -1788,7 +1912,7 @@
             ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
           }
           const path=new Path2D();
-          ctx.globalAlpha=trail&&!flat&&!hit ? (kind==='parity'||decrement ? .78:.45) : 1;
+          ctx.globalAlpha=!xor&&trail&&!flat&&!hit ? (kind==='parity'||decrement ? .78:.45) : 1;
           let tx=0,ty=0;
           for(const face of faces){
             const poly=new Path2D();
@@ -1804,12 +1928,12 @@
           }
           if(unit>=10){
             ctx.fillStyle=hit?'#fff':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
-            const digit=chain?chainBit(i):trail?String(+one):String(value);
+            const digit=xor?String(point.bit):chain?chainBit(i):trail?String(+one):String(value);
             if(hit)drawVisits(ctx,visits,digit,px+tx,py+ty,unit*.83);
             else ctx.fillText(digit,px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
-          pick.push({i,path});
+          pick.push({i,path,bit:point.bit});
         }
         // Отметка центра видна и через перекрывающие слои при косом взгляде.
         if(layer===null&&!rays&&repeatedBits.length&&repeatedBits.length<=8){
@@ -1915,7 +2039,15 @@
       const hitAt=e=>{
         const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
         const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
-        return picks[index].findLast(t=>ctx.isPointInPath(t.path,x,y))?.i??null;
+        const pick=picks[index];
+        const hit=pick.ray?pick.ray(x,y):pick.findLast(t=>ctx.isPointInPath(t.path,x,y));
+        xorTip.hidden=hit?.bit==null;
+        if(!xorTip.hidden){
+          xorTip.textContent='XOR = '+hit.bit;
+          xorTip.style.left=Math.max(0,Math.min(innerWidth-84,e.clientX+14))+'px';
+          xorTip.style.top=Math.max(0,e.clientY-34)+'px';
+        }
+        return hit?.i??null;
       };
       canvas.onpointerup=e=>{
         if(tools3d.up(e))return;
@@ -1924,6 +2056,7 @@
         if(hit!==null)selectRow(kindAt(index),hit);
       };
       canvas.onpointerdown=e=>{
+        xorTip.hidden=true;
         if((!index&&!pairMode(mode))||!e.isPrimary||e.button>1)return;
         if(tools3d.down(canvas,e))return;
         tools3d.stop();
@@ -1949,7 +2082,7 @@
         }
         schedule();
       };
-      canvas.onpointerleave=()=>{hover=null;schedule();};
+      canvas.onpointerleave=()=>{xorTip.hidden=true;hover=null;schedule();};
       canvas.onpointercancel=e=>{tools3d.up(e,true);drag=null;};
       canvas.onlostpointercapture=e=>{tools3d.up(e);drag=null;save();};
       canvas.addEventListener('wheel',e=>{

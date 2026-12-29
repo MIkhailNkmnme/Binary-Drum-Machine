@@ -1529,6 +1529,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
 .level-scale-view.ls-workspace {
   & [data-pane=scale] .ls-excel-pair button[data-excel-depth] { min-width:26px; color:#79e7fa; font-weight:700; }
   & dialog.ls-depth {
+    & .ls-xor-tip {
+      position:fixed;z-index:12;pointer-events:none;padding:4px 8px;
+      font:600 13px monospace;color:#c2ffec;background:#071823;border:1px solid #83dacc;
+    }
+    & .ls-depth-tools button[data-xor-mode]{min-width:64px}
     position:fixed; inset:0; margin:0; width:100vw; height:100dvh; max-width:none; max-height:none;
     padding:0; background:#09151e; color:#c1d9e8; border:0; font:13px/1.4 system-ui,sans-serif;
     &[open] { display:flex; flex-direction:column; }
