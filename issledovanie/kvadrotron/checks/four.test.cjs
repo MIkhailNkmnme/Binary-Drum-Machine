@@ -114,3 +114,49 @@ test('Пустая клетка, ноль, наложение и отсутст�
  assert.equal(S.plane(m).bits[0],1);m.channels=4;
  assert.equal(S.plane(m).bits[0],-1);
 });
+
+// The enclosure tool must work on the current binary projection before
+// palette selection. A hole in the support is different from a zero.
+const areas=vm.runInNewContext(fs.readFileSync(require.resolve('../spiral-enclosures.js'),'utf8')+'\nSpiralEnclosures');
+const areaGrid=rows=>({width:rows[0].length,height:rows.length,values:Int8Array.from(rows.join(''),c=>c==='.'?-1:+c)});
+test('Окружения · один внешний угол, пустоты, граница и точный размер',()=>{
+ const rows=['11111','10111','11011','11111','11111'];
+ const grid=areaGrid(rows),exact=areas.scan(grid,1,1,1,true);
+ assert.equal(exact.regions.length,2);
+ assert.equal(exact.cuts[6],8);assert.equal(exact.cuts[12],1);
+ const marks=[],ctx={save(){},restore(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(x,y){marks.push([x,y])},lineTo(){},closePath(){},fill(){}};
+ const tile={ctx,u:10,x:0,y:0,W:50,H:50};
+ areas.paint(tile,exact);
+ assert.deepEqual(marks,[[20,20],[20,20]]);
+ marks.length=0;
+ areas.paint(tile,areas.scan(areaGrid(['11111','11101','11011','11111','11111']),1,1,1,true));
+ assert.deepEqual(marks,[[30,20],[30,20]]);
+ assert.equal(areas.scan(grid,1,0).regions.length,0);
+ assert.equal(areas.scan(grid,1,2,0,true).regions.length,0);
+ assert.equal(areas.scan(grid,1,1,2).regions.length,0);
+ assert.equal(areas.scan(grid,2,99).regions.length,0);
+ assert.equal(areas.scan(areaGrid(['.1111',...rows.slice(1)]),1,1).regions.length,1);
+ assert.equal(areas.scan(areaGrid(['111','101','111']),1,0).totals[0].full,1);
+ assert.equal(areas.scan(areaGrid(['000','010','000']),2,0).totals[1].full,1);
+});
+test('Окружения · кадр 85, все четыре слоя, по три прорехи',()=>{
+ const {bits,w}=S.plane(sample(85));
+ const a=areas.scan({values:bits,width:w,height:w},3,3,0,true);
+ assert.deepEqual(Array.from(a.totals,t=>[t.full,t.corner,t.cells]),[[0,4048,11624],[0,4028,11718]]);
+ // Independently enumerate the outside boundary of each returned component.
+ const used=new Set();
+ for(const {bit,start,end} of a.regions){
+  const component=new Set(a.points.slice(start,end)),outside=new Set();
+  for(const i of component){
+   assert.equal(bits[i],bit);assert.ok(!used.has(i));used.add(i);
+   for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+    const j=i+y*w+x;
+    if(component.has(j))continue;
+    assert.ok(bits[j]>=0);
+    if(bits[j]===bit){assert.ok(x&&y);outside.add(j)}
+   }
+  }
+  assert.equal(outside.size,3);
+ }
+ assert.equal(used.size,11624+11718);
+});

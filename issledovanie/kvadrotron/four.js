@@ -53,7 +53,7 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=241#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=242#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
@@ -659,6 +659,7 @@ const kvFour=(()=>{
     }
     ctx.lineWidth=.6/scale;ctx.strokeStyle='#ceeaff40';ctx.stroke();
    }
+   workspace?.areas.paint(ctx,model,+num.value);
    if(workspace&&u>=9)drawDigits(u,inkColors);
    const square=squares[pick.selectedIndex];
    const mark=(p,q,selected)=>{
@@ -747,11 +748,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=241#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=242#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=241#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=242#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -821,7 +822,7 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Квадроромб ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=241#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=242#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,

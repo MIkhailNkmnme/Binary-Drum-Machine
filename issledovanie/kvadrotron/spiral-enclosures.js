@@ -75,7 +75,8 @@ const SpiralEnclosures=(()=>{
    if(!cut||w<10)return;
    ctx.fillStyle='white';
    for(let d=0;d<4;d++)if(cut&(1<<d)){
-    const cutX=d===1||d===2?1:-1,cutY=d>=2?1:-1;
+    // scan stores top-left, top-right, bottom-left, bottom-right.
+    const cutX=d%2?1:-1,cutY=d>=2?1:-1;
     const cx=left+(cutX>0?w:0),cy=top+(cutY>0?h:0);
     ctx.beginPath();ctx.moveTo(cx,cy);
     ctx.lineTo(cx-cutX*w*.38,cy);ctx.lineTo(cx,cy-cutY*h*.38);
@@ -123,9 +124,36 @@ const SpiralEnclosures=(()=>{
   return list;
  }
  const label=([a,b])=>a===b?String(a):b===max?a+'+':a+'-'+b;
- function mount(view,plane,schedule){
+ // One set of controls for both instruments, including the detached window.
+ const controls=`
+      <div class="sp-area-row" id="sp-area-head">
+        <button type="button" id="sp-area-grip" title="Перетащить окно · Стрелки для сдвига · Двойной щелчок для возврата на место" aria-label="Переместить окно окружений">⠿ Окружения</button><span id="sp-area-frame"></span>
+        <button type="button" id="sp-area-open" title="Открыть окружения в отдельном окне браузера">↗ Окно</button>
+        <button type="button" id="sp-area-dock" hidden>↙ В Спираль</button>
+        <button type="button" id="sp-area-collapse" aria-label="Свернуть настройки окружений">×</button>
+      </div>
+      <div class="sp-area-row">
+        <button type="button" id="sp-zero-in-one" aria-pressed="false" title="Выделить оранжевым все области нулей среди единиц">0 в 1</button>
+        <button type="button" id="sp-one-in-zero" aria-pressed="false" title="Выделить розовым все области единиц среди нулей">1 в 0</button>
+        <span>Угловых прорех</span>
+        <button type="button" id="sp-area-max" aria-label="Не больше заданного числа угловых прорех" aria-pressed="true">≤</button>
+        <button type="button" id="sp-area-exact" aria-label="Ровно заданное число угловых прорех" aria-pressed="false">=</button>
+        <input id="sp-area-limit" type="number" inputmode="numeric" min="0" max="1568771" step="1" value="1" aria-label="Число угловых прорех на область">
+      </div>
+      <div class="sp-area-row">
+        <label>Клеток <input id="sp-area-size" type="text" spellcheck="false" autocomplete="off" placeholder="Все размеры · например 2, 5–8, 12" aria-label="Размеры областей, отдельные числа и диапазоны через запятую"></label>
+        <button type="button" id="sp-area-all">Все</button>
+      </div>
+      <div id="sp-area-presets" class="sp-area-row" role="group" aria-label="Можно выбрать несколько размеров"></div>
+      <output id="sp-area-note" role="status" hidden></output>
+      <output id="sp-area-error" role="status" hidden></output>
+      <output id="sp-area-result" aria-live="off" hidden></output>`;
+ function mount(view,plane,schedule,options={}){
+  const {appName='Спираль',prefix='',home=[1,0],notify}=options;
   const byId=id=>view.querySelector('#sp-'+id);
-  const bar=byId('surround'),buttons=[byId('zero-in-one'),byId('one-in-zero')];
+  const bar=byId('surround');
+  if(!bar.children.length)bar.innerHTML=controls;
+  const buttons=[byId('zero-in-one'),byId('one-in-zero')];
   const size=byId('area-size'),output=byId('area-result'),frame=byId('area-frame');
   const ruleMax=byId('area-max'),ruleExact=byId('area-exact'),amount=byId('area-limit');
   const opener=byId('area-open'),dock=byId('area-dock'),collapse=byId('area-collapse');
@@ -133,8 +161,9 @@ const SpiralEnclosures=(()=>{
   const cache=new Map(),names=['Исх','A','B','A+B','XOR'];
   let mask=0,limit=1,exact=false,ranges=[],area=0,geometry=null,stamp='';
   const head=byId('area-head'),grip=byId('area-grip');
-  const positionKey='kvadrotron:spiral:enclosures:position';
-  let position=[1,0],drag=null;
+  const positionKey=options.positionKey||'kvadrotron:spiral:enclosures:position';
+  if(options.dockText)dock.textContent=options.dockText;
+  let position=home,drag=null;
   function place(x,y,save=false){
    const clamp=v=>Math.max(0,Math.min(1,v));
    position=[clamp(x),clamp(y)];
@@ -142,6 +171,7 @@ const SpiralEnclosures=(()=>{
    bar.style.setProperty('--area-y',position[1]);
    if(save)try{localStorage.setItem(positionKey,JSON.stringify(position))}catch{}
   }
+  place(...home);
   try{
    const saved=JSON.parse(localStorage.getItem(positionKey));
    if(Array.isArray(saved)&&saved.length===2&&saved.every(Number.isFinite))place(...saved);
@@ -164,7 +194,7 @@ const SpiralEnclosures=(()=>{
    if(drag?.id!==e.pointerId)return;
    drag=null;place(...position,true);
   };
-  const reset=()=>place(1,0,true);
+  const reset=()=>place(...home,true);
   grip.ondblclick=reset;
   grip.onkeydown=e=>{
    if(!e.key.startsWith('Arrow'))return;
@@ -174,17 +204,17 @@ const SpiralEnclosures=(()=>{
   };
   function inline(show){
    bar.hidden=!show;
-   note.hidden=true;
+   note.hidden=true;notify?.(show,mask);options.onVisibility?.(show);
   }
   const tool=mountSpiralWindow(bar,{
-   title:'Окружения',bodyId:'sp-area-window',styles:['spiral-enclosures.css'],
+   appName,title:'Окружения',bodyId:'sp-area-window',styles:['spiral-enclosures.css'],
    after(win){
     bar.toggleAttribute('data-detached',!!win);
     opener.hidden=collapse.hidden=!!win;dock.hidden=!win;
     inline(true);
    },
    blocked(){
-    note.textContent='Окно не открылось. Настройки доступны здесь, в Спирали.';note.hidden=false;
+    note.textContent='Окно не открылось. Настройки доступны здесь.';note.hidden=false;
    }
   });
   function show(){if(!tool.focus())inline(true)}
@@ -220,7 +250,7 @@ const SpiralEnclosures=(()=>{
   function sync(save){
    cache.clear();
    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!(mask&(1<<i)))));
-   bar.toggleAttribute('data-highlighted',!!mask);
+   bar.toggleAttribute('data-highlighted',!!mask);notify?.(!bar.hidden,mask);
    ruleMax.setAttribute('aria-pressed',String(!exact));ruleExact.setAttribute('aria-pressed',String(exact));
    all.setAttribute('aria-pressed',String(!ranges.length));
    for(const button of presets.children){
@@ -232,8 +262,8 @@ const SpiralEnclosures=(()=>{
     const url=new URL(location.href);
     for(const [key,value] of [['enclosed',['','0','1','both'][mask]],['corner',limit===1?'':String(limit)],
       ['rule',exact?'exact':''],['area',ranges.map(label).join(',')]]){
-     if(value)url.searchParams.set(key,value);
-     else url.searchParams.delete(key);
+     if(value)url.searchParams.set(prefix+key,value);
+     else url.searchParams.delete(prefix+key);
     }
     history.replaceState(history.state,'',url);
     schedule();
@@ -255,11 +285,11 @@ const SpiralEnclosures=(()=>{
    sync(save);
   }
   function load(params){
-   mask=Math.max(0,['','0','1','both'].indexOf(params.get('enclosed')));
-   exact=params.get('rule')==='exact';
-   const value=Number(params.get('corner')??1);
+   mask=Math.max(0,['','0','1','both'].indexOf(params.get(prefix+'enclosed')));
+   exact=params.get(prefix+'rule')==='exact';
+   const value=Number(params.get(prefix+'corner')??1);
    amount.value=Number.isInteger(value)&&value>=0&&value<=max?value:1;
-   size.value=(rangesOf(params.get('area')||'')||[]).map(label).join(', ');
+   size.value=(rangesOf(params.get(prefix+'area')||'')||[]).map(label).join(', ');
    update(false);
   }
   buttons.forEach((button,i)=>button.onclick=()=>{mask^=1<<i;sync(true)});
@@ -292,21 +322,42 @@ const SpiralEnclosures=(()=>{
     else if(i===3&&split){apply(field,1,0);apply(field,2,1)}
     else apply(field,i);
    });
-   if(exporting)return;
+   if(!exporting)report(shown,names);
+  }
+  function report(shown,labels){
    const lines=[];
    for(let bit=0;bit<2;bit++)if(mask&(1<<bit)){
     const items=[];
     for(const [id,totals] of shown){
      const {full,corner,cells}=totals[bit];
-     items.push(names[id]+' '+(full+corner)+(shown.size===1?' обл. · '+cells+' кл. · без прорех '+full+' · с прорехами '+corner:''));
+     items.push((labels?.[id]?labels[id]+' ':'')+(full+corner)+(shown.size===1?' обл. · '+cells+' кл. · без прорех '+full+' · с прорехами '+corner:''));
     }
     lines.push(bit+' в '+(1-bit)+'  —  '+items.join(' · '));
    }
    const text=lines.join('\n');
    if(output.textContent!==text)output.textContent=text;
   }
+  // A single mutable view reads an immutable frame. Keep its scan across
+  // camera changes, and let sync() invalidate it whenever a filter changes.
+  function single(model,step,name){
+   const caption='Кадр '+step+' · '+name;
+   if(frame.textContent!==caption)frame.textContent=caption;
+   if(!mask){geometry=null;return null}
+   if(geometry!==model||!cache.has(0)){
+    geometry=model;
+    const result=scan(plane(model),mask,limit,area,exact);
+    cache.set(0,result);
+    report(new Map([[0,result.totals]]));
+   }
+   return cache.get(0);
+  }
   function close(){tool.dock();inline(false)}
-  return {panel:bar,show,close,reset,load,render,sourceChanged:()=>cache.delete(0)};
+  function toggle(){if(bar.hidden||tool.active())show();else inline(false)}
+  function escape(){
+   if(bar.hidden||tool.active())return false;
+   inline(false);return true;
+  }
+  return {panel:bar,show,close,toggle,escape,reset,load,render,single,destroy:tool.destroy,sourceChanged:()=>cache.delete(0)};
  }
- return {scan,mount};
+ return {scan,paint,mount};
 })();

@@ -51,7 +51,7 @@ const kvSpiral=(()=>{
  const customKey=key+':custom',maxBits=524288;
  let custom=['1001100'];
  try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
- let source,rows,bits,starts,rowByBit,width,axis,count,side,slots,positions,step,motion,focused=-1;
+ let source,rows,bits,starts,rowByBit,width,axis,count,side,slots,positions,arrivals,step,motion,focused=-1;
  let timer=null,pending=false,spiralDue=false,hover=null,returnHash='';
  let sourceGap=1,pendLimit;
 
@@ -159,6 +159,7 @@ const kvSpiral=(()=>{
   const r=Math.ceil((Math.sqrt(n)-1)/2);
   side=2*r+1;phaseMaps.clear();
   slots=new Int32Array(side*side).fill(-1);positions=KvSearchSource.squarePath(side);
+  arrivals=SpiralArrivals.path(positions,count,side);
   mirroredPath=null;sourcePaths={};
   for(let i=0;i<count;i++)slots[positions[i]]=i;
   slider.max=frame.max=count-1;
@@ -1188,13 +1189,13 @@ const kvSpiral=(()=>{
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
   for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx*samples,q.sy,q.cols*samples,q.rows,q.x,q.y,q.cols*u,q.rows*u);
  }
- function cell(field,x,y,color,text,outline=false,right=null,zero=colors[0],third=null){
+ function cell(field,x,y,color,text,outline=false,right=null,zero=colors[0],third=null,original=y*side+x){
   const {ctx,u}=field;
   if(u<=0)return;
   if(field.corners){
    for(const tiles of field.groups){
     const {nx,ny}=tiles[0];
-    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline,right,zero,third);
+    cell(tiles[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny),color,text,outline,right,zero,third,original);
    }
    if(field.noBase)return;
   }
@@ -1203,12 +1204,16 @@ const kvSpiral=(()=>{
   }
   const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
   // +, XOR and +⊕ share the top row. A dot denotes a missing sample.
-  // Keep the empty quarters transparent, including during phase playback.
+  // In + and XOR the lower row describes the original, unpacked cell.
   if(text.length>1&&u>=6){
    const half=u/2,split=gap&&u>=12?1:0;
    const size=half-gap-split/2;
    for(let i=0;i<4;i++){
     const px=l+(i%2?half+split/2:gap),py=t+(i>1?half+split/2:gap);
+    if(i>=2&&text.length===2&&text[i-2]!=='·'){
+     SpiralArrivals.paint(ctx,px,py,size,i-2,arrivals.code(original,i-2,motion));
+     continue;
+    }
     if(i>=text.length||text[i]==='·'){
      if(split){
       ctx.strokeStyle='#294052';ctx.lineWidth=1;
@@ -1236,8 +1241,7 @@ const kvSpiral=(()=>{
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
   }
  }
- // The overview shows the XOR bit. At 6 px and above show just its
- // two inputs in their original order. Both bottom quarters stay empty.
+ // XOR stays in the overview. Enlarged cells show both inputs and their paths.
  function xorInputs(field,x,y,i,j,ink,change,flip){
   const a=bits[i],b=bits[j];
   let left,right;
@@ -1315,8 +1319,9 @@ const kvSpiral=(()=>{
   }
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
-   p!==undefined?'A '+label(a)+'   ·   B '+label(b)+'   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
-   focused===4?'XOR · 01 приближает до цифр A и B · Обзор возвращает общий вид':
+   p!==undefined?'A '+label(a)+' '+arrivals.describe(p,0,motion)+'   ·   B '+label(b)+' '+arrivals.describe(p,1,motion)+
+    '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
+   focused===4||focused===3&&!emptyAB?'01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид':
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Квадраты переключают окна';
  }

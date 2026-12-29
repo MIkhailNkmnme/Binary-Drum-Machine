@@ -102,16 +102,16 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 }
 #kv-four .fk-brand button:is(:hover,[aria-pressed=true]){color:#ffdc88;border-color:currentColor}
 #kv-four .fk-group,#kv-four .fk-player{position:absolute;z-index:1}
-#kv-four .fk-view :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle){
+#kv-four .fk-view :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle,.fk-area-toggle){
  position:absolute;z-index:2;--c:#91ecb9;width:120px;height:24px;touch-action:none;
  color:var(--c);font:700 12px/1 'Segoe UI',system-ui;gap:6px;cursor:grab
 }
 #kv-four .fk-view .fk-assembly-toggle{--c:#d4b7ff}
-#kv-four :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle):is([aria-expanded=true],.on){background:var(--c)}
-#kv-four :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle):is([aria-expanded=true],.on)::before{inset:2px}
+#kv-four :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle,.fk-area-toggle):is([aria-expanded=true],.on){background:var(--c)}
+#kv-four :is(.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle,.fk-area-toggle):is([aria-expanded=true],.on)::before{inset:2px}
 #kv-four .fk-find-toggle.on::after{position:relative;content:attr(data-total)}
 #kv-four .fk-finder{position:absolute;inset:0;z-index:5000;pointer-events:none}
-#kv-four .fk-clean :is(.fk-finder,.fk-signs,.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle){display:none}
+#kv-four .fk-clean :is(.fk-finder,.fk-signs,.fk-areas,.fk-find-toggle,.fk-assembly-toggle,.fk-sign-toggle,.fk-area-toggle){display:none}
 #kv-four .fk-group{width:120px;height:24px;--gz-bg:#1b2430;--gz-n:12px;--gz-w:120px;pointer-events:none}
 #kv-four .fk-group .zgh-head{touch-action:none;--button-font:700 12px/1.1 'Segoe UI',system-ui}
 #kv-four .fk-group .zgh-title{text-transform:none}
@@ -225,6 +225,12 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
  #kv-four .fk-view [data-hover]{bottom:calc(var(--fk-bottom) + 122px)}
 }
 
+#kv-four .fk-view .fk-area-toggle{--c:#ffb96a}
+#kv-four .fk-area-toggle.on span::before{content:'✓ '}
+#kv-four .fk-areas{
+ position:absolute;inset:var(--rail-top,0px) var(--rail-right,0px) var(--rail-bottom,0px) var(--rail-left,0px);
+ pointer-events:none;z-index:4600
+}
 #kv-four .fk-view .fk-sign-toggle{--c:#ffd477}
 #kv-four .fk-signs{
  position:absolute;z-index:4500!important;--c:#ffcf72;--gz-n:10px;--gz-h:24px;
