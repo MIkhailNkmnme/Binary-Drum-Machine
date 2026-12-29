@@ -941,6 +941,9 @@ const kvSpiral=(()=>{
  // У мелких ячеек нет подписей. Готовим растр целиком и выводим одним
  // drawImage. Для источника храним половины клетки по X у нечётных строк.
  const palette=[...colors,'#91a6b2','#008a61','#cbb1ff'];
+ // In the zoomed XOR view each operand has a dark zero and a bright one.
+ const zeroA=palette.length,zeroB=zeroA+1;
+ palette.push('#246484','#87435e');
  // 97 is coprime to 256: a full turn visits every hue once. Alternate
  // the two brightness ranges, with a darker shade of each hue for zero.
  const rowStart=palette.length;
@@ -1150,7 +1153,7 @@ const kvSpiral=(()=>{
    }
   }else{
    ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.font='bold '+Math.min(32,field.triple||field.pair?Math.max(6,Math.floor(u*.38)):Math.max(8,Math.floor(u*.52)))+'px monospace';
+   ctx.font='bold '+Math.min(32,field.triple||field.pair||field===fields[4]?Math.max(6,Math.floor(u*.38)):Math.max(8,Math.floor(u*.52)))+'px monospace';
   }
  }
  // The origin of the spiral is the middle cell of its odd square.
@@ -1234,7 +1237,7 @@ const kvSpiral=(()=>{
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
   const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
-  // + and +⊕ share the top row. A dot denotes a missing sample.
+  // +, XOR and +⊕ share the top row. A dot denotes a missing sample.
   // Keep the empty quarters transparent, including during phase playback.
   if(text.length>1&&u>=6){
    const half=u/2,split=gap&&u>=12?1:0;
@@ -1267,6 +1270,21 @@ const kvSpiral=(()=>{
    ctx.fillStyle=outline?color:darkInk.has(color)?'#fff':'#061422';
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
   }
+ }
+ // The overview shows the XOR bit. At 6 px and above show just its
+ // two inputs in their original order. Both bottom quarters stay empty.
+ function xorInputs(field,x,y,i,j,ink,change,flip){
+  const a=bits[i],b=bits[j];
+  let left,right;
+  if(rowColors){
+   left=rowPaint.tone(i,a,flip);right=rowPaint.tone(j,b,flip);
+  }else if(change!==null){
+   left=deltaA[change]^(flip?3:0);right=deltaB[change]^(flip?3:0);
+  }else{
+   left=(a==='1')!==flip?2:zeroA;
+   right=(b==='1')!==flip?1:zeroB;
+  }
+  cell(field,x,y,ink[left],a+b,false,ink[right]);
  }
  // One colour per valid A,B pair. A missing bit has no XOR, even if
  // the surviving bit is zero. The same projection is used for PNGs.
@@ -1333,6 +1351,7 @@ const kvSpiral=(()=>{
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
    p!==undefined?'A '+label(a)+'   ·   B '+label(b)+'   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
+   focused===4?'XOR · 01 приближает до цифр A и B · Обзор возвращает общий вид':
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Квадраты переключают окна';
  }
@@ -1368,12 +1387,11 @@ const kvSpiral=(()=>{
  // Palette indices by mask 00, 01, 10, 11. Screen and PNG share this table.
  const deltaA=[0,0,3,3],deltaB=[0,3,0,3],deltaXor=[0,3,3,0];
  let compare='off',changes=null,rowColors=false;
- const tripleKey=dialog.querySelector('[data-triple-key]');
+ const tripleKey=dialog.querySelector('[data-triple-key]'),xorKey=dialog.querySelector('[data-xor-key]');
  function syncKeys(){
-  const triple=focused===tripleIndex;
   changeKey.hidden=compare==='off';
-  normalKey.hidden=triple||rowColors||!changeKey.hidden;
-  tripleKey.hidden=!triple||rowColors||!changeKey.hidden;
+  const activeKey=focused===tripleIndex?tripleKey:focused===4?xorKey:normalKey;
+  for(const label of [normalKey,tripleKey,xorKey])label.hidden=label!==activeKey||rowColors||!changeKey.hidden;
   rowKey.hidden=!rowColors;
  }
  const gridButton=dialog.querySelector('#sp-cell-grid');
@@ -1530,8 +1548,10 @@ const kvSpiral=(()=>{
     }
    }
    if(showXor&&pairOn('xor',u,v)){
-    const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?6:0);
-    if(xor.dense)xor.pixels[k]=rgba[color];else cell(xor,x,y,ink[color],bit?'1':'0');
+    if(xor.dense){
+     const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?6:0);
+     xor.pixels[k]=rgba[color];
+    }else xorInputs(xor,x,y,i,j,ink,changes?mask:null,flip);
    }
   }
   syncScale();
@@ -1602,7 +1622,7 @@ const kvSpiral=(()=>{
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=new URL('../spiral-512/?v=45&source=current#build',location.href);
+  const url=new URL('../spiral-512/?v=46&source=current#build',location.href);
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
@@ -1972,7 +1992,7 @@ const kvSpiral=(()=>{
       if(!emptyAB)cell(maps[3],x,y,ca,u+v,false,cb);
       else if(u!==v)cell(maps[3],x,y,ca,u);
      }
-     if(pairOn('xor',u,v))cell(maps[4],x,y,palette[rowPaint.xor(a,b,u,v,false)],u===v?'0':'1');
+     if(unit<6&&pairOn('xor',u,v))cell(maps[4],x,y,palette[rowPaint.xor(a,b,u,v,false)],u===v?'0':'1');
     }else if(originalPair&&!emptyAB&&(ca||cb))cell(maps[3],x,y,ca||cb,u??v,true);
     continue;
    }
@@ -1981,17 +2001,18 @@ const kvSpiral=(()=>{
    if(b>=0)cell(maps[2],x,y,colors[comparing?deltaB[mask]:(v==='1'?1:0)],v);
    if(a>=0&&b>=0){
     if(originalPair&&pairOn('ab',u,v)&&(!emptyAB||u!==v))cell(maps[3],x,y,colors[comparing?mask:2*(+u)+(+v)],emptyAB?u:u+v);
-    if(pairOn('xor',u,v))cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
+    if(unit<6&&pairOn('xor',u,v))cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
    }else if(originalPair&&!emptyAB&&(a>=0||b>=0))cell(maps[3],x,y,palette[comparing?mask:loneColor(a)],u??v,true);
   }
-  // Paint an enlarged composite separately so changing its font never
-  // changes A, B or XOR in the exported sheet.
-  if(!originalPair){
+  // Use the smaller quarter-cell font for all enlarged composites.
+  if(!originalPair||unit>=6){
    ctx.font='bold '+Math.max(6,Math.floor(unit*.38))+'px monospace';
    for(let k=0;k<slots.length;k++){
     const a=indexA(k),b=indexB(k),u=bits[a],v=bits[b];
     if(a<0&&b<0)continue;
     const x=k%side,y=Math.floor(k/side),mask=comparing?changeMask(a,b,ref):null;
+    if(unit>=6&&a>=0&&b>=0&&pairOn('xor',u,v))xorInputs(maps[4],x,y,a,b,palette,mask,false);
+    if(originalPair)continue;
     if(withTriple){tripleCell(maps[3],x,y,k,a,b,palette,null,mask,false);continue}
     if(a>=0&&b>=0&&!pairOn('ab',u,v))continue;
     const text=(u??'·')+(v??'·');
