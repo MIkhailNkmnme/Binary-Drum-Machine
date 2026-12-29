@@ -352,3 +352,30 @@ test('Сборка на поле · кадр 41, четыре треугольн
   assert.ok(seen.has(field.index(q,r,t)));
  }
 });
+
+test('Цвета · взаимная замена 1 и 2 сохраняет все остальные категории',()=>{
+ const p=[0x010203,0x234567,0xfbf001,0xeb7788,0x1cb88a];
+ const show=mask=>Array.from(four.countPalette(p,mask,-1,true));
+ assert.deepEqual(show(0),p);
+ assert.deepEqual(show(11),[null,p[1],p[2],null,p[4]]);
+ assert.deepEqual(show(10),[null,p[2],p[2],null,p[4]]);
+ assert.deepEqual(show(9),[null,p[1],p[1],null,p[4]]);
+ assert.deepEqual(show(8),[null,null,null,null,p[4]]);
+ assert.deepEqual(show(16),[p[0],null,null,null,null]);
+ assert.deepEqual(Array.from(four.countPalette(p,10,-1,false)),[null,null,p[2],null,p[4]]);
+});
+
+test('Цвета · ручной остаток для любого выбора, включая настоящий чёрный и ноль',()=>{
+ const p=[0,1,2,3,4];
+ for(let m=0;m<=31;m++)for(let rest=0;rest<5;rest++){
+  const colors=four.countPalette(p,m,rest,true);
+  [16,1,2,4,8].forEach((flag,i)=>assert.equal(colors[i],!m||(m&flag)?i:rest));
+ }
+ const original=four.decode('side9');
+ const link=props=>four.decode(JSON.stringify({...original,...props}));
+ assert.equal(link({colorMask:31,rest:0,keepBg:false,link12:true}).rest,0);
+ assert.equal(link({rest:5}),null);
+ assert.equal(link({colorMask:32}),null);
+ assert.equal(link({keepBg:'true'}),null);
+ assert.equal(link({rest:1.5}),null);
+});

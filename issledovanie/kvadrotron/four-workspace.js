@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=55">Квадротрон</a><strong>Квадроромб <small>v0.258</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=56">Квадротрон</a><strong>Квадроромб <small>v0.259</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -217,13 +217,13 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=258'),link('Спирали','./?v=258#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=259'),link('Спирали','./?v=259#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=258');
+  const page=link('Отдельная страница ↗','four.html?v=259');
   page.target='_blank';page.rel='noopener';
   const update=()=>{
-   const url=new URL('four.html?v=258',location.href);
+   const url=new URL('four.html?v=259',location.href);
    url.searchParams.set('four',JSON.stringify(share()));
    if(rectangle.coordinates)url.searchParams.set('rect',rectangle.coordinates);
    for(const [key,value] of new URLSearchParams(location.search))if(key.startsWith('four-'))url.searchParams.set(key,value);
@@ -289,7 +289,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  paletteButton.title='Настроить цвета наложений, XOR, фона, контуров и находок';
  filter.append(paletteButton);
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?35:8],'end',true);
- group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?204:36],'end',true);
+ group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?colors.body.offsetHeight+50:36],'end',true);
 
  const areaButton=make('button','fk-area-toggle gz-hx');
  areaButton.type='button';areaButton.innerHTML='<span>◇ Окружения</span>';
@@ -489,7 +489,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
     line('',['three','3 × 1','Наложение · 3 × 1'],['four','4 × 1','Наложение · 4 × 1']);
     line('Только нули',['zero','0','Ноль наложения']);
     line('XOR',['xor0','0'],['xor1','1']);
-    hint('Ноль занимает клетку. Пустоты и скрытые биты принимают цвет фона.');
+    hint('Ноль занимает клетку. Цвет остатка заменяет скрытые клетки, а при выключенном «Фоне» и пустые места.');
     return 'one';
    }
    if(tab==='lines'){
@@ -516,8 +516,6 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   },
   onChange(values){
    inkNames.forEach((key,i)=>scheme[key]=values[i]);
-   view.style.setProperty('--fk-bg',scheme.bg);
-   optics.setVoidColor(scheme.bg);
    areas.setPalette();setPalette();
   }
  });
@@ -598,7 +596,11 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   else manual(+num.value+(e.key==='ArrowRight'?1:-1)*stride());
  },true);
  layout();
- return {assembly,rectangle,signs,areas,find:{view,heading:brand,toggle:findButton},refreshAssembly:assembly.refresh,layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
+ function setBackground(color){
+  if(view.style.getPropertyValue('--fk-bg')===color)return;
+  view.style.setProperty('--fk-bg',color);optics.setVoidColor(color);
+ }
+ return {setBackground,assembly,rectangle,signs,areas,find:{view,heading:brand,toggle:findButton},refreshAssembly:assembly.refresh,layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
   destroy(){
    rectangle.destroy();editor.destroy();areas.destroy();clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});

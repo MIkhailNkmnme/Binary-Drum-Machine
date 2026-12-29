@@ -159,6 +159,19 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
  display:grid;grid-template-columns:120px;gap:2px;width:120px;padding:0;margin:0;border:0
 }
 #kv-four .fk-stack .fk-others>span{display:none}
+#kv-four .fk-stack .fk-rest{display:flex;gap:1px;scroll-snap-align:start}
+#kv-four .fk-rest button{
+ flex:1;min-width:0;height:24px;padding:0;border:1px solid #466078;cursor:pointer;
+ font:700 12px/1 system-ui
+}
+#kv-four .fk-rest button:is(:hover,:focus-visible){border-color:white}
+#kv-four .fk-rest button[aria-pressed=true]{border:2px solid #fff;box-shadow:inset 0 0 0 1px #07121d}
+#kv-four .fk-stack .fk-others .gz-hx[aria-pressed=true] span::before{content:'✓ ';font-size:11px}
+#kv-four .fk-others b{color:#bcd5e5;font-size:11px;line-height:24px;scroll-snap-align:start}
+#kv-four .fk-others [data-keep-bg] span::after{
+ content:'';display:inline-block;width:15px;height:11px;background:var(--swatch);
+ margin-left:8px;vertical-align:middle;border:1px solid #94afc3
+}
 #kv-four .fk-stack .fk-others .gz-pair{width:120px;height:24px;scroll-snap-align:start}
 #kv-four .fk-group .fk-body :is(.fk-scenes,.fk-xor,.fk-filter,.fk-search) .gz-hx:not([data-left],[data-right]){
  --gz-bg:#1b2430;min-width:0;height:24px;margin-block:0;text-decoration:none;

@@ -53,7 +53,7 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=30#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=31#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
@@ -128,7 +128,7 @@ const kvFour=(()=>{
   if(text==='127')return example();
   if(text==='side9'||text==='side41'||text==='side65'){
    const k=+text.slice(4),v=decode('xor127');
-   return {...v,k,turn:false,xor:0,colorMask:1,asOne:k===41,pitch:k===41?null:2,layers:v.layers.map(l=>({...l,n:k-l.q%2}))};
+   return {...v,k,turn:false,xor:0,colorMask:k===41?17:1,rest:k===41?1:-1,pitch:k===41?null:2,layers:v.layers.map(l=>({...l,n:k-l.q%2}))};
   }
   if(text==='xor85'||text==='xor100'||text==='xor107'||text==='xor123'||text==='xor196'){
    const k=+text.slice(3),v=decode('xor127');
@@ -149,9 +149,12 @@ const kvFour=(()=>{
      !v.view.every(Number.isFinite)||v.view[0]<.25||v.view[0]>128))return null;
    if(v.pitch!=null&&!integer(v.pitch,0,96)&&
       !(typeof v.pitch==='number'&&v.pitch>0&&v.pitch<1&&v.pitch===1/Math.round(1/v.pitch)&&v.pitch>=1/4096))return null;
-   if(v.colorMask!==undefined&&!integer(v.colorMask,0,15))return null;
+   if(v.colorMask!==undefined&&!integer(v.colorMask,0,31))return null;
+   if(v.rest!==undefined&&!integer(v.rest,-1,4))return null;
    if(v.xor!==undefined&&v.xor!==0&&!xorModes.some(mode=>mode.mask===v.xor))return null;
    if(v.asOne!==undefined&&typeof v.asOne!=='boolean')return null;
+   if(v.link12!==undefined&&typeof v.link12!=='boolean')return null;
+   if(v.keepBg!==undefined&&typeof v.keepBg!=='boolean')return null;
    for(const l of v.layers){
     if(typeof l.on!=='boolean'||!integer(l.q,0,3)||!integer(l.n,r?-512:0,last)||
       !['now','last','fixed','anti'].includes(l.follow)||(!r&&l.follow==='anti'))return null;
@@ -356,6 +359,19 @@ const kvFour=(()=>{
   }
   return {...result,max};
  }
+ // Counts belong to the data. Substitute colours only in the display table,
+ // before averaging, so a hidden partner never becomes a hole in the image.
+ // Bits 0..3 keep the old 1..4 choices. Bit 4 selects recorded zeros.
+ const countFlag=count=>count===0?16:1<<(count-1);
+ function countPalette(palette,colorMask,rest,link12){
+  return palette.map((color,count)=>{
+   if(!colorMask||(colorMask&countFlag(count)))return color;
+   if(rest>=0)return palette[rest];
+   if(link12&&count===1&&(colorMask&2))return palette[2];
+   if(link12&&count===2&&(colorMask&1))return palette[1];
+   return null;
+  });
+ }
  function mount(dialog,{rows,streams,limit,preset,n,direction,transport,state,standalone=false}){
   const draft=!!transport;
   const initial=state || (preset && decode(new URLSearchParams(location.search).get('four')));
@@ -377,10 +393,12 @@ const kvFour=(()=>{
   const averageCache={};
   let rasterDirty=true,areaRaster;
   let model,zoom=1,pitch=null,dx=0,dy=0,drag=null,turn=true,timer=0;
-  // These four bits select multiplicities, independently of the four source layers.
-  const filterKey='kvadrotron:four:colors:v1';
+  // The filter operates on multiplicities, independently of the source layers.
+  const legacyKey='kvadrotron:four:colors:v1';
+  const filterKey=draft?legacyKey:'kvadrotron:four:colors:v2';
   const xorKey='kvadrotron:four:xor:1';
-  let colorMask=0,asOne=false,paint,swapped,xor=0,soloBit=null;
+  let workspace,finder,search=false,savedPick=0;
+  let colorMask=0,rest=-1,link12=true,keepBg=true,paint,swapped,xor=0,soloBit=null;
   const scheme={
    bg:'#04090e',zero:baseColors[0],one:baseColors[1],two:baseColors[2],three:baseColors[3],four:baseColors[4],
    xor0:baseColors[0],xor1:'#cbb1ff',grid:'#ceeaff',
@@ -405,39 +423,78 @@ const kvFour=(()=>{
    syncColors();rasterDirty=true;draw();
   }
   try{
-   const saved=JSON.parse(localStorage.getItem(filterKey));
-   if(Number.isInteger(saved?.colorMask)&&saved.colorMask>=0&&saved.colorMask<=15){
-    colorMask=saved.colorMask;asOne=saved.asOne===true;
+   const saved=JSON.parse(localStorage.getItem(filterKey)??localStorage.getItem(legacyKey));
+   if(Number.isInteger(saved?.colorMask)&&saved.colorMask>=0&&saved.colorMask<=31){
+    colorMask=saved.colorMask;
+    rest=Number.isInteger(saved.rest)&&saved.rest>=-1&&saved.rest<=4?saved.rest:saved.asOne?1:-1;
+    link12=saved.link12!==false;keepBg=saved.keepBg!==false;
+    if(!draft&&saved.rest===undefined&&saved.asOne&&colorMask)colorMask|=16;
    }
    const selected=Number(localStorage.getItem(xorKey));
    if(!draft&&xorModes.some(mode=>mode.mask===selected))xor=selected;
   }catch{}
-  const counters=colors.slice(1).map((_,i)=>{
+  const countsShown=draft?[1,2,3,4]:[1,2,3,4,0];
+  const counters=countsShown.map((count,i)=>{
    const button=document.createElement('button'),label=document.createElement('span');
-   button.type='button';button.className='gz-hx';button.dataset.count=i+1;
+   button.type='button';button.className='gz-hx';button.dataset.count=count;
    button.append(label);el('counts').append(button);
    listen(button,'click',()=>{
     if(xor)soloBit=soloBit===1-i?null:1-i;
-    else colorMask^=1<<i;
+    else colorMask^=countFlag(count);
     refreshColors();
    });
    return button;
   });
-  click('hide',()=>{asOne=false;refreshColors()});
-  click('one',()=>{asOne=true;refreshColors()});
+  // Changing the background never writes values into unoccupied cells.
+  const background=()=>!draft&&!xor&&!keepBg&&rest>=0?colors[rest]:scheme.bg;
+  const pairButton=document.createElement('button'),bgButton=document.createElement('button'),restButtons=[];
+  const others=el('hide').closest('.fk-others');
+  if(!draft){
+   pairButton.type='button';pairButton.className='gz-hx';pairButton.dataset.link12='';
+   pairButton.innerHTML='<span>1 ↔ 2</span>';
+   pairButton.title='Если выбран только один из цветов 1 × 1 и 2 × 1, показать им обе группы клеток';
+   pairButton.setAttribute('aria-label',pairButton.title);
+   const hide=el('hide'),choices=document.createElement('div');
+   bgButton.type='button';bgButton.className='gz-hx';bgButton.dataset.keepBg='';
+   bgButton.innerHTML='<span>'+window.HubButtonText.shortCaption('Фон')+'</span>';
+   listen(bgButton,'click',()=>{keepBg=!keepBg;refreshColors()});
+   hide.className='gz-hx';
+   hide.title='Скрыть все невыбранные клетки';
+   choices.className='fk-rest';choices.setAttribute('role','group');
+   choices.setAttribute('aria-label','Цвет остатка');
+   const label=document.createElement('b');
+   label.textContent='Остаток';
+   others.replaceChildren(bgButton,pairButton,hide,label,choices);
+   for(let i=0;i<palette.length;i++){
+    const b=document.createElement('button');
+    b.type='button';b.dataset.rest=i;
+    b.title='Остаток · цвет '+(i?i+' × 1':'нулей');
+    b.setAttribute('aria-label',b.title);b.textContent=i;
+    choices.append(b);restButtons.push(b);
+    listen(b,'click',()=>{rest=rest===i?-1:i;refreshColors()});
+   }
+   listen(pairButton,'click',()=>{link12=rest>=0||!link12;rest=-1;refreshColors()});
+  }else click('one',()=>{rest=1;refreshColors()});
+  click('hide',()=>{rest=-1;if(!draft)link12=false;refreshColors()});
   function syncColors(){
-   el('hide').closest('.fk-others').hidden=!!xor;
-   paint=xor?xorInk.map((c,bit)=>soloBit===null||bit===soloBit?c:null):palette.map((color,count)=>{
-    if(!colorMask||count>0&&(colorMask&(1<<(count-1))))return color;
-    return asOne?palette[count?1:0]:null;
-   });
+   others.hidden=!!xor;
+   if(!draft){
+    pairButton.setAttribute('aria-pressed',link12&&rest<0);
+    bgButton.setAttribute('aria-pressed',keepBg);
+    bgButton.style.setProperty('--swatch',scheme.bg);
+    bgButton.title=keepBg?'Выключить исходный фон и применить цвет остатка к пустоте':'Вернуть исходный фон пустоты';
+    workspace?.setBackground(background());
+   }
+   paint=xor?xorInk.map((c,bit)=>soloBit===null||bit===soloBit?c:null):
+    countPalette(palette,draft?colorMask&15:colorMask,rest,!draft&&link12);
+   if(draft&&rest===1)paint[0]=palette[0];
    // Swap the displayed bit colours before averaging. Every positive
    // multiplicity represents a single output 1 in the OR view.
    const ink=xor?xorInk:palette;
    swapped=paint.map((color,m)=>color===null?null:ink[m?0:1]);
    counters.forEach((button,i)=>{
     button.hidden=!!xor&&i>1;
-    const c=xor?(i?scheme.xor0:scheme.xor1):colors[i+1];
+    const count=countsShown[i],c=xor?(i?scheme.xor0:scheme.xor1):colors[count];
     button.style.setProperty('--c',c);
     button.classList.toggle('fk-dark-ink',dark(rgb(c)));
     if(xor){
@@ -446,13 +503,20 @@ const kvFour=(()=>{
      button.title=selected?'Показать оба значения XOR':'Показать только XOR = '+(1-i);
      return;
     }
-    const chosen=!!(colorMask&(1<<i));
+    const chosen=!!(colorMask&countFlag(count));
     button.setAttribute('aria-pressed',chosen);
-    button.title=(chosen?'Снять выделение':colorMask?'Добавить к выделению':'Выделить')+' · '+(i+1)+' × 1';
+    button.title=(chosen?'Снять выделение':colorMask?'Добавить к выделению':'Выделить')+' · '+
+     (count?count+' × 1':'Нулевые клетки внутри поля');
    });
-   el('hide').parentElement.classList.toggle('gz-bs',!asOne);
-   el('hide').setAttribute('aria-pressed',!asOne);
-   el('one').setAttribute('aria-pressed',asOne);
+   el('hide').setAttribute('aria-pressed',rest<0&&(draft||!link12));
+   if(draft){
+    el('hide').parentElement.classList.toggle('gz-bs',rest!==1);
+    el('one').setAttribute('aria-pressed',rest===1);
+   }
+   restButtons.forEach((b,i)=>{
+    b.style.backgroundColor=colors[i];b.style.color=dark(palette[i])?'white':'#08121f';
+    b.setAttribute('aria-pressed',rest===i);
+   });
   }
   function selectXor(channels){
    xor=xor===channels?0:channels;
@@ -464,13 +528,13 @@ const kvFour=(()=>{
   function refreshColors(){
    syncColors();
    if(!xor){
-    try{localStorage.setItem(filterKey,JSON.stringify({colorMask,asOne}))}catch{}
+    const saved=draft?{colorMask:colorMask&15,asOne:rest===1}:{colorMask,rest,link12,keepBg};
+    try{localStorage.setItem(filterKey,JSON.stringify(saved))}catch{}
    }
    // Redraw the same frame without touching either player's clock or the hole search.
    rasterDirty=true;draw();
   }
   syncColors();
-  let workspace,finder,search=false,savedPick=0;
   const controls=el('layers');
   controls.replaceChildren();
   const layers=Array.from('ABCD',(id,i)=>{
@@ -526,7 +590,7 @@ const kvFour=(()=>{
   }
   function snapshot(){
    return {rows,src:src.value,k:+num.value,pivot:+pivot.value,min:+min.value,kind:el('kind').value,
-    holes:el('holes').checked,turn,colorMask,asOne,pitch,xor,pick:search?Math.max(0,pick.selectedIndex):savedPick,view:[zoom,dx/pixelScale(),dy/pixelScale()],
+    holes:el('holes').checked,turn,colorMask,rest,link12,keepBg,pitch,xor,pick:search?Math.max(0,pick.selectedIndex):savedPick,view:[zoom,dx/pixelScale(),dy/pixelScale()],
     layers:layers.map(l=>({on:l.on.checked,follow:l.follow.value,n:+l.value.value,q:+l.angle.value}))};
   }
   function restore(v){
@@ -535,7 +599,11 @@ const kvFour=(()=>{
     streams={pend:pendulum(rows,limit),pendR:pendulum(rows,limit,'pendR')};
    }
    if(v.src!=='romb')direction=v.src;
-   colorMask=v.colorMask??colorMask;asOne=v.asOne??asOne;
+   colorMask=v.colorMask??colorMask;link12=v.link12??link12;
+   rest=v.rest??(v.asOne===undefined?rest:v.asOne?1:-1);
+   keepBg=v.keepBg??keepBg;
+   if(draft){colorMask&=15;rest=rest===1?1:-1}
+   else if(v.rest===undefined&&v.asOne&&colorMask)colorMask|=16;
    if(!draft){xor=v.xor??xor;soloBit=null}
    syncColors();
    src.value=v.src;num.value=v.k;pivot.value=v.pivot;min.value=v.min;
@@ -605,7 +673,10 @@ const kvFour=(()=>{
    const {counts,tips,squares,max,totals}=model;
    rasterDirty=true;
    counters.forEach((button,i)=>{
-    if(!button.hidden)button.firstChild.textContent=xor?'XOR '+(1-i)+'  ·  '+fmt(counts[1-i]):(i+1)+' × 1  ·  '+fmt(counts[i+1]);
+    if(button.hidden)return;
+    const count=countsShown[i];
+    button.firstChild.textContent=xor?'XOR '+(1-i)+'  ·  '+fmt(counts[1-i]):
+     (count?count+' × 1':'0')+'  ·  '+fmt(counts[count]);
    });
    finder?.changed();
    workspace?.syncXor(xor,totals);
@@ -799,8 +870,8 @@ const kvFour=(()=>{
    const size=Math.ceil(unit*w*(turn?Math.SQRT2:1));
    output.width=Math.max(380,size);output.height=size+32;
    const out=output.getContext('2d');
-   out.fillStyle=scheme.bg;out.fillRect(0,0,output.width,output.height);
-   out.fillStyle=dark(rgb(scheme.bg))?'#deedf8':'#061422';out.font='bold 14px system-ui';
+   out.fillStyle=background();out.fillRect(0,0,output.width,output.height);
+   out.fillStyle=dark(rgb(background()))?'#deedf8':'#061422';out.font='bold 14px system-ui';
    out.fillText('Квадроромб · '+title+' · кадр '+at,8,21,output.width-16);
    raster(raw,model,workspace.inverted?swapped:paint);
    out.translate(output.width/2,32+size/2);
@@ -840,7 +911,7 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=258#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=259#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
@@ -914,7 +985,7 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Квадроромб ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=30#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=31#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,
@@ -926,6 +997,7 @@ const kvFour=(()=>{
     share:snapshot,setPitch,adjust,xorModes,selectXor,scheme,setPalette,repaint(){rasterDirty=true;draw()}
    });
   }
+  workspace?.setBackground(background());
   src.value=direction;num.value=n;
   if(initial)restore(initial);
   else setup(preset==='#four45'?'first':preset==='#fourpm'?'pm':'prev');
@@ -952,5 +1024,5 @@ const kvFour=(()=>{
   ctx.fillStyle='#04090e';ctx.fillRect(0,0,w,w);
   ctx.translate(w/2,w/2);ctx.rotate(Math.PI/4);ctx.drawImage(image,-w/2,-w/2,w,w);
  }
- return Object.assign(mount,{combine,pendulum,decode,example,preview,presetId});
+ return Object.assign(mount,{combine,pendulum,decode,example,preview,presetId,countPalette});
 })();
