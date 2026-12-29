@@ -651,6 +651,8 @@
       const layer=team.excelDepth?.spiralLayer();
       if(excelMode==='spiral'&&layer!=null)q.set('excelLayer',layer);
       else q.delete('excelLayer');
+      if(team.excelDepth?.showSpiralOnes())q.set('excelOnes','1');
+      else q.delete('excelOnes');
       if(excelMode==='split'||excelMode==='right'||excelMode==='down')q.set('excelPhase',team.excelDepth.phase());
       else q.delete('excelPhase');
       if(excelMode==='twist') q.set('twist','1');
@@ -862,6 +864,7 @@
         <div class="ls-direction">
           <button type="button" data-motion title="Показать или скрыть строки движения в −1">Ходы −1</button>
           <button type="button" data-trace>След 0</button>
+          <button type="button" data-spiral-ones hidden aria-label="Единицы спирали">1</button>
           <button type="button" data-fit-depth>Вписать</button></div>
       </div>
       <div class="ls-depth-body"></div>
@@ -910,6 +913,12 @@
       query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
     const maxTurns=Number(input.max);
     const layerInput=get('[data-layer]');
+    const onesButton=get('[data-spiral-ones]');
+    let showSpiralOnes=query?.get('excelOnes')==='1';
+    onesButton.onclick=()=>{
+      showSpiralOnes=!showSpiralOnes;
+      hover=null;refresh();save();
+    };
     layerInput.value=query?.get('excelLayer')||'';
     const spiralLayer=()=>layerInput.value!==''&&layerInput.validity.valid?layerInput.valueAsNumber:null;
     layerInput.onchange=()=>{
@@ -1050,7 +1059,7 @@
     const headerHeight=26;
     function motionLayout(){
       const digits=String(motionCount).length;
-      const start=motionCount>=2?0:1,rows=motionCount+1-start;
+      const start=motionCount>=2||mode==='spiral'?0:1,rows=motionCount+1-start;
       return {
         start,rows,
         height:clamp(Math.floor((viewport.clientHeight-headerHeight)/rows),19,28),
@@ -1204,7 +1213,11 @@
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===currentStep()));
       trace.setAttribute('aria-pressed',String(showTrace));
-      trace.textContent=mode==='parity'||subtracts(mode)||mode==='all'?'След 0/1':'След 0';
+      trace.textContent=mode==='spiral'&&!showSpiralOnes?'След 0':
+        mode==='parity'||subtracts(mode)||mode==='all'?'След 0/1':'След 0';
+      onesButton.hidden=mode!=='spiral'&&mode!=='all';
+      onesButton.setAttribute('aria-pressed',String(showSpiralOnes));
+      onesButton.title=(showSpiralOnes?'Скрыть':'Показать')+' единицы в спирали · след и текущее число 1';
       trace.title='Показать или скрыть следы в освобождённых клетках';
       if(split||mode==='flat'){
         get('.ls-depth-status strong').textContent=split?phases[splitPhase]:'Исходная · Шаг '+stage+' / '+limit;
@@ -1322,6 +1335,8 @@
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const radius=cp<.001?n:Math.ceil((h/(2*unit)+2*(spiral?reach:half)+2)/cp);
         function add(i,row,trail,value=i,y=i){
+          // Фильтруем до выбора ближайшего кубика, не сдвигая путь и не закрывая дальние нули.
+          if(spiral&&!showSpiralOnes&&(trail?value%2===1:value===1))return;
           const {x,z}=decrement?decrementPoint(i,row,flat,spiral):
             chain?{x:i,z:0}:queue||split?{x:row,z:0}:excelPoint(row,flat,twist);
           const u=x-origin,v=chain?0:y-offset;
@@ -1345,7 +1360,7 @@
           const start=turn&&!showTrace?1:0;
           if(alongX)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
-        }else for(let i=layer??Math.max(n>=2?0:1,Math.floor(offset-radius));i<=(layer??Math.min(n,offset+radius));i++){
+        }else for(let i=layer??Math.max(n>=2||spiral?0:1,Math.floor(offset-radius));i<=(layer??Math.min(n,offset+radius));i++){
           if(decrement){
             const moved=Math.min(turn,i);
             if(spiral&&layer===null&&alongY&&showTrace){
@@ -1427,7 +1442,7 @@
         info.textContent=hover===1?'Исходная единица':hover===0?'Верхний 0 и две единицы из него':
           ['Сверху 0, снизу 1','Под нулём освободилась клетка','Одна 1 сверху и две снизу · XOR = 1'][splitPhase];
       }else if(hover===null){
-        info.textContent=mode==='spiral'?'След 0/1 · поворот после 1, 1, 2, 2, 3, 3… клеток':
+        info.textContent=mode==='spiral'?(showSpiralOnes?'С единицами':'Без единиц')+' · поворот после 1, 1, 2, 2, 3, 3… клеток':
           all||mode==='decrement'?'−1 · остаётся бит чётности, выходит число на 1 меньше':
           mode==='parity'?'Закрутка 0/1 · чётные оставляют 0, нечётные — 1':kind==='chain'
           ? 'Единиц '+Math.max(1,turn)+' · Клеток '+(turn+1):'Y · номер строки сверху вниз';
@@ -1566,7 +1581,7 @@
     observer.observe(panel);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
-    return {snapshot,spiralLayer,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
+    return {snapshot,spiralLayer,showSpiralOnes:()=>showSpiralOnes,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
   // X points right and Z down in the existing top view. Store physical cells,
