@@ -1,22 +1,23 @@
-<!-- Зазеркалиус · Комбинаторика сборки · v0.001 -->
+<!-- Зазеркалиус · Комбинаторика сборки · v0.002 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Комбинаторика сборки · Зазеркалиус v0.001</title>
+<title>Комбинаторика сборки · Зазеркалиус v0.002</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
-<link rel="stylesheet" href="bit-combinations.css?v=1">
+<link rel="stylesheet" href="bit-combinations.css?v=2">
 <script src="bit-combinations.js?v=1" defer></script>
-<script src="bit-combinations-ui.js?v=1" defer></script>
+<script src="bit-combinations-ui.js?v=2" defer></script>
 </head>
 <body>
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html"><svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <a href="bit-split.html?v=9#assemble">← Сборка</a>
+  <a href="bit-split.html?v=10#assemble">← Сборка</a>
+  <a href="#python" id="pythonJump">↓ Python</a>
   <a href="../issledovanie/Zerkalius-issledovanie.html#bit-combinations">Исследования</a>
-  <span>v0.001</span>
+  <span>v0.002</span>
 </nav>
 <header><h1>Комбинаторика сборки</h1>
 <p>Сколько способов собрать строку из фрагментов? Меняйте длины и смотрите, что умножается.</p></header>
@@ -59,6 +60,12 @@
   </div>
   <p id="error" role="alert"></p>
   <small>Расчёт обновляется при вводе. Значения символов вводить не нужно.</small>
+  <div class="download">
+    <h2>Собрать на компьютере</h2>
+    <a id="download" hidden download="bit_parts_split.py">↓ Python с этими условиями</a>
+    <small id="downloadNote" role="status"></small>
+    <a id="how" href="#python">Инструкция и пример</a>
+  </div>
 </form>
 <article>
   <div class="answer">
@@ -95,7 +102,7 @@
 <div class="proof">
   <div class="same"><div><b>01</b><em>101</em></div><div><b>011</b><em>01</em></div></div>
   <p>Граница между частями сдвинулась на один бит. Обе сборки дают <strong>01101</strong>.
-  Калькулятор различает номер исходной строки, начало и длину каждой вырезки. Совпадающие значения битов он не объединяет. В <a href="bit-split.html?v=9#assemble">«Сборке»</a> можно проверить сами биты.</p>
+  Калькулятор различает номер исходной строки, начало и длину каждой вырезки. Совпадающие значения битов он не объединяет. В <a href="bit-split.html?v=10#assemble">«Сборке»</a> можно проверить сами биты.</p>
 </div>
 <details><summary>Как проверить расчёт вручную</summary>
 <p>Длина строки L, длина фрагмента k. Начинаем с позиции 1 и заканчиваем на L − k + 1. При L &lt; k нет ни одной позиции. Складываем числа позиций по всем строкам и получаем S(k). Вырезка не переходит через край строки.</p>
@@ -104,6 +111,18 @@
 <p>Без повторов каждую исходную строку можно пропустить или взять из неё одну вырезку. Затем учитываем все порядки выбранных строк. Особая часть занимает ровно одно место. Если её диапазон пересекается с обычным, подходящую сборку считаем один раз, даже когда роль особой части можно отдать разным местам.</p>
 <p>Все количества вычисляются целыми числами. Интервал между степенями двойки показывает масштаб числа способов. <a href="bit-combinations.js?v=1">Исходный код расчёта</a></p>
 </details>
+</section>
+<section class="lesson" id="python">
+<h2>Python · Получить сами строки</h2>
+<p>Нужен Python 3.9 или новее. Всё выполняется на вашем компьютере. Для первого запуска выберите <a href="#six">6 строк по 10</a> и скачайте скрипт с этими условиями. Рядом положите <a href="bit-parts-example.txt" download="source.txt">пример source.txt</a>. В этом примере 6 298 560 000 способов дают ровно 128 разных строк.</p>
+<ol>
+  <li>Для своего расчёта задайте условия выше и скачайте настроенный скрипт. Запишите в <code>source.txt</code> сами нули и единицы, по одной строке на каждый источник. Длины в калькуляторе нужны только для оценки.</li>
+  <li>Откройте терминал в этой папке. На Debian выполните <code>python3 bit_parts_split.py</code>. На Windows используйте <code>python bit_parts_split.py</code>.</li>
+  <li>После оценки введите <code>да</code> для запуска. Скрипт записывает только уникальные строки, по 100 МиБ на файл. Для пробного запуска можно задать <code>MAX_RESULTS = 1000</code>.</li>
+  <li>Для остановки нажмите <code>Ctrl+C</code>. Сохраните всю папку результатов с <code>progress.json</code> и файлом <code>.part</code>. С теми же данными и настройками запустите команду снова и выберите «да» для продолжения.</li>
+</ol>
+<p>В режиме <code>formula</code> скрипт даёт верхнюю оценку с повторениями. При запрете повтора строк или пересечении диапазонов она может превышать расчёт на странице. Режим <code>exact</code> заранее считает разные битовые строки и может занять много времени.</p>
+<p><a href="bit_parts_split.py?v=1" download="bit_parts_split.py">↓ Исходный скрипт без подстановки</a> · 150 бит, 10–15 частей, одна длиной 2–7, остальные по 10–17.</p>
 </section>
 </main>
 </body>

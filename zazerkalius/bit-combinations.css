@@ -72,6 +72,13 @@ th{color:var(--hint);font-weight:400;background:var(--paper);position:sticky;top
 th:first-child,td:first-child{width:72px;text-align:left}
 td:last-child{color:var(--mint)}
 .lesson{margin-top:24px}
+.download{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.download h2{font-size:16px;margin-bottom:10px}
+#how{font-size:14px;color:var(--hint)}
+#python{scroll-margin-top:12px}
+#python li{margin:10px 0;color:var(--hint);overflow-wrap:anywhere}
+#python ol{padding-left:24px}
+code{color:var(--gold);overflow-wrap:anywhere}
 .proof{display:flex;align-items:center;gap:30px}
 .proof p{margin:0}
 .same{display:grid;gap:6px}

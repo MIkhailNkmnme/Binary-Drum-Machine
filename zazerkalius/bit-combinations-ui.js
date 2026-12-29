@@ -1,4 +1,4 @@
-/* Зазеркалиус · Комбинаторика сборки v0.001 */
+/* Зазеркалиус · Комбинаторика сборки v0.002 */
 'use strict';
 (() => {
 const $ = id => document.getElementById(id);
@@ -14,6 +14,35 @@ const presets = {
 };
 let cfg, result, timer, worker;
 const set = (id,s) => { $(id).textContent=s; };
+let scriptText, scriptUrl;
+function prepareDownload() {
+  if(!result) return;
+  if(!cfg.target) return set('downloadNote','Задайте длину результата от 1 до 256 для выгрузки Python.');
+  if(!result.total) return set('downloadNote','Эти условия не дают сборок. Измените диапазоны.');
+  if(!scriptText) return;
+  // В Python передаются только проверенные числа и логические значения.
+  const {target,minParts,maxParts,minLen,maxLen,reuse,special,anyOrder}=cfg;
+  const assignments={
+    BITS:target, PARTS:minParts===maxParts?minParts:'('+minParts+', '+maxParts+')',
+    MIN_LEN:minLen, MAX_LEN:maxLen, REUSE_ROWS:reuse?'True':'False', ANY_ORDER:anyOrder?'True':'False'
+  };
+  const entry=special?(anyOrder?1:special.position)+': ('+special.min+', '+special.max+')':'';
+  let script=scriptText.replace(/^PART_RANGES = \{[^]*?^\}/m,'PART_RANGES = {'+entry+'}');
+  for(const [name,value] of Object.entries(assignments)) {
+    script=script.replace(new RegExp('^'+name+' = .*','m'),name+' = '+value);
+  }
+  scriptUrl=URL.createObjectURL(new Blob([script],{type:'text/plain;charset=utf-8'}));
+  $('download').href=scriptUrl;
+  $('download').hidden=false;
+  set('downloadNote','Длина результата в скрипте — '+target+'. Сами биты берутся из source.txt.');
+}
+fetch('bit_parts_split.py?v=1').then(response=>{
+  if(!response.ok) throw Error();
+  return response.text();
+}).then(text=>{
+  if(!text.includes('def count_by_lengths(')||!text.includes('class Run:')) throw Error();
+  scriptText=text; prepareDownload();
+}).catch(()=>{scriptText=''; if(result) set('downloadNote','Откройте инструкцию ниже и скачайте исходный скрипт.');});
 function params() {
   const p = new URLSearchParams();
   for (const el of fields) p.set(el.id,el.type==='checkbox'?Number(el.checked):el.value);
@@ -37,6 +66,10 @@ function load() {
 }
 function update() {
   clearTimeout(timer);
+  result=null;
+  if(scriptUrl) URL.revokeObjectURL(scriptUrl);
+  $('download').hidden=true;
+  set('downloadNote',scriptText===''?'Скачайте исходный скрипт из инструкции ниже.':'');
   worker?.terminate();
   $('special').hidden=!$('different').checked;
   $('place').hidden=$('anyOrder').checked;
@@ -93,7 +126,7 @@ function render(data) {
     const item=document.createElement('span');
     item.dataset.k=len; item.textContent='S('+len+') = '+fmt(shifts[len]); return item;
   }));
-  windows(); explain();
+  windows(); explain(); prepareDownload();
 }
 function numberFromSelect(id){return Number($(id).value);}
 function windows(){
@@ -193,6 +226,11 @@ $('share').onclick=async e=>{
 };
 $('size').onchange=$('source').onchange=$('start').oninput=windows;
 $('cells').onclick=e=>{if(e.target.dataset.pos){$('start').value=e.target.dataset.pos;windows();}};
+for (const id of ['pythonJump','how']) $(id).onclick=e=>{
+  e.preventDefault();
+  $('python').scrollIntoView();
+};
+$('python').querySelector('a[href="#six"]').onclick=()=>window.scrollTo(0,0);
 window.addEventListener('hashchange',load);
 load();
 })();
