@@ -11,25 +11,26 @@
   rows.push(line);
  }
  const stream=rows.join('');
- function spiral(n){
+ function spiral(n,bits=stream){
   const r=Math.ceil((Math.sqrt(n)-1)/2),side=2*r+1;
-  const a=new Int32Array(side*side).fill(-1),b=a.slice(),path=[];
-  let x=r,y=r,leg=0;
+  const a=new Int32Array(side*side).fill(-1),b=a.slice(),path=new Int32Array(n);
+  let x=r,y=r,leg=0,count=0;
   const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
-  while(path.length<n){
+  while(count<n){
    const [dx,dy]=dirs[leg%4];
-   for(let j=0;j<1+Math.floor(leg/2)&&path.length<n;j++){
-    a[y*side+x]=b[x*side+y]=path.length;
-    path.push([x,y]);x+=dx;y+=dy;
+   for(let j=0;j<1+Math.floor(leg/2)&&count<n;j++){
+    a[y*side+x]=b[x*side+y]=count;
+    path[count++]=y*side+x;x+=dx;y+=dy;
    }
    leg++;
   }
   function read(p,s,only=false){
    const i=a[p]<0?-1:(a[p]+(only?0:s))%n;
    const j=b[p]<0?-1:(b[p]+n-s)%n;
-   return {i,j,u:stream[i],v:stream[j]};
+   return {i,j,u:bits[i],v:bits[j]};
   }
-  return {a,b,side,r,path,read};
+  const point=k=>[path[k]%side,Math.floor(path[k]/side)];
+  return {a,b,side,r,path,point,read};
  }
  const small=spiral(25),large=spiral(stream.length);
  function svg(id,w,h,label,body){
@@ -60,7 +61,10 @@
  svg('triangle',420,420,'Ряды 1, 11, 101, 1111, 10001, 110011, 1010101',tri);
  function pathDiagram(id,mirror,diagonal){
   const c=mirror?pink:blue;
-  const points=small.path.map(([x,y])=>mirror?[60*y+30,60*x+30]:[60*x+30,60*y+30]);
+  const points=Array.from(small.path,(_,k)=>{
+   const [x,y]=small.point(k);
+   return mirror?[60*y+30,60*x+30]:[60*x+30,60*y+30];
+  });
   let body='<rect width="300" height="300" fill="#0f2030"/>';
   for(let a=60;a<300;a+=60)body+='<path d="M0 '+a+'H300 M'+a+' 0V300" stroke="#274155"/>';
   if(diagonal)body+='<path d="M0 0L300 300" stroke="'+gold+'" stroke-width="2" stroke-dasharray="5 3"/>';
@@ -96,7 +100,7 @@
   const {i,j,u,v}=read(selected);
   $('explain').textContent='Клетка ('+(selected%5-2)+', '+(Math.floor(selected/5)-2)+') · Места p = '+small.a[selected]+', q = '+small.b[selected]+
    '. A берёт бит '+i+' ('+u+'), B берёт бит '+j+' ('+v+'). Вместе '+u+v+', XOR = '+(u^v)+'.';
-  $('try').href='../kvadrotron/?v=226#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
+  $('try').href='../kvadrotron/?v=227#spiral/serp/7/25/'+(only.checked?'mirror':'both')+'/'+s;
  }
  for(const div of document.querySelectorAll('.quad h3 + div'))div.onclick=e=>{
   const p=e.target.dataset.place;if(p!==undefined){selected=+p;update()}
@@ -144,7 +148,7 @@
   return count;
  }
  const holeStep=$('holes-step'),holePlay=$('holes-play');
- const holeURL=at=>'../kvadrotron/?v=226&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
+ const holeURL=at=>'../kvadrotron/?v=227&wide=a&grid=0&pitch=24#spiral/serp/512/131328/both/'+at;
  let timer=null;
  function pauseHoles(){
   clearInterval(timer);timer=null;
@@ -157,7 +161,7 @@
   const place=494-at;
   let position='Ноль 494 находится на внешнем витке. На следующем шаге назад он войдёт в центр.';
   if(place>=0){
-   const [x,y]=large.path[place];
+   const [x,y]=large.point(place);
    position='Ноль 494 · X '+(x-large.r)+', Y '+(y-large.r)+' относительно центра'+(place>=25?' · за рамкой':'')+'.';
   }
   $('holes-position').textContent=position;
@@ -236,7 +240,7 @@
   $('enc-explain').textContent='Без прорех '+full.toLocaleString('ru-RU')+(limit?', с прорехами '+corner.toLocaleString('ru-RU'):'')+
    '. Здесь '+(encBit?'12 единиц и прореха справа сверху':'12 нулей и прореха слева сверху')+
    ((exact?limit===1:limit>=1)?'. Область выделена целиком.':'. Выбранное условие исключает эту область.');
-  $('enc-open').href='../kvadrotron/?v=226&wide=a&grid=0&pitch=24&spot='+(encBit?'280,49':'184,221')+
+  $('enc-open').href='../kvadrotron/?v=227&wide=a&grid=0&pitch=24&spot='+(encBit?'280,49':'184,221')+
    '&enclosed='+encBit+(area?'&area=12':'')+'&corner='+limit+(exact?'&rule=exact':'')+'#spiral/serp/512/131328/both/1104';
  }
  $('enc-zero').onclick=()=>{encBit=0;updateEnclosures()};
@@ -244,4 +248,5 @@
  encCorner.oninput=encRule.onchange=encDozen.onchange=updateEnclosures;
  updateEnclosures();
  enclosureDiagram('enc-strip',SpiralEnclosures.scan(encGrid,1,1,12),143,219,86,6,12);
+ mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,grey,pairColor});
 })();

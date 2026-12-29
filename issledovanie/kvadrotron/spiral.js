@@ -1454,6 +1454,23 @@ const kvSpiral=(()=>{
   }
   return text;
  }
+ // Copy the current frame into the new tab only. Its construction clock
+ // stays independent of both players, even if the pendulum keeps moving.
+ dialog.querySelector('#sp-build').onclick=()=>{
+  const url=new URL('../spiral-512/?v=43&source=current#build',location.href);
+  const tab=window.open('','_blank');
+  try{
+   (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
+    state:stateOfFrame(),title:fields[0].title,rows,width,gap:sourceGap,offsets:rows.map((_,i)=>sourceX(i))
+   }));
+  }catch{
+   tab?.close();
+   alert('Не удалось сохранить кадр для построения. Проверьте доступ к хранилищу вкладки.');
+   return;
+  }
+  if(tab){tab.opener=null;tab.location.replace(url.href)}
+  else location.assign(url.href);
+ };
  function stateOfFrame(){
   const state=[source,+size.value,count,motion,step];
   if(source==='custom')state.push(custom.join('.'));
