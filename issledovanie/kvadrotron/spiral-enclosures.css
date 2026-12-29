@@ -46,7 +46,7 @@
 #sp-surround #sp-zero-in-one{--area-ink:#ffae38}
 #sp-surround #sp-one-in-zero{--area-ink:#fb65d2;margin-right:6px}
 #sp-surround :is(#sp-zero-in-one,#sp-one-in-zero){color:var(--area-ink);border-color:var(--area-ink);min-width:43px}
-#sp-surround :is(#sp-zero-in-one,#sp-one-in-zero)[aria-pressed=true]{color:#071821;background:var(--area-ink)}
+#sp-surround :is(#sp-zero-in-one,#sp-one-in-zero)[aria-pressed=true]{color:var(--area-text,#071821);background:var(--area-ink)}
 #sp-surround :is(#sp-area-max,#sp-area-exact){min-width:28px;font-size:15px}
 #sp-surround :is(#sp-area-max,#sp-area-exact)[aria-pressed=true]{color:#09251c;background:#8de6bc;border-color:#529b84}
 #sp-surround #sp-area-presets button{flex:1 0 auto;padding:0 5px;min-width:25px}

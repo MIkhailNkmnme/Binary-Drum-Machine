@@ -25,6 +25,23 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   }
  }else if(['8','16','64','512'].includes(params.get('rows')))source.value=params.get('rows');
  const current=()=>source.value==='current';
+ let axis=SpiralAxis.get(params.get('bAxis')),reflect;
+ const pressAxis=SpiralAxis.buttons(el('axes'),id=>{
+  axis=SpiralAxis.get(id);
+  const url=SpiralAxis.write(new URL(location.href),id);
+  url.searchParams.set('built',placed);
+  history.replaceState(history.state,'',url);
+  setGeometry();
+  updateLink();render(placed);
+ },true);
+ function setGeometry(){
+  // The examples elsewhere on this page always use the original diagonal.
+  model=axis.id!=='diag'||current()?spiral(n,stream,axis.id):n===25?small:n===131328?large:spiral(n,stream);
+  reflect=SpiralAxis.map(model.side,axis.id);
+  pressAxis(axis.id);
+  if(el('first-step'))el('first-step').textContent='От центра A идёт вверх, B — '+axis.first+'.';
+  raster=null;
+ }
  function choose(initial=false){
   stop();
   const toy=source.value==='25';
@@ -34,7 +51,7 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   let index=0;
   for(const row of lines){starts.push(index);index+=row.length}
   n=current()?snapshot.state[2]:toy?25:stream.length;
-  model=current()?spiral(n,stream):toy?small:n===131328?large:spiral(n,stream);
+  setGeometry();
   count.max=range.max=String(n);
   shift.max=n-1;
   el('total').textContent=fmt(n);
@@ -52,11 +69,13 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
  function changeFrame(){
   stop();
   s=clamp(shift.value,n-1);shift.value=s;
+  updateLink();raster=null;
+  render(placed);
+ }
+ function updateLink(){
   const state=current()?[...snapshot.state]:['serp',lines.length,n];
   state[3]=only.checked?'mirror':'both';state[4]=s;
-  el('return').href='../kvadrotron/?v=227&overview=1#spiral/'+state.join('/');
-  raster=null;
-  render(placed);
+  el('return').href=SpiralAxis.write(new URL('../kvadrotron/?v=249&overview=1#spiral/'+state.join('/'),location.href),axis.id);
  }
  function square(ctx,size){
   if(ctx.canvas.width!==size||ctx.canvas.height!==size)ctx.canvas.width=ctx.canvas.height=size;
@@ -134,7 +153,6 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   jump(slot+1);
   box.focus({preventScroll:true});
  };
- const reflect=p=>p%model.side*model.side+Math.floor(p/model.side);
  function values(p){
   const a=model.a[p],b=model.b[p];
   const {u,v}=model.read(p,s,only.checked);
@@ -159,7 +177,7 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   }
  }
  // Past the readable grid, cache one pixel per cell. Only a changed slot
- // and its transpose can alter a pair, including when walking backwards.
+ // and its reflection can alter a pair, including when walking backwards.
  let raster;
  const rgba={};
  for(const color of [blue,pink,gold,violet,grey,halfA,halfB,empty]){
@@ -224,7 +242,8 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
   const [px,py]=model.point(Math.max(0,k-1)),dx=cx-px,dy=cy-py;
   const slot=el('order').checked&&radius>7?'№ '+fmt(k)+' · ':'';
   a.textContent=slot+arrow(dx,dy)+' ('+x+', '+y+')';
-  b.textContent=slot+arrow(dy,dx)+' ('+y+', '+x+')';
+  const [bx,by]=axis.xy(x,y),[bdx,bdy]=axis.xy(dx,dy);
+  b.textContent=slot+arrow(bdx,bdy)+' ('+bx+', '+by+')';
   showFeed((k+(only.checked?0:s))%n,(k+n-s)%n);
   const leg=legs.findIndex(v=>v>=placed)-1;
   const ring=Math.max(Math.abs(x),Math.abs(y));
@@ -234,7 +253,7 @@ function mountSpiralConstruction({rows,spiral,small,large,blue,pink,gold,violet,
    model.b[model.path[k]]<0?'В этой клетке нет места B.':'Сюда ещё придёт B с места '+fmt(model.b[model.path[k]])+'.';
   let note;
   if(placed===n)note='Готово. Битов в каждой спирали — '+fmt(n)+'.';
-  else if(!k)note='Дальше A идёт вверх, B — влево. Оба пути растут от центра.';
+  else if(!k)note='Дальше A идёт вверх, B — '+axis.first+'. Оба пути растут от центра.';
   else if(placed===(2*ring+1)**2)note='Замкнулся квадрат '+(2*ring+1)+' × '+(2*ring+1)+'. Дальше начинается новый виток.';
   else{
    const length=1+Math.floor((leg-1)/2);

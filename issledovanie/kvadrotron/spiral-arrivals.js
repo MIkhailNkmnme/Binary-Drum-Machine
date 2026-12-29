@@ -4,10 +4,9 @@ const SpiralArrivals=(()=>{
  'use strict';
  const up=1,right=2,down=3,left=4,still=5,wrap=6;
  const labels=['','↑ сверху','→ справа','↓ снизу','← слева','• на месте','↩ стык цикла'];
- function path(positions,count,side){
+ function path(positions,count,side,reflect=p=>(p%side)*side+Math.floor(p/side)){
   const a=new Uint8Array(side*side),b=new Uint8Array(side*side);
   const exitA=new Uint8Array(a.length),exitB=new Uint8Array(b.length);
-  const reflect=p=>(p%side)*side+Math.floor(p/side);
   function from(p,prev){
    switch(prev-p){
     case -side:return up;
@@ -19,7 +18,7 @@ const SpiralArrivals=(()=>{
   }
   for(let s=0;s<count;s++){
    const p=positions[s],q=reflect(p);
-   // A traverses its path backwards. B advances along the transpose.
+   // A traverses its path backwards. B advances along the selected reflection.
    a[p]=count===1?still:s+1===count?wrap:from(p,positions[s+1]);
    b[q]=count===1?still:s===0?wrap:from(q,reflect(positions[s-1]));
    exitA[p]=count===1?still:s===0?wrap:from(p,positions[s-1]);

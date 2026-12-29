@@ -1,7 +1,7 @@
 'use strict';
 // KvadroRhomb's adapter for the shared sequence editor. Every plane is on
 // the same odd square lattice, before the common camera rotation.
-function mountFourFind({view,heading,toggle,canvas,model,snapshot,restore,stop,draw,reveal,image}){
+function mountFourFind({view,heading,toggle,canvas,scheme,model,snapshot,restore,stop,draw,reveal,image}){
  const host=document.createElement('div');
  host.className='fk-finder';
  const root=host.attachShadow({mode:'open'});
@@ -62,11 +62,11 @@ function mountFourFind({view,heading,toggle,canvas,model,snapshot,restore,stop,d
   const {radius}=model(),m=ctx.getTransform(),u=Math.hypot(m.a,m.b);
   const size=exporting?1:Math.max(1,(selected?5:3)/u);
   ctx.save();ctx.setLineDash([]);ctx.globalAlpha=1;
-  ctx.strokeStyle=selected?'#fff':'#67ff80';
+  const color=selected?scheme.active:scheme.match;ctx.strokeStyle=color;
   ctx.lineWidth=Math.min(.3,(selected?3:1.5)/u);
   for(const [col,row] of points){
    const x=col-radius-size/2,y=row-radius-size/2;
-   ctx.fillStyle=u<6?ctx.strokeStyle:selected?'#ffffff4d':'#67ff8038';
+   ctx.fillStyle=u<6?color:color+(selected?'4d':'38');
    ctx.fillRect(x,y,size,size);
    if(u>=6)ctx.strokeRect(x+.5*ctx.lineWidth,y+.5*ctx.lineWidth,size-ctx.lineWidth,size-ctx.lineWidth);
   }

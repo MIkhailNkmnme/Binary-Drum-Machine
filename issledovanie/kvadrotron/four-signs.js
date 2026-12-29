@@ -118,7 +118,7 @@ const FourSigns=(()=>{
   return 0x505050+((k%170)<<16)+(Math.floor(k/170)%170<<8)+Math.floor(k/28900);
  }
  const color=id=>'#'+tone(id).toString(16).padStart(6,'0');
- function mount({panel,toggle,canvas,read,draw,reveal,stop,layout,listen}){
+ function mount({panel,toggle,canvas,scheme,read,draw,reveal,stop,layout,listen}){
   const key='kvadrotron:four:signs:1';
   let auto=false,scanned=false;
   let saved=[],pending=null,results=[],selected=0,mark=null,start=null,picking=false,preview;
@@ -347,7 +347,7 @@ const FourSigns=(()=>{
        const mw=Math.max(6/u,sw),mh=Math.max(6/u,sh);
        centers.push([c,m.transformPoint({x:x+sw/2,y:y+sh/2})]);
        const left=x+(sw-mw)/2,top=y+(sh-mh)/2;
-       ctx.strokeStyle='#04090e';ctx.lineWidth=2/u;
+       ctx.strokeStyle=scheme.outline;ctx.lineWidth=2/u;
        ctx.strokeRect(left,top,mw,mh);ctx.fillRect(left,top,mw,mh);
       }else{
        ctx.globalAlpha=.22;ctx.fillRect(x,y,sw,sh);ctx.globalAlpha=1;
@@ -380,9 +380,9 @@ const FourSigns=(()=>{
      ctx.restore();
     }
    }
-   const c=results.length?color(active().base+selected):'#ffe276';
-   ctx.strokeStyle='#04090e';ctx.lineWidth=5/u;ctx.strokeRect(x0,y0,width,height);
-   ctx.strokeStyle='#fff';ctx.lineWidth=3/u;ctx.strokeRect(x0,y0,width,height);
+   const c=results.length?color(active().base+selected):scheme.sign;
+   ctx.strokeStyle=scheme.outline;ctx.lineWidth=5/u;ctx.strokeRect(x0,y0,width,height);
+   ctx.strokeStyle=scheme.border;ctx.lineWidth=3/u;ctx.strokeRect(x0,y0,width,height);
    ctx.strokeStyle=c;ctx.lineWidth=1.8/u;ctx.strokeRect(x0,y0,width,height);
    ctx.fillStyle=c;ctx.fillRect(x0-3/u,y0-3/u,6/u,6/u);
    ctx.restore();

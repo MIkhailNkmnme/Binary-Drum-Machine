@@ -28,6 +28,9 @@
 #kv-four .fk-filter button.gz-hx{font:600 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
  height:24px;color:var(--c);text-shadow:none;box-shadow:none;outline:0}
 #kv-four .fk-filter [data-count]{width:100%;padding:0 7px}
+#kv-four .fk-group .fk-body .fk-filter [data-count].fk-dark-ink.gz-hx{--gz-bg:#e4f1fc}
+#kv-four .fk-group .fk-filter [data-palette][aria-expanded=true]{background:var(--c)}
+#kv-four .fk-view.fk-clean #fk-palette{visibility:hidden;pointer-events:none}
 #kv-four .fk-filter .gz-half{width:calc(50% + 4px);padding:0;font-size:11px}
 #kv-four .fk-filter .gz-hx::before{background:var(--gz-bg);inset:1px}
 #kv-four .fk-filter .gz-half::before{clip-path:inherit}
@@ -86,7 +89,7 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 #kv-four .fk-search>[data-search]{width:148px;--c:#c6a8ff;margin:0 auto 5px}
 #kv-four [data-analysis][hidden],#kv-four.fk-wide [hidden]{display:none!important}
 #kv-four.fk-wide{display:block;overflow:hidden;color-scheme:dark}
-#kv-four.fk-wide :where(.fk-view,.fk-view>section){position:absolute;inset:0;overflow:hidden;background:#04090e}
+#kv-four.fk-wide :where(.fk-view,.fk-view>section){position:absolute;inset:0;overflow:hidden;background:var(--fk-bg,#04090e)}
 #kv-four .fk-view{--gz-h:24px;--gz-bg:#142635;user-select:none}
 #kv-four .fk-view *{box-sizing:border-box}
 #kv-four .fk-brand{

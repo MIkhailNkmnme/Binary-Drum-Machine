@@ -53,7 +53,7 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=248#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=249#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
@@ -106,12 +106,13 @@ const kvFour=(()=>{
     <output data-detail></output>
      </div>
     </div>
-    <p>Нажимайте цветные счётчики, чтобы выбрать один или несколько цветов. Снимите последнее выделение, чтобы снова увидеть всё. Цвет клетки показывает число единиц. Серый — только нули, чёрный — пусто. Линии соединяют концы дыр четырёх направлений. Зелёный контур означает сплошную границу из единиц, жёлтый — с пропусками.</p>
+    <p>Нажимайте цветные счётчики, чтобы выбрать один или несколько цветов. Снимите последнее выделение, чтобы снова увидеть всё. Цвет клетки показывает число единиц. Цвета нулей и пустот выбираются отдельно в палитре. Линии соединяют концы дыр четырёх направлений. Сплошной контур означает границу из единиц, пунктирный — с пропусками.</p>
     <p>Углы слоёв заданы до общего поворота. Колесо меняет масштаб, перетаскивание двигает поле.</p>
   </aside>
 `;
- const colors=['#263644','#64bfff','#ffcc66','#ff7694','#84ffbd'];
- const palette=colors.map(c=>parseInt(c.slice(1),16));
+ const baseColors=['#263644','#64bfff','#ffcc66','#ff7694','#84ffbd'];
+ const rgb=c=>parseInt(c.slice(1),16);
+ const dark=c=>299*(c>>16)+587*(c>>8&255)+114*(c&255)<128000;
  // Each slot has two independent four-bit masks. Ink distinguishes a
  // recorded zero from no sample. Bit 0 is A, bit 1 B, bit 2 C, bit 3 D.
  const weights=Uint8Array.from({length:16},(_,m)=>(m&1)+(m>>1&1)+(m>>2&1)+(m>>3));
@@ -218,7 +219,7 @@ const kvFour=(()=>{
   }
   ctx.putImageData(cache.image,left,top);
  }
- function raster(image,{w,mask,ink,channels,values},paint=palette){
+ function raster(image,{w,mask,ink,channels,values},paint=baseColors.map(rgb)){
   image.width=image.height=w;
   const ic=image.getContext('2d');
   const pixels=ic.createImageData(w,w),rgba=pixels.data;
@@ -376,7 +377,29 @@ const kvFour=(()=>{
   const filterKey='kvadrotron:four:colors:v1';
   const xorKey='kvadrotron:four:xor:1';
   let colorMask=0,asOne=false,paint,swapped,xor=0,soloBit=null;
-  const xorInk=[palette[0],0xcbb1ff];
+  const scheme={
+   bg:'#04090e',zero:baseColors[0],one:baseColors[1],two:baseColors[2],three:baseColors[3],four:baseColors[4],
+   xor0:baseColors[0],xor1:'#cbb1ff',grid:'#ceeaff',
+   layerA:baseColors[1],layerB:baseColors[2],layerC:baseColors[3],layerD:baseColors[4],
+   solid:'#70ffae',broken:'#ffdc73',rim:'#09141d',
+   area0:'#ffae38',area1:'#fb65d2',wall:'#165f65',edge:'#50cfc9',focus:'#ffffff',cut:'#ffffff',
+   match:'#67ff80',active:'#ffffff',sign:'#ffe276',outline:'#04090e',border:'#ffffff'
+  };
+  const colors=baseColors.slice(),layerColors=colors.slice(1);
+  const palette=colors.map(rgb),xorInk=[rgb(scheme.xor0),rgb(scheme.xor1)];
+  function setPalette(){
+   [scheme.zero,scheme.one,scheme.two,scheme.three,scheme.four].forEach((c,i)=>{
+    colors[i]=c;palette[i]=rgb(c);
+   });
+   xorInk[0]=rgb(scheme.xor0);xorInk[1]=rgb(scheme.xor1);
+   layers.forEach(({on},i)=>{
+    const color=layerColors[i]=scheme['layer'+'ABCD'[i]];
+    const label=on.parentElement;
+    label.style.color=color;
+    label.style.backgroundColor=dark(rgb(color))?'#e4f1fc':'';
+   });
+   syncColors();rasterDirty=true;draw();
+  }
   try{
    const saved=JSON.parse(localStorage.getItem(filterKey));
    if(Number.isInteger(saved?.colorMask)&&saved.colorMask>=0&&saved.colorMask<=15){
@@ -410,7 +433,9 @@ const kvFour=(()=>{
    swapped=paint.map((color,m)=>color===null?null:ink[m?0:1]);
    counters.forEach((button,i)=>{
     button.hidden=!!xor&&i>1;
-    button.style.setProperty('--c',xor?(i?'#adbed0':'#cbb1ff'):colors[i+1]);
+    const c=xor?(i?scheme.xor0:scheme.xor1):colors[i+1];
+    button.style.setProperty('--c',c);
+    button.classList.toggle('fk-dark-ink',dark(rgb(c)));
     if(xor){
      const selected=soloBit===1-i;
      button.setAttribute('aria-pressed',selected);
@@ -605,6 +630,7 @@ const kvFour=(()=>{
   // cells and filtered colours stay empty. Glyphs stay upright at 45°.
   function drawDigits(u,inkColors,source=model){
    const {radius,w,mask,ink,channels,values}=source,mat=ctx.getTransform(),inv=mat.inverse();
+   const digits=inkColors.map(c=>dark(c)?'#ffffff':'#061422');
    const corners=[0,canvas.width].flatMap(x=>[0,canvas.height].map(y=>inv.transformPoint({x,y})));
    const range=axis=>[Math.max(-radius,Math.floor(Math.min(...corners.map(p=>p[axis])))),
     Math.min(radius,Math.ceil(Math.max(...corners.map(p=>p[axis]))))];
@@ -620,8 +646,7 @@ const kvFour=(()=>{
      if(inkColors[m]===null)continue;
      const cx=mat.a*x+mat.c*y+mat.e,cy=mat.b*x+mat.d*y+mat.f;
      if(cx<-u||cx>canvas.width+u||cy<-u||cy>canvas.height+u)continue;
-     const white=source.colors?m===1:source!==model||inkColors[m]===palette[0];
-     ctx.fillStyle=white?'#ffffff':'#061422';
+     ctx.fillStyle=digits[m];
      ctx.fillText(model.values[model.mask[i]]?'1':'0',cx,cy);
     }
    }
@@ -647,7 +672,7 @@ const kvFour=(()=>{
    ctx.imageSmoothingEnabled=false;
    if(draft)el('average').hidden=u>=1;
    const found=workspace?.areas.projection(model,+num.value);
-   const source=found||model,inkColors=found?(found.colors||SpiralEnclosures.colors):workspace?.inverted?swapped:paint;
+   const source=found||model,inkColors=found?(found.colors||workspace.areas.colors):workspace?.inverted?swapped:paint;
    // Keep subpixel averaging and pixel alignment for isolated findings.
    // At large scales use the existing outlines and corner indicators.
    if(found&&!found.colors&&u>=6)workspace.areas.paint(ctx,model,+num.value);
@@ -669,7 +694,7 @@ const kvFour=(()=>{
      ctx.moveTo(i-w/2,-w/2);ctx.lineTo(i-w/2,w/2);
      ctx.moveTo(-w/2,i-w/2);ctx.lineTo(w/2,i-w/2);
     }
-    ctx.lineWidth=.6/scale;ctx.strokeStyle='#ceeaff40';ctx.stroke();
+    ctx.lineWidth=.6/scale;ctx.strokeStyle=scheme.grid+'40';ctx.stroke();
    }
    workspace?.areas.paint(ctx,model,+num.value);
    if(workspace&&u>=9)drawDigits(u,inkColors);
@@ -678,9 +703,9 @@ const kvFour=(()=>{
     const [x,y]=rotate(0,1,q),r=p.h-1;
     ctx.beginPath();ctx.moveTo(p.x,p.y);
     ctx.lineTo(p.x-r*x-r*y,p.y-r*y+r*x);ctx.lineTo(p.x-r*x+r*y,p.y-r*y-r*x);ctx.closePath();
-    ctx.strokeStyle=colors[q+1];ctx.lineWidth=(selected?1.7:.85)/scale;
+    ctx.strokeStyle=layerColors[q];ctx.lineWidth=(selected?1.7:.85)/scale;
     ctx.globalAlpha=selected?1:.63;ctx.stroke();ctx.globalAlpha=1;
-    if(selected){ctx.fillStyle=colors[q+1]+'25';ctx.fill()}
+    if(selected){ctx.fillStyle=layerColors[q]+'25';ctx.fill()}
    };
    if(tips&&el('holes').checked){
     tips.forEach((set,q)=>{for(const p of set.values())mark(p,q,false)});
@@ -689,11 +714,11 @@ const kvFour=(()=>{
    if(square){
     ctx.beginPath();square.points.forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();
     const full=square.boundary===4*Math.abs(square.d);
-    ctx.lineWidth=2/scale;ctx.strokeStyle=full?'#70ffae':'#ffdc73';
+    ctx.lineWidth=2/scale;ctx.strokeStyle=full?scheme.solid:scheme.broken;
     if(!full)ctx.setLineDash([6/scale,4/scale]);ctx.stroke();ctx.setLineDash([]);
     square.points.forEach(({x,y},q)=>{
-     ctx.beginPath();ctx.arc(x,y,4.5/scale,0,Math.PI*2);ctx.fillStyle=colors[q+1];ctx.fill();
-     ctx.lineWidth=1/scale;ctx.strokeStyle='#09141d';ctx.stroke();
+     ctx.beginPath();ctx.arc(x,y,4.5/scale,0,Math.PI*2);ctx.fillStyle=layerColors[q];ctx.fill();
+     ctx.lineWidth=1/scale;ctx.strokeStyle=scheme.rim;ctx.stroke();
     });
    }
    finder?.paint(ctx);
@@ -739,8 +764,8 @@ const kvFour=(()=>{
    const size=Math.ceil(unit*w*(turn?Math.SQRT2:1));
    output.width=Math.max(380,size);output.height=size+32;
    const out=output.getContext('2d');
-   out.fillStyle='#04090e';out.fillRect(0,0,output.width,output.height);
-   out.fillStyle='#deedf8';out.font='bold 14px system-ui';
+   out.fillStyle=scheme.bg;out.fillRect(0,0,output.width,output.height);
+   out.fillStyle=dark(rgb(scheme.bg))?'#deedf8':'#061422';out.font='bold 14px system-ui';
    out.fillText('Квадроромб · '+title+' · кадр '+at,8,21,output.width-16);
    raster(raw,model,workspace.inverted?swapped:paint);
    out.translate(output.width/2,32+size/2);
@@ -780,11 +805,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=248#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=249#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=248#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=249#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -854,7 +879,7 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Квадроромб ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=248#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=249#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,
@@ -863,14 +888,14 @@ const kvFour=(()=>{
     drawField:draw,revealSign:revealMatch,
     assemblyFrame:()=>({model,k:+num.value,max:+num.max,pivot:+pivot.value,source:src.selectedOptions[0].textContent}),
     assemblyExample:k=>{stop();restore(decode('xor'+k))},
-    share:snapshot,setPitch,adjust,xorModes,selectXor,repaint(){rasterDirty=true;draw()}
+    share:snapshot,setPitch,adjust,xorModes,selectXor,scheme,setPalette,repaint(){rasterDirty=true;draw()}
    });
   }
   src.value=direction;num.value=n;
   if(initial)restore(initial);
   else setup(preset==='#four45'?'first':preset==='#fourpm'?'pm':'prev');
   if(workspace){
-   finder=mountFourFind({...workspace.find,canvas,model:()=>model,snapshot,restore,stop,draw,
+   finder=mountFourFind({...workspace.find,canvas,scheme,model:()=>model,snapshot,restore,stop,draw,
     reveal:revealMatch,image:matchImage});
    finder.opened();
    if(standalone){

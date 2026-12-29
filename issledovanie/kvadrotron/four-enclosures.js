@@ -52,12 +52,12 @@ function fourEnclosureBoundary({bits,w},{points,regions},index){
 
 // The Spiral controls move as one DOM subtree, including when undocked.
 // A shadow root isolates their IDs from the Spiral dialog in Kvatroskop.
-function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal}){
+function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
  const host=document.createElement('div');
  host.className='fk-areas';
  const root=host.attachShadow({mode:'open'});
  root.innerHTML=`
-  <link rel="stylesheet" href="spiral-enclosures.css?v=227">
+  <link rel="stylesheet" href="spiral-enclosures.css?v=249">
   <style>
    #spiral{position:absolute;inset:0;--rail-left:0px;--rail-right:0px;--rail-bottom:0px;--sp-top:0px}
    #sp-surround{pointer-events:auto}
@@ -65,6 +65,21 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal}){
   <div id="spiral"><div id="sp-surround" role="dialog" aria-label="Окружения на всём поле Квадроромба" hidden></div></div>`;
  view.append(host);
  const params=new URLSearchParams(location.search);
+ const tones=[],colors=[];
+ function setPalette(){
+  tones[0]=scheme.area0;tones[1]=scheme.area1;
+  ['sp-zero-in-one','sp-one-in-zero'].forEach((id,i)=>{
+   colors[i]=parseInt(tones[i].slice(1),16);
+   const b=areas.panel.querySelector('#'+id);
+   b.style.setProperty('--area-ink',tones[i]);
+   b.style.setProperty('--area-text',FieldPalette.dark(tones[i])?'#fff':'#081723');
+  });
+  if(boundary)boundary.view.colors=boundaryColors(boundary.bit);
+ }
+ function boundaryColors(bit){
+  const rgb=c=>parseInt(c.slice(1),16);
+  return [null,rgb(scheme.wall),rgb(scheme.edge),colors[bit],rgb(scheme.focus)];
+ }
  // The button travels with the panel into its detached window.
  const row=document.createElement('div');
  row.className='sp-area-row';row.hidden=true;
@@ -212,7 +227,7 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal}){
     boundary=fourEnclosureBoundary(field,result,focus);
     const {ink,bit}=boundary;
     boundary.view={...model,ink,mask:ink,channels:7,values:[0,1,2,3,4],
-     colors:[null,0x165f65,0x50cfc9,SpiralEnclosures.colors[bit],0xffffff]};
+     colors:boundaryColors(bit)};
     syncBoundary();
    }
    return boundary.view;
@@ -239,8 +254,8 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal}){
   ctx.save();
   ctx.translate(l,t);ctx.scale(1/u,1/u);
   SpiralEnclosures.paint({ctx,u,x:(-model.w/2-l)*u,y:(-model.w/2-t)*u,
-   W:(Math.max(...xs)-l)*u,H:(Math.max(...ys)-t)*u},result);
+   W:(Math.max(...xs)-l)*u,H:(Math.max(...ys)-t)*u},result,null,tones,scheme.cut);
   ctx.restore();
  }
- return {paint,projection,reset:areas.reset,escape:areas.escape,destroy:areas.destroy};
+ return {paint,projection,colors,setPalette,reset:areas.reset,escape:areas.escape,destroy:areas.destroy};
 }

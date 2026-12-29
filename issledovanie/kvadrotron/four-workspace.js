@@ -1,7 +1,7 @@
 'use strict';
 // Shared by the stand-alone page and the Kvatroskop dialog.
 // Romb-2 supplies its own transport when this view is embedded in the draft.
-function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting,escapeFind,assemblyFrame,assemblyExample,drawField,revealSign,share,setPitch,adjust,xorModes,selectXor,repaint}){
+function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting,escapeFind,assemblyFrame,assemblyExample,drawField,revealSign,share,setPitch,adjust,xorModes,selectXor,scheme,setPalette,repaint}){
  const make=(name,cls)=>{const node=document.createElement(name);node.className=cls;return node};
  const header=dialog.querySelector('header'),aside=dialog.querySelector('aside');
  const view=make('div','fk-view sp-view'),stage=canvas.parentElement;
@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=45">Квадротрон</a><strong>Квадроромб <small>v0.248</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=46">Квадротрон</a><strong>Квадроромб <small>v0.249</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -207,13 +207,13 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=248'),link('Спирали','./?v=248#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=249'),link('Спирали','./?v=249#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=248');
+  const page=link('Отдельная страница ↗','four.html?v=249');
   page.target='_blank';page.rel='noopener';
   const update=()=>{
-   const url=new URL('four.html?v=248',location.href);
+   const url=new URL('four.html?v=249',location.href);
    url.searchParams.set('four',JSON.stringify(share()));
    for(const [key,value] of new URLSearchParams(location.search))if(key.startsWith('four-'))url.searchParams.set(key,value);
    page.href=url.href;
@@ -272,15 +272,20 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
    }
   });
  }
+ const paletteButton=make('button','gz-hx');
+ paletteButton.type='button';paletteButton.dataset.palette='';
+ paletteButton.innerHTML='<span>Палитра</span>';
+ paletteButton.title='Настроить цвета наложений, XOR, фона, контуров и находок';
+ filter.append(paletteButton);
  const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?35:8],'end',true);
- group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?178:36],'end',true);
+ group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?204:36],'end',true);
 
  const areaButton=make('button','fk-area-toggle gz-hx');
  areaButton.type='button';areaButton.innerHTML='<span>◇ Окружения</span>';
  view.append(areaButton);
  const areaItem={node:areaButton,state:prefs.areaButton??={},place:w=>narrow()?[w-126,165]:[w-258,92]};
  groups.push(areaItem);draggable(areaButton,areaItem);
- const areas=mountFourEnclosures({view,toggle:areaButton,listen,draw:drawField,canvas,reveal:revealSign});
+ const areas=mountFourEnclosures({view,toggle:areaButton,scheme,listen,draw:drawField,canvas,reveal:revealSign});
 
  const signButton=make('button','fk-sign-toggle gz-hx'),signPanel=make('div','fk-signs');
  signButton.type='button';signButton.innerHTML='<span>⌕ Знаки</span>';
@@ -289,7 +294,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  signPanel.hidden=true;view.append(signButton,signPanel);
  const signItem={node:signButton,state:prefs.signButton??={},place:w=>narrow()?[w-126,139]:[w-258,64]};
  const signBox={node:signPanel,state:prefs.signBox??={},place:(w,h,sw)=>[w-sw-(narrow()?6:46),narrow()?195:250]};
- const signs=FourSigns.mount({panel:signPanel,toggle:signButton,canvas,read:assemblyFrame,listen,
+ const signs=FourSigns.mount({panel:signPanel,toggle:signButton,canvas,scheme,read:assemblyFrame,listen,
   draw:drawField,reveal:revealSign,stop:()=>pause(),layout});
  groups.push(signItem,signBox);draggable(signButton,signItem);draggable(signs.grip,signBox);
 
@@ -448,7 +453,52 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  // HubOptics samples the actual canvas, including rotation and colour filters.
  const optics=window.HubOptics({host:view,canvas,singleLens:true,phaseCanvasAt:()=>canvas,
   redraw:()=>optics.refresh(),sizeKey:key+':lens-size',digitMinScale:Infinity});
- optics.setVoidColor('#04090e');
+ const defaults={...scheme},inkNames=Object.keys(defaults);
+ const editor=FieldPalette.mount(view,paletteButton,'kvadrotron:four:palette:v1',{
+  id:'fk-palette',label:'Палитра Квадроромба',defaults,right:Math.min(308,Math.max(0,innerWidth-308)),
+  titles:{bits:'Биты',lines:'Контуры',areas:'Области',find:'Поиск'},
+  build(tab,{line,hint}){
+   if(tab==='bits'){
+    line('Наложение',['one','1 × 1'],['two','2 × 1']);
+    line('',['three','3 × 1','Наложение · 3 × 1'],['four','4 × 1','Наложение · 4 × 1']);
+    line('Только нули',['zero','0','Ноль наложения']);
+    line('XOR',['xor0','0'],['xor1','1']);
+    hint('Ноль занимает клетку. Пустоты и скрытые биты принимают цвет фона.');
+    return 'one';
+   }
+   if(tab==='lines'){
+    line('Слои',...Array.from('ABCD',id=>['layer'+id,id]));
+    line('Граница',['solid','Сплошная'],['broken','С разрывом']);
+    line('Вершины',['rim','Обводка']);
+    line('Клетки',['grid','Сетка']);
+    hint('Цвета слоёв видны на подписях и контурах дыр. Сетка появляется при увеличении.');
+    return 'layerA';
+   }
+   if(tab==='areas'){
+    line('Окружения',['area0','0 в 1'],['area1','1 в 0']);
+    line('Область',['wall','Внутри'],['edge','Край']);
+    line('Выделение',['focus','Текущее']);
+    line('Углы',['cut','Прореха']);
+    hint('Для просмотра внешней области нажмите «Граница» в окне «Окружения».');
+    return 'area0';
+   }
+   line('Поиск',['match','Находки'],['active','Текущая']);
+   line('Знаки',['sign','Выделение']);
+   line('Обводка',['outline','Снаружи'],['border','Внутри']);
+   hint('У найденных знаков остаются индивидуальные цвета. Здесь настраиваются рамки и выделение своего знака.');
+   return 'match';
+  },
+  onChange(values){
+   inkNames.forEach((key,i)=>scheme[key]=values[i]);
+   view.style.setProperty('--fk-bg',scheme.bg);
+   optics.setVoidColor(scheme.bg);
+   areas.setPalette();setPalette();
+  }
+ });
+ if(new URLSearchParams(location.search).get('four-palette')==='1')editor.show(true);
+ listen(dialog,'cancel',e=>{
+  if(mode!==2&&editor.visible()){e.preventDefault();editor.show(false)}
+ });
  function showLens(open){
   if(open){
    if(mode===2)screen(1);
@@ -489,6 +539,10 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  listen(document,'keydown',e=>{
   if(!view.isConnected||e.ctrlKey||e.metaKey||e.altKey)return;
   const target=e.composedPath()[0];
+  if(e.key==='Escape'&&mode!==2&&editor.visible()){
+   e.preventDefault();e.stopPropagation();editor.show(false);return;
+  }
+  if(target.closest('#fk-palette'))return;
   if(e.key==='Escape'&&mode!==2&&(areas.escape()||signs.escape()||escapeFind())){
    e.preventDefault();e.stopPropagation();return;
   }
@@ -519,7 +573,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  layout();
  return {signs,areas,find:{view,heading:brand,toggle:findButton},refreshAssembly:assembly.refresh,layout,pause,sync,syncXor,scale,get inverted(){return !!prefs.invert},refreshLens(){if(optics.lensVisible)optics.refresh()},
   destroy(){
-   areas.destroy();assembly.close();clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
+   editor.destroy();areas.destroy();assembly.close();clearTimeout(reveal);optics.show(false);watcher.disconnect();dialog.classList.remove('fk-wide');
    if(document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   }};
 }

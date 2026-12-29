@@ -126,7 +126,7 @@ const kvSpiral=(()=>{
   build(used,liveStep??0);
  }
  // Оси экрана: X вправо, Y вниз. Начало (0,0), границы от −r до +r.
- // Отражение относительно диагонали ↘ меняет X и Y местами.
+ // По умолчанию отражаем относительно диагонали ↘.
  function balance(text,n=text.length){
   let ones=0;
   for(let i=0;i<n;i++)if(text[i]==='1')ones++;
@@ -137,6 +137,18 @@ const kvSpiral=(()=>{
           'Единиц '+fmt(ones)+' ('+share(ones)+')','Баланс (1 − 0) '+(diff>0?'+':'')+fmt(diff)];
  }
  let mirroredPath,sourcePaths,emptySource=false,emptyAB=false;
+ let bAxis=SpiralAxis.get('diag'),reflect;
+ const pressAxis=SpiralAxis.buttons(dialog.querySelector('[aria-label="Сдвиг за один шаг"]'),id=>{
+  setAxis(id,true);
+  // Rebuild the geometric caches at the same place in both clocks.
+  build(count,step);syncSingle();save();
+ });
+ function setAxis(id,update){
+  bAxis=SpiralAxis.get(id);
+  pressAxis(bAxis.id);
+  fields[2].canvas.setAttribute('aria-label','B · Зеркало '+bAxis.sign);
+  if(update)history.replaceState(history.state,'',SpiralAxis.write(new URL(location.href),bAxis.id));
+ }
  function setEmpties(src,pair){
   if(src!==emptySource){sourcePaths={};enclosures.sourceChanged()}
   emptySource=src;emptyAB=pair;hover=null;
@@ -158,7 +170,8 @@ const kvSpiral=(()=>{
   const r=Math.ceil((Math.sqrt(n)-1)/2);
   side=2*r+1;phaseMaps.clear();
   slots=new Int32Array(side*side).fill(-1);positions=KvSearchSource.squarePath(side);
-  arrivals=SpiralArrivals.path(positions,count,side);
+  reflect=SpiralAxis.map(side,bAxis.id);
+  arrivals=SpiralArrivals.path(positions,count,side,reflect);
   mirroredPath=null;sourcePaths={};
   for(let i=0;i<count;i++)slots[positions[i]]=i;
   slider.max=frame.max=count-1;
@@ -700,10 +713,9 @@ const kvSpiral=(()=>{
   if(screenMode){e.preventDefault();leaveScreenMode()}
   else if(wide){e.preventDefault();setWide('')}
  });
- const reflect=p=>(p%side)*side+Math.floor(p/side);
  const shiftA=()=>motion==='both'?step:0;
  const indexA=p=>slots[p]<0?-1:mod(slots[p]+shiftA(),count);
- const indexB=p=>slots[reflect(p)]<0?-1:mod(slots[reflect(p)]-step,count);
+ const indexB=p=>{const i=slots[reflect(p)];return i<0?-1:mod(i-step,count)};
  // Левый край задаёт последнее нечётное число, правый — последнее чётное.
  const sourceX=i=>source==='triangle'?axis-(i%2?i:0):(width-1-(rows[i].length-1)*sourceGap)/2;
 
@@ -1480,11 +1492,11 @@ const kvSpiral=(()=>{
     }
     if(i<0||j<0){if(i>=0||j>=0)alone++;continue}
     if(showTriple)totals[2*bits[i]+Number(bits[j])]++;
-    if(k%(side+1)===0)diagonal++;
+    if(k===reflect(k))diagonal++;
     if(bits[i]===bits[j])same++;else diff++;
    }
    const pairs=!step&&same+diff>diagonal?
-    'Совпало пар ↘ '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
+    'Совпало пар '+bAxis.sign+' '+(same-diagonal)/2+' из '+(same+diff-diagonal)/2+' · ':'';
    outputs.current.textContent='Кадр '+(changes?ref+' → ':'')+step;
    outputs.stats.textContent=changes?
     'Изменилось · A '+changedA+' из '+count+' · B '+changedB+' из '+count+' · XOR '+changedXor+' из '+(same+diff):
@@ -1621,7 +1633,7 @@ const kvSpiral=(()=>{
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=new URL('../spiral-512/?v=46&source=current#build',location.href);
+  const url=SpiralAxis.write(new URL('../spiral-512/?v=47&source=current#build',location.href),bAxis.id);
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
@@ -1642,11 +1654,16 @@ const kvSpiral=(()=>{
   if(source==='pend')state.push(...pendulum.state());
   return state;
  }
+ // Keep historical searches and centre snapshots distinct without
+ // changing any positional fields in the old player links.
+ function withAxis(state){
+  return bAxis.id==='diag'?state:[...state,'bAxis='+bAxis.id];
+ }
  function save(){
   const state=stateOfFrame();
   // A short pendulum frame may temporarily contain fewer bits than the user's cap.
   if(source==='pend'&&pendLimit&&count===bits.length)state.push(pendLimit);
-  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+  try{localStorage.setItem(key,JSON.stringify(withAxis(state)))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
  function open(transfer,restoring=false){
@@ -1654,6 +1671,10 @@ const kvSpiral=(()=>{
   if(transfer)state=transfer;
   else if(direct())state=location.hash.split('/').slice(1);
   else try{state=JSON.parse(localStorage.getItem(key))||[]}catch{}
+  const tag=Array.isArray(state)&&String(state.at(-1)).match(/^bAxis=(diag|anti|h|v)$/);
+  if(tag)state=state.slice(0,-1);
+  const axisParam=new URLSearchParams(location.search).get('bAxis');
+  setAxis(tag?tag[1]:restoring?'diag':axisParam,restoring||!!tag);
   const [src,n,take,mode,at,text]=Array.isArray(state)?state:[];
   showPanel(null);
   let error='';
@@ -1938,7 +1959,7 @@ const kvSpiral=(()=>{
   state[4]=0;
   if(source==='pend'){state[2]=pendLimit??0;state[5]=0}
   const name=fields[0].title.replace('Источник · ','');
-  return {state,step,frameKey,title:name+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
+  return {state:withAxis(state),step,frameKey,title:name+' · B '+bAxis.sign+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
  }
  function reveal(i,points){
   focus(i);
@@ -2076,7 +2097,7 @@ const kvSpiral=(()=>{
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
-  input:()=>({state:stateOfFrame(),text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
+  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
   stop:pausePlayers,
   restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });

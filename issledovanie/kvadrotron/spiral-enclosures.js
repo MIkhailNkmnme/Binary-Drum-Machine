@@ -55,7 +55,7 @@ const SpiralEnclosures=(()=>{
  }
 
  const ink=['#ffae38','#fb65d2'];
- function paint(field,result,layer=null){
+ function paint(field,result,layer=null,tones=ink,corner='#ffffff'){
   const {points,regions,width,scale,cuts}=result,{ctx,u}=field;
   if(!regions.length||u<=0)return;
   const w=layer===null?u:u/2,h=w;
@@ -73,7 +73,7 @@ const SpiralEnclosures=(()=>{
    const pad=pen/2+Math.min(1,w/10);
    ctx.strokeRect(left+pad,top+pad,w-2*pad,h-2*pad);
    if(!cut||w<10)return;
-   ctx.fillStyle='white';
+   ctx.fillStyle=corner;
    for(let d=0;d<4;d++)if(cut&(1<<d)){
     // scan stores top-left, top-right, bottom-left, bottom-right.
     const cutX=d%2?1:-1,cutY=d>=2?1:-1;
@@ -85,7 +85,7 @@ const SpiralEnclosures=(()=>{
    ctx.fillStyle=ctx.strokeStyle;
   }
   for(const region of regions){
-   ctx.fillStyle=ctx.strokeStyle=ink[region.bit];
+   ctx.fillStyle=ctx.strokeStyle=tones[region.bit];
    for(let j=region.start;j<region.end;j++){
     const p=points[j],x=p%width/scale,y=Math.floor(p/width);
     if(!field.noBase)draw(field,x,y,cuts[p]);

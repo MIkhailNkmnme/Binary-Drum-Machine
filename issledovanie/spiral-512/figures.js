@@ -11,15 +11,16 @@
   rows.push(line);
  }
  const stream=rows.join('');
- function spiral(n,bits=stream){
+ function spiral(n,bits=stream,axis="diag"){
   const r=Math.ceil((Math.sqrt(n)-1)/2),side=2*r+1;
+  const reflect=SpiralAxis.map(side,axis);
   const a=new Int32Array(side*side).fill(-1),b=a.slice(),path=new Int32Array(n);
   let x=r,y=r,leg=0,count=0;
   const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
   while(count<n){
    const [dx,dy]=dirs[leg%4];
    for(let j=0;j<1+Math.floor(leg/2)&&count<n;j++){
-    a[y*side+x]=b[x*side+y]=count;
+    a[y*side+x]=b[reflect(y*side+x)]=count;
     path[count++]=y*side+x;x+=dx;y+=dy;
    }
    leg++;
