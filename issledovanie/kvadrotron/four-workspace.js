@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=36">Квадротрон</a><strong>Квадроромб <small>v0.239</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=37">Квадротрон</a><strong>Квадроромб <small>v0.240</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -207,12 +207,12 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=239'),link('Спирали','./?v=239#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=240'),link('Спирали','./?v=240#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=239');
+  const page=link('Отдельная страница ↗','four.html?v=240');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=239&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=240&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
@@ -293,11 +293,11 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  // The spare square above the drag handle is a manual colour switch.
  const strobe=document.createElement('button');
  strobe.id='four-strobe';strobe.type='button';
- strobe.setAttribute('aria-label','Стробоскоп · Инверсия цветов');
+ strobe.setAttribute('aria-label','Стробоскоп · Поменять цвета 0 и 1 местами');
  strobe.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M14 1 3 14h8l-2 9L21 9h-8z"/></svg>';
  function syncStrobe(){
   strobe.setAttribute('aria-pressed',String(!!prefs.invert));
-  strobe.title=prefs.invert?'Стробоскоп · Вернуть обычные цвета':'Стробоскоп · Инвертировать цвета';
+  strobe.title=prefs.invert?'Стробоскоп · Вернуть обычные цвета':'Стробоскоп · Поменять цвета 0 и 1 местами';
  }
  listen(strobe,'click',()=>{
   prefs.invert=!prefs.invert;

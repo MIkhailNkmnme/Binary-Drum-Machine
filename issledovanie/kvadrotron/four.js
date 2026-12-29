@@ -53,7 +53,7 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=239#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=240#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
@@ -161,7 +161,7 @@ const kvFour=(()=>{
  }
  // Same rule as Romb-2. Average the painted area only, after filtering.
  // We integrate the rotated cells directly, with no intermediate resampling.
- function drawAverage(ctx,{w,radius,diagonalRadius,ink,mask,channels,values},paint,u,turn,cache,invert=false){
+ function drawAverage(ctx,{w,radius,diagonalRadius,ink,mask,channels,values},paint,u,turn,cache){
   const {e:cx,f:cy}=ctx.getTransform();
   // In cell units a 1/n pixel spans exactly n cells. Keeping overlap lengths
   // integral or half-integral on that grid avoids bias at RGB half steps.
@@ -209,23 +209,18 @@ const kvFour=(()=>{
   for(let j=0;j<length;j+=4){
    const area=sum[j+3];
    if(!area){pixels[j+3]=0;continue}
-   // Invert after averaging so half-channel ties use the same rounded pixel.
-   for(let c=0;c<3;c++){
-    const value=Math.round(sum[j+c]/area);
-    pixels[j+c]=invert?255-value:value;
-   }
+   for(let c=0;c<3;c++)pixels[j+c]=Math.round(sum[j+c]/area);
    pixels[j+3]=255;
   }
   ctx.putImageData(cache.image,left,top);
  }
- function raster(image,{w,mask,ink,channels,values},paint=palette,invert=false){
+ function raster(image,{w,mask,ink,channels,values},paint=palette){
   image.width=image.height=w;
   const ic=image.getContext('2d');
   const pixels=ic.createImageData(w,w),rgba=pixels.data;
   for(let i=0;i<ink.length;i++)if(ink[i]&channels){
-   const c=paint[values[mask[i]]];
-   if(c===null)continue;
-   const rgb=invert?0xffffff^c:c;
+   const rgb=paint[values[mask[i]]];
+   if(rgb===null)continue;
    rgba[4*i]=rgb>>16;rgba[4*i+1]=rgb>>8&255;rgba[4*i+2]=rgb&255;rgba[4*i+3]=255;
   }
   ic.putImageData(pixels,0,0);
@@ -376,7 +371,7 @@ const kvFour=(()=>{
   // These four bits select multiplicities, independently of the four source layers.
   const filterKey='kvadrotron:four:colors:v1';
   const xorKey='kvadrotron:four:xor:1';
-  let colorMask=0,asOne=false,paint=palette,xor=0,soloBit=null;
+  let colorMask=0,asOne=false,paint,swapped,xor=0,soloBit=null;
   const xorInk=[palette[0],0xcbb1ff];
   try{
    const saved=JSON.parse(localStorage.getItem(filterKey));
@@ -405,6 +400,10 @@ const kvFour=(()=>{
     if(!colorMask||count>0&&(colorMask&(1<<(count-1))))return color;
     return asOne?palette[count?1:0]:null;
    });
+   // Swap the displayed bit colours before averaging. Every positive
+   // multiplicity represents a single output 1 in the OR view.
+   const ink=xor?xorInk:palette;
+   swapped=paint.map((color,m)=>color===null?null:ink[m?0:1]);
    counters.forEach((button,i)=>{
     button.hidden=!!xor&&i>1;
     button.style.setProperty('--c',xor?(i?'#adbed0':'#cbb1ff'):colors[i+1]);
@@ -599,7 +598,7 @@ const kvFour=(()=>{
   }
   // Read the composed bit without touching the four source planes. Empty
   // cells and filtered colours stay empty. Glyphs stay upright at 45°.
-  function drawDigits(u,invert){
+  function drawDigits(u,inkColors){
    const {radius,w,mask,ink,channels,values}=model,mat=ctx.getTransform(),inv=mat.inverse();
    const corners=[0,canvas.width].flatMap(x=>[0,canvas.height].map(y=>inv.transformPoint({x,y})));
    const range=axis=>[Math.max(-radius,Math.floor(Math.min(...corners.map(p=>p[axis])))),
@@ -613,10 +612,10 @@ const kvFour=(()=>{
     for(let x=left;x<=right;x++,i++){
      if(!(ink[i]&channels))continue;
      const m=values[mask[i]];
-     if(paint[m]===null)continue;
+     if(inkColors[m]===null)continue;
      const cx=mat.a*x+mat.c*y+mat.e,cy=mat.b*x+mat.d*y+mat.f;
      if(cx<-u||cx>canvas.width+u||cy<-u||cy>canvas.height+u)continue;
-     ctx.fillStyle=!!m!==invert?'#061422':'#ffffff';
+     ctx.fillStyle=inkColors[m]===palette[0]?'#ffffff':'#061422';
      ctx.fillText(m?'1':'0',cx,cy);
     }
    }
@@ -641,10 +640,10 @@ const kvFour=(()=>{
    ctx.scale(scale,scale);
    ctx.imageSmoothingEnabled=false;
    if(draft)el('average').hidden=u>=1;
-   const invert=workspace?.inverted??false;
-   if(u<1)drawAverage(ctx,model,paint,u,turn,averageCache,invert);
+   const inkColors=workspace?.inverted?swapped:paint;
+   if(u<1)drawAverage(ctx,model,inkColors,u,turn,averageCache);
    else{
-    if(rasterDirty){raster(image,model,paint,invert);rasterDirty=false}
+    if(rasterDirty){raster(image,model,inkColors);rasterDirty=false}
     ctx.drawImage(image,-w/2,-w/2);
    }
    if(scale>9){
@@ -655,7 +654,7 @@ const kvFour=(()=>{
     }
     ctx.lineWidth=.6/scale;ctx.strokeStyle='#ceeaff40';ctx.stroke();
    }
-   if(workspace&&u>=9)drawDigits(u,invert);
+   if(workspace&&u>=9)drawDigits(u,inkColors);
    const square=squares[pick.selectedIndex];
    const mark=(p,q,selected)=>{
     const [x,y]=rotate(0,1,q),r=p.h-1;
@@ -704,7 +703,7 @@ const kvFour=(()=>{
    out.fillStyle='#04090e';out.fillRect(0,0,output.width,output.height);
    out.fillStyle='#deedf8';out.font='bold 14px system-ui';
    out.fillText('Квадроромб · '+title+' · кадр '+at,8,21,output.width-16);
-   raster(raw,model,paint,workspace.inverted);
+   raster(raw,model,workspace.inverted?swapped:paint);
    out.translate(output.width/2,32+size/2);
    if(turn)out.rotate(Math.PI/4);
    out.scale(unit,unit);out.imageSmoothingEnabled=false;
@@ -742,11 +741,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=239#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=240#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=239#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=240#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -816,7 +815,7 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Квадроромб ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=239#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=240#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,
