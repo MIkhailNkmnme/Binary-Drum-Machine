@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=235',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=236',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -123,8 +123,8 @@
  ]);
  group('Ромб · 3D','',[
   ['filmoskop/index.html?v=4','♫ Зеркалиус · Фильмоскоп · Девять уровней ромба'],
-  [first+'&four=127#four45','Вместе 4 · Ромб-2 · +127 и −127'],
-  [first+'#four45','Вместе 4 · Квадрат из четырёх дыр под 45°'],
+  [first+'&four=127#four45','Квадроромб · Ромб-2 · +127 и −127'],
+  [first+'#four45','Квадроромб · Квадрат из четырёх дыр под 45°'],
   [first+'#fourpm','Ромб-2 · Антиход +3 и −3'],
   [first+'#four','Серп · Кадр и предыдущий в четырёх направлениях'],
   [first+'#dock35','Кадры 3 и 5 · Обратный ход ЛевПрав и ПравЛев'],

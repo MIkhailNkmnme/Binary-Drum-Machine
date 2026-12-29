@@ -45,7 +45,7 @@ const kvFour=(()=>{
  const layout=`
   <header>
     <button class="gz-hx" data-back><span>← Стыковка</span></button>
-    <strong>Вместе 4</strong>
+    <strong>Квадроромб</strong>
     <button class="gz-hx" data-first><span>Первая дырка</span></button>
     <button class="gz-hx" data-pm><span>Ромб-2 · +3 / −3</span></button>
     <button class="gz-hx" data-pair title="Только два кадра Ромба-2 на одной оси"><span>+К / −К без поворота слоёв</span></button>
@@ -60,7 +60,7 @@ const kvFour=(()=>{
     <output data-hover></output>
     <div data-tools>
       <button type="button" class="gz-hx" data-average hidden title="Вернуть масштаб 1:1" aria-label="Усреднение цветов. Вернуть масштаб 1:1"><span>Усреднение<br>цветов</span></button>
-      <button class="gz-hx" data-turn aria-pressed="true" title="Повернуть всю сборку на 45°"><span>+45°</span></button>
+      <button class="gz-hx" data-turn aria-pressed="true" aria-label="Поворот сетки на 45°" title="Ромб · 45°. Вернуть квадрат"><span>45°</span></button>
       <button class="gz-hx" data-out aria-label="Уменьшить"><span>−</span></button>
       <button class="gz-hx" data-fit><span>Вписать</span></button>
       <button class="gz-hx" data-in aria-label="Увеличить"><span>+</span></button>
@@ -580,7 +580,12 @@ const kvFour=(()=>{
    const u=pitch||scale*dpr;
    workspace?.scale(u,pitch===null&&zoom===1,model.w);
    if(turn)ctx.rotate(Math.PI/4);
-   el('turn').setAttribute('aria-pressed',turn);
+   const rotation=el('turn');
+   if(rotation.getAttribute('aria-pressed')!==String(turn)){
+    rotation.setAttribute('aria-pressed',turn);
+    rotation.firstElementChild.textContent=turn?'45°':'0°';
+    rotation.title=turn?'Ромб · 45°. Вернуть квадрат':'Квадрат · 0°. Повернуть в ромб';
+   }
    ctx.scale(scale,scale);
    ctx.imageSmoothingEnabled=false;
    if(draft)el('average').hidden=u>=1;
@@ -654,11 +659,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=3#four45':'../../mayatnik/romb-2.html?v=1270',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=236#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=235#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=236#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -725,8 +730,8 @@ const kvFour=(()=>{
     }
    });
    el('back').querySelector('span').textContent='← К полю';
-   el('transfer').querySelector('span').textContent='Вместе 4 ↗';
-   el('transfer').title='Открыть сборку на отдельной странице «Вместе 4»';
+   el('transfer').querySelector('span').textContent='Квадроромб ↗';
+   el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
    el('guide').href='../issledovanie/kvadrotron-guide.html?v=231#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}

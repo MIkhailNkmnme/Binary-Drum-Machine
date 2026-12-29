@@ -3171,7 +3171,7 @@
       for(const preset of window.RhombThreeFilm.cards()) addCard(preset);
     }
     if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && typeof kvFour!=="undefined") {
-      const preset={id:kvFour.presetId,theme:"motion",name:"Вместе 4 · ±127",rows:512};
+      const preset={id:kvFour.presetId,theme:"motion",name:"Квадроромб · ±127",rows:512};
       const button=document.createElement("button"), caption=document.createElement("span");
       button.type="button";
       button.className="romb-preset-card";
@@ -23566,7 +23566,7 @@
     host.setAttribute("open","");
     host.tabIndex=-1;
     host.setAttribute("role","region");
-    host.setAttribute("aria-label","Черновик 2 · Вместе 4");
+    host.setAttribute("aria-label","Черновик 2 · Квадроромб");
     fieldStage.setAttribute("data-four-layers","");
     fieldStage.append(host);
     const release=()=>{
@@ -23597,7 +23597,7 @@
     constructionFrames=last?{at,first,last,running:false,next:0,draw}:null;
     fieldStage.toggleAttribute("data-xor-rows",!!last);
     stepSize.disabled=!!last;
-    frameSlider.setAttribute("aria-label",first===0?"Вместе 4 · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
+    frameSlider.setAttribute("aria-label",first===0?"Квадроромб · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
     frameSlider.min=String(last?first:0);
     syncTransport();syncFrameSlider();
     if (draw) draw(at,false);
@@ -31695,7 +31695,7 @@
   if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && typeof kvFour!=="undefined") {
     const state=location.hash==="#preset="+kvFour.presetId ? kvFour.example() : kvFour.decode(query.get("four"));
     if (state) requestAnimationFrame(()=>openFourLayers(state));
-    else if (query.has("four")) showShareStatus("Не удалось прочитать параметры «Вместе 4».");
+    else if (query.has("four")) showShareStatus("Не удалось прочитать параметры «Квадроромб».");
   }
   if (squareWalk && query.has("serp")) requestAnimationFrame(() => squareWalk.open(query));
   if (draftTwo) requestAnimationFrame(() => root.setAttribute("data-controls-ready",""));

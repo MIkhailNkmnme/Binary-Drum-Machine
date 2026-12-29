@@ -9,8 +9,8 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
  view.append(stage);dialog.append(view);
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
- brand.setAttribute('aria-label','Вместе 4');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=32">Квадротрон</a><strong>Вместе 4</strong>'+
+ brand.setAttribute('aria-label','Квадроромб');
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=33">Квадротрон</a><strong>Квадроромб <small>v0.236</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -72,7 +72,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   insetY=edge==='top'?rect.height+2:0;
   roomW=w-(vertical?rect.width+2:0);
   roomH=h-(vertical?0:rect.height+2);
-  brand.style.left=(insetX+4)+'px';brand.style.top=(insetY+4)+'px';
+  brand.style.left=(insetX+4)+'px';brand.style.top=(insetY+(w<900?1:4))+'px';
   view.style.setProperty('--fk-room',roomW+'px');
   view.style.setProperty('--fk-left',insetX+'px');
   view.style.setProperty('--fk-bottom',(edge==='bottom'?rect.height+2:0)+'px');
@@ -204,12 +204,12 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=235'),link('Спирали','./?v=235#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=236'),link('Спирали','./?v=236#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=3');
+  const page=link('Отдельная страница ↗','four.html?v=236');
   page.target='_blank';page.rel='noopener';
-  const update=()=>{page.href='four.html?v=3&four='+encodeURIComponent(JSON.stringify(share()))};
+  const update=()=>{page.href='four.html?v=236&four='+encodeURIComponent(JSON.stringify(share()))};
   listen(page,'pointerdown',update);listen(page,'click',update);
   scenes.append(page);
  }
@@ -233,15 +233,15 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,share,s
   const label=button.firstElementChild;
   button.setAttribute('aria-label',button.title);label.textContent=caption(label.textContent);
  }
- group('scenes','Варианты','#9ac6ff',[scenes],(w)=>narrow()?[3,33]:[w/2-60,4],'center');
- group('layers','Слои','#7ceac3',[source,layers],()=>narrow()?[3,60]:[8,43],'start',true);
- const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?33:8],'end',true);
- group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?60:colors.open&&!colors.state.xy?178:36],'end',true);
+ group('scenes','Варианты','#9ac6ff',[scenes],(w)=>narrow()?[3,35]:[w/2-60,4],'center');
+ group('layers','Слои','#7ceac3',[source,layers],()=>narrow()?[3,61]:[8,46],'start',true);
+ const colors=group('colors','Цвета','#ffcc66',[filter],(w)=>[w-126,narrow()?35:8],'end',true);
+ group('analysis','Дыры','#d5b0ff',[search],w=>[w-126,narrow()?61:colors.open&&!colors.state.xy?178:36],'end',true);
 
  // Use the same controls and geometry as the Spiral player. Shadow DOM
  // keeps their IDs separate from the stream player in the parent document.
  const bar=make('div','fk-player');
- bar.dataset.floating='';bar.setAttribute('role','group');bar.setAttribute('aria-label','Плеер Вместе 4');
+ bar.dataset.floating='';bar.setAttribute('role','group');bar.setAttribute('aria-label','Плеер Квадроромб');
  view.append(bar);
  const root=bar.attachShadow({mode:'open'});
  root.innerHTML='<link rel="stylesheet" href="../../mayatnik/rhomb-transport.css?v=1260">'+

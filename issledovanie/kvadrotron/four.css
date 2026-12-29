@@ -93,7 +93,8 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
  position:absolute;left:4px;top:4px;display:flex;gap:9px;align-items:center;
  padding:4px 6px;background:#0b1928ed;font:600 12px/19px 'Segoe UI',system-ui;color:#c4e3f2
 }
-#kv-four .fk-brand strong{margin:0;font-size:14px}
+#kv-four .fk-brand strong{margin:0;font-size:14px;white-space:nowrap}
+#kv-four .fk-brand small{font:600 11px/1 system-ui;color:#a9c5d8}
 #kv-four .fk-brand a{margin:0;color:#80d6ff;text-underline-offset:3px}
 #kv-four .fk-brand button{
  font:inherit;min-width:23px;color:#aae7ec;background:#0f2535;
@@ -167,7 +168,21 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 #kv-four .fk-group .fk-body .gz-hx[data-was-on][aria-pressed=false]:hover:not(:active,:focus-visible)::before{inset:0}
 #kv-four .fk-group .fk-body .gz-hx[aria-pressed=true]::before{inset:2px}
 #kv-four .fk-group .fk-body .gz-hx:active::before{inset:3px}
-#kv-four .fk-brand [data-turn][aria-pressed=true]{border-color:#ffdc88;background:#302a20}
+/* Clip the hit area as well as the paint. The slot stays fixed at either angle. */
+#kv-four .fk-brand button[data-turn],#kv-four [data-tools] button[data-turn]{
+ --shape:inset(0);position:relative;display:grid;place-items:center;
+ width:30px;min-width:30px;height:30px;padding:0;border:0;flex:none;
+ background:currentColor;color:#ffdc88;font:700 11px/1 'Segoe UI',sans-serif;
+ clip-path:var(--shape);outline:0
+}
+#kv-four button[data-turn][aria-pressed=true]{--shape:polygon(50% 0,100% 50%,50% 100%,0 50%);font-size:10px}
+#kv-four button[data-turn]::before{
+ content:"";position:absolute;inset:1px;background:#1b2430;clip-path:inherit
+}
+#kv-four button[data-turn][aria-pressed=true]::before{inset:2px}
+#kv-four button[data-turn]:is(:hover,:focus-visible)::before{inset:3px}
+#kv-four button[data-turn]:active::before{inset:4px}
+#kv-four button[data-turn] span{position:relative;pointer-events:none}
 #kv-four .fk-view [data-hover]{left:calc(var(--fk-left) + 6px);bottom:calc(var(--fk-bottom) + 4px);top:auto;font:12px/1.2 monospace;padding:3px 5px}
 #kv-four .fk-view [data-hover]:empty{display:none}
 #kv-four .fk-player{width:min(440px,var(--fk-room,100vw) - 6px);container-type:inline-size}
@@ -187,7 +202,14 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 @keyframes fk-average-blink{50%{color:#ff979a;text-shadow:0 0 6px #ff3645;filter:brightness(1.4)}}
 @media(prefers-reduced-motion:reduce){#kv-four .fk-view>[data-average]{animation:none}}
 #kv-four .fk-view:fullscreen{width:100%;height:100%}
+@media(max-width:899px){
+ #kv-four .fk-brand{top:1px;left:2px;padding:0 4px;gap:6px}
+}
+@media(max-width:400px){
+ #kv-four .fk-brand{font-size:11px;gap:4px;padding-inline:1px}
+ #kv-four .fk-brand strong{font-size:12px}
+ #kv-four .fk-brand small{font-size:10px}
+}
 @media(max-width:840px){
- #kv-four .fk-brand{top:1px;left:2px;padding:2px 4px;gap:6px}
  #kv-four .fk-view [data-hover]{bottom:calc(var(--fk-bottom) + 122px)}
 }
