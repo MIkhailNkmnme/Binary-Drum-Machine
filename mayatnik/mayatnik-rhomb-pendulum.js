@@ -1677,7 +1677,7 @@
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let cellSound, kvGrid, mirrorJoin, gridSearchSource=null;
   let field, depth, frame, column, branches, routeWrap;
-  let fieldMask, maskRun=0;
+  let fieldMask, enclosures, maskRun=0;
   let builder, beforeBuilder, builderCamera, pendingBuilderScroll;
   function toggleBuilderPhases() {
     if (!multiplePhaseView()) {
@@ -11163,6 +11163,8 @@
         mirrorJoin.paint(field,frame,recordedFrameDifference());
       }
       fieldMask?.paint(context,maskView);
+      if(enclosures&&!privateRunDepth)enclosures.paint(context,seekTarget==null?maskView:null,signedFrame(frame),
+        ({xor:"XOR",or:"ИЛИ",and:"И",xnor:"XNOR"})[options.buildMode] || "Ромб-2",seekTarget);
       fieldTurn?.finish();
       // Wave, phases and rotated views may bypass the ordinary field bit plane.
       if (!hubScene) hubOptics?.finishFrame(context,fieldTurn?.active);
@@ -14394,7 +14396,7 @@
       const h = Math.max(1, Math.round(rect.height * ratio));
       const center = horizontalCenter() - fieldColumns().origin;
       const waveLayout = wave ? waveFieldLayout() : null;
-      const fitOriginal = draftTwo && mainTab && (axes || (wave && !halfPhases)) &&
+      const fitOriginal = draftTwo && mainTab && !enclosures?.focused && (axes || (wave && !halfPhases)) &&
         !windowBox && !stackCamera && !fieldTurn?.active && !builder?.editing && !view.gifCrop.enabled &&
         !fixedVideoFormat() && viewWidth * scale <= w;
       if (fitOriginal) {
@@ -31004,6 +31006,41 @@
     mountZeroTrail(byId("romb-simple-ink"));
     if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && !inline && !variantPane && !ringComparisonPane) {
       fieldMask=window.RhombSelection?.mount({anchor:byId("romb-thinning-group"),canvas,pause:pauseForPicker,redraw});
+      enclosures=window.RhombEnclosures?.mount({
+        root,anchor:byId("romb-join-group") || byId("romb-field-view-group"),canvas,redraw,
+        focus(points,scene,panel){
+          stop();
+          const [[left,top],,[right,bottom]]=points;
+          const box=projectBox(left-scene.origin,right+1-scene.origin,bottom+1-scene.rowOrigin,
+            scene.square,top-scene.rowOrigin);
+          const rect=canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;
+          const visible=fieldTurn?.active?fieldTurn.visibleLogicalRect():rect;
+          let x0=visible.left,x1=visible.right,y0=visible.top,y1=visible.bottom;
+          if(!fieldTurn?.active){
+            y0=Math.max(0,y0);y1=Math.min(innerHeight,y1);
+            if(panel){
+              if(panel.left-x0>(x1-x0)*.4)x1=panel.left;
+              else if(x1-panel.right>(x1-x0)*.4)x0=panel.right;
+              else if(panel.top-y0>y1-panel.bottom)y1=panel.top;
+              else y0=panel.bottom;
+            }
+          }
+          const scale=ratio*Math.min(Math.max(32,x1-x0-40)/(box.right-box.left),
+            Math.max(32,y1-y0-80)/(box.bottom-box.top));
+          setFieldZoomMode("plain");
+          view.scale=limitPixelScale(scale>=1?Math.floor(scale):1/Math.ceil(1/scale),view);
+          const css=view.scale/ratio,midX=(box.left+box.right)/2,midY=(box.top+box.bottom)/2;
+          view.x=midX+(rect.left+rect.right-x0-x1)/(2*css);
+          view.y=midY+(rect.top+rect.bottom-y0-y1)/(2*css);
+          const bounds=projectedBounds();
+          if(layoutFieldHeight(bounds,view.scale)!==null){
+            if(fieldTurn?.active)fieldTurn.anchorScroll({x:midX,y:midY},bounds,css,innerHeight/2,fieldTopScrollSpace);
+            else window.scrollTo({top:scrollY+fieldBoard.getBoundingClientRect().top+fieldTopScrollSpace+
+              (midY-bounds.top)*css-(y0+y1)/2,behavior:"instant"});
+          }
+          save();redraw();
+        }
+      });
     }
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
@@ -31497,6 +31534,10 @@
     else if (sharedScene && query.get("view")==="field" && inkLab?.levels) inkLab.showPlainField();
   }
   reset(referenceFrame ? undefined : sharedScene);
+  if(enclosures && !sharedScene && query.has("romb-frame")){
+    const target=Number(query.get("romb-frame"));
+    if(Number.isSafeInteger(target)&&target>=0&&target<=maxFrame)seek(target,0);
+  }
   if (hubPlayer) {
     window.captureHubDraftHash=()=>{
       const scene=window.captureHubSnapshot();

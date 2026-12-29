@@ -18,7 +18,7 @@ function fourEnclosureBoundary({bits,w},{points,regions},index){
  const current=regions[index],bit=current.bit,opposite=1-bit;
  const ink=new Uint8Array(bits.length),queue=new Int32Array(bits.length);
  const side=[-w,1,w,-1];
- let cells=0,parts=0,open=false,minX=w,minY=w,maxX=0,maxY=0;
+ let cells=0,parts=0,open=false,minX=w,minY=bits.length/w,maxX=0,maxY=0;
  function flood(seed){
   if(ink[seed])return;
   parts++;
@@ -52,17 +52,20 @@ function fourEnclosureBoundary({bits,w},{points,regions},index){
 
 // The Spiral controls move as one DOM subtree, including when undocked.
 // A shadow root isolates their IDs from the Spiral dialog in Kvatroskop.
-function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
+function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme,
+ appName='Квадроромб',prefix='four-',stylesheet='spiral-enclosures.css?v=249',
+ plane=model=>FourSigns.plane(model),pickCell,positionKey='kvadrotron:four:enclosures:position'}){
+ const key=name=>prefix+name;
  const host=document.createElement('div');
  host.className='fk-areas';
  const root=host.attachShadow({mode:'open'});
  root.innerHTML=`
-  <link rel="stylesheet" href="spiral-enclosures.css?v=249">
+  <link rel="stylesheet" href="${stylesheet}">
   <style>
    #spiral{position:absolute;inset:0;--rail-left:0px;--rail-right:0px;--rail-bottom:0px;--sp-top:0px}
    #sp-surround{pointer-events:auto}
   </style>
-  <div id="spiral"><div id="sp-surround" role="dialog" aria-label="Окружения на всём поле Квадроромба" hidden></div></div>`;
+  <div id="spiral"><div id="sp-surround" role="dialog" aria-label="Окружения · ${appName}" hidden></div></div>`;
  view.append(host);
  const params=new URLSearchParams(location.search);
  const tones=[],colors=[];
@@ -74,7 +77,7 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
    b.style.setProperty('--area-ink',tones[i]);
    b.style.setProperty('--area-text',FieldPalette.dark(tones[i])?'#fff':'#081723');
   });
-  if(boundary)boundary.view.colors=boundaryColors(boundary.bit);
+  if(boundary?.view)boundary.view.colors=boundaryColors(boundary.bit);
  }
  function boundaryColors(bit){
   const rgb=c=>parseInt(c.slice(1),16);
@@ -94,7 +97,7 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
  detail.hidden=true;
  const control=id=>row.querySelector('#sp-area-'+id);
  const wall=control('wall'),back=control('prev'),forward=control('next'),fit=control('fit'),label=control('index');
- const initial=Number(params.get('four-wall'));
+ const initial=Number(params.get(key('wall')));
  let focus=Number.isSafeInteger(initial)&&initial>0?initial-1:-1;
  let latest=null,field=null,boundary=null;
  const bitLabel=bit=>bit?'единицы':'нули';
@@ -107,19 +110,19 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
   label.textContent=focus<0?'Нажмите на находку':n?(focus+1)+' / '+n:'Нет находок';
   detail.hidden=!boundary;
   if(!boundary)return;
-  const r=(field.w-1)/2,b=boundary;
+  const x0=field.originX??(field.w-1)/2,y0=field.originY??x0,b=boundary;
   detail.textContent='Выбрано '+b.bit+' · '+b.size+' кл.   Ещё '+(b.bit?'единиц':'нулей')+' по фильтру · '+b.otherCells+' в '+b.others+' обл.\n'+
    'Окружающие '+(b.bit?'нули':'единицы')+' · '+b.cells+' кл. · '+(b.parts>1?'участков '+b.parts+' · ':'')+(b.open?'до пустоты':'снаружи только '+bitLabel(b.bit))+'\n'+
-   'X '+(b.minX-r)+'…'+(b.maxX-r)+'   Y '+(b.minY-r)+'…'+(b.maxY-r)+'   ·   белым выбранная область';
+   'X '+(b.minX-x0)+'…'+(b.maxX-x0)+'   Y '+(b.minY-y0)+'…'+(b.maxY-y0)+'   ·   белым выбранная область';
  }
  function select(index,zoom=false){
-  focus=index;
+  initialFit=false;focus=index;
   boundary=null;
   const url=new URL(location.href);
-  if(index>=0)url.searchParams.set('four-wall',String(index+1));else url.searchParams.delete('four-wall');
+  if(index>=0)url.searchParams.set(key('wall'),String(index+1));else url.searchParams.delete(key('wall'));
   history.replaceState(history.state,'',url);
   syncOnly(!only.disabled);
-  syncBoundary();draw();
+  resolveBoundary();syncBoundary();draw();
   if(zoom&&boundary){
    const {minX,maxX,minY,maxY}=boundary;
    const controls=Array.from(view.querySelectorAll('.fk-brand,.fk-player,.fk-group,.fk-body,.fk-signs,.sp-zoom,.fk-area-toggle,.fk-find-toggle,.fk-sign-toggle,.fk-assembly-toggle'));
@@ -138,20 +141,23 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
  });
  listen(canvas,'pointerup',e=>{
   if(!down||e.clientX!==down[0]||e.clientY!==down[1]||areas.panel.hidden||!latest?.regions.length)return;
+  const i=pickCell?pickCell(e):fourCell(e);
+  if(i<0||i>=field.bits.length)return;
+  if(boundary&&boundary.ink[i]<3)return;
+  const j=latest.points.indexOf(i);
+  if(j>=0)select(latest.regions.findIndex(r=>r.start<=j&&j<r.end));
+ });
+ function fourCell(e){
   const box=canvas.getBoundingClientRect();
   const p=canvas.getContext('2d').getTransform().inverse().transformPoint({
    x:(e.clientX-box.left)*canvas.width/box.width,y:(e.clientY-box.top)*canvas.height/box.height
   });
   const w=latest.width,x=Math.floor(p.x+w/2),y=Math.floor(p.y+w/2);
-  if(x<0||x>=w||y<0||y>=w)return;
-  const i=y*w+x;
-  if(boundary&&boundary.ink[i]<3)return;
-  const j=latest.points.indexOf(i);
-  if(j>=0)select(latest.regions.findIndex(r=>r.start<=j&&j<r.end));
- });
+  return x<0||x>=w||y<0||y>=w?-1:y*w+x;
+ }
  const only=document.createElement('button');
  only.type='button';only.id='sp-area-only';only.textContent='Только находки';
- let isolated=params.get('four-only')==='1';
+ let isolated=params.get(key('only'))==='1';
  function syncOnly(active){
   only.disabled=!active;
   only.style.opacity=active?'1':'.55';
@@ -161,7 +167,7 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
  function setOnly(on){
   isolated=on;
   const url=new URL(location.href);
-  if(on)url.searchParams.set('four-only','1');else url.searchParams.delete('four-only');
+  if(on)url.searchParams.set(key('only'),'1');else url.searchParams.delete(key('only'));
   history.replaceState(history.state,'',url);
  }
  only.onclick=()=>{
@@ -171,15 +177,15 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
  };
  const areas=SpiralEnclosures.mount(root.getElementById('spiral'),model=>{
   // Same binary projection as the sign finder. An absent bit stays -1.
-  field=FourSigns.plane(model);
+  field=plane(model);
   const {bits,w}=field;
-  return {values:bits,width:w,height:w};
+  return {values:bits,width:w,height:field.h??w};
  },draw,{
-  appName:'Квадроромб',prefix:'four-',windowHeight:362,dockText:'↙ В Квадроромб',
-  positionKey:'kvadrotron:four:enclosures:position',home:view.clientWidth<900?[.5,1]:[1,.72],
+  appName,prefix,windowHeight:362,dockText:'↙ В '+appName,
+  positionKey,home:view.clientWidth<900?[.5,1]:[1,.72],
   onVisibility(open){
    const url=new URL(location.href);
-   if(open)url.searchParams.set('four-areas','1');else url.searchParams.delete('four-areas');
+   if(open)url.searchParams.set(key('areas'),'1');else url.searchParams.delete(key('areas'));
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   },
   notify(open,mask){
@@ -187,29 +193,35 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
    if(!mask&&focus>=0){
     focus=-1;
     const url=new URL(location.href);
-    url.searchParams.delete('four-wall');history.replaceState(history.state,'',url);
+    url.searchParams.delete(key('wall'));history.replaceState(history.state,'',url);
    }
    syncOnly(!!mask);
    toggle.setAttribute('aria-expanded',String(open));
    toggle.classList.toggle('on',!!mask);
-   toggle.title='Окружения по всему полю · '+(['выкл','0 в 1','1 в 0','оба режима'][mask])+' · Перетащите для перемещения';
+   if(pickCell)toggle.setAttribute('aria-pressed',String(!!mask));
+   toggle.title='Окружения по всему полю · '+(['выкл','0 в 1','1 в 0','оба режима'][mask])+(pickCell?'':' · Перетащите для перемещения');
   }
  });
  areas.panel.querySelector('#sp-area-open').before(only);
  areas.panel.append(row,detail);
  areas.load(params);
- if(params.get('four-areas')==='1')areas.show();
- if(focus>=0){
+ if(params.get(key('areas'))==='1')areas.show();
+ // A seek in Rhomb can display several intermediate frames before
+ // the requested one exists. Wait for a resolved, nonempty boundary.
+ let initialFit=focus>=0;
+ function fitOnLoad(){
+  if(!initialFit||!boundary)return;
+  initialFit=false;
   const sheet=root.querySelector('link');
   const showInitial=()=>requestAnimationFrame(()=>{
-   if(host.isConnected&&focus===initial-1&&boundary)select(focus,true);
+   if(host.isConnected&&boundary&&focus===Math.min(initial-1,latest.regions.length-1))select(focus,true);
   });
   if(sheet.sheet)showInitial();
   else sheet.addEventListener('load',showInitial,{once:true});
  }
  listen(toggle,'click',()=>{if(!toggle.dataset.dragged)areas.toggle()});
- function scan(model,step){
-  const result=areas.single(model,step,({5:'A ⊕ C',10:'B ⊕ D',15:'XOR 4'})[model.xor]||'ИЛИ');
+ function scan(model,step,caption){
+  const result=areas.single(model,step,caption||({5:'A ⊕ C',10:'B ⊕ D',15:'XOR 4'})[model.xor]||'ИЛИ');
   if(latest!==result){
    latest=result;boundary=null;
    if(!result)field=null;
@@ -218,18 +230,25 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
   }
   return result;
  }
+ function resolveBoundary(){
+  if(focus>=0&&latest?.regions.length&&!boundary){
+   boundary=fourEnclosureBoundary(field,latest,focus);
+   syncBoundary();
+  }
+ }
+ function read(model,step,caption){
+  const result=scan(model,step,caption);
+  resolveBoundary();fitOnLoad();
+  return {result,boundary,isolated:isolated||focus>=0};
+ }
  function projection(model,step){
   if(!isolated&&focus<0)return;
-  const result=scan(model,step);
+  const {result}=read(model,step);
   if(!result)return;
-  if(focus>=0&&result.regions.length){
-   if(!boundary){
-    boundary=fourEnclosureBoundary(field,result,focus);
-    const {ink,bit}=boundary;
-    boundary.view={...model,ink,mask:ink,channels:7,values:[0,1,2,3,4],
-     colors:boundaryColors(bit)};
-    syncBoundary();
-   }
+  if(boundary){
+   const {ink,bit}=boundary;
+   boundary.view??={...model,ink,mask:ink,channels:7,values:[0,1,2,3,4],
+    colors:boundaryColors(bit)};
    return boundary.view;
   }
   if(!result.projection){
@@ -257,5 +276,5 @@ function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme}){
    W:(Math.max(...xs)-l)*u,H:(Math.max(...ys)-t)*u},result,null,tones,scheme.cut);
   ctx.restore();
  }
- return {paint,projection,colors,setPalette,reset:areas.reset,escape:areas.escape,destroy:areas.destroy};
+ return {paint,projection,read,colors,setPalette,reset:areas.reset,escape:areas.escape,destroy:areas.destroy};
 }
