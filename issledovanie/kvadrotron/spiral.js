@@ -167,7 +167,7 @@ const kvSpiral=(()=>{
   emptySource=src;emptyAB=pair;hover=null;
   const label=pair?'A + B · 01=0, 10=1':'A + B · Вместе';
   fields[3].canvas.setAttribute('aria-label',label);
-  syncSingle();
+  syncSingle();refreshFilters();
   schedule();
  }
  const hasPairBit=(a,b)=>a>=0&&b>=0&&bits[a]!==bits[b];
@@ -298,6 +298,84 @@ const kvSpiral=(()=>{
   singleBar.querySelector('b').textContent=selected.title;
   singleBar.style.setProperty('--tint',selected.tint);
  }
+ // Each bit of the visibility mask is indexed by the original A,B pair.
+ // Change only the projection. Both clocks and searches keep their data.
+ const pairBar=dialog.querySelector('#sp-pair-filters');
+ const pairTabs={ab:dialog.querySelector('[data-wide="ab"]'),xor:dialog.querySelector('[data-wide="xor"]')};
+ const pairButtons=[...pairBar.querySelectorAll('[data-pair-code]')];
+ const pairMasks={ab:15,xor:15};
+ const pairOn=(name,a,b)=>!!(pairMasks[name]&(1<<(2*Number(a)+Number(b))));
+ // A lone bit is not a 10 or 01 pair. Keep its position and use a neutral
+ // swatch when filtering the usual A+B palette, also in exported images.
+ const loneColor=a=>pairMasks.ab!==15?4:a<0?1:2;
+ const pairName=n=>n.toString(2).padStart(2,'0');
+ function readPairFilters(params){
+  for(const name of Object.keys(pairMasks)){
+   const value=params.get(name+'Pairs');
+   pairMasks[name]=value==='none'?0:/^[01]{2}(,[01]{2})*$/.test(value)?
+    value.split(',').reduce((m,s)=>m|(1<<parseInt(s,2)),0):15;
+  }
+ }
+ function refreshFilters(){
+  const name=pairBar.dataset.owner;
+  for(const [id,button] of Object.entries(pairTabs)){
+   button.toggleAttribute('data-filtered',pairMasks[id]!==15);
+   button.setAttribute('aria-expanded',String(!pairBar.hidden&&id===name));
+  }
+  if(pairBar.hidden)return;
+  const label=name==='ab'?'A+B':'XOR';
+  pairBar.setAttribute('aria-label',label+' · Видимые пары A и B');
+  for(const b of pairButtons){
+   const code=+b.dataset.pairCode,on=!!(pairMasks[name]&(1<<code));
+   const pair=pairName(code);
+   const output=name==='xor'?triples[code][2]:emptyAB?(code===1||code===2?pair[0]:'·'):'';
+   b.disabled=output==='·';
+   if(output)b.dataset.result='→ '+output;else delete b.dataset.result;
+   const hint=b.disabled?pair+' · Скрыто режимом «Пустоты · A+B»':
+    label+' · '+(on?'Скрыть ':'Показать ')+pair+(output?' → '+output:'');
+   b.setAttribute('aria-pressed',String(on&&!b.disabled));
+   b.setAttribute('aria-label',hint);setViewHint(b,hint);
+  }
+ }
+ function updatePairs(next){
+  const name=pairBar.dataset.owner;
+  pairMasks[name]=next;
+  const url=new URL(location.href);
+  const visible=[0,1,2,3].filter(n=>next&(1<<n)).map(pairName);
+  if(next===15)url.searchParams.delete(name+'Pairs');
+  else url.searchParams.set(name+'Pairs',visible.join(',')||'none');
+  history.replaceState(history.state,'',url);
+  hover=null;refreshFilters();schedule();
+ }
+ let hidePairs;
+ function showFilters(name=viewNames[focused]){
+  clearTimeout(hidePairs);
+  if(Object.hasOwn(pairTabs,name)){
+   if(pairBar.dataset.owner!==name)pairBar.dataset.owner=name;
+   if(pairBar.hidden)pairBar.hidden=false;
+  }else if(!pairBar.hidden)pairBar.hidden=true;
+  refreshFilters();
+ }
+ function releaseFilters(){
+  clearTimeout(hidePairs);
+  hidePairs=setTimeout(()=>{if(!pairBar.matches(':hover,:has(:focus-visible)'))showFilters()},280);
+ }
+ for(const [name,button] of Object.entries(pairTabs)){
+  button.setAttribute('aria-controls',pairBar.id);
+  const preview=()=>{if(focused===-1)showFilters(name)};
+  button.addEventListener('pointerenter',preview);
+  button.addEventListener('focus',preview);
+  button.addEventListener('keydown',e=>{
+   if(e.key!=='Tab'||e.shiftKey||pairBar.hidden||pairBar.dataset.owner!==name)return;
+   e.preventDefault();pairBar.querySelector('button:enabled').focus();
+  });
+  button.addEventListener('pointerleave',releaseFilters);
+  button.addEventListener('blur',releaseFilters);
+ }
+ pairBar.onpointerenter=()=>clearTimeout(hidePairs);
+ pairBar.onpointerleave=pairBar.onfocusout=releaseFilters;
+ for(const b of pairButtons)b.onclick=()=>updatePairs(pairMasks[pairBar.dataset.owner]^(1<<Number(b.dataset.pairCode)));
+ pairBar.querySelector('[data-pairs-all]').onclick=()=>updatePairs(15);
  function focus(i,update=true){
   if(update&&!wide&&dialog.open){
    const url=new URL(location.href);
@@ -305,7 +383,7 @@ const kvSpiral=(()=>{
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   }
   toTop();
-  focused=i;hover=null;panes.classList.toggle('single',i!==-1);syncSingle();
+  focused=i;hover=null;panes.classList.toggle('single',i!==-1);syncSingle();showFilters();
   const four=wide==='four'||sideLayout()||(!wide&&sourceHidden&&i===-1);
   panes.classList.toggle('four',four);
   const selectedView=wide||(i>0?viewNames[i]:four?'four':'');
@@ -1246,8 +1324,9 @@ const kvSpiral=(()=>{
    if(a>=0)at(fields[1],pa);
    if(b>=0)at(fields[2],pb);
    for(const k of new Set([pa,pb])){
-    if(!emptyAB||hasPairBit(indexA(k),indexB(k)))at(fields[3],k);
-    if(indexA(k)>=0&&indexB(k)>=0)at(fields[4],k);
+    const ai=indexA(k),bi=indexB(k),paired=ai>=0&&bi>=0;
+    if((!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi])))at(fields[3],k);
+    if(paired&&pairOn('xor',bits[ai],bits[bi]))at(fields[4],k);
     if(focused===tripleIndex)at(fields[tripleIndex],k);
    }
   }
@@ -1273,7 +1352,10 @@ const kvSpiral=(()=>{
    if(Number.isInteger(col)&&col>=0&&col<rows[y].length&&id<count&&(!emptySource||bits[id]!=='0'))hover={id};
   }else if(i&&x>=0&&x<side&&y>=0&&y<side){
    const p=y*side+Math.floor(x);
-   if(i===3&&emptyAB?hasPairBit(indexA(p),indexB(p)):indexA(p)>=0||indexB(p)>=0)hover={p};
+   const ai=indexA(p),bi=indexB(p),paired=ai>=0&&bi>=0;
+   const shown=i===3?(!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi])):
+    i===4?paired&&pairOn('xor',bits[ai],bits[bi]):true;
+   if(shown&&(ai>=0||bi>=0))hover={p};
   }
   if(last?.id!==hover?.id||last?.p!==hover?.p)highlight();
  }
@@ -1430,14 +1512,14 @@ const kvSpiral=(()=>{
    }
    if(i<0||j<0){
     if(showBoth&&!emptyAB){
-     const color=rowColors?ca||cb:changes?mask^(flip?3:0):(i<0?1:2);
+     const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
      if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
      else if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],(u??'·')+(v??'·'),false,rowColors?ink[color]:null,ink[flip?3:0]);
     }
     continue;
    }
    const bit=u!==v;
-   if(showBoth&&(!emptyAB||bit)){
+   if(showBoth&&(!emptyAB||bit)&&pairOn('ab',u,v)){
     if(rowColors&&!emptyAB){
      if(both.dual){both.pixels[2*k]=rgba[ca];both.pixels[2*k+1]=rgba[cb]}
      else if(both.dense)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
@@ -1447,7 +1529,7 @@ const kvSpiral=(()=>{
      if(both.dense)both.pixels[k]=rgba[color];else cell(both,x,y,ink[color],emptyAB?u:u+v,false,null,ink[flip?3:0]);
     }
    }
-   if(showXor){
+   if(showXor&&pairOn('xor',u,v)){
     const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?6:0);
     if(xor.dense)xor.pixels[k]=rgba[color];else cell(xor,x,y,ink[color],bit?'1':'0');
    }
@@ -1520,7 +1602,7 @@ const kvSpiral=(()=>{
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=new URL('../spiral-512/?v=44&source=current#build',location.href);
+  const url=new URL('../spiral-512/?v=45&source=current#build',location.href);
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
@@ -1575,6 +1657,7 @@ const kvSpiral=(()=>{
    dialog.dispatchEvent(new Event('spiralopen'));
   }
   const params=new URLSearchParams(location.search);
+  readPairFilters(params);
   let grid=params.get('grid');
   if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
   setCellGrid(grid!=='0');
@@ -1735,7 +1818,7 @@ const kvSpiral=(()=>{
    }
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(sideLayout()||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys,#sp-levels')){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys,#sp-levels,#sp-pair-filters')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
@@ -1885,9 +1968,11 @@ const kvSpiral=(()=>{
     if(ca)cell(maps[1],x,y,ca,u);
     if(cb)cell(maps[2],x,y,cb,v);
     if(ca&&cb){
-     if(originalPair&&!emptyAB)cell(maps[3],x,y,ca,u+v,false,cb);
-     else if(originalPair&&u!==v)cell(maps[3],x,y,ca,u);
-     cell(maps[4],x,y,palette[rowPaint.xor(a,b,u,v,false)],u===v?'0':'1');
+     if(originalPair&&pairOn('ab',u,v)){
+      if(!emptyAB)cell(maps[3],x,y,ca,u+v,false,cb);
+      else if(u!==v)cell(maps[3],x,y,ca,u);
+     }
+     if(pairOn('xor',u,v))cell(maps[4],x,y,palette[rowPaint.xor(a,b,u,v,false)],u===v?'0':'1');
     }else if(originalPair&&!emptyAB&&(ca||cb))cell(maps[3],x,y,ca||cb,u??v,true);
     continue;
    }
@@ -1895,9 +1980,9 @@ const kvSpiral=(()=>{
    if(a>=0)cell(maps[1],x,y,colors[comparing?deltaA[mask]:(u==='1'?2:0)],u);
    if(b>=0)cell(maps[2],x,y,colors[comparing?deltaB[mask]:(v==='1'?1:0)],v);
    if(a>=0&&b>=0){
-    if(originalPair&&(!emptyAB||u!==v))cell(maps[3],x,y,colors[comparing?mask:2*(+u)+(+v)],emptyAB?u:u+v);
-    cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
-   }else if(originalPair&&!emptyAB&&(a>=0||b>=0))cell(maps[3],x,y,colors[comparing?mask:(a<0?1:2)],u??v,true);
+    if(originalPair&&pairOn('ab',u,v)&&(!emptyAB||u!==v))cell(maps[3],x,y,colors[comparing?mask:2*(+u)+(+v)],emptyAB?u:u+v);
+    if(pairOn('xor',u,v))cell(maps[4],x,y,palette[comparing?deltaXor[mask]:(u===v?0:6)],u===v?'0':'1');
+   }else if(originalPair&&!emptyAB&&(a>=0||b>=0))cell(maps[3],x,y,palette[comparing?mask:loneColor(a)],u??v,true);
   }
   // Paint an enlarged composite separately so changing its font never
   // changes A, B or XOR in the exported sheet.
@@ -1908,11 +1993,12 @@ const kvSpiral=(()=>{
     if(a<0&&b<0)continue;
     const x=k%side,y=Math.floor(k/side),mask=comparing?changeMask(a,b,ref):null;
     if(withTriple){tripleCell(maps[3],x,y,k,a,b,palette,null,mask,false);continue}
+    if(a>=0&&b>=0&&!pairOn('ab',u,v))continue;
     const text=(u??'·')+(v??'·');
     if(rowColors){
      const ca=a>=0?palette[rowPaint.tone(a,u,false)]:null,cb=b>=0?palette[rowPaint.tone(b,v,false)]:null;
      cell(maps[3],x,y,ca||cb,text,false,cb||ca);
-    }else cell(maps[3],x,y,colors[mask??(a<0?1:b<0?2:2*(+u)+(+v))],text);
+    }else cell(maps[3],x,y,palette[mask??(a<0||b<0?loneColor(a):2*(+u)+(+v))],text);
    }
   }
   enclosures.render(maps,slots,enclosureKey(),!emptyAB,true);

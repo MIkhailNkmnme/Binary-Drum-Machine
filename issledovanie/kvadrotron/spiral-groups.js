@@ -12,7 +12,7 @@ function mountSpiralGroups(dialog,enclosures){
  try{state=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}};
  const groups=[];
- const single=q('#sp-single');
+ const single=q('#sp-single'),filters=q('#sp-pair-filters');
  let topStrips=[];
  const clamp=(x,n)=>Math.max(0,Math.min(n,x));
  const bounds=()=>[Math.max(0,dialog.clientWidth-120),Math.max(0,dialog.clientHeight-24)];
@@ -326,6 +326,28 @@ function mountSpiralGroups(dialog,enclosures){
   single.style.left=clamp(anchor-(reverse?width-size:0),view.clientWidth-width)+'px';
   single.style.top=clamp(top,view.clientHeight-single.offsetHeight)+'px';
  }
+ function placeFilters(left,right){
+  const keys=strips[0].node;
+  if(filters.hidden||!keys.offsetWidth)return;
+  const button=keys.querySelector('[data-wide="'+filters.dataset.owner+'"]');
+  const edge=keys.dataset.edge,r=button.getBoundingClientRect(),home=single.getBoundingClientRect();
+  const vertical=edge==='left'||edge==='right';
+  const w=filters.offsetWidth,h=filters.offsetHeight;
+  const x=vertical?(edge==='left'?left:view.clientWidth-right-w):r.left+(r.width-w)/2;
+  let y;
+  if(vertical){
+   y=single.hidden?r.top+(r.height-h)/2:home.bottom+2;
+   if(y+h>view.clientHeight&&!single.hidden)y=home.top-h-2;
+  }else if(edge==='top')y=(single.hidden?r.bottom:home.bottom)+2;
+  else y=(single.hidden?r.top:home.top)-h-2;
+  if(!vertical&&levels.offsetWidth&&levels.dataset.edge===edge){
+   const phases=levels.getBoundingClientRect();
+   if(phases.left<x+w&&phases.right>x&&phases.top<y+h&&phases.bottom>y)
+    y=edge==='top'?phases.bottom+2:phases.top-h-2;
+  }
+  filters.style.left=clamp(x,view.clientWidth-w)+'px';
+  filters.style.top=clamp(y,view.clientHeight-h)+'px';
+ }
  function followsWindows(){
   return !levels.hasAttribute('data-drag')&&(!levelPrefs.pin||!levelPrefs.edge);
  }
@@ -351,7 +373,7 @@ function mountSpiralGroups(dialog,enclosures){
   view.style.setProperty('--rail-height',Math.max(0,end-leftStart)+'px');
   const left=dock('left',leftStart,end),right=dock('right',start,end);
   topRow(left,right,leftStart);
-  placeHome(left,right);
+  placeHome(left,right);placeFilters(left,right);
   const insets=[left,right,bottom,start].join('/');
   if(lastInsets!==insets){
    lastInsets=insets;
@@ -371,6 +393,7 @@ function mountSpiralGroups(dialog,enclosures){
  }
  const observer=new ResizeObserver(layout);
  observer.observe(view);observer.observe(nav);observer.observe(heading);observer.observe(single);
+ new MutationObserver(layout).observe(filters,{attributeFilter:['data-owner','hidden']});
  new MutationObserver(layout).observe(single,{attributeFilter:['data-field','hidden']});
  for(const s of strips)observer.observe(s.node);
  window.addEventListener('resize',layout);
