@@ -41,7 +41,7 @@ const kvSpiral=(()=>{
   const markers=Array.from({length:2},()=>{
    const el=document.createElement('span');el.className='sp-marker';el.hidden=true;section.append(el);return el;
   });
-  return {section,canvas,markers,tint,triple:i===tripleIndex,get pair(){return i===3&&!emptyAB},ctx:canvas.getContext('2d'),
+  return {section,canvas,markers,tint,flow:i===1||i===2?i:0,triple:i===tripleIndex,get pair(){return i===3&&!emptyAB},ctx:canvas.getContext('2d'),
    get title(){return canvas.getAttribute('aria-label')}};
  });
  const mod=(n,m)=>(n%m+m)%m;
@@ -1063,7 +1063,7 @@ const kvSpiral=(()=>{
    const cols=offset(rx+1,nx)-sx,rows=offset(ry+1,ny)-sy;
    const x=box.positions?box.positions[id][0]:box.xs?box.tilesX+box.xs[rx]:(rx?box.cols-cols:0);
    const y=box.positions?box.positions[id][1]:box.ys?(box.tilesY||0)+box.ys[ry]:(ry?box.rows-rows:0);
-   return {rx,ry,nx,ny,sx,sy,cols,rows,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
+   return {rx,ry,nx,ny,sx,sy,cols,rows,flow:f.flow,u:f.u,ctx:f.ctx,W:f.W,H:f.H,
     x:f.x+(x-box.dx)*f.u,y:f.y+(y-box.dy)*f.u};
   });
  }
@@ -1239,6 +1239,10 @@ const kvSpiral=(()=>{
   }else{
    ctx.fillStyle=color;ctx.fillRect(l+gap,t+gap,u-gap*2,u-gap*2);
   }
+  if(arrows&&field.flow&&step&&u>=6){
+   const channel=field.flow-1;
+   SpiralArrivals.overlay(ctx,l,t,u,channel,arrivals.code(original,channel,motion,step),arrivals.departure(original,channel,motion,step));
+  }
   if(u>=(text.length>1?12:9)){
    ctx.fillStyle=outline?color:darkInk.has(color)?'#fff':'#061422';
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
@@ -1321,10 +1325,12 @@ const kvSpiral=(()=>{
    }
   }
   const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
-  const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step)].filter(Boolean).join(' ');
+  const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step,arrows)].filter(Boolean).join(' ');
   outputs.info.textContent=selected!==undefined?'Исходный бит '+label(selected):
    p!==undefined?'A '+sample(a,0)+'   ·   B '+sample(b,1)+
     '   ·   XOR '+(a<0||b<0?'—':Number(bits[a])^Number(bits[b])):
+   arrows&&(focused===1||focused===2||focused<0)?(step===0?'Кадр 0 · Исходная раскладка без стрелок':
+    'A и B · Хвост со стороны входа, наконечник указывает выход · ↩ стык цикла · Видно от 6 пикселей'):
    focused===4||focused===3&&!emptyAB?(step===0?'Кадр 0 · Исходная раскладка A и B · Нижние четверти пусты':
     '01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид'):
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
@@ -1369,6 +1375,19 @@ const kvSpiral=(()=>{
   for(const label of [normalKey,tripleKey,xorKey])label.hidden=label!==activeKey||rowColors||!changeKey.hidden;
   rowKey.hidden=!rowColors;
  }
+ const arrowButton=dialog.querySelector('#sp-arrows');
+ let arrows=false;
+ function setArrows(enabled,save=false){
+  arrows=enabled;
+  arrowButton.setAttribute('aria-pressed',String(enabled));
+  if(save){
+   const url=new URL(location.href);
+   if(enabled)url.searchParams.set('arrows','1');else url.searchParams.delete('arrows');
+   history.replaceState(history.state,'',url);
+   schedule();
+  }
+ }
+ arrowButton.onclick=()=>setArrows(!arrows,true);
  const gridButton=dialog.querySelector('#sp-cell-grid');
  let cellGrid=true;
  function setCellGrid(enabled,save=false){
@@ -1656,6 +1675,7 @@ const kvSpiral=(()=>{
   let grid=params.get('grid');
   if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
   setCellGrid(grid!=='0');
+  setArrows(params.get('arrows')==='1');
   setCompare(params.get('compare'),false);
   enclosures.load(params);
   setPitch(0,params.get('overview')==='1');
@@ -1946,7 +1966,7 @@ const kvSpiral=(()=>{
    ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
    ctx.fillText(f.title,x+12,y+22,(i?col:first)-24);
    const layout=levels.length&&i?levelBox(i,2,1):sideLayout()&&i?sideBox(i):box;
-   const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false},triple:f.triple,pair:f.pair};
+   const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false},flow:f.flow,triple:f.triple,pair:f.pair};
    if(i)mountTiles(map,layout);
    return map;
   });

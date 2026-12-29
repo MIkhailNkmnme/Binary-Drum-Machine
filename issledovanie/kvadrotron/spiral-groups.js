@@ -197,7 +197,7 @@ function mountSpiralGroups(dialog,enclosures){
   });
  }
  showLevels(!!levelPrefs.pin);
- group('view','вид','#ffcd8c',[q('[data-all]'),q('#sp-row-colors'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
+ group('view','вид','#ffcd8c',[q('[data-all]'),q('#sp-row-colors'),q('#sp-arrows'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
  const areas=group('areas','окружения','#ffbd72',[]);
  new MutationObserver(()=>{
   sync(areas);
