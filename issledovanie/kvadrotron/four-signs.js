@@ -57,14 +57,15 @@ const FourSigns=(()=>{
    if(table.has(key))table.get(key).name+=' / '+p.name;
    else table.set(key,{...p,hits:[]});
   }
+  const narrow=groups.get(3),wide=groups.get(5);
   for(let y=0;y<=w-5;y++){
    let code=0,len=0;
    for(let x=0,i=y*w;x<w;x++,i++){
     const a=bits[i],b=bits[i+w],c=bits[i+2*w],d=bits[i+3*w],e=bits[i+4*w];
     if((a|b|c|d|e)<0){len=code=0;continue}
     code=(code<<5)|(a<<4)|(b<<3)|(c<<2)|(d<<1)|e;len++;
-    if(len>=3)groups.get(3)?.get(code&32767)?.hits.push(i-2);
-    if(len>=5)groups.get(5)?.get(code&33554431)?.hits.push(i-4);
+    if(len>=3)narrow?.get(code&32767)?.hits.push(i-2);
+    if(len>=5)wide?.get(code&33554431)?.hits.push(i-4);
    }
   }
   return Array.from(groups.values()).flatMap(table=>Array.from(table.values())).filter(p=>p.hits.length);
@@ -119,6 +120,7 @@ const FourSigns=(()=>{
  const color=id=>'#'+tone(id).toString(16).padStart(6,'0');
  function mount({panel,toggle,canvas,read,draw,reveal,stop,layout,listen}){
   const key='kvadrotron:four:signs:1';
+  let auto=false,scanned=false;
   let saved=[],pending=null,results=[],selected=0,mark=null,start=null,picking=false,preview;
   try{
    const data=JSON.parse(localStorage.getItem(key));
@@ -131,7 +133,8 @@ const FourSigns=(()=>{
    <div class="sign-head"><b data-s="grip">⠿　Знаки · всё поле</b>${btn('close','×','Закрыть поиск знаков')}</div>
    <div class="sign-row"><select data-s="group" aria-label="Набор знаков"></select><select data-s="pattern" aria-label="Образец"></select></div>
    <div class="sign-sample"><canvas data-s="preview" aria-label="Образец знака"></canvas>
-    <div><output data-s="size"></output>${btn('pick','Выделить','Выделить свой знак прямоугольником на поле')}${btn('run','Искать','Искать точные совпадения на всём поле')}</div></div>
+    <div><output data-s="size"></output>${btn('pick','Выделить','Выделить свой знак прямоугольником на поле')}${btn('run','Искать','Искать точные совпадения на всём поле')}
+     ${btn('auto','Авто','Искать выбранные знаки на каждом кадре, пока панель открыта')}</div></div>
    <div data-s="saveRow" class="sign-row" hidden><input data-s="name" placeholder="Имя знака" aria-label="Имя знака" maxlength="40">${btn('save','Сохранить','Сохранить образец в этом браузере')}</div>
    <p data-s="status" role="status"></p>
    <div data-s="found" hidden>
@@ -150,6 +153,7 @@ const FourSigns=(()=>{
   const opt=(node,label,id=label)=>node.add(new Option(label,id));
   for(const name of ['Все знаки',...Object.keys(sets),'Свои'])opt(group,name);
   function showSample(p){
+   if(preview&&preview.rows===p?.rows&&preview.name===p.name)return;
    preview=p;
    const cv=$('preview'),ctx=cv.getContext('2d');
    const rows=p?.rows||[],w=rows[0]?.length||1,h=rows.length||1;
@@ -170,7 +174,7 @@ const FourSigns=(()=>{
    canvas.classList.toggle('fk-picking',on);
   }
   function clear(message=''){
-   results=[];mark=null;selected=0;
+   scanned=false;results=[];mark=null;selected=0;
    $('found').hidden=true;list.replaceChildren();status.textContent=message;
    pickingMode(false);
   }
@@ -178,6 +182,7 @@ const FourSigns=(()=>{
    $('saveRow').hidden=pattern.value!=='new';
    const p=sample();
    $('run').disabled=!p&&group.value==='Свои';
+   $('auto').disabled=$('run').disabled&&!auto;
    showSample(p||bank.find(b=>group.value==='Все знаки'||b.group===group.value));
    clear(!p&&group.value!=='Свои'?'Все образцы набора. Выберите знак для просмотра.':'Выберите «Искать» или выделите свой знак на поле.');
   }
@@ -195,52 +200,76 @@ const FourSigns=(()=>{
    const {w}=read().model,p=active();
    return {x:i%w,y:Math.floor(i/w),width:p.rows[0].length,height:p.rows.length};
   }
-  function select(n,zoom=false){
+  function setSelection(n){
    const p=active(),len=p.hits.length;
    selected=(n+len)%len;
-   const {x,y,width,height}=mark=rect(p.hits[selected]),r=read().model.radius;
+   const {x,y}=mark=rect(p.hits[selected]),r=read().model.radius;
    $('position').style.setProperty('--sign-color',color(p.base+selected));
    $('position').textContent=(selected+1)+' / '+len+'  ·  '+(x-r)+', '+(y-r);
    showSample(p);
+  }
+  function select(n,zoom=false){
+   setSelection(n);
+   const {x,y,width,height}=mark;
    if(zoom)reveal([[x,y],[x+width-1,y+height-1]]);
    else draw();
   }
-  function run(){
-   stop();clear();
+  // Synchronous with the frame builder. Only the manual action pauses
+  // playback. The caller draws the field once, with this frame's marks.
+  function searchFrame(){
+   const previous=active()?.name;
    const {model,k}=read(),field=plane(model);
    const p=sample(),own=group.value==='Свои';
    results=own?custom(field,p):scan(field,p?[p]:bank.filter(b=>group.value==='Все знаки'||b.group===group.value));
    results.sort((a,b)=>b.hits.length-a.hits.length);
    let count=0;
    results.forEach((b,i)=>{
-    b.base=count;count+=b.hits.length;opt(list,b.name+'   ·   '+b.hits.length,i);
+    b.base=count;count+=b.hits.length;
+    const text=b.name+'   ·   '+b.hits.length;
+    if(i>=list.length)opt(list,text,i);
+    else if(list.options[i].textContent!==text)list.options[i].textContent=text;
    });
    status.textContent='Кадр '+k+' · '+({5:'A ⊕ C',10:'B ⊕ D',15:'XOR 4'}[model.xor]||'ИЛИ')+' · Совпадений '+count;
-   if(count){$('found').hidden=false;select(0)}
-   else draw();
-   layout();
+   list.length=results.length;
+   $('found').hidden=!count;scanned=true;
+   if(!count){mark=null;selected=0;$('position').textContent='';return}
+   const index=results.findIndex(b=>b.name===previous);
+   list.selectedIndex=Math.max(0,index);
+   setSelection(index>=0?Math.min(selected,active().hits.length-1):0);
+  }
+  const automatic=()=>auto&&!panel.hidden&&!picking&&!$('run').disabled;
+  function refresh(){
+   if(automatic())searchFrame();
+   layout();draw();
+  }
+  function setAuto(on){
+   auto=on;pressed('auto',on);
+   $('auto').disabled=$('run').disabled&&!on;
+   status.setAttribute('aria-live',on?'off':'polite');
   }
   function setOpen(on){
    panel.hidden=!on;toggle.setAttribute('aria-expanded',String(on));
    if(!on){if(picking)clear('Выделение отменено.');pickingMode(false)}
-   layout();draw();
+   refresh();
   }
   toggle.onclick=()=>{if(!toggle.dataset.dragged)setOpen(panel.hidden)};
   $('close').onclick=()=>setOpen(false);
-  $('run').onclick=run;
+  setAuto(false);
+  $('auto').onclick=()=>{setAuto(!auto);if(auto)refresh()};
+  $('run').onclick=()=>{stop();clear();searchFrame();layout();draw()};
   $('pick').onclick=()=>{
    if(picking){clear('Выделение отменено.');draw();return}
    stop();clear('Обведите знак на поле от угла до угла. Esc отменяет выбор.');
    pickingMode(true);draw();
   };
-  group.onchange=()=>{pending=null;populate();draw();layout()};
-  pattern.onchange=()=>{syncPattern();draw();layout()};
+  group.onchange=()=>{pending=null;populate();refresh()};
+  pattern.onchange=()=>{syncPattern();refresh()};
   $('save').onclick=()=>{
    const name=$('name').value.trim()||'Знак '+(saved.length+1);
    const next=[{name,rows:pending.rows},...saved];
    try{localStorage.setItem(key,JSON.stringify(next))}
    catch{status.textContent='Не удалось сохранить образец. Проверьте свободное место в браузере.';return}
-   saved=next;pending=null;populate();status.textContent='Сохранено в этом браузере · '+name;layout();draw();
+   saved=next;pending=null;populate();status.textContent='Сохранено в этом браузере · '+name;refresh();
   };
   list.onchange=()=>select(0);
   $('back').onclick=()=>select(selected-1,true);$('next').onclick=()=>select(selected+1,true);
@@ -278,7 +307,7 @@ const FourSigns=(()=>{
    pending={name:'Свой знак',rows};group.value='Свои';$('name').value='';
    populate();mark=box;
    status.textContent='Образец готов. Можно искать сразу или сохранить.';
-   layout();draw();
+   refresh();
   },true);
   function paint(ctx){
    if(panel.hidden||!mark)return;
@@ -360,9 +389,20 @@ const FourSigns=(()=>{
   }
   populate();
   return {paint,grip:$('grip'),
-   digits(){group.value='Цифры';populate();setOpen(true);run()},
+   digits(value,on){
+    group.value='Цифры';populate();
+    if(value!=='digits'){pattern.value=bank.findIndex(p=>p.group==='Цифры'&&p.name===value);syncPattern()}
+    setAuto(on);setOpen(true);
+    if(!on)$('run').click();
+   },
    changed(){
-    if(results.length||mark||picking){clear('Кадр или поле изменились. Нажмите «Искать».');showSample(sample()||preview)}
+    if(automatic()){
+     const hadResults=results.length>0;
+     searchFrame();
+     if(hadResults!==(results.length>0))layout();
+     return;
+    }
+    if(scanned||mark||picking){clear('Кадр или поле изменились. Нажмите «Искать».');showSample(sample()||preview)}
    },
    escape(){
     if(panel.hidden)return false;

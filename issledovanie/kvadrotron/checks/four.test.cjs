@@ -15,6 +15,19 @@ function sample(k){
  return four.combine(frames,state.pivot,8,false,state.xor);
 }
 
+test('Знаки · цифра 2 на последовательных кадрах XOR 4',()=>{
+ const state=four.decode('xor196'),pend=four.pendulum(state.rows,767);
+ assert.equal(state.turn,true);
+ const two=S.bank.find(p=>p.group==='Цифры'&&p.name==='2');
+ for(const [step,count] of [10,8,4,12,14].entries()){
+  const frames=state.layers.map(l=>({...l,f:pend(l.n+step)}));
+  const model=four.combine(frames,state.pivot,8,false,state.xor);
+  const [{hits}]=S.scan(S.plane(model),[two]);
+  assert.equal(hits.length,count,'Кадр '+(state.k+step));
+  if(!step)assert.equal(hits[0],(model.radius-176)*model.w+model.radius-89);
+ }
+});
+
 // Reverse every occupied destination, independently of the forward map.
 // Check both four-bit masks, the original index and uniqueness, including zeroes.
 function verify(f,mode,order,mask,axisRight){

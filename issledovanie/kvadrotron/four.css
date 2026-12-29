@@ -247,6 +247,8 @@ html:has(#romb-field-stage[data-four-layers]){overflow:hidden}
 #kv-four .fk-signs [data-s=position]::before{content:'';display:inline-block;width:11px;height:11px;background:var(--sign-color);margin-right:5px;vertical-align:-1px}
 #kv-four .fk-signs .gz-hx{color:var(--c);width:120px}
 #kv-four .fk-signs .gz-hx[aria-pressed=true]::before{inset:2px}
+#kv-four .fk-signs [data-s=auto]{--c:#81eab9}
+#kv-four .fk-signs [data-s=auto][aria-pressed=true] span::before{content:'✓ '}
 #kv-four .fk-signs .gz-hx:disabled{opacity:.5;cursor:default}
 #kv-four .fk-signs :is([data-s=back],[data-s=next],[data-s=close]){width:32px;--gz-n:5px;font-size:16px}
 #kv-four .fk-signs .sign-sample{justify-content:space-evenly}
