@@ -231,3 +231,80 @@ test('fragment sets and origins agree with all contiguous intervals for small in
       }
   }
 });
+
+test('unspecified lengths versus all positive length compositions', () => {
+  const solveOpen = vm.runInContext('solveOpen',context);
+  for (const slots of [
+    [{length:null,zeros:2},{length:null,zeros:1}],
+    [{length:null,zeros:null},{length:2,zeros:1},{length:null,zeros:0}],
+    [{length:null,zeros:null},{length:null,zeros:1},{length:null,zeros:null}]
+  ]) for(let x=0;x<32;x++) for(const reorder of [true,false]) {
+    const bits=x.toString(2).padStart(5,'0');
+    const opts={ring:true,reorder,mirror:x%3===0,needle:x%2?'01':''};
+    const expected=new Set(), result=[];
+    function visit(rules,left) {
+      if (rules.length === slots.length) {
+        if (!left) for (const s of oracle(bits,rules,opts)) expected.add(s);
+        return;
+      }
+      const slot = slots[rules.length];
+      for (let length=1;length<=left;length++) {
+        if ((slot.length && slot.length!==length) || slot.zeros>length) continue;
+        visit(rules.concat({length,count:1,ones:slot.zeros===null?null:length-slot.zeros}),left-length);
+      }
+    }
+    visit([],5);
+    for(const row of solveOpen(bits,slots,opts)) {
+      if(!row)continue;
+      let pos=row.start;
+      result.push(row.lengths.map(n=>(bits+bits).slice(pos,pos+=n)).join('|'));
+    }
+    assert.deepEqual(result.sort(),[...expected].sort());
+  }
+});
+
+const fromEarlier = vm.runInContext('fromEarlier',context);
+test('previous lines: compare with independent rotations and substring enumeration', () => {
+  const pools = [['001','10'],['11','01','11'],['0','010'],['0011','010']];
+  for (const pool of pools) for (const rotate of [false,true]) for (const fragments of [false,true]) {
+    const choices = pool.map(s => {
+      const words = new Set();
+      for (let i=0; i<(rotate?s.length:1); i++) {
+        const turned=s.slice(i)+s.slice(0,i);
+        if (fragments) {
+          for (let a=0;a<s.length;a++) for(let b=a+1;b<=s.length;b++) words.add(turned.slice(a,b));
+        } else words.add(turned);
+      }
+      return words;
+    });
+    for (const repeat of [false,true]) for (let value=0;value<16;value++) {
+      const target=value.toString(2).padStart(4,'0'), minimumTwo = value%3===0;
+      const rows=pool.concat(target,target).map((bits,i)=>({bits,no:i+1}));
+      const expected=[],actual=[];
+      function visit(tail,used,path) {
+        if (!tail && (!minimumTwo || path.length>=2)) expected.push(path.join('|'));
+        choices.forEach((words,i)=>{
+          if (!repeat && used.has(i)) return;
+          for (const word of words) if (tail.startsWith(word)) {
+            visit(tail.slice(word.length),new Set([...used,i]),path.concat((i+1)+'/'+word));
+          }
+        });
+      }
+      visit(target,new Set(),[]);
+      let previous=0;
+      for (const route of fromEarlier(rows,pool.length,{rotate,fragments,repeat,minimumTwo})) {
+        if (!route) continue;
+        assert.ok(route.length>=previous);
+        previous=route.length;
+        for (const {source,shift,offset,value} of route) {
+          assert.ok(source.no<=pool.length);
+          if (!rotate) assert.equal(shift,0);
+          const turned=source.bits.slice(shift)+source.bits.slice(0,shift);
+          assert.equal(turned.slice(offset,offset+value.length),value);
+        }
+        actual.push(route.map(e=>e.source.no+'/'+e.value).join('|'));
+      }
+      assert.deepEqual(actual.sort(),expected.sort());
+    }
+  }
+});

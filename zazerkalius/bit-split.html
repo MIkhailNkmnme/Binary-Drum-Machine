@@ -1,10 +1,10 @@
-<!-- Зазеркалиус · Разложение на части · v0.006 -->
+<!-- Зазеркалиус · Разложение на части · v0.008 -->
 <!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Разложение и сборка · Зазеркалиус v0.006</title>
+<title>Разложение и сборка · Зазеркалиус v0.008</title>
 <link rel="stylesheet" href="../_js/grozd.css?v=11">
 <style>
 :root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
@@ -162,20 +162,72 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
 #origins strong {font-weight:bold}
 #origins small {font:12px system-ui,sans-serif}
 #origins span {display:inline-block; max-width:100%}
+#modes {flex-wrap:wrap}
+#sequence {grid-template-columns:40% 60%}
+#sequence article {text-align:left}
+#sequenceText {font:16px/1.55 var(--mono); letter-spacing:.04em; margin-bottom:8px; white-space:pre}
+#batchStatus {font:14px var(--mono); color:var(--c); margin:16px 0 8px}
+#batchError {color:#ffbf73; margin-top:10px; font-size:14px}
+#reports {margin-top:14px; max-height:70vh; overflow:auto; scrollbar-color:#405573 #090f17}
+.report {border-top:1px solid var(--line); padding:10px 0; font:14px/1.6 var(--mono); overflow-wrap:anywhere}
+.report summary {cursor:pointer}
+.report summary::marker {color:var(--c)}
+.report .from {display:block; margin-left:20px; font-size:13px; color:var(--muted)}
+.report .from b {color:var(--c)}
+.report .extra {background:#0a1019; margin-top:8px; padding:10px; font-size:13px}
+.report .route {padding:6px 0; border-bottom:1px solid var(--line)}
+.report .route:last-child {border:0}
+.report .extra button {margin-top:8px}
+@media(max-width:820px){#sequence {display:block}}
 </style>
 </head>
 <body>
 <main>
 <nav>
   <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
-  <span class="ver">v0.006</span>
+  <span class="ver">v0.008</span>
 </nav>
 <h1 id="heading">Разложение на части</h1>
 <div id="modes" aria-label="Режим">
   <button class="gz-hx" type="button" id="splitMode" title="Разложить число на части"><span>✂ Разложить</span></button>
   <button class="gz-hx" type="button" id="buildMode" title="Собрать число из частей"><span>＋ Собрать</span></button>
+  <button class="gz-hx" type="button" id="listMode" title="Разобрать список по предыдущим строкам"><span>☷ Список</span></button>
 </div>
-<div class="layout">
+<div id="sequence" class="layout" hidden>
+  <form id="batchForm">
+    <div class="bar">
+      <label class="caption" for="sequenceText">Строки по порядку</label>
+      <button class="gz-hx" type="button" id="fileButton" title="Открыть текстовый файл со строками"><span>↑ TXT</span></button>
+      <input type="file" id="sequenceFile" accept=".txt,text/plain" hidden>
+    </div>
+    <textarea id="sequenceText" rows="9" wrap="off" spellcheck="false" aria-label="Двоичные строки, по одной на строке">0011
+010
+1001010
+0111
+0100011</textarea>
+    <p class="hint">Каждую строку собираем из строк выше. Нумерация с 1. Пустые строки пропускаются.</p>
+    <section class="options">
+      <label><input type="checkbox" id="rotateEarlier" checked>Крутить предыдущие</label>
+      <label><input type="checkbox" id="takeFragments">Фрагменты</label>
+      <label><input type="checkbox" id="reuseEarlier">Повторять строку в одной сборке</label>
+      <label><input type="checkbox" id="minTwo">От двух частей</label>
+    </section>
+    <section class="bar">
+      <button id="processList" class="gz-hx" type="submit" title="Разобрать список заново"><span>▶ Разбор</span></button>
+      <button id="stopList" class="gz-hx" type="button" title="Остановить или продолжить расчёт" hidden><span>Ⅱ</span></button>
+    </section>
+    <p id="batchError" role="alert"></p>
+  </form>
+  <article>
+    <div class="bar"><h2>Из предыдущих строк</h2>
+      <button id="saveList" type="button" class="gz-hx" title="Сохранить разбор строк в TXT"><span>↓ TXT</span></button>
+    </div>
+    <p id="batchStatus" role="status"></p>
+    <p class="hint">Сначала показан вариант с наименьшим числом частей. Раскройте строку для просмотра вариантов.</p>
+    <div id="reports"></div>
+  </article>
+</div>
+<div class="layout" id="normal">
 <form id="settings" novalidate>
 <div id="assembly" hidden>
   <button type="button" id="assemblyBack" class="gz-hx" title="Вернуться к предыдущему поиску" hidden><span>↶ Нзадъ</span></button>
@@ -226,6 +278,7 @@ button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
       </div>
     </div>
     <div id="sizes"></div>
+    <button type="button" id="anyLength" class="gz-hx" title="Очистить длины и перебрать все варианты"><span>Любые длины</span></button>
     <p class="hint" id="lengthHint"></p>
   </section>
   <section>
@@ -365,6 +418,186 @@ function* solve(bits, rules, {ring, reorder, mirror, needle = '', whole = false}
     }
   }
 }
+// Для целых частей индексируем каждую различную ориентацию один раз.
+// Для фрагментов проверяем только подстроки разбираемого числа.
+function indexEarlier(index, source, rotate) {
+  const bits = source.bits;
+  const circular = bits + bits;
+  const period = rotate ? circular.indexOf(bits,1) : 1;
+  for (let shift=0; shift<period; shift++) {
+    const key = circular.slice(shift,shift+bits.length);
+    if (!index.has(key)) index.set(key,[]);
+    index.get(key).push({source,shift,offset:0,value:key});
+  }
+}
+function* fromEarlier(rows, line, {rotate=true, fragments=false, repeat=false, minimumTwo=false}={}, index) {
+  const target = rows[line].bits, n = target.length;
+  if (!line) return;
+  if (!fragments && !index) {
+    index = new Map();
+    for (let i=0;i<line;i++) indexEarlier(index, rows[i], rotate);
+  }
+  let steps = 0;
+  const lengths = [], symbols = new Set();
+  for (let j=0;j<line;j++) {
+    const bits = rows[j].bits;
+    if (fragments || bits.length <= n) lengths.push(Math.min(bits.length,n));
+    if (bits.includes('0')) symbols.add('0');
+    if (bits.includes('1')) symbols.add('1');
+    if (++steps % 2048===0) yield null;
+  }
+  if (!lengths.length || (!symbols.has('0') && target.includes('0')) || (!symbols.has('1') && target.includes('1'))) return;
+  lengths.sort((a,b)=>b-a);
+  const maxLen = lengths[0];
+  const capacity = [0];
+  for (let k=1;k<=n;k++) capacity.push(capacity[k-1]+(repeat ? maxLen : lengths[k-1] || 0));
+  // possible[p][k] — суффикс с позиции p собирается из k частей
+  // без ограничения на повтор. При запрете повторов это необходимое условие.
+  const possible = Array.from({length:n+1},()=>new Uint8Array(n+1));
+  possible[n][0]=1;
+  const edges = Array.from({length:n},()=>[]);
+  const texts = fragments ? rows.slice(0,line).map(r => rotate ? r.bits+r.bits : r.bits) : null;
+  for (let pos=n-1;pos>=0;pos--) {
+    let longest = Math.min(n-pos,maxLen);
+    if (fragments) {
+      // Если начало не встречается в источниках, его удлинения невозможны.
+      // Для каждого источника достаточно проверить участки длиннее уже найденного.
+      let best = 0;
+      for (let j=0;j<line && best<longest;j++) {
+        if (++steps % 2048===0) yield null;
+        const limit = Math.min(longest,rows[j].bits.length);
+        while (best<limit && texts[j].includes(target.slice(pos,pos+best+1))) best++;
+      }
+      longest = best;
+    }
+    for (let end=pos+longest; end>pos; end--) {
+      if (++steps % 2048===0) yield null;
+      const value = target.slice(pos,end);
+      const sources = fragments ? null : index.get(value);
+      if (!fragments && !sources) continue;
+      edges[pos].push({end,value,sources});
+      for (let k=0;k<=n-end;k++) if (possible[end][k]) possible[pos][k+1]=1;
+    }
+  }
+  const used = new Set(), path = [], candidates = new Map();
+  function* sourcesOf(edge) {
+    if (edge.sources) {
+      for (const entry of edge.sources) {
+        if (entry.source.no >= rows[line].no) break;
+        yield entry;
+      }
+      return;
+    }
+    const word = edge.value;
+    if (!candidates.has(word)) candidates.set(word,{items:[],cursor:0});
+    const cache = candidates.get(word);
+    for (let i=0;;i++) {
+      while (i>=cache.items.length && cache.cursor<line) {
+        if (++steps % 2048===0) yield null;
+        const j = cache.cursor++, source = rows[j], s = source.bits;
+        if (word.length>s.length) continue;
+        const start = texts[j].indexOf(word);
+        if (start<0) continue;
+        // Если участок уже виден без сдвига, сохраняем исходные координаты.
+        const shift = start+word.length>s.length ? start : 0;
+        cache.items.push({source,shift,offset:start-shift,value:word});
+      }
+      if (i>=cache.items.length) return;
+      yield cache.items[i];
+    }
+  }
+  function* visit(pos,left) {
+    if (!left) {
+      if (pos===n) yield path.slice();
+      return;
+    }
+    for (const edge of edges[pos]) {
+      if (++steps % 2048===0) yield null;
+      if (!possible[edge.end][left-1] || n-edge.end>capacity[left-1]) continue;
+      for (const entry of sourcesOf(edge)) {
+        if (!entry) {yield null; continue;}
+        if (++steps % 2048===0) yield null;
+        const no = entry.source.no;
+        if (!repeat && used.has(no)) continue;
+        if (!repeat) used.add(no);
+        path.push(entry);
+        yield* visit(edge.end,left-1);
+        path.pop();
+        if (!repeat) used.delete(no);
+      }
+    }
+  }
+  for (let k=minimumTwo?2:1;k<=Math.min(n,repeat?n:lengths.length);k++) {
+    if (capacity[k]>=n && possible[0][k]) yield* visit(0,k);
+  }
+}
+
+// Пустая длина в простом режиме допускает любую непустую часть.
+// Границы по числу нулей получаем из позиций первого и следующего нуля.
+function* solveOpen(bits, rules, {ring, reorder, mirror, needle='', whole=false}) {
+  const n = bits.length, text = ring ? bits + bits : bits;
+  if (needle && !text.includes(needle)) return;
+  const period = ring ? text.indexOf(bits,1) : 1;
+  const radius = mirror && radii(text);
+  const zeros = [], before = new Uint32Array(text.length+1);
+  for (let i=0; i<text.length; i++) {
+    if (text[i]==='0') zeros.push(i);
+    before[i+1] = zeros.length;
+  }
+  const minimum = rules.map(r => r.length ?? Math.max(1,r.zeros ?? 0));
+  const minTotal = minimum.reduce((a,b)=>a+b,0);
+  const open = rules.filter(r=>r.length===null).length;
+  const used = [], lengths = [], seen = new Set();
+  let steps = 0;
+  function* cut(start,pos,reserved,free,matched) {
+    const depth = lengths.length;
+    if (depth===rules.length) {
+      if (pos!==start+n || !matched) return;
+      if (reorder) {
+        const key = lengths.join(',');
+        if (seen.has(key)) return;
+        seen.add(key);
+      }
+      yield {start,lengths:lengths.slice()};
+      return;
+    }
+    const tried = new Set();
+    for (let j=reorder?0:depth; j<(reorder?rules.length:depth+1); j++) {
+      if (++steps % 2048 === 0) yield null;
+      if (used[j]) continue;
+      const {length,zeros:count} = rules[j];
+      const key = length + '/' + count;
+      if (tried.has(key)) continue;
+      tried.add(key);
+      const rest = reserved - minimum[j], pending = free - Number(length===null);
+      const limit = start+n-rest;
+      let lo = pos+minimum[j], hi = length===null ? limit : Math.min(lo,limit);
+      if (!pending) lo = Math.max(lo,limit);
+      if (count!==null) {
+        const after = before[pos]+count;
+        if (after>zeros.length) continue;
+        if (count) lo = Math.max(lo,zeros[after-1]+1);
+        hi = Math.min(hi,zeros[after] ?? text.length);
+      }
+      for (let end=lo;end<=hi;end++) {
+        if (++steps % 2048 === 0) yield null;
+        if (mirror && radius[pos+end]<end-pos) continue;
+        const hit = matched || ((!whole || end-pos===needle.length) && text.slice(pos,end).includes(needle));
+        used[j] = true;
+        lengths.push(end-pos);
+        yield* cut(start,end,rest,pending,hit);
+        lengths.pop();
+        used[j] = false;
+      }
+    }
+  }
+  for (let shift=0;shift<period;shift++) {
+    const start = shift ? n-shift : 0;
+    seen.clear();
+    yield* cut(start,start,minTotal,open,!needle);
+  }
+}
+
 // Каждый выбор берёт один непустой непрерывный участок исходной части.
 function* assembleFragments(parts, target, repeat, requireAll, differentCuts) {
   // При свободных повторах любая строка из доступных битов достижима.
@@ -561,6 +794,7 @@ function renderSizes() {
   const box = el('sizes');
   box.replaceChildren();
   const count = Number(el('quantity').value);
+  el('anyLength').hidden = count < 2 || count > 32 || !quickRows.length;
   el('lengthHint').textContent = '';
   if (!quickRows.length) return;
   if (count > 32) {
@@ -569,7 +803,7 @@ function renderSizes() {
     return;
   }
   quickRows = quickRows.flatMap(([len,qty,z]) => Array.from({length:qty}, () => [len,1,z,'']));
-  el('lengthHint').textContent = 'Серым показан расчёт. Введите своё число нулей или оставьте поле пустым.';
+  el('lengthHint').textContent = 'Пустая длина — любая. Серые числа показаны для выбранного варианта.';
   quickRows.forEach(([len,,zeros],i) => {
     const pair = document.createElement('div');
     pair.className = 'sizePair';
@@ -581,6 +815,7 @@ function renderSizes() {
       input.value = value;
       input.inputMode = 'numeric';
       input.readOnly = key === 'size' && count === 1;
+      if (key === 'size') input.placeholder = '–';
       input.style.color = palette[i % palette.length];
       input.setAttribute('aria-label', title + ' в части ' + (i+1));
       label.append(input);
@@ -593,6 +828,10 @@ function renderSizes() {
 function resizePart(target) {
   const inputs = [...el('sizes').querySelectorAll('.size')];
   const i = inputs.indexOf(target), other = inputs.length - 1;
+  if (inputs.some(input => !input.value.trim())) {
+    quickRows = inputs.map(input => [input.value.trim(),1,'','']);
+    return;
+  }
   const size = Number(target.value);
   if (!/^\d+$/.test(target.value) || size < 1 || size > bits.length - other) {
     quickRows = [];
@@ -696,6 +935,7 @@ function useParts(values) {
   calculate();
 }
 el('buildMode').onclick = () => {
+  if (listVisible) setListMode(false);
   if (building) return;
   splitParts = answers.length ? partsOf(answers[index]) : null;
   splitIndex = index;
@@ -706,6 +946,7 @@ el('buildMode').onclick = () => {
   else calculate();
 };
 el('splitMode').onclick = () => {
+  if (listVisible) setListMode(false);
   if (!building) return;
   building = false;
   el('savedOnly').checked = false;
@@ -789,11 +1030,36 @@ function calculate() {
   if (/[^01]/.test(state.needle)) return message('Для поиска введите только нули и единицы.');
   if (!n) return message('Введите двоичное число.');
   if (/[^01]/.test(bits)) return message('Можно использовать только 0, 1 и пробелы между битами.');
+  const blank = !state.manual && quickRows.some(r => r[0] === '');
+  el('sizes').querySelectorAll('.size').forEach(field => field.placeholder = '–');
+  el('anyLength').querySelector('span').textContent = blank ? 'Поровну' : 'Любые длины';
+  el('anyLength').title = blank ? 'Распределить биты поровну' : 'Очистить длины и перебрать все варианты';
+  el('anyLength').setAttribute('aria-label',el('anyLength').title);
   if (!state.manual) {
     if (!/^\d+$/.test(state.quantity) || +state.quantity < 1 || +state.quantity > n)
       return message('Сколько частей? Выберите от 1 до ' + n + '.');
     if (!quickRows.length) return message('Длина этой части может быть от 1 до ' + (n-state.quantity+1) + '.');
     state.rules = quickRows;
+    if (blank) {
+      const slots = [];
+      let minimum = 0, requestedZeros = 0, requestedOnes = 0;
+      for (const [i,[len,,z]] of quickRows.entries()) {
+        const length = len === '' ? null : Number(len), zeros = z === '' ? null : Number(z);
+        if (length !== null && (!/^\d+$/.test(len) || !length || length > n))
+          return message('Часть ' + (i+1) + '. Укажите длину от 1 до ' + n + ' или оставьте поле пустым.');
+        if (zeros !== null && (!/^\d+$/.test(z) || zeros > (length ?? n)))
+          return message('Часть ' + (i+1) + '. Проверьте число нулей.');
+        minimum += length ?? Math.max(1,zeros ?? 0);
+        requestedZeros += zeros ?? 0;
+        if (zeros !== null) requestedOnes += (length ?? Math.max(1,zeros))-zeros;
+        slots.push({length,zeros});
+      }
+      if (requestedZeros > n-ones || (slots.every(r=>r.zeros!==null) && requestedZeros !== n-ones))
+        return message('Всего нулей — ' + (n-ones) + ', задано — ' + requestedZeros + '. Очистите одно из полей «Нулей» или измените число.');
+      if (minimum > n || requestedOnes > ones) return message('Битов не хватает. Каждая часть должна содержать хотя бы один бит.');
+      iterator = solveOpen(bits,slots,state);
+      return beginSearch(slots.length);
+    }
   }
   const rules = [];
   let length = 0, min = 0, max = 0, count = 0;
@@ -828,6 +1094,9 @@ function calculate() {
   if (state.needle && !rules.some(r => state.whole ? r.length === state.needle.length : r.length >= state.needle.length))
     return message(state.whole ? 'Нужна часть длиной ' + state.needle.length + '.' : 'Искомый фрагмент длиннее каждой части.');
   iterator = solve(bits, rules, state);
+  beginSearch(count);
+}
+function beginSearch(count) {
   // Защита от комбинаторного роста. Продолжение дополняет тот же список.
   batchSize = Math.max(1, Math.min(100000, Math.floor(4000000 / count)));
   stopAt = batchSize;
@@ -923,6 +1192,9 @@ function show(i) {
   }
   // Подсказки свободных полей следуют текущему варианту, не ограничивая поиск.
   if (!building && !el('manual').checked && !el('reorder').checked) {
+    el('sizes').querySelectorAll('.size').forEach((field,j) => {
+      if (!field.value) field.placeholder = pieces[j].length;
+    });
     el('sizes').querySelectorAll('.zeros').forEach((field,j) => {
       if (!field.value) field.placeholder = pieces[j].length - countOnes(pieces[j]);
     });
@@ -1000,13 +1272,14 @@ el('settings').oninput = ({target}) => {
     const len = el('needle').value.trim().length;
     const first = el('sizes').querySelector('.size');
     if (first && !first.readOnly && len && len <= bits.length - +el('quantity').value + 1 &&
-        !quickRows.some(r => +r[0] === len)) {
+        !quickRows.some(r => r[0] === '' || +r[0] === len)) {
       first.value = len;
       resizePart(first);
     }
   }
   if (target === el('manual') && target.checked && !el('rules').childElementCount) {
-    const rows = quickRows.length ? quickRows : [[bits.length || 1,1,'','']];
+    const rows = quickRows.length ? quickRows.map(([len,q,z],i) =>
+      [len === '' && answers.length && !el('reorder').checked ? pieces[i].length : len,q,z,'']) : [[bits.length || 1,1,'','']];
     if (+el('quantity').value <= 32) {
       for (const [len,qty,z] of rows) for (let i=0; i<qty; i++) addRow([len,1,z,'']);
     } else rows.forEach(addRow);
@@ -1017,7 +1290,7 @@ el('settings').oninput = ({target}) => {
       el('quantity').value = n ? Math.min(n, +preferredCount || 2) : preferredCount;
     } else preferredCount = target.value;
     clearUnusedRows();
-    resetSizes();
+    if (target !== el('bits') || !quickRows.some(r=>r[0]==='') || +el('quantity').value !== quickRows.length) resetSizes();
   }
   if (target.closest('#sizes')) {
     clearUnusedRows();
@@ -1032,6 +1305,18 @@ function changeCount(delta) {
   resetSizes();
   calculate();
 }
+el('anyLength').onclick = () => {
+  const sizes = [...el('sizes').querySelectorAll('.size')];
+  const reset = sizes.some(s=>!s.value);
+  const even = evenRows(bits.length,sizes.length).flatMap(([len,q])=>Array(q).fill(len));
+  sizes.forEach((field,j) => {
+    field.value = reset ? even[j] : '';
+    quickRows[j] = [field.value,1,'',''];
+  });
+  el('savedOnly').checked = false;
+  clearUnusedRows();
+  calculate();
+};
 el('less').onclick = () => changeCount(-1);
 el('more').onclick = () => changeCount(1);
 el('rest').onclick = () => el('add').click();
@@ -1204,6 +1489,239 @@ el('download').onclick = () => {
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
 for (const b of document.querySelectorAll('button')) b.setAttribute('aria-label',b.title);
+const batchKey = storeKey + '.sequence';
+const batchFlags = {rotate:'rotateEarlier',fragments:'takeFragments',repeat:'reuseEarlier',minimumTwo:'minTwo'};
+let batch = null, batchTimer, listVisible = false;
+function sourceText(entry) {
+  const {source,shift,offset,value} = entry;
+  const range = value.length===source.bits.length ? '' : ' [' + (offset+1) + '–' + (offset+value.length) + ']';
+  return '№' + source.no + (shift ? ' ↶' + shift : '') + range;
+}
+function routeText(route) {
+  return route.map(e => sourceText(e) + ' ' + e.value).join(' + ');
+}
+function paintRoute(parent,route) {
+  route.forEach((entry,j) => {
+    if (j) parent.append(' + ');
+    const b = document.createElement('b');
+    b.textContent = entry.value;
+    b.style.color = palette[j % palette.length];
+    parent.append(sourceText(entry) + ' ',b);
+  });
+}
+function verifyRoute(target,route) {
+  if (!route) return;
+  if (route.map(e => e.value).join('') !== target.bits || route.some(e => {
+    const s = e.source.bits, start = e.shift + e.offset;
+    return e.source.no >= target.no || (s+s).slice(start,start+e.value.length) !== e.value;
+  })) throw Error('Ошибка обратной сборки строки ' + target.no);
+}
+function expandReport(job,i,box) {
+  const record = job.records[i];
+  const list = document.createElement('div');
+  const more = rowButton('Ещё →','Показать следующие варианты','gz-hx',showMore);
+  const summary = document.createElement('p');
+  summary.className = 'hint';
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = '↶ — сдвиг влево в битах. В скобках позиции после сдвига, с 1.';
+  box.append(hint,list,summary,more);
+  function paint() {
+    list.replaceChildren();
+    for (const route of record.variants.slice(record.page,record.page+20)) {
+      const row = document.createElement('div');
+      row.className = 'route';
+      paintRoute(row,route);
+      list.append(row);
+    }
+    if (record.page && !box.querySelector('.priorPage')) {
+      const prev = rowButton('←','Показать предыдущие варианты','gz-hx icon priorPage',()=>{
+        record.page = Math.max(0,record.page-20);
+        paint();
+      });
+      box.insertBefore(prev,more);
+    }
+    const prev = box.querySelector('.priorPage');
+    if (prev) prev.hidden = !record.page;
+    more.hidden = record.done && record.page+20>=record.variants.length;
+    summary.textContent = 'Варианты ' + (record.page+1) + '–' + Math.min(record.page+20,record.variants.length) + (record.done ? ' из ' + record.variants.length : ' · поиск можно продолжить');
+  }
+  function showMore() {
+    if (more.disabled) return;
+    const nextPage = record.page + 20;
+    if (record.variants.length > nextPage) {record.page = nextPage; paint();return;}
+    fetchPage(nextPage);
+  }
+  function fetchPage(page) {
+    more.disabled = true;
+    if (!record.iterator) {
+      record.iterator = fromEarlier(job.rows,i,job.options,job.index);
+      record.variants = [];
+    }
+    function pump() {
+      if (job !== batch || !box.isConnected) return;
+      const until = performance.now()+10;
+      do {
+        const step = record.iterator.next();
+        if (step.done) {record.done = true;record.iterator = null;break;}
+        if (step.value) {
+          verifyRoute(job.rows[i],step.value);
+          record.variants.push(step.value);
+        }
+      } while (record.variants.length < page+20 && performance.now()<until);
+      if (!record.done && record.variants.length < page+20) {
+        summary.textContent = 'Поиск…';
+        setTimeout(pump,16);
+        return;
+      }
+      if (page<record.variants.length) record.page = page;
+      more.disabled = false;
+      paint();
+    }
+    pump();
+  }
+  fetchPage(0);
+}
+function addReport(job,i,route) {
+  const target = job.rows[i];
+  verifyRoute(target,route);
+  const record = {route,page:0,variants:[]};
+  job.records.push(record);
+  if (route) job.found++;
+  const row = document.createElement(route ? 'details' : 'div');
+  row.className = 'report';
+  const head = document.createElement(route ? 'summary' : 'div');
+  head.textContent = '№' + target.no + ' · ' + target.bits;
+  const from = document.createElement('span');
+  from.className = 'from';
+  if (route) paintRoute(from,route);
+  else from.textContent = i ? 'Нет разложения' : 'Первая строка';
+  head.append(from);
+  row.append(head);
+  if (route) row.ontoggle = () => {
+    if (!row.open || row.childElementCount > 1) return;
+    const box = document.createElement('div');
+    box.className = 'extra';
+    row.append(box);
+    expandReport(job,i,box);
+  };
+  el('reports').append(row);
+}
+function runBatch() {
+  const job = batch;
+  if (!job || job.paused || !listVisible) return;
+  const until = performance.now()+12;
+  while (job.records.length<job.rows.length && performance.now()<until) {
+    const i = job.records.length;
+    if (!job.iterator) job.iterator = fromEarlier(job.rows,i,job.options,job.index);
+    const step = job.iterator.next();
+    if (!step.done && !step.value) continue;
+    addReport(job,i,step.value);
+    job.iterator = null;
+    if (job.index) indexEarlier(job.index,job.rows[i],job.options.rotate);
+  }
+  const done = job.records.length===job.rows.length;
+  el('batchStatus').textContent = 'Разобрано ' + job.found + ' из ' + Math.max(0,job.rows.length-1) +
+    (done ? '' : ' · строка №' + job.rows[job.records.length].no + '…');
+  el('saveList').disabled = !job.records.length;
+  el('stopList').hidden = done;
+  if (!done) batchTimer = setTimeout(runBatch,16);
+}
+function startBatch() {
+  clearTimeout(batchTimer);
+  batch = null;
+  el('reports').replaceChildren();
+  el('batchError').textContent = el('batchStatus').textContent = '';
+  el('saveList').disabled = el('stopList').hidden = true;
+  el('stopList').querySelector('span').textContent = 'Ⅱ';
+  const text = el('sequenceText').value;
+  const options = Object.fromEntries(Object.entries(batchFlags).map(([k,id]) => [k,el(id).checked]));
+  try { localStorage.setItem(batchKey,JSON.stringify({text,options})); } catch {}
+  const rows = [];
+  for (const [i,raw] of text.split(/\r\n?|\n/).entries()) {
+    const value = raw.replace(/\s+/g,'');
+    if (!value) continue;
+    if (/[^01]/.test(value)) {
+      el('batchError').textContent = 'Строка №' + (i+1) + '. Допустимы только 0, 1 и пробелы.';
+      return;
+    }
+    if (value.length>1024) {
+      el('batchError').textContent = 'Строка №' + (i+1) + ' длиннее 1024 бит. Проверьте переносы строк.';
+      return;
+    }
+    rows.push({no:i+1,bits:value});
+  }
+  if (!rows.length) {el('batchError').textContent='Вставьте строки или откройте TXT.';return;}
+  batch = {rows,options,records:[],found:0,index:options.fragments ? null : new Map()};
+  runBatch();
+}
+function setListMode(on) {
+  listVisible = on;
+  el('sequence').hidden = !on;
+  el('normal').hidden = on;
+  el('listMode').setAttribute('aria-pressed',on);
+  el('buildMode').setAttribute('aria-pressed',!on && building);
+  el('splitMode').setAttribute('aria-pressed',!on && !building);
+  el('heading').textContent = on ? 'Сборка из предыдущих строк' : building ? 'Сборка из частей' : 'Разложение на части';
+  if (on) {
+    clearTimeout(timer);
+    if (!batch) startBatch(); else if (!batch.paused) runBatch();
+  } else {
+    clearTimeout(batchTimer);
+    if (iterator && !paused) timer = setTimeout(run,16);
+  }
+}
+try {
+  const state = JSON.parse(localStorage.getItem(batchKey));
+  if (state) {
+    el('sequenceText').value = state.text;
+    for (const [k,id] of Object.entries(batchFlags)) el(id).checked = state.options[k];
+  }
+} catch {}
+el('listMode').onclick = () => {if (!listVisible) setListMode(true);};
+el('batchForm').onsubmit = e => {e.preventDefault();startBatch();};
+el('batchForm').oninput = e => {
+  if (e.target.id==='sequenceFile') return;
+  clearTimeout(batchTimer);
+  if (e.target.id==='sequenceText') {
+    batch=null;
+    el('reports').replaceChildren();
+    el('batchStatus').textContent = 'Чтение строк…';
+    el('saveList').disabled = true;
+    batchTimer = setTimeout(startBatch,180);
+  } else startBatch();
+};
+el('fileButton').onclick = () => el('sequenceFile').click();
+el('sequenceFile').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try { el('sequenceText').value = await file.text(); startBatch(); }
+  catch { el('batchError').textContent = 'Не удалось прочитать файл.'; }
+  e.target.value = '';
+};
+el('stopList').onclick = () => {
+  if (!batch) return;
+  batch.paused = !batch.paused;
+  clearTimeout(batchTimer);
+  el('stopList').querySelector('span').textContent = batch.paused ? '▶' : 'Ⅱ';
+  if (!batch.paused) runBatch();
+};
+el('saveList').onclick = () => {
+  if (!batch) return;
+  const output = ['Строка\tЧисло\tИсточники и фрагменты'];
+  batch.records.forEach((record,i) => {
+    const row = batch.rows[i], routes = record.variants.length ? record.variants : [record.route];
+    for (const route of routes) {
+      output.push(row.no+'\t'+row.bits+'\t'+(route ? routeText(route) : i ? 'Нет разложения' : 'Первая строка'));
+    }
+  });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([output.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+  link.download = 'previous-'+batch.records.length+'.txt';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+
 let initial;
 try { initial = JSON.parse(localStorage.getItem(storeKey)); } catch {}
 const incoming = new URLSearchParams(location.hash.slice(1)).get('bits');
@@ -1228,6 +1746,7 @@ if (location.hash === '#fragments') {
   if (at >= 0) show(at);
   try { history.replaceState(null,'',location.pathname+location.search); } catch {}
 } else load(initial || example);
+if (location.hash === '#list') setListMode(true);
 if (location.hash === '#assemble') {
   if (!building) el('buildMode').click();
   try { history.replaceState(null,'',location.pathname+location.search); } catch {}
