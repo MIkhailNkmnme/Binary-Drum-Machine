@@ -1,0 +1,457 @@
+<!-- Зазеркалиус · Разложение на части · v0.001 -->
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Разложение на части · Зазеркалиус v0.001</title>
+<link rel="stylesheet" href="../_js/grozd.css?v=11">
+<style>
+:root {color-scheme:dark; --bg:#0b1017; --line:#2a3543; --muted:#a3b0c2; --ink:#e8eef8;
+  --c:#64e4ce; --gz-bg:#1b2430; --gz-h:24px; --gz-n:12px; --mono:"DejaVu Sans Mono",monospace}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,sans-serif}
+main {width:min(1100px,94%); margin:auto; padding:24px 0}
+nav,.bar,.actions {display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap}
+nav {font:13px var(--mono); color:var(--muted)}
+a {text-decoration:none; color:var(--muted)}
+a:hover {color:var(--c)}
+.logo {display:inline-block; vertical-align:middle; margin-right:10px}
+h1 {font-size:clamp(25px,4vw,36px); letter-spacing:-.04em; line-height:1.15; margin:26px 0}
+h2,.caption {margin:0; font:600 16px/1.35 var(--mono)}
+p {margin:0}
+.hint,small {font-size:13px; color:var(--muted)}
+.layout {display:grid; grid-template-columns: 46% 54%; border:1px solid var(--line); background:#101722}
+form,article {padding:clamp(16px,2.3vw,30px); min-width:0}
+article {border-left:1px solid var(--line); background:#0e151f; text-align:center}
+section {margin:21px 0 0; padding:20px 0 0; border-top:1px solid var(--line)}
+input,textarea,select {font:16px var(--mono); background:#090f17; color:var(--ink); border:1px solid #364557;
+  min-width:0; width:100%; padding:7px 3px; text-align:center; border-radius:0}
+:focus-visible {outline:2px solid var(--c); outline-offset:1px}
+textarea {resize:vertical; text-align:left; padding:10px 13px; font-size:21px; min-height:54px; margin:12px 0 4px;
+  letter-spacing:.09em; overflow-wrap:anywhere}
+#totals,#balance {font:13px/1.5 var(--mono); color:var(--muted)}
+.grid {display:grid; grid-template-columns:1fr 1fr 1fr 1fr 32px; align-items:center; gap:6px; text-align:center}
+.labels {font-size:13px; margin:16px 0 6px; color:var(--muted)}
+.rule {margin-bottom:7px}
+.rule input::placeholder {color:#8a9ab0}
+#balance {margin:12px 0 4px}
+.options {display:grid; gap:9px}
+.options label {display:flex; align-items:center; gap:10px; cursor:pointer; min-height:28px}
+[type=checkbox] {margin:0; width:18px; height:18px; accent-color:var(--c)}
+/* Базовые стили кнопок Грозди продублированы для автономного HTML. */
+button.gz-hx {position:relative; width:120px; height:var(--gz-h); display:flex; align-items:center; justify-content:center;
+  user-select:none; cursor:pointer; font:13px var(--mono); padding:0; margin:0; border:0; color:var(--ink);
+  clip-path:polygon(var(--gz-n) 0,calc(100% - var(--gz-n)) 0,100% 50%,calc(100% - var(--gz-n)) 100%,var(--gz-n) 100%,0 50%)}
+button.gz-hx:not(.gz-on):not(.gz-head) {background:var(--gz-bg)}
+button.gz-hx::before {content:""; position:absolute; clip-path:inherit; background:var(--gz-bg)}
+button.gz-hx:hover::before {background:var(--gz-bg)}
+button.gz-hx>span {position:relative}
+button.gz-hx:not(.gz-on):enabled:is(:hover,:focus-visible) {background:linear-gradient(90deg,var(--c) 12px, var(--gz-bg) 12px calc(100% - 12px),var(--c) 0)}
+button.gz-hx:not(.gz-on):enabled:active {background:var(--c)}
+button.gz-hx:not(.gz-on):enabled:active::before {inset:3px}
+button:disabled {opacity:.4; cursor:default}
+button.gz-hx.icon {width:32px; --gz-n:7px; height:32px; font-size:19px}
+.rule button {--c:#ff9696}
+#status {color:var(--muted); font:13px var(--mono)}
+#message {text-align:left; padding:16px; margin-top:24px; border-left:2px solid #ffbe79; background:#1c2028}
+#graphic {display:block; width:min(100%,330px); margin:6px auto 0; font-family:var(--mono)}
+#shift {font:14px/1.5 var(--mono); color:var(--muted)}
+#parts {display:flex; align-items:flex-start; justify-content:center; margin:22px 0; gap:12px 0; flex-wrap:wrap; max-height:35vh; overflow:auto}
+.part {padding:0 15px; min-width:0; max-width:100%; border-left:1px solid #425166}
+.part:first-child {border:0}
+.part b {font:600 clamp(21px,3vw,32px)/1.3 var(--mono); letter-spacing:.06em; overflow-wrap:anywhere}
+.part small {display:block; font-size:12px; white-space:nowrap}
+#result.long .part {padding:0 6px}
+#result.long .part b {font-size:16px; letter-spacing:0}
+#result.long .part small {display:none}
+.actions {border-top:1px solid var(--line); padding-top:16px}
+#pick {width:auto; max-width:150px; font-size:14px; padding:5px}
+#note {margin-top:12px; color:var(--c)}
+#controls {margin-top:12px; display:flex; gap:6px; justify-content:center}
+@media(max-width:820px) {
+  main {max-width:570px; padding:16px 0}
+  h1 {margin:18px 0}
+  .layout {display:block}
+  article {border-left:0; border-top:1px solid var(--line)}
+  #graphic {width:min(100%,275px)}
+}
+@media(pointer:coarse),(max-width:600px) {
+  :root {--gz-h:38px}
+  .options label {min-height:36px}
+  button.gz-hx.icon {height:40px; width:36px}
+  .grid {grid-template-columns:repeat(4,minmax(0,1fr)) 36px; gap:4px}
+  .labels {font-size:12px}
+  .rule input {height:40px}
+  .actions {justify-content:center}
+}
+</style>
+</head>
+<body>
+<main>
+<nav>
+  <a href="Zerkalius-zazerkalius.html" title="Открыть Зазеркалиус"><svg class="logo" width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M1 12 12 1 17 6 11 12 17 18 12 23Z" fill="#64e4ce"/><path d="M33 12 22 1 17 6 23 12 17 18 22 23Z" fill="#ffbf73"/></svg>Зазеркалиус</a>
+  <span class="ver">v0.001</span>
+</nav>
+<h1>Разложение на части</h1>
+<div class="layout">
+<form id="settings" novalidate>
+  <div class="bar">
+    <label class="caption" for="bits">Двоичное число</label>
+    <button type="button" class="gz-hx" id="example" title="Вернуть пример 1001100"><span>↺ 1001100</span></button>
+  </div>
+  <textarea id="bits" rows="1" inputmode="numeric" spellcheck="false" placeholder="1001100" aria-describedby="totals"></textarea>
+  <p id="totals"></p>
+  <section>
+    <div class="bar">
+      <h2>Части</h2>
+      <button class="gz-hx" id="add" type="button" title="Добавить строку условий"><span>＋ Строк</span></button>
+    </div>
+    <div class="grid labels"><span>Длина</span><span>Кол-во</span><span>Нулей</span><span>Единиц</span></div>
+    <div id="rules"></div>
+    <p id="balance"></p>
+    <p class="hint">Нули и единицы задаются для каждой части. Укажите одно из двух чисел или оставьте оба поля пустыми для любого состава.</p>
+  </section>
+  <section class="options">
+    <label><input type="checkbox" id="ring">По кольцу с любого бита</label>
+    <label><input type="checkbox" id="reorder">Любой порядок частей</label>
+    <label><input type="checkbox" id="mirror">Только палиндромы</label>
+  </section>
+</form>
+<article>
+  <div class="bar"><h2>Разложения</h2><span id="status" role="status"></span></div>
+  <p id="message" hidden></p>
+  <div id="result" hidden>
+    <svg id="graphic" viewBox="-165 -165 330 330" role="img" aria-label="Исходные биты по часовой стрелке, цвет показывает часть"></svg>
+    <p id="shift"></p>
+    <div id="parts"></div>
+    <div class="actions">
+      <div class="bar">
+        <button type="button" class="gz-hx icon" id="prev" title="Предыдущее разложение"><span>‹</span></button>
+        <select id="pick" aria-label="Номер разложения"></select>
+        <button type="button" class="gz-hx icon" id="next" title="Следующее разложение"><span>›</span></button>
+      </div>
+      <button type="button" class="gz-hx" id="copy" title="Скопировать разложение с разделителями"><span>⧉ Кпия</span></button>
+    </div>
+    <p id="note" class="hint" role="status"></p>
+  </div>
+  <div id="controls" hidden><button type="button" class="gz-hx" id="pause" title="Приостановить или продолжить поиск"><span>Ⅱ</span></button></div>
+</article>
+</div>
+</main>
+<script id="solver">
+'use strict';
+// Радиусы палиндромов в строке с промежутками между битами (Манакер).
+function radii(text) {
+  const radius = new Uint32Array(2 * text.length + 1);
+  let center = 0, edge = 0;
+  for (let i = 0; i < radius.length; i++) {
+    let r = i < edge ? Math.min(edge - i, radius[2 * center - i]) : 0;
+    while (i > r && i + r + 1 < radius.length &&
+           ((i + r) % 2 || text[(i - r - 2) / 2] === text[(i + r) / 2])) r++;
+    radius[i] = r;
+    if (i + r > edge) { center = i; edge = i + r; }
+  }
+  return radius;
+}
+
+function* solve(bits, rules, {ring, reorder, mirror}) {
+  const n = bits.length, text = ring ? bits + bits : bits;
+  const period = ring ? text.indexOf(bits, 1) : 1;
+  const sum = new Uint32Array(text.length + 1);
+  for (let i = 0; i < text.length; i++) sum[i+1] = sum[i] + Number(text[i]);
+  const radius = mirror && radii(text);
+  const total = rules.reduce((a, r) => a + r.count, 0);
+  const lengths = new Array(total);
+  // При свободном порядке пробуем каждую длину один раз. Сначала
+  // расходуем точное условие, сохраняя свободное для других составов.
+  const groups = new Map();
+  for (const r of rules) {
+    if (!groups.has(r.length)) groups.set(r.length, new Map());
+    const group = groups.get(r.length);
+    group.set(r.ones, (group.get(r.ones) || 0) + r.count);
+  }
+  const choices = [...groups.keys()];
+  const stack = [];
+  let steps = 0;
+  for (let shift = 0; shift < period; shift++) {
+    const start = shift ? n - shift : 0;
+    let pos = start, depth = 0, row = 0, used = 0, choice = 0;
+    while (true) {
+      if (++steps % 4096 === 0) yield null;
+      if (depth === total) {
+        yield {start, lengths:lengths.slice()};
+      } else if (choice < (reorder ? choices.length : 1)) {
+        const len = reorder ? choices[choice] : rules[row].length;
+        choice++;
+        const end = pos + len;
+        if (end > start + n || (mirror && radius[pos + end] < len)) continue;
+        const ones = sum[end] - sum[pos];
+        if (reorder) {
+          const group = groups.get(len);
+          const key = group.get(ones) ? ones : null;
+          if (!group.get(key)) continue;
+          group.set(key, group.get(key) - 1);
+          stack[depth] = {group, key, choice};
+        } else {
+          if (rules[row].ones !== null && rules[row].ones !== ones) continue;
+          if (++used === rules[row].count) { row++; used = 0; }
+        }
+        lengths[depth++] = len;
+        pos = end;
+        choice = 0;
+        continue;
+      }
+      if (!reorder || !depth) break;
+      const last = stack[--depth];
+      last.group.set(last.key, last.group.get(last.key) + 1);
+      choice = last.choice;
+      pos -= lengths[depth];
+    }
+  }
+}
+</script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const example = {bits:'1001100', rules:[[3,1,'',1],[4,1,'',2]], ring:true, reorder:false, mirror:false};
+const storeKey = 'zz.bitSplit.1';
+const flags = ['ring','reorder','mirror'];
+const fields = ['Длина','Количество','Нулей','Единиц'];
+const palette = ['#64e4ce','#ffbf73','#a8b6ff','#ff92b2','#c6e38a','#84d3ff'];
+let iterator, timer, paused, answers, bits, index, pieces, pageSize, offset, nextPage;
+function addRow(values) {
+  const row = document.createElement('div');
+  row.className = 'grid rule';
+  fields.forEach((name,i) => {
+    const input = document.createElement('input');
+    input.inputMode = 'numeric';
+    input.setAttribute('aria-label', name);
+    input.value = values[i];
+    row.append(input);
+  });
+  const del = document.createElement('button');
+  del.className = 'gz-hx icon';
+  del.type = 'button';
+  del.title = 'Убрать строку';
+  del.innerHTML = '<span>×</span>';
+  del.onclick = () => { row.remove(); calculate(); };
+  row.append(del);
+  el('rules').append(row);
+}
+function load(state) {
+  el('bits').value = state.bits;
+  el('rules').replaceChildren();
+  state.rules.forEach(addRow);
+  flags.forEach(key => el(key).checked = state[key]);
+  calculate();
+}
+function read() {
+  const state = {bits:el('bits').value, rules:[]};
+  flags.forEach(key => state[key] = el(key).checked);
+  const rows = [...el('rules').children];
+  rows.forEach((row,i) => {
+    row.querySelector('button').disabled = rows.length === 1;
+    const inputs = [...row.querySelectorAll('input')];
+    const vals = inputs.map((input,j) => {
+      input.setAttribute('aria-label', fields[j] + ', строка ' + (i+1));
+      return input.value.trim();
+    });
+    state.rules.push(vals);
+    for (const j of [2,3]) {
+      const other = vals[5-j];
+      inputs[j].placeholder = other !== '' && +vals[0] >= +other ? String(vals[0]-other) : '–';
+    }
+  });
+  return state;
+}
+function countOnes(s) { let count = 0; for (const b of s) if (b === '1') count++; return count; }
+function calculate() {
+  clearTimeout(timer);
+  const state = read();
+  try { localStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
+  bits = state.bits.replace(/\s/g,'');
+  const n = bits.length, ones = countOnes(bits);
+  el('result').hidden = el('controls').hidden = el('message').hidden = true;
+  el('totals').textContent = /^[01]+$/.test(bits) ? 'Битов ' + n + ' · нулей ' + (n-ones) + ' · единиц ' + ones : '';
+  el('balance').textContent = '';
+  el('status').textContent = '';
+  iterator = null;
+  answers = [];
+  offset = index = 0;
+  paused = nextPage = false;
+  const rules = [];
+  let length = 0, min = 0, max = 0, count = 0;
+  for (const [i,values] of state.rules.entries()) {
+    const [len,qty,z,o] = values.map(v => v === '' ? null : Number(v));
+    const prefix = 'Строка ' + (i+1) + '. ';
+    if (values.some(v => v && (!/^\d+$/.test(v) || !Number.isSafeInteger(+v))) || !len || !qty || !Number.isSafeInteger(length + len * qty))
+      return message(prefix+'Введите целые числа. Длина и количество должны быть больше нуля.');
+    if (z > len || o > len || (z !== null && o !== null && z+o !== len))
+      return message(prefix+'Сумма нулей и единиц должна равняться длине части (' + len + ').');
+    const required = o ?? (z === null ? null : len-z);
+    rules.push({length:len, count:qty, ones:required});
+    count += qty;
+    length += len * qty;
+    min += (required ?? 0) * qty;
+    max += (required ?? len) * qty;
+  }
+  if (!n) return message('Введите двоичное число.');
+  if (/[^01]/.test(bits)) return message('Можно использовать только 0, 1 и пробелы между битами.');
+  el('balance').textContent = 'Частей ' + count + ' · битов ' + length + ' из ' + n;
+  if (length !== n) return message('В числе ' + n + ' бит, а по условиям нужно ' + length + '. Измените длину или количество частей.');
+  if (ones < min || ones > max) return message('В числе ' + ones + ' единиц. По условиям нужно ' + (min === max ? min : 'от ' + min + ' до ' + max) + '.');
+  if (state.mirror && rules.some(r => r.length % 2 === 0 && r.ones % 2 === 1))
+    return message('В палиндроме чётной длины число единиц должно быть чётным.');
+  iterator = solve(bits, rules, state);
+  pageSize = Math.max(1, Math.min(500, Math.floor(500000 / count)));
+  el('pick').replaceChildren();
+  run();
+}
+function message(text) {
+  el('message').hidden = false;
+  el('message').textContent = text;
+}
+function run() {
+  let first = !answers.length;
+  const until = performance.now() + 12;
+  do {
+    const {value,done} = iterator.next();
+    if (done) {iterator = null; break;}
+    if (value) {
+      if (nextPage) {
+        offset += answers.length;
+        answers = [];
+        el('pick').replaceChildren();
+        nextPage = false;
+        first = true;
+      }
+      answers.push(value);
+      el('pick').add(new Option('№ ' + (offset + answers.length), answers.length - 1));
+    }
+  } while ((nextPage || answers.length < pageSize) && performance.now() < until);
+  if (first && answers.length) {
+    const demo = bits === '1001100' && answers.findIndex(a => a.start === 6 && a.lengths.join() === '3,4');
+    show(demo > 0 ? demo : 0);
+  }
+  update();
+  if (!iterator && !answers.length) message(
+    'Подходящих разложений нет. Проверьте состав частей и выбранные режимы поиска.');
+  if (iterator && (nextPage || answers.length < pageSize)) timer = setTimeout(run, 16);
+}
+function update() {
+  const full = !nextPage && answers.length >= pageSize;
+  el('controls').hidden = !iterator;
+  el('pause').querySelector('span').textContent = full ? 'Далее →' : paused ? '▶' : 'Ⅱ';
+  el('pause').title = full ? 'Следующая страница результатов' : paused ? 'Продолжить поиск' : 'Приостановить поиск';
+  el('pause').setAttribute('aria-label',el('pause').title);
+  el('status').textContent = 'Найдено ' + (offset + answers.length) + (iterator ? full ? '+' : paused ? ' · пауза' : ' · поиск…' : '');
+  el('prev').disabled = index === 0;
+  el('next').disabled = index >= answers.length-1;
+}
+function show(i) {
+  index = i;
+  el('pick').value = i;
+  const {start,lengths} = answers[i], n = bits.length;
+  const rotated = bits.slice(start) + bits.slice(0,start);
+  let pos = 0;
+  pieces = lengths.map(len => { const s = rotated.slice(pos,pos+len); pos += len; return s; });
+  const joined = pieces.join('');
+  if (pos !== n || joined.slice(n-start) + joined.slice(0,n-start) !== bits) throw Error('Ошибка обратной сборки');
+  el('result').hidden = false;
+  el('result').classList.toggle('long', n > 20 || pieces.length > 4);
+  el('parts').replaceChildren();
+  if (pieces.length > 500) {
+    const text = document.createElement('div');
+    text.style.overflowWrap = 'anywhere';
+    text.textContent = pieces.join(' | ');
+    el('parts').append(text);
+  } else {
+    pieces.forEach((s,j) => {
+      const part = document.createElement('div'), ones = countOnes(s);
+      part.className = 'part';
+      part.style.color = palette[j % palette.length];
+      part.title = 'Длина ' + s.length + ' · нулей ' + (s.length-ones) + ' · единиц ' + ones;
+      part.innerHTML = '<b>' + s + '</b><small>Нулей ' + (s.length-ones) + ' · единиц ' + ones + '</small>';
+      el('parts').append(part);
+    });
+  }
+  const shift = start === 0 ? 'Без сдвига' : 'Сдвиг ' + (start < n-start ? 'влево на ' + start : 'вправо на ' + (n-start));
+  el('shift').textContent = shift + (n > 42 ? ' · начало с бита № ' + start : '');
+  el('note').textContent = '✓ Обратная сборка совпала';
+  draw(start,lengths);
+  update();
+}
+function draw(start,lengths) {
+  const n = bits.length, svg = el('graphic');
+  svg.style.display = lengths.length > 500 ? 'none' : '';
+  if (lengths.length > 500) { svg.replaceChildren(); return; }
+  const step = 2 * Math.PI / n;
+  const point = (i,r) => [Math.sin(step*i)*r, -Math.cos(step*i)*r];
+  let content = '';
+  const label = (x,y,text,size,color) => '<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+size+'" text-anchor="middle" dominant-baseline="central">'+text+'</text>';
+  let pos = start;
+  for (const [j,len] of lengths.entries()) {
+    const color = palette[j % palette.length];
+    const gap = Math.min(.04, .035 / step);
+    const a = pos-.5+gap, b = pos+len-.5-gap;
+    const arc = (r,width,opacity) => '<path d="M'+point(a,r)+' A'+r+' '+r+' 0 '+(b-a>n/2?1:0)+' 1 '+point(b,r)+'" stroke="'+color+'" stroke-width="'+width+'" stroke-opacity="'+opacity+'" fill="none"/>';
+    content += arc(104,46,.12) + arc(130,3,1);
+    if (n <= 42) for (let k = 0; k < len; k++) {
+      const idx = (pos+k)%n;
+      content += label(...point(idx,104),bits[idx],Math.min(31,480/n),color);
+      if (n <= 32) content += label(...point(idx,147),idx,12,'#a3b0c2');
+    }
+    pos += len;
+  }
+  content += '<path d="M-6 -68 L0 -78 L6 -68Z" fill="#fff" transform="rotate('+(360*start/n)+')"/>';
+  content += label(0,-10,'Старт',13,'#a3b0c2') + label(0,16,start,22,'#e8eef8');
+  svg.innerHTML = content;
+}
+el('settings').onsubmit = e => { e.preventDefault(); calculate(); };
+el('settings').oninput = calculate;
+el('add').onclick = () => {
+  const remaining = bits.length - read().rules.reduce((n,v) => n + v[0]*v[1],0);
+  addRow([remaining > 0 ? remaining : '',1,'','']);
+  el('rules').lastChild.firstChild.focus();
+  calculate();
+};
+el('example').onclick = () => load(example);
+el('pick').onchange = () => show(+el('pick').value);
+el('prev').onclick = () => show(index-1);
+el('next').onclick = () => show(index+1);
+el('pause').onclick = () => {
+  clearTimeout(timer);
+  if (!nextPage && answers.length >= pageSize) {
+    nextPage = true;
+    run();
+  } else {
+    paused = !paused;
+    if (paused) update(); else run();
+  }
+};
+el('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(pieces.join(' | '));
+    el('note').textContent = 'Скопировано';
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = pieces.join(' | ');
+    field.readOnly = true;
+    el('note').replaceChildren('Скопируйте выделенный текст',field);
+    field.select();
+  }
+};
+for (const b of document.querySelectorAll('button')) b.setAttribute('aria-label',b.title);
+let initial;
+try { initial = JSON.parse(localStorage.getItem(storeKey)); } catch {}
+const incoming = new URLSearchParams(location.hash.slice(1)).get('bits');
+if (incoming !== null) {
+  initial = incoming === example.bits ? example : {...example, bits:incoming, rules:[[incoming.length || 1,1,'','']], ring:false};
+  try { history.replaceState(null,'',location.pathname+location.search); } catch {}
+}
+load(initial || example);
+</script>
+</body>
+</html>

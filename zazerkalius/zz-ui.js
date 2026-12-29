@@ -17249,6 +17249,7 @@ function init(){
   });
   $("bSierpNext").onclick = () => insertBelow(zzPascalNext(cur()), "🔺+1: под каждой парой — XOR, по краям нули; строка выросла на бит.");
   $("bNumNext").onclick = () => insertBelow(zzBinInc(cur()), "🔢+1: следующий номер.");
+  $("bBitSplit").onclick = () => window.open("bit-split.html#bits=" + encodeURIComponent(cur()), "_blank", "noopener");
   // v0.308, «отсюда удали дубли»: 🎲 Случ. и ● Зерно в «Построениях» сняты — их делают заготовки 🎲 Случ. и ● 1
   $("bVMirror").onclick = () => { snapshot(); Z.rows.reverse(); Z.cur = Z.rows.length - 1 - Z.cur; renderAll(); save(); say("⇅ Столбик перевёрнут: первая ↔ последняя. Ещё раз — вернёт."); };
   // v0.004: ⇅ через текущую строку — она на месте, соседи парами (cur−k ↔ cur+k).

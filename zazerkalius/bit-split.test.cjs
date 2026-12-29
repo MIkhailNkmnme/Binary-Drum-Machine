@@ -1,0 +1,117 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, 'bit-split.html'), 'utf8');
+const source = html.match(/<script\b[^>]*\bid=["']solver["'][^>]*>([\s\S]*?)<\/script\s*>/i);
+assert.ok(source, 'HTML must contain script#solver');
+const context = vm.createContext({});
+vm.runInContext(source[1], context);
+const solve = vm.runInContext('solve', context);
+
+const ones = s => [...s].filter(c => c === '1').length;
+const fits = (s, r, mirror) => s.length === r.length &&
+  (r.ones === null || ones(s) === r.ones) &&
+  (!mirror || s === [...s].reverse().join(''));
+
+// Independent oracle: enumerate every cut mask, then assign the pieces to
+// individual rule slots. No solver pruning or permutation algorithm is reused.
+function oracle(bits, rules, { ring, reorder, mirror }) {
+  const slots = rules.flatMap(r => Array.from({ length: r.count }, () => r));
+  const found = new Set();
+  for (let start = 0; start < (ring ? bits.length : 1); start++) {
+    const rotated = bits.slice(start) + bits.slice(0, start);
+    for (let mask = 0; mask < 2 ** (bits.length - 1); mask++) {
+      const parts = [];
+      let from = 0;
+      for (let i = 1; i <= bits.length; i++) {
+        if (i === bits.length || (mask & (1 << (i - 1)))) {
+          parts.push(rotated.slice(from, i));
+          from = i;
+        }
+      }
+      if (parts.length !== slots.length) continue;
+      function assign(i, used) {
+        if (i === parts.length) return true;
+        for (let j = 0; j < slots.length; j++) {
+          if ((!reorder && j !== i) || used.has(j) || !fits(parts[i], slots[j], mirror)) continue;
+          used.add(j);
+          if (assign(i + 1, used)) return true;
+          used.delete(j);
+        }
+        return false;
+      }
+      if (assign(0, new Set())) found.add(parts.join('|'));
+    }
+  }
+  return [...found].sort();
+}
+
+function actual(bits, rules, options) {
+  const found = [];
+  let ticks = 0;
+  for (const result of solve(bits, rules, options)) {
+    assert.ok(++ticks < 1000000, 'generator must terminate on small inputs');
+    if (result === null) continue;
+    assert.ok(Number.isInteger(result.start));
+    assert.ok(result.start >= 0 && result.start < bits.length);
+    if (!options.ring) assert.equal(result.start, 0);
+    const lengths = Array.from(result.lengths);
+    assert.ok(lengths.every(n => Number.isInteger(n) && n > 0));
+    assert.equal(lengths.reduce((a, b) => a + b, 0), bits.length);
+    const rotated = bits.slice(result.start) + bits.slice(0, result.start);
+    let offset = 0;
+    found.push(lengths.map(n => {
+      const part = rotated.slice(offset, offset + n);
+      offset += n;
+      return part;
+    }).join('|'));
+  }
+  assert.equal(new Set(found).size, found.length, 'duplicate decompositions');
+  return found.sort();
+}
+
+function check(bits, rules, options) {
+  assert.deepEqual(actual(bits, rules, options), oracle(bits, rules, options),
+    JSON.stringify({ bits, rules, options }));
+}
+
+test('1001100: circular palindrome example 010|0110', () => {
+  const rules = [{ length: 3, count: 1, ones: 1 }, { length: 4, count: 1, ones: 2 }];
+  const options = { ring: true, reorder: false, mirror: true };
+  assert.ok(actual('1001100', rules, options).includes('010|0110'));
+  check('1001100', rules, options);
+});
+
+test('all bit strings up to six bits against independent exhaustive cuts', () => {
+  for (let n = 1; n <= 6; n++) {
+    const schemes = [
+      [{ length: n, count: 1, ones: null }],
+      [{ length: 1, count: n, ones: null }],
+    ];
+    if (n >= 2) {
+      schemes.push([{ length: 1, count: 1, ones: 1 }, { length: n - 1, count: 1, ones: null }]);
+      // Overlapping conditions of the same length must not duplicate results.
+      schemes.push([{ length: 1, count: n - 1, ones: null }, { length: 1, count: 1, ones: 0 }]);
+    }
+    if (n >= 4) schemes.push([{ length: 1, count: n - 2, ones: null }, { length: 2, count: 1, ones: 1 }]);
+    for (let value = 0; value < 2 ** n; value++) {
+      const bits = value.toString(2).padStart(n, '0');
+      for (const rules of schemes) {
+        for (const ring of [false, true]) for (const reorder of [false, true]) for (const mirror of [false, true]) {
+          check(bits, rules, { ring, reorder, mirror });
+        }
+      }
+    }
+  }
+});
+
+test('repeated lengths may interleave when reordered', () => {
+  const rules = [{ length: 1, count: 2, ones: 1 }, { length: 2, count: 2, ones: 0 }];
+  assert.deepEqual(actual('100100', rules, { reorder: true }), ['1|00|1|00']);
+  assert.deepEqual(actual('100100', rules, {}), []);
+  check('010101', [{ length: 2, count: 3, ones: 1 }], { ring: true });
+});
