@@ -254,7 +254,10 @@ function mountSpiralGroups(dialog){
  let lastInsets='';
  function layout(){
   if(!dialog.open||!view.clientWidth)return;
-  dock('top',0,view.clientWidth);
+  // The title and Hub own the top-right corner. Only the upper edge is shorter.
+  const topWidth=view.clientWidth-main.slot.offsetWidth;
+  view.style.setProperty('--rail-top-width',topWidth+'px');
+  dock('top',0,topWidth);
   let bottom=dock('bottom',0,view.clientWidth);
   const keys=strips[0].node;
   const extra=!single.hidden&&keys.offsetWidth?single.offsetHeight+2:0;
@@ -262,13 +265,8 @@ function mountSpiralGroups(dialog){
   topStrips=strips.filter(s=>s.node.dataset.edge==='top'&&s.node.offsetWidth)
    .map(s=>s.node.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
   const start=Math.max(0,...topStrips.map(r=>r.bottom),keys.dataset.edge==='top'?keys.offsetHeight+extra:0);
-  const mainLeft=view.clientWidth-main.slot.offsetWidth;
-  // Only drop the title below the strip when the strip reaches its corner.
-  const mainTop=topStrips.some(r=>r.right>mainLeft)?start:0;
-  main.slot.style.setProperty('--main-top',mainTop+'px');
-  const mainBottom=mainTop+main.slot.offsetHeight;
   if(main.slot.offsetWidth)topStrips.push(main.slot.getBoundingClientRect());
-  const rightStart=Math.max(start,mainBottom),end=view.clientHeight-bottom;
+  const rightStart=Math.max(start,main.slot.offsetHeight),end=view.clientHeight-bottom;
   view.style.setProperty('--rail-height',Math.max(0,end-rightStart)+'px');
   const left=dock('left',start,end),right=dock('right',rightStart,end);
   topRow(left,right,rightStart);

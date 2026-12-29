@@ -294,8 +294,9 @@
  display:flex;flex-flow:column nowrap;gap:2px;pointer-events:auto;touch-action:none;user-select:none;
  opacity:.78
 }
+#spiral :is(#sp-window-keys,.sp-zoom)[data-edge=top]{--strip-width:var(--rail-top-width,100vw)}
 #spiral #sp-window-keys:is([data-edge=top],[data-edge=bottom]){
- --edge:min(40px,calc((100vw - 10px)/6));flex-direction:row
+ --edge:min(40px,calc((var(--strip-width,100vw) - 10px)/6));flex-direction:row
 }
 #spiral #sp-window-keys:is(:hover,:focus-within,[data-drag]){opacity:1}
 #spiral #sp-window-keys button{
@@ -346,14 +347,14 @@ html.hub-lens-active #spiral .sp-window-track{z-index:68}
  opacity:.6
 }
 #spiral .sp-view>.sp-zoom:is([data-edge=top],[data-edge=bottom]){
- --edge:min(40px,calc((100vw - 12px)/7));flex-direction:row
+ --edge:min(40px,calc((var(--strip-width,100vw) - 12px)/7));flex-direction:row
 }
 #spiral .sp-view>.sp-zoom:is(:hover,:focus-within,[data-drag]){opacity:.96}
 #spiral .sp-view>.sp-zoom[data-drag] button{cursor:grabbing}
 #spiral .sp-zoom button{
  width:var(--edge);height:var(--edge);min-width:0;padding:0;display:grid;place-content:center;justify-items:center;gap:4px;
  background:#0a202e;color:#bce8ff;border:1px solid #5791ab;border-radius:0;touch-action:none;
- font:600 11px/1 system-ui;cursor:pointer
+ font:600 min(11px,calc(var(--edge)*.28))/1 system-ui;cursor:pointer
 }
 #spiral .sp-zoom :is([data-larger],[data-smaller]){font-size:22px}
 #spiral .sp-zoom [data-zen]{color:#a3ffe1;border-color:#80e4cc;cursor:grab}

@@ -20,7 +20,7 @@
 #spiral #sp-groups{height:var(--row-height,24px)}
 #spiral #sp-groups .sp-group-slot{position:absolute;left:var(--slot-x);top:var(--slot-y)}
 #spiral #sp-groups [data-name=main]{
- display:flex;gap:2px;width:172px;left:auto;right:0;top:var(--main-top,0px)
+ display:flex;gap:2px;width:172px;left:auto;right:0;top:0
 }
 #spiral #sp-groups [data-name=main] .zgh-head{cursor:pointer}
 #spiral #sp-hub{
@@ -28,6 +28,17 @@
  background:#102331;color:#bce6ff;font:700 12px/1 system-ui
 }
 #spiral #sp-hub:is(:hover,:focus-visible){background:#bce6ff;color:#0b1721}
+@media(max-width:421px){
+ #spiral #sp-groups [data-name=main]{width:146px}
+ #spiral #sp-groups [data-name=main] .sp-button-group{width:106px}
+ #spiral #sp-groups [data-name=main] .sp-group-list{left:auto;right:0}
+ #spiral #sp-groups [data-name=main] .zgh-head{
+  width:106px;clip-path:polygon(12px 0,94px 0,106px 12px,94px 24px,12px 24px,0 12px)
+ }
+ #spiral #sp-groups [data-name=main] .zgh-pin{transform:scale(.8)}
+ #spiral #sp-groups [data-name=main] .zgh-title{left:17px;right:17px;font-size:9px}
+ #spiral #sp-hub{width:38px;font-size:10px}
+}
 #spiral .sp-button-group{position:relative;width:120px;z-index:4;--gz-bg:#101c27}
 #spiral .sp-button-group[data-free]{position:fixed}
 #spiral .sp-button-group .zgh-head{background:#102331;touch-action:none;user-select:none;--button-font:700 12px/1.2 system-ui}
