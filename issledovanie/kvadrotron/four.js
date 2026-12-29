@@ -53,7 +53,7 @@ const kvFour=(()=>{
     <button class="gz-hx" data-same><span>Один кадр × 4</span></button>
     <button class="gz-hx" data-example title="Ромб-2, N = 512, ряд оси 255"><span>±127</span></button>
     <button class="gz-hx" data-transfer title="Перенести текущий кадр, четыре слоя и ряд оси в Ромб-2"><span>В Черновик 2 ↗</span></button>
-    <a data-guide href="../kvadrotron-guide.html?v=243#four" target="_blank" rel="noopener">Как считаем ↗</a>
+    <a data-guide href="../kvadrotron-guide.html?v=244#four" target="_blank" rel="noopener">Как считаем ↗</a>
   </header>
   <section>
     <canvas aria-label="Четыре слоя и углы треугольных дыр"></canvas>
@@ -125,7 +125,7 @@ const kvFour=(()=>{
  }
  function decode(text){
   if(text==='127')return example();
-  if(text==='xor85'||text==='xor107'||text==='xor196'){
+  if(text==='xor85'||text==='xor100'||text==='xor107'||text==='xor123'||text==='xor196'){
    const k=+text.slice(3),v=decode('xor127');
    return {...v,k,turn:k===196,layers:v.layers.map(l=>({...l,n:k-l.q%2}))};
   }
@@ -370,7 +370,7 @@ const kvFour=(()=>{
   const plus=rhomb(1),minus=rhomb(-1),isR=()=>src.value==='romb';
   const read=i=>Math.max(+i.min,Math.min(+i.max,Math.trunc(i.valueAsNumber||0)));
   const averageCache={};
-  let rasterDirty=true;
+  let rasterDirty=true,areaRaster;
   let model,zoom=1,pitch=null,dx=0,dy=0,drag=null,turn=true,timer=0;
   // These four bits select multiplicities, independently of the four source layers.
   const filterKey='kvadrotron:four:colors:v1';
@@ -603,8 +603,8 @@ const kvFour=(()=>{
   }
   // Read the composed bit without touching the four source planes. Empty
   // cells and filtered colours stay empty. Glyphs stay upright at 45°.
-  function drawDigits(u,inkColors){
-   const {radius,w,mask,ink,channels,values}=model,mat=ctx.getTransform(),inv=mat.inverse();
+  function drawDigits(u,inkColors,source=model){
+   const {radius,w,mask,ink,channels,values}=source,mat=ctx.getTransform(),inv=mat.inverse();
    const corners=[0,canvas.width].flatMap(x=>[0,canvas.height].map(y=>inv.transformPoint({x,y})));
    const range=axis=>[Math.max(-radius,Math.floor(Math.min(...corners.map(p=>p[axis])))),
     Math.min(radius,Math.ceil(Math.max(...corners.map(p=>p[axis]))))];
@@ -620,8 +620,9 @@ const kvFour=(()=>{
      if(inkColors[m]===null)continue;
      const cx=mat.a*x+mat.c*y+mat.e,cy=mat.b*x+mat.d*y+mat.f;
      if(cx<-u||cx>canvas.width+u||cy<-u||cy>canvas.height+u)continue;
-     ctx.fillStyle=inkColors[m]===palette[0]?'#ffffff':'#061422';
-     ctx.fillText(m?'1':'0',cx,cy);
+     const white=source.colors?m===1:source!==model||inkColors[m]===palette[0];
+     ctx.fillStyle=white?'#ffffff':'#061422';
+     ctx.fillText(model.values[model.mask[i]]?'1':'0',cx,cy);
     }
    }
    ctx.restore();
@@ -645,11 +646,22 @@ const kvFour=(()=>{
    ctx.scale(scale,scale);
    ctx.imageSmoothingEnabled=false;
    if(draft)el('average').hidden=u>=1;
-   const inkColors=workspace?.inverted?swapped:paint;
-   if(u<1)drawAverage(ctx,model,inkColors,u,turn,averageCache);
+   const found=workspace?.areas.projection(model,+num.value);
+   const source=found||model,inkColors=found?(found.colors||SpiralEnclosures.colors):workspace?.inverted?swapped:paint;
+   // Keep subpixel averaging and pixel alignment for isolated findings.
+   // At large scales use the existing outlines and corner indicators.
+   if(found&&!found.colors&&u>=6)workspace.areas.paint(ctx,model,+num.value);
+   else if(u<1)drawAverage(ctx,source,inkColors,u,turn,averageCache);
    else{
-    if(rasterDirty){raster(image,model,inkColors);rasterDirty=false}
+    if(rasterDirty||areaRaster!==found?.ink){
+     raster(image,source,inkColors);rasterDirty=false;areaRaster=found?.ink;
+    }
     ctx.drawImage(image,-w/2,-w/2);
+   }
+   if(found){
+    if(u>=9)drawDigits(u,inkColors,found);
+    workspace.refreshLens();
+    return;
    }
    if(scale>9){
     ctx.beginPath();
@@ -688,7 +700,7 @@ const kvFour=(()=>{
    workspace?.signs.paint(ctx);
    workspace?.refreshLens();
   }
-  function revealMatch(points){
+  function revealMatch(points,controls=[]){
    const {radius}=model,c=turn?Math.SQRT1_2:1,s=turn?Math.SQRT1_2:0;
    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
    for(const [col,row] of points){
@@ -696,9 +708,29 @@ const kvFour=(()=>{
     left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
    }
    const dpr=window.devicePixelRatio||1;
-   const fit=Math.min(32,canvas.clientWidth*dpr/(right-left+4),canvas.clientHeight*dpr/(bottom-top+4));
+   const box=canvas.getBoundingClientRect(),W=box.width,H=box.height;
+   const spanX=right-left+4,spanY=bottom-top+4;
+   let fit=0,cx=0,cy=0;
+   // Fit the selection in a free rectangle between floating controls.
+   // For each horizontal interval, look at the unoccupied vertical gaps.
+   const blocks=controls.map(node=>node.getBoundingClientRect()).filter(b=>b.width&&b.height)
+    .map(b=>({x:b.left-box.left,r:b.right-box.left,y:b.top-box.top,b:b.bottom-box.top}))
+    .sort((a,b)=>a.y-b.y);
+   for(const x of [0,...blocks.map(b=>b.r)])for(const r of [W,...blocks.map(b=>b.x)]){
+    if(r<=x)continue;
+    let y=0;
+    function consider(end){
+     const scale=Math.min((r-x)/spanX,(end-y)/spanY);
+     if(scale>fit){fit=scale;cx=(x+r-W)/2;cy=(y+end-H)/2}
+    }
+    for(const block of blocks)if(block.x<r&&block.r>x){
+     consider(block.y);y=Math.max(y,block.b);
+    }
+    consider(H);
+   }
+   fit=Math.min(32,dpr*(fit||Math.min(W/spanX,H/spanY)));
    pitch=fit>=1?Math.floor(fit):1/Math.ceil(1/fit);
-   dx=-(left+right)*pixelScale()/2;dy=-(top+bottom)*pixelScale()/2;
+   dx=cx-(left+right)*pixelScale()/2;dy=cy-(top+bottom)*pixelScale()/2;
    draw();
   }
   function matchImage(title,at,mark){
@@ -748,11 +780,11 @@ const kvFour=(()=>{
   click('example',()=>{stop();restore({...example(),rows})});
   click('transfer',()=>{
    if(draft)transport.pause();else stop();
-   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=243#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
+   const url=new URL(draft?'../issledovanie/kvadrotron/four.html?v=244#four45':'../../mayatnik/romb-2.html?v=1271',location.href);
    url.searchParams.set('four',JSON.stringify(snapshot()));
    window.open(url.href,'_blank','noopener');
   });
-  click('back',()=>standalone?location.assign('./?v=243#dock'):draft?close():dialog.close());
+  click('back',()=>standalone?location.assign('./?v=244#dock'):draft?close():dialog.close());
   if(draft){
    click('in',()=>magnify(1.5));click('out',()=>magnify(1/1.5));click('fit',fit);
   }
@@ -822,7 +854,7 @@ const kvFour=(()=>{
    el('back').querySelector('span').textContent='← К полю';
    el('transfer').querySelector('span').textContent='Квадроромб ↗';
    el('transfer').title='Открыть сборку на отдельной странице «Квадроромб»';
-   el('guide').href='../issledovanie/kvadrotron-guide.html?v=243#four';
+   el('guide').href='../issledovanie/kvadrotron-guide.html?v=244#four';
   }else{
    if(!standalone){listen(dialog,'close',close);dialog.showModal()}
    workspace=window.mountFourWorkspace?.({dialog,canvas,num,el,standalone,listen,

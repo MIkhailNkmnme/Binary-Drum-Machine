@@ -218,7 +218,7 @@ const SpiralEnclosures=(()=>{
    }
   });
   function show(){if(!tool.focus())inline(true)}
-  opener.onclick=()=>tool.open(500,245);
+  opener.onclick=()=>tool.open(500,options.windowHeight||245);
   dock.onclick=()=>{tool.dock();size.focus({preventScroll:true})};
   collapse.onclick=()=>inline(false);
   bar.addEventListener('keydown',e=>{
@@ -359,5 +359,5 @@ const SpiralEnclosures=(()=>{
   }
   return {panel:bar,show,close,toggle,escape,reset,load,render,single,destroy:tool.destroy,sourceChanged:()=>cache.delete(0)};
  }
- return {scan,paint,mount};
+ return {scan,paint,mount,colors:ink.map(c=>parseInt(c.slice(1),16))};
 })();

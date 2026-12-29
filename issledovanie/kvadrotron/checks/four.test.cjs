@@ -152,6 +152,51 @@ test('Окружения · один внешний угол, пустоты, г
  assert.equal(areas.scan(areaGrid(['111','101','111']),1,0).totals[0].full,1);
  assert.equal(areas.scan(areaGrid(['000','010','000']),2,0).totals[1].full,1);
 });
+const boundary=vm.runInNewContext(fs.readFileSync(require.resolve('../four-enclosures.js'),'utf8')+'\nfourEnclosureBoundary');
+test('Граница · внешний участок, внутренний остров, угловая прореха и пустота',()=>{
+ const check=(rows,bit,limit=0)=>{
+  const g=areaGrid(rows),r=areas.scan(g,1<<bit,limit);
+  return boundary({bits:g.values,w:g.width},r,0);
+ };
+ const ring=check(['11111','10001','10101','10001','11111'],0);
+ assert.deepEqual([ring.parts,ring.cells,ring.size,ring.others,ring.ink[12],ring.open],[1,16,8,0,0,true]);
+ const split=check(['010','101','010'],0,4);
+ assert.deepEqual([split.parts,split.cells,split.size],[4,4,1]);
+ const voids=check(['.....','.111.','.101.','.111.','.....'],0);
+ assert.deepEqual([voids.open,voids.cells],[true,8]);
+});
+test('Граница · на кадре 100 проверяем каждую клетку окружающего участка независимо',()=>{
+ const field=S.plane(sample(100)),{bits,w}=field;
+ const a=areas.scan({values:bits,width:w,height:w},3,0,0,true);
+ assert.deepEqual(Array.from(a.totals,t=>[t.full,t.cells]),[[742,1218],[816,1346]]);
+ for(const [index,cells,others,otherCells] of [[17,259,2,3],[2,81006,51,161]]){
+  const b=boundary(field,a,index),sel=a.regions[index];
+  assert.deepEqual([b.cells,b.others,b.otherCells,b.parts],[cells,others,otherCells,1]);
+  const cluster=new Set([a.points[sel.start]+w]);
+  for(const i of cluster)for(const q of [i-w,i+w,i-1,i+1]){
+   if(bits[q]===1-b.bit&&Math.abs(q%w-i%w)<=1)cluster.add(q);
+  }
+  assert.equal(cluster.size,cells);
+  for(const i of cluster)assert.ok(b.ink[i]===1||b.ink[i]===2);
+  assert.equal(b.ink.filter(v=>v===3).length,otherCells);
+  assert.equal(b.ink.filter(v=>v===4).length,sel.end-sel.start);
+ }
+});
+test('Окружения · кадр 123, только находки без прорех',()=>{
+ const {bits,w}=S.plane(sample(123));
+ const a=areas.scan({values:bits,width:w,height:w},3,0,0,true);
+ assert.deepEqual(Array.from(a.totals,t=>[t.full,t.cells]),[[850,1300],[756,1278]]);
+ const unique=new Set(a.points);
+ assert.equal(unique.size,2578);
+ for(const {bit,start,end} of a.regions)for(let j=start;j<end;j++){
+  const i=a.points[j];
+  assert.equal(bits[i],bit);
+  for(const dy of [-w,0,w])for(const dx of [-1,0,1]){
+   const q=i+dy+dx;
+   if(!unique.has(q))assert.equal(bits[q],1-bit);
+  }
+ }
+});
 test('Окружения · кадр 85, все четыре слоя, по три прорехи',()=>{
  const {bits,w}=S.plane(sample(85));
  const a=areas.scan({values:bits,width:w,height:w},3,3,0,true);
