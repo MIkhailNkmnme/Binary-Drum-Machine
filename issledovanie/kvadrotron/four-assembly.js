@@ -201,8 +201,11 @@ const FourAssembly=(()=>{
  const colors=['#63ceff','#ff96ba','#ffc46a','#76edbf'];
  const fmt=n=>n.toLocaleString('ru-RU');
 
- function mount(button,{read,seek,example,play,playing}){
-  let win,doc,$,field;
+ function mount(button,{view,read,example,drawField,focus}){
+  const host=document.createElement('div');
+  host.className='fk-assembly';
+  const panel=host.attachShadow({mode:'open'}),$=id=>panel.getElementById(id);
+  let field,outline=[];
   let mode='pairs',manual=0,axisRight=false,joined=false;
   const choice={pairs:0,whole:0,split:0,rim:0},masks={pairs:12,whole:0,split:0,rim:0};
   const pairing=()=>mode==='pairs'||mode==='rim'&&joined;
@@ -222,7 +225,7 @@ const FourAssembly=(()=>{
    $('side-info').hidden=!sides;
    $('order').replaceChildren();
    const caption=(o)=>pairing()?o.map(q=>names[q]).join(' + ').replace(/^(\S+ \+ \S+) \+ /,'$1  /  '):o.map(q=>names[q]).join(' · ');
-   options().forEach((o,k)=>$('order').add(new win.Option((k+1)+' / '+options().length+'    '+caption(o),k)));
+   options().forEach((o,k)=>$('order').add(new Option((k+1)+' / '+options().length+'    '+caption(o),k)));
    $('order').value=choice[mode];
    $('order').title=pairing()?'Верхняя и нижняя половины каждого ромба':'Порядок по часовой стрелке от верхней части до поворота ромба';
    $('position').textContent=pairing()?'Пары':'По кругу';
@@ -256,36 +259,54 @@ const FourAssembly=(()=>{
    };
    canvas.onmouseleave=()=>showInfo(-1);
   }
-  function original(h){
-   const {model:{radius:R,w},tips,center}=field;
+  // Trace the actual grid edges in source coordinates. The main field
+  // supplies the same camera transform as for the bits and hit testing.
+  function paths(h){
+   if(!h)return [];
    const sides=mode==='rim'&&field.rim;
-   const edge=sides?Math.min(R,Math.max(...sides.map(s=>s.edge))+depth+2):
-    h?Math.min(R,Math.max(...tips)+h+2):R;
-   const n=2*edge+1;
-   raster($('source'),n,n,(x,y)=>center+(y-edge)*w+x-edge);
-   const svg=$('outline'),mid=edge+.5;
-   svg.setAttribute('viewBox','0 0 '+n+' '+n);
-   svg.replaceChildren();
-   if(!h)return;
-   for(let q=0;q<4;q++){
-    const g=doc.createElementNS(svg.namespaceURI,'path');
-    g.setAttribute('transform','translate('+mid+' '+mid+') rotate('+(90*q)+')');
+   return directions.map((_,q)=>{
+    const path=new Path2D();
     if(sides){
-     const {edge:d,left,right,start,rows}=sides[q];
-     const base=-d+.5;
-     let path='M'+(left-.5)+' '+base+' v-'+depth+' H'+(right+.5)+' v'+depth+' Z';
-     // Trace actual cell edges, including the wider rows of a stepped tip.
-     path+=' M'+(rows[0][0]-.5)+' '+(-start+.5);
-     for(const [,r] of rows)path+=' H'+(r+.5)+' v-1';
-     for(let k=rows.length-1;k>=0;k--)path+=' H'+(rows[k][0]-.5)+' v1';
-     g.setAttribute('d',path+' Z');g.setAttribute('stroke',colors[q]);svg.append(g);
-     continue;
+     const {edge,left,right,start,rows}=sides[q];
+     path.rect(left-.5,-edge-depth+.5,right-left+1,depth);
+     path.moveTo(rows[0][0]-.5,-start+.5);
+     for(let i=0;i<rows.length;i++){
+      const x=rows[i][1]+.5,y=-start-i;
+      path.lineTo(x,y+.5);path.lineTo(x,y-.5);
+     }
+     for(let i=rows.length-1;i>=0;i--){
+      const x=rows[i][0]-.5,y=-start-i;
+      path.lineTo(x,y-.5);path.lineTo(x,y+.5);
+     }
+    }else{
+     const tip=-field.tips[q];
+     path.moveTo(-.5,tip+.5);
+     for(let i=0;i<h;i++){
+      path.lineTo(i+.5,tip-i+.5);path.lineTo(i+.5,tip-i-.5);
+     }
+     for(let i=h-1;i>=0;i--){
+      path.lineTo(-i-.5,tip-i-.5);path.lineTo(-i-.5,tip-i+.5);
+     }
     }
-    const d=tips[q],base=-(d+h-.5);
-    g.setAttribute('d','M0 '+(-d+1)+' L'+(-h-.5)+' '+base+' H'+(h+.5)+' Z'+
-     (mode==='split'?' M0 '+base+' V'+(-d):''));
-    g.setAttribute('stroke',colors[q]);svg.append(g);
-   }
+    path.closePath();
+    if(mode==='split'){
+     const x=axisRight?-.5:.5;
+     path.moveTo(x,-field.tips[q]+.5);path.lineTo(x,-field.tips[q]-h+1.5);
+    }
+    return path;
+   });
+  }
+  function paint(ctx,scale){
+   if(!field)return;
+   ctx.save();
+   ctx.lineJoin='round';
+   outline.forEach((path,q)=>{
+    ctx.fillStyle=colors[q]+'1c';ctx.fill(path);
+    ctx.lineWidth=3/scale;ctx.strokeStyle='#030c19cd';ctx.stroke(path);
+    ctx.lineWidth=1.6/scale;ctx.strokeStyle=colors[q];ctx.stroke(path);
+    ctx.rotate(Math.PI/2);
+   });
+   ctx.restore();
   }
   function metric(node,label,v){
    node.className=v.empty?'partial':v.diff?'bad':'ok';
@@ -299,7 +320,7 @@ const FourAssembly=(()=>{
    card.querySelector('b').textContent=parts.map(byName).join(whole?'  ·  ':'  +  ');
    const canvas=card.querySelector('canvas');
    raster(canvas,w,h,(x,y)=>map[y*w+x],whole);
-   canvas.style.maxWidth=mode==='rim'?'min(100%, '+(48*w/h)+'vh)':'';
+   canvas.style.setProperty('--ratio',w/h);
    const top=card.querySelector('small'),line=card.querySelector('output'),full=card.querySelector('em');
    if(mode==='rim'){
     top.textContent=w+' × '+h;
@@ -317,12 +338,13 @@ const FourAssembly=(()=>{
    full.hidden=whole||split;
    if(!full.hidden)metric(full,'Во всём узоре',board.inside);
   }
-  function draw(){
+  function draw(){render();drawField()}
+  function render(){
    if(!field)return;
    const sides=mode==='rim',tips=field.tips,h=sides&&!field.rim?0:height();
    $('side-info').textContent=sides&&field.rim?'Внутри '+field.rim[0].width+' × '+field.rim[1].width+' · 4 ряда наружу':'';
    $('height').max=field.max;
-   if(doc.activeElement!==$('height'))$('height').value=h||'';
+   if(panel.activeElement!==$('height'))$('height').value=h||'';
    $('height').disabled=!h;
    $('fit').disabled=!h;
    $('lower').disabled=h<=1;$('higher').disabled=h>=field.max;
@@ -339,7 +361,7 @@ const FourAssembly=(()=>{
    }
    active($('left'),!axisRight);active($('right'),axisRight);
    $('mask').textContent=(masks[mode]+1)+' / 16';
-   original(h);
+   outline=paths(h);
    $('empty').hidden=!!h;
    $('counts').textContent='';$('explain').textContent='';
    $('note').textContent=h&&field.bit(field.center)===1?'Центр равен 1. Сам центр оставлен на месте.':'';
@@ -358,55 +380,44 @@ const FourAssembly=(()=>{
     mode==='pairs'?'Оба ряда вдоль стыка сохранены. Половины сравниваются зеркально по горизонтальному шву.':
     'Четыре вершины рядом. Сравниваются соседние кромки от центра к краям. Поворот на 45° только для показа.';
   }
-  function syncPlay(){
-   if(win&&!win.closed&&$)$('play').firstChild.textContent=playing()?'Ⅱ Пауза':'▶ Пуск';
-  }
   function refresh(){
-   if(!win||win.closed||!$)return;
-   const {model,k,max,pivot,source}=read();
-   const first=!field;
+   if(!host.isConnected)return;
+   const {model,k,pivot,source}=read();
    field=locate(model);
-   if(first&&field.rim&&!model.xor){mode='rim';setChoices()}
-   $('frame').value=k;$('frame').max=max;
-   $('prev').disabled=k<=0;$('next').disabled=k>=max;
    const op={5:'A ⊕ C',10:'B ⊕ D',15:'XOR всех 4'}[model.xor]||'ИЛИ';
-   $('info').textContent=source+'   ·   ось '+pivot+'   ·   '+op;
-   syncPlay();draw();
+   $('info').textContent='Кадр '+k+' · '+op;
+   $('info').title=source+' · ось '+pivot;
+   render();
   }
   function close(){
-   if(win&&!win.closed)win.close();
-   release();
-  }
-  function release(){
-   win=doc=$=field=null;
+   if(!host.isConnected)return false;
+   host.remove();field=null;outline=[];
    button.setAttribute('aria-expanded','false');
+   focus(false);return true;
   }
-  function open(){
-   if(win&&!win.closed){win.focus();return}
-   win=window.open('','_blank','popup,resizable=yes,width=1170,height=760');
-   if(!win){
-    window.alert('Браузер заблокировал окно «Сборка». Разрешите всплывающие окна для этой страницы.');
-    return;
+  function open(preset,rows){
+   if(host.isConnected)return;
+   if(Object.hasOwn(choice,preset)){
+    mode=preset;
+    manual=Number.isInteger(rows)&&rows>0&&rows<=read().model.radius?rows:0;
    }
-   doc=win.document;
-   doc.documentElement.lang='ru';
-   doc.title='Сборка · Квадроромб';
-   for(const name of ['grozd.css','four-assembly.css']){
-    const source=document.querySelector('link[href*="'+name+'"]');
-    const style=doc.createElement('style');
-    doc.head.append(style);
-    const copy=()=>{style.textContent=Array.from(source.sheet.cssRules,r=>r.cssText).join('\n')};
-    if(source.sheet)copy();else source.addEventListener('load',copy,{once:true});
-   }
-   $=id=>doc.getElementById(id);
+   view.append(host);button.setAttribute('aria-expanded','true');
+   setChoices();refresh();focus(true);
+  }
+  function init(){
    const btn=(id,label,title=label)=>'<button type="button" class="gz-hx" id="'+id+'" title="'+title+'"><span>'+
     window.HubButtonText.shortCaption(label)+'</span></button>';
    const step=(id,label,title)=>btn(id,label,title).replace('gz-hx','gz-hx step');
-   doc.body.innerHTML=`
-    <header>
+   panel.innerHTML=`
+    <div class="tools">
+    <header class="row">
      <strong>Сборка</strong><span id="info"></span>
-     <div class="row">${step('prev','‹','Предыдущий кадр')}<label>Кадр <input id="frame" type="number" min="0"></label>${step('next','›','Следующий кадр')}${btn('play','▶ Пуск','Пуск или пауза плеера Квадроромба')}</div>
-     <div class="row">Примеры ${btn('k9','Кадр 9','Периметр на кадре 9')}${btn('k65','Кадр 65','Периметр на кадре 65')}${btn('k85','XOR 85','Загрузить кадры 85 и 84 в Квадроромбе')}${btn('k107','XOR 107','Загрузить кадры 107 и 106 в Квадроромбе')}</div>
+     <div class="row tips">${names.map((s,q)=>'<span title="'+s+' · расстояние до вершины" id="tip'+q+'"></span>').join('')}</div>
+     <div class="row" id="side-info"></div>
+     <div class="row" id="height-row"><label for="height">Рядов</label>${step('lower','−','Убрать один ряд')}<input id="height" type="number" min="1">${step('higher','+','Добавить один ряд')}<small id="heights"></small>
+      ${btn('auto','Авто','Общая высота треугольников с учётом границы центральной области')}</div>
+     <div class="row examples">${btn('k9','Кадр 9','Периметр на кадре 9')}${btn('k65','Кадр 65','Периметр на кадре 65')}${btn('k85','XOR 85','Загрузить кадры 85 и 84 в Квадроромбе')}${btn('k107','XOR 107','Загрузить кадры 107 и 106 в Квадроромбе')}</div>
+     ${step('close','×','Закрыть сборку · Esc')}
     </header>
     <nav class="row">
      ${btn('pairs','Два ромба')}${btn('whole','Общий ромб')}${btn('split','8 частей','Разрезать каждый из четырёх треугольников надвое')}
@@ -419,23 +430,19 @@ const FourAssembly=(()=>{
      ${names.map((s,q)=>btn('flip'+q,'↔ '+s,'Отразить часть «'+s+'» относительно её оси')).join('')}
      <div class="row">${step('less','‹','Предыдущее сочетание отражений')}<output id="mask"></output>${step('more','›','Следующее сочетание отражений')}${btn('reset','Снять все','Снять все отражения')}</div>
     </div>
+    <footer><b id="counts"></b><output id="cell"></output><span id="note"></span><span id="explain"></span></footer>
+    </div>
     <main>
-     <aside>
-      <div class="title"><b>Центр поля</b><small>до поворота</small></div>
-      <div class="source"><canvas id="source"></canvas><svg xmlns="http://www.w3.org/2000/svg" id="outline"></svg></div>
-      <div class="row tips">${names.map((s,q)=>'<span title="'+s+' · расстояние до вершины" id="tip'+q+'"></span>').join('')}</div>
-      <div class="row height" id="side-info"></div>
-      <div class="row height" id="height-row"><label for="height">Рядов</label>${step('lower','−','Убрать один ряд')}<input id="height" type="number" min="1">${step('higher','+','Добавить один ряд')}<small id="heights"></small>
-       ${btn('auto','Авто','Общая высота треугольников с учётом границы центральной области')}</div>
-      <p id="note"></p>
-     </aside>
      <section id="results">${Array.from({length:4},()=>'<article><div class="title"><b></b><small></small></div><div class="art"><canvas></canvas></div><div class="stats"><output></output><em></em></div></article>').join('')}</section>
      <section id="empty"><h2>Нужны четыре вершины</h2><p id="missing"></p><p>Смените кадр или откройте пример XOR 85 или XOR 107.</p></section>
-    </main>
-    <footer><b id="counts"></b><output id="cell"></output><p id="explain"></p>
-     <small>«Периметр +4» ищет выход узора за обе стороны треугольника. «Авто» выбирает общую высоту для стыковки. Все расчёты до цветовых фильтров.</small>
-    </footer>`;
+    </main>`;
+   for(const name of ['grozd.css','four-assembly.css']){
+    const link=document.createElement('link');
+    link.rel='stylesheet';link.href=document.querySelector('link[href*="'+name+'"]').href;
+    panel.append(link);
+   }
    const click=(id,fn)=>$(id).onclick=fn;
+   click('close',close);
    for(let q=0;q<4;q++){
     $('tip'+q).style.color=colors[q];$('flip'+q).style.setProperty('--c',colors[q]);
     click('flip'+q,()=>{masks[mode]^=1<<q;draw()});
@@ -460,23 +467,15 @@ const FourAssembly=(()=>{
     if(Number.isInteger(v)&&v>=1&&v<=field.max)manual=v;
     $('height').value=height();draw();
    };
-   $('frame').onchange=()=>{
-    const k=$('frame').valueAsNumber;
-    if(Number.isInteger(k)&&k>=0&&k<=read().max)seek(k);
-    else $('frame').value=read().k;
-   };
-   click('prev',()=>seek(read().k-1));click('next',()=>seek(read().k+1));click('play',play);
    for(const k of [9,65,85,107])click('k'+k,()=>{
     manual=0;
     if(k===9||k===65){mode='rim';joined=false;masks.rim=0}
     else if(mode==='rim')mode='pairs';
     setChoices();example(k);
    });
-   win.addEventListener('pagehide',release,{once:true});
-   button.setAttribute('aria-expanded','true');
-   setChoices();refresh();
   }
-  return {open,refresh,syncPlay,close};
+  init();
+  return {open,refresh,paint,close,get active(){return host.isConnected}};
  }
  return {locate,assemble,withSides,best,pairs,orders,mount};
 })();

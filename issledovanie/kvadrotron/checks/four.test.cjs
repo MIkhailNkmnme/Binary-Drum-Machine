@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const A=require('../four-assembly.js');
 const S=require('../four-signs.js');
+const R=require('../four-rectangle.js');
 const four=vm.runInNewContext(fs.readFileSync(require.resolve('../four.js'),'utf8')+'\nkvFour',
  {MAYATNIK:require('../../../mayatnik/mayatnik-core.js')});
 
@@ -284,4 +285,70 @@ test('Периметр +4 · за последним рядом нет мест�
  const field=A.locate({radius,w,ink,mask,channels:1,values:[0,1]});
  assert.equal(field.rim,null);
  assert.throws(()=>A.withSides(field,A.orders[0],0),RangeError);
+});
+
+test('Выделение по битам · углы включены, граница занимает один бит без повторов',()=>{
+ for(const w of [1,2,3,8,257])for(const h of [1,2,3,4,21]){
+  const r=R.box(w-5,h-10,-4,-9);
+  assert.deepEqual(r,{x:-4,y:-9,width:w,height:h});
+  const seen=new Uint8Array(w*h);
+  for(const [x,y,width,height] of R.strips(r)){
+   assert.ok(x>=r.x&&y>=r.y&&x+width<=r.x+w&&y+height<=r.y+h);
+   for(let a=x;a<x+width;a++)for(let b=y;b<y+height;b++)seen[(b-r.y)*w+a-r.x]++;
+  }
+  for(let i=0;i<w*h;i++){
+   const x=i%w,y=Math.floor(i/w);
+   assert.equal(seen[i],Number(!x||!y||x===w-1||y===h-1));
+  }
+ }
+});
+
+test('Выделение по битам · пусто, 0, 1, скрытый цвет и выход за границу строки',()=>{
+ const src={radius:1,w:3,channels:5,values:[0,1,1,0,1],ink:[1,1,2,4,1,0,0,0,1],mask:[0,1,2,4,0,0,0,0,1]};
+ const r=R.box(-2,-1,2,0),data=new Uint8ClampedArray(40);
+ R.raster(src,[0,0x64bfff],r,false,data);
+ const blank=[0,0,0,0],zero=[0,0,0,255],one=[100,191,255,255];
+ assert.deepEqual([...data],[blank,zero,one,blank,blank,blank,one,zero,blank,blank].flat());
+ const hidden=new Uint8ClampedArray(40);
+ R.raster(src,[null,0x64bfff],r,false,hidden);
+ assert.deepEqual([...hidden],[blank,blank,one,blank,blank,blank,one,blank,blank,blank].flat());
+});
+
+test('Выделение по битам · прямоугольник остаётся на месте при смене радиуса и кадра',()=>{
+ const r=R.box(-128,-132,128,-129),palette=[0x263644,0x64bfff,0xffcc66,0xff7694,0x84ffbd];
+ for(const k of [9,65,85,107]){
+  const state=four.decode((k<85?'side':'xor')+k);
+  const pend=four.pendulum(state.rows,767);
+  const model=four.combine(state.layers.map(l=>({...l,f:pend(l.n)})),state.pivot,8,false,state.xor);
+  for(const edge of [false,true]){
+   const data=new Uint8ClampedArray(r.width*r.height*4);
+   R.raster(model,palette,r,edge,data);
+   for(let y=0;y<r.height;y++)for(let x=0;x<r.width;x++){
+    const i=(model.radius+r.y+y)*model.w+model.radius+r.x+x,p=(y*r.width+x)*4;
+    const empty=!(model.ink[i]&model.channels)||(edge&&x>0&&x<r.width-1&&y>0&&y<r.height-1);
+    assert.equal(data[p+3],empty?0:255);
+    if(!empty)assert.equal((data[p]<<16)+(data[p+1]<<8)+data[p+2],palette[model.values[model.mask[i]]]);
+   }
+  }
+ }
+});
+
+test('Сборка на поле · кадр 41, четыре треугольника по 110 рядов и две пары без потерь',()=>{
+ const state=four.decode('side41'),pend=four.pendulum(state.rows,767);
+ const model=four.combine(state.layers.map(l=>({...l,f:pend(l.n)})),state.pivot,8,false,state.xor);
+ const field=A.locate(model);
+ assert.deepEqual(field.tips,[97,91,97,91]);
+ assert.equal(field.max,307);
+ const {boards,totals}=A.assemble(field,110,'pairs',A.pairs[0],12);
+ assert.deepEqual(totals,[0,13838,34562]);
+ const seen=new Set();
+ for(const board of boards){
+  assert.deepEqual([board.w,board.h],[219,220]);
+  assert.deepEqual(board.inside,{diff:0,empty:0,total:12100});
+  for(const i of board.map)if(i>=0)seen.add(i);
+ }
+ assert.equal(seen.size,48400);
+ for(let q=0;q<4;q++)for(let r=0;r<110;r++)for(let t=-r;t<=r;t++){
+  assert.ok(seen.has(field.index(q,r,t)));
+ }
 });
