@@ -7,7 +7,8 @@ window.mountHubCompactRail = function(rail,icons) {
   const forms=["lower","strip","split"];
   const state={
     form:forms.includes(saved.form)?saved.form:"split", upper:saved.upper===true,
-    alternate:saved.alternate===true, heads:saved.heads!==false,
+    alternate:saved.alternate===true, heads:saved.visible===undefined||saved.heads!==false,
+    visible:saved.visible!==false,
     positions:Array.isArray(saved.positions)&&saved.positions.length===3&&saved.positions.every(Number.isFinite)?saved.positions:null,
     pins:new Set(Array.isArray(saved.pins)?saved.pins:[])
   };
@@ -22,9 +23,9 @@ window.mountHubCompactRail = function(rail,icons) {
   controls.setAttribute("data-no-tooltips","");
   controls.innerHTML=`
     <button type="button" data-act="show" aria-expanded="false" aria-controls="crField">▸ Рейки</button>
-    <button type="button" data-act="all" aria-pressed="false" hidden>Все подписи</button>
-    <button type="button" data-act="settings" aria-expanded="false" aria-controls="crSettings" hidden>Настройки</button>
+    <button type="button" data-act="settings" aria-expanded="false" aria-controls="crSettings" aria-label="Настройки реек" hidden>≡</button>
     <div id="crSettings" hidden>
+      <div><button data-act="all" aria-pressed="false">Все подписи</button><button data-act="hide">Скрыть рейки</button></div>
       <div>Форма подписи</div>
       <div><button data-form="lower">1 · Снизу</button><button data-form="strip">2 · По центру</button><button data-form="split">3 · С линией</button></div>
       <div class="crHalf">Одна строка <button data-act="lower">Снизу</button><button data-act="upper">Сверху</button></div>
@@ -148,7 +149,7 @@ window.mountHubCompactRail = function(rail,icons) {
   function layout(){
     if(field.hidden||!field.clientWidth)return;
     const view=field.clientWidth;
-    const compact=Math.max(0,Math.min(64,Math.floor((view-186)/2)));
+    const compact=Math.max(0,Math.min(72,Math.floor((view-186)/2)));
     const gap=all?Math.min(295,Math.max(260,Math.floor((view-48)/3))):compact;
     // Запас справа нужен для самой длинной подписи текущего режима.
     const longest=Math.max(...entries.map(e=>state.form==="split"?Math.max(...lines(e.name).map(p=>p.length)):e.name.length));
@@ -159,6 +160,7 @@ window.mountHubCompactRail = function(rail,icons) {
       panel.style.left=(x-58)+"px";
       return x;
     });
+    controls.style.left=(all?0:Math.min(view-98,Math.max(...positions)+52))+"px";
     const gaps=[Math.abs(positions[1]-positions[0]),Math.abs(positions[2]-positions[1])].map(Math.round);
     range.max=Math.floor((right-16)/2);
     range.value=(gaps[0]+gaps[1])/2;
@@ -179,14 +181,17 @@ window.mountHubCompactRail = function(rail,icons) {
     layout();
   }
   function showSettings(on){
+    if(on)settings.style.setProperty("--cr-anchor",(controls.offsetLeft+4)+"px");
     settings.hidden=!on;
     act("settings").setAttribute("aria-expanded",String(on));
   }
   function show(on){
     field.hidden=!on;
-    act("show").textContent=on?"▾ Рейки":"▸ Рейки";
+    state.visible=on;
+    act("show").hidden=on;
+    if(!on)controls.style.left="0px";
     act("show").setAttribute("aria-expanded",String(on));
-    act("all").hidden=act("settings").hidden=!on;
+    act("settings").hidden=!on;
     if(!on){showSettings(false);preview(null)}
     refresh();
   }
@@ -195,14 +200,15 @@ window.mountHubCompactRail = function(rail,icons) {
     if(!b)return;
     if(b.dataset.form)state.form=b.dataset.form;
     switch(b.dataset.act){
-      case "show":show(field.hidden);return;
+      case "show":show(true);save();act("settings").focus();return;
+      case "hide":show(false);save();act("show").focus();return;
       case "settings":showSettings(settings.hidden);return;
-      case "all":all=!all;field.scrollTo(0,0);if(all)panels.forEach(p=>p.open=true);break;
+      case "all":showSettings(false);all=!all;field.scrollTo(0,0);if(all)panels.forEach(p=>p.open=true);break;
       case "lower":case "upper":state.upper=b.dataset.act==="upper";break;
       case "one":case "alternate":state.alternate=b.dataset.act==="alternate";break;
       case "heads":state.heads=!state.heads;panels.forEach(p=>p.open=true);break;
       case "clear":state.pins.clear();break;
-      case "reset":all=false;state.positions=null;field.scrollTo(0,0);panels.forEach(p=>p.open=true);break;
+      case "reset":all=false;state.heads=true;state.positions=null;field.scrollTo(0,0);panels.forEach(p=>p.open=true);break;
     }
     refresh();save();
   });
@@ -216,7 +222,7 @@ window.mountHubCompactRail = function(rail,icons) {
   document.addEventListener("keydown",e=>{
     if(e.key!=="Escape"||field.hidden)return;
     if(drag){finish(true);return}
-    if(!settings.hidden){showSettings(false);return}
+    if(!settings.hidden){showSettings(false);act("settings").focus();return}
     show(false);act("show").focus();
   });
   field.addEventListener("pointerover",e=>{
@@ -289,5 +295,5 @@ window.mountHubCompactRail = function(rail,icons) {
   window.addEventListener("blur",()=>{finish(true);preview(null)});
   host.classList.add("hubRailCompact");
   new ResizeObserver(layout).observe(field);
-  show(false);
+  show(state.visible);
 };
