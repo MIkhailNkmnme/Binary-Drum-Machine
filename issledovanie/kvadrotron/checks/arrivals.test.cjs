@@ -1,10 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const vm=require('node:vm');
 const arrivals=require('../spiral-arrivals.js');
-const {squarePath}=vm.runInNewContext(fs.readFileSync(require.resolve('../spiral-search.js'),'utf8').split('const kvSearchForm')[0]+'\nKvSearchSource');
+const {squarePath}=require('../spiral-sources.js');
 
 // Track the same source index in two consecutive frames, independently of
 // the route lookup used by the renderer. Partial last rings are intentional.

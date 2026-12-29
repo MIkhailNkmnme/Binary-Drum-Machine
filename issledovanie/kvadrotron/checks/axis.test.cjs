@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const axes=require('../spiral-axis.js'),arrivals=require('../spiral-arrivals.js'),layout=require('../spiral-layout.js');
 const code=file=>fs.readFileSync(require.resolve(file),'utf8');
-const {squarePath}=vm.runInNewContext(code('../spiral-search.js').split('const kvSearchForm')[0]+'\nKvSearchSource');
+const {squarePath}=require('../spiral-sources.js');
 // Use the actual model of the independent step-by-step demonstration.
 const figures=code('../../spiral-512/figures.js');
 const build=vm.runInNewContext(figures.slice(figures.indexOf(' function spiral('),figures.indexOf(' const small='))+'\nspiral',{SpiralAxis:axes,SpiralLayout:layout});

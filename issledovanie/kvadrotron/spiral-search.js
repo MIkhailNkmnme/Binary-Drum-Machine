@@ -1,48 +1,3 @@
-// The two workspaces use the same editor, presets, workers and archive format.
-const KvSearchSource=(()=>{
- function extend(result,n){
-  while(result.length<n){
-   const prev=result.at(-1);
-   let line='';
-   for(let x=0;x<=prev.length;x++)line+=Number(prev[x-1]||0)^Number(prev[x]||0);
-   result.push(line);
-  }
-  return result;
- }
- function sierpinski(kind,n){
-  if(kind==='serp-carpet'){
-   let grid=['1'];
-   for(let i=0;i<n;i++){
-    const full=grid.map(r=>r.repeat(3));
-    grid=full.concat(grid.map(r=>r+'0'.repeat(r.length)+r),full);
-   }
-   return grid;
-  }
-  const compact=extend(['1'],n);
-  if(kind==='serp-up')return compact.reverse();
-  if(kind==='serp-not')return compact.map(line=>line.replace(/[01]/g,b=>b==='0'?'1':'0'));
-  if(kind==='serp')return compact;
-  const full=compact.map(line=>line.split('').join('0'));
-  return kind==='serp90'?full:full.concat(full.slice(0,-1).reverse());
- }
- // The centre is a cell of the odd square. Complete the last ring
- // even if some or all of its positions carry no sample.
- function squarePath(side){
-  const r=(side-1)/2,positions=new Int32Array(side*side);
-  let x=0,y=0,dx=0,dy=-1,run=1,remaining=1,legs=0;
-  for(let i=0;i<positions.length;i++){
-   positions[i]=(y+r)*side+x+r;
-   x+=dx;y+=dy;
-   if(!--remaining){
-    [dx,dy]=[-dy,dx];
-    if(++legs%2===0)run++;
-    remaining=run;
-   }
-  }
-  return positions;
- }
- return {extend,sierpinski,squarePath};
-})();
 const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" aria-controls="sp-find" aria-expanded="false" title="Поиск последовательностей Ромба‑2 и найденные кадры"><span>⌕ Поиск</span></button>
     <div id="sp-find" hidden role="region" aria-label="Поиск по спиралям">
       <div id="sp-find-handle">
@@ -356,6 +311,7 @@ function createSpiralSearch(dialog,host){
   ['Серп · Перевёрнутый',host.sierpinski('serp-up',256)],
   ['Серп · Инверсия',host.sierpinski('serp-not',256)],
   ['Серп · Ромб',host.sierpinski('serp-rhomb',256)],
+  ['Серп · Ромб ↓ 90',host.sierpinski('serp-down',256)],
   ['Серп · Ковёр',host.sierpinski('serp-carpet',5)]
  ].map(([name,rows,omitFirst=false])=>{
   const button=document.createElement('button'),text=rows.join('\n');

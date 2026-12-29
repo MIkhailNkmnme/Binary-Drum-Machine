@@ -93,7 +93,7 @@ function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,p
   const state=current()?[...snapshot.state]:['serp',lines.length,n];
   state[2]=n;
   state[3]=only.checked?'mirror':'both';state[4]=s;
-  el('return').href=link(new URL('../kvadrotron/?v=250&overview=1#spiral/'+state.join('/'),location.href));
+  el('return').href=link(new URL('../kvadrotron/?v=252&overview=1#spiral/'+state.join('/'),location.href));
  }
  function square(ctx,size){
   if(ctx.canvas.width!==size||ctx.canvas.height!==size)ctx.canvas.width=ctx.canvas.height=size;

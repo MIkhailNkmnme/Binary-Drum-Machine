@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.251</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.252</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
   <link rel="stylesheet" href="kvadrotron.css?v=231">
-  <script defer src="catalog.js?v=251"></script>
+  <script defer src="catalog.js?v=252"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -38,20 +38,21 @@
   <script defer src="../../_js/group-header.js?v=2"></script>
   <script defer src="../../_js/initial-rows.js?v=2"></script>
   <script defer src="spiral-window.js?v=239"></script>
-  <script defer src="spiral-search.js?v=239"></script>
+  <script defer src="spiral-sources.js?v=252"></script>
+  <script defer src="spiral-search.js?v=252"></script>
   <script defer src="four-find.js?v=249"></script>
   <script defer src="four-signs.js?v=249"></script>
   <script defer src="four-assembly.js?v=241"></script>
   <script defer src="spiral-enclosures.js?v=249"></script>
   <script defer src="four-enclosures.js?v=249"></script>
-  <script defer src="four-workspace.js?v=249"></script>
+  <script defer src="four-workspace.js?v=252"></script>
   <script defer src="kvadrotron.js?v=231"></script>
   <script defer src="panels.js?v=227"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <link rel="stylesheet" href="spiral.css?v=233">
   <link rel="stylesheet" href="zoom-strip.css?v=1">
   <link rel="stylesheet" href="spiral-groups.css?v=227">
-  <script defer src="spiral-groups.js?v=250"></script>
+  <script defer src="spiral-groups.js?v=252"></script>
   <link rel="stylesheet" href="spiral-enclosures.css?v=249">
   <script defer src="spiral-strobe.js?v=227"></script>
   <link rel="stylesheet" href="spiral-info.css?v=227" id="sp-info-style">
@@ -68,13 +69,13 @@
   <script defer src="spiral-layout.js?v=250"></script>
   <script defer src="spiral-axis.js?v=249"></script>
   <script defer src="spiral-arrivals.js?v=250"></script>
-  <script defer src="spiral.js?v=251"></script>
+  <script defer src="spiral.js?v=252"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.251</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.252</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -949,13 +950,14 @@
   <header>
     <div id="sp-heading">
       <a id="sp-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">Хаб</a>
-      <a data-close href="./?v=249" title="Вернуться в Кватроскоп I">Кватро</a>
-      <h2>Спираль <small>v0.251</small></h2>
+      <a data-close href="./?v=252" title="Вернуться в Кватроскоп I">Кватро</a>
+      <h2>Спираль <small>v0.252</small></h2>
     </div>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <div role="group" aria-label="Источник">
       <button class="gz-hx" data-source="pend" title="Открыть отдельный плеер Маятника и достроить кадр до ромба"><span>Маятник</span></button>
       <button data-source="triangle" title="Шкала Excel · Полная развёртка −1 от 0 до последнего числа">Треугольник −1</button>
+      <button type="button" id="sp-sources" title="Как строятся источники · Сравнить отражение и продолжение правила 90"><span>Разбор ↗</span></button>
       <button class="gz-hx" id="sp-build" title="Построить все четыре поля по битам текущего кадра в Исследованиях"><span>По шагам ↗</span></button>
       <button class="gz-hx" data-custom aria-expanded="false" aria-controls="sp-edit" title="Ввести свою последовательность из нулей и единиц"><span>Своя</span></button>
       <button class="gz-hx" data-source="serp" title="Треугольник Паскаля по модулю 2 · 1, 11, 101"><span>Сжатый</span></button>
@@ -963,6 +965,7 @@
       <button class="gz-hx" data-source="serp-up" title="Сжатый треугольник от основания к вершине"><span>Перевёрнутый</span></button>
       <button class="gz-hx" data-source="serp-not" title="В сжатом треугольнике нули и единицы меняются местами"><span>Инверсия</span></button>
       <button class="gz-hx" data-source="serp-rhomb" title="Правило 90 и отражение с общим средним рядом"><span>Ромб · 90</span></button>
+      <button class="gz-hx" data-source="serp-down" title="Ромб вниз · Нижние ряды по правилу 90 без отражения. С каждой стороны на одну клетку короче"><span>Ромб ↓ 90</span></button>
       <button class="gz-hx" data-source="serp-carpet" title="Ковёр Серпинского · Убираем центр каждого квадрата 3×3"><span>Ковёр</span></button>
     </div>
     <label data-dimension><span data-size-label>Рядов</span> <input data-size type="number" min="1" max="512"></label>

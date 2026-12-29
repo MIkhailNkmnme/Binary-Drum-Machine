@@ -93,7 +93,7 @@ const kvSpiral=(()=>{
   const dim=number(n,1,+size.max,carpet?3:serpi?32:source==='initial'?8:39);
   size.value=dim;
   get('dimension').hidden=source==='custom'||fromTable;
-  get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
+  get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||source==='serp-down'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
   if(isPend){
    generated=pendulum.read(dim);rows=generated.rows;sourceGap=generated.gap;
   }else if(source==='triangle')rows=unfold(dim);
@@ -1668,10 +1668,14 @@ const kvSpiral=(()=>{
   }
   return text;
  }
+ dialog.querySelector('#sp-sources').onclick=()=>{
+  const n=source.startsWith('serp')&&source!=='serp-carpet'?+size.value:5;
+  window.open('../spiral-512/?v=49&depth='+n+'#sources','_blank','noopener');
+ };
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/?v=48&source=current#build',location.href),bAxis.id));
+  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/?v=49&source=current#build',location.href),bAxis.id));
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({

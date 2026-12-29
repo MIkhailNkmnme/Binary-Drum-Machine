@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {sierpinski}=require('../spiral-sources.js');
+
+test('Ромб вниз · общий средний ряд и продолжение без отражения',()=>{
+ assert.deepEqual(sierpinski('serp-down',1),['1']);
+ const top=['1','101','10001','1010101'];
+ assert.deepEqual(sierpinski('serp90',4),top);
+ assert.deepEqual(sierpinski('serp-rhomb',4),[...top,'10001','101','1']);
+ assert.deepEqual(sierpinski('serp-down',4),[...top,'00000','000','0']);
+ assert.deepEqual(sierpinski('serp-down',5),[...top,'100000001','1000001','10001','101','0']);
+});
+
+test('Ромб вниз · независимый расчёт на общей сетке и восстановление всех рядов',()=>{
+ for(const n of [1,2,3,4,5,6,7,8,16,39,40,128,255,256,511,512]){
+  const rows=sierpinski('serp-down',n),stream=rows.join('');
+  const mid=n-1,width=2*mid+1;
+  assert.equal(rows.length,width);
+  assert.equal(stream.length,n*n+mid*mid);
+  const top=sierpinski('serp90',n);
+  assert.deepEqual(rows.slice(0,n),top);
+  const a=new Uint8Array(width),b=new Uint8Array(width);
+  a[mid]=1;
+  let previous=a,current=b,offset=0;
+  for(let y=0;y<width;y++){
+   const from=Math.abs(y-mid),end=width-from;
+   if(y){
+    current.fill(0);
+    for(let x=from;x<end;x++)current[x]=(previous[x-1]||0)^(previous[x+1]||0);
+    [current,previous]=[previous,current];
+   }
+   const expected=previous.slice(from,end).join('');
+   assert.equal(rows[y],expected);
+   assert.equal(stream.slice(offset,offset+end-from),expected);
+   offset+=expected.length;
+  }
+  assert.equal(offset,stream.length);
+  if((n&(n-1))===0)assert.equal(stream.slice(n*n),'0'.repeat(mid*mid));
+ }
+});
