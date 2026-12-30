@@ -415,6 +415,8 @@ const kvSpiral=(()=>{
  const enclosures=SpiralEnclosures.mount(view,plane,schedule);
  const enclosureKey=()=>[step,motion,emptySource,emptyAB].join('/');
  const assembly=createSpiralAssembly(dialog,byId('sp-assemble'),()=>{
+  if(assembly.active())blink.stop();
+  for(const button of blinkButtons)button.disabled=assembly.active();
   if(assembly.active()&&optics.lensVisible)showLens(false);
   if(assembly.active())center.close();
   if(assembly.active())enclosures.close();
@@ -779,12 +781,37 @@ const kvSpiral=(()=>{
   }
   return nearest;
  }
+ const blinkButtons=[byId('sp-blink-lens'),byId('sp-blink-quarters')];
+ const blink=mountSpiralBlink({byId,globalStrobe:strobe,draw:schedule,refresh:()=>optics.refresh(),
+  openLens(){
+   if(optics.lensVisible)return;
+   showLens(true);
+   optics.restore({center:[.5,.5],zoom:2});
+  }
+ });
+ // Work only on the magnifier's private crop. Map colours per pane because
+ // e.g. the same blue means 1 in A and 10 in A+B.
+ function filterLensPixels(canvas,pixels){
+  if(!blink.inverted)return;
+  const id=fields.findIndex(f=>f.canvas===canvas);
+  const swaps=[[[slot.src0,slot.src1]],[[slot.a0,slot.a1]],[[slot.b0,slot.b1]],
+   [[0,3],[1,2]],[[slot.xor0,slot.xor1]]][id]||[];
+  const map=new Map();
+  for(const [a,b] of swaps){
+   map.set(normalPixels[a],normalPixels[b]);map.set(normalPixels[b],normalPixels[a]);
+  }
+  if(rowColors)for(let i=rowStart;i<normalPixels.length;i+=2){
+   map.set(normalPixels[i],normalPixels[i+1]);map.set(normalPixels[i+1],normalPixels[i]);
+  }
+  for(let i=0;i<pixels.length;i++)pixels[i]=map.get(pixels[i])??pixels[i];
+ }
  const optics=window.HubOptics({
   host:view,canvas:fields[1].canvas,secondary:'.sp-panes section',
-  phaseCanvasAt:canvasAt,singleLens:true,redraw:schedule,
+  phaseCanvasAt:canvasAt,filterLensPixels,singleLens:true,redraw:schedule,
   sizeKey:key+':lens-size',digitMinScale:Infinity
  });
  function showLens(open){
+  if(!open&&blink.mode==='lens')blink.stop();
   lensButton.setAttribute('aria-pressed',String(open));
   if(open){
    const anchor=lensButton.getBoundingClientRect(),source=activeField().canvas.getBoundingClientRect();
@@ -1591,6 +1618,8 @@ const kvSpiral=(()=>{
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
   const [src,A,B,both,xor,triple,delta]=fields;
+  const q=blink.quarter;
+  const flipA=flip!==(q===1),flipB=flip!==(q===2),flipPair=flip!==(q===3),flipXor=flip!==(q===4);
   const showDelta=!delta.section.hidden,deltaRef=baseline();
   const showTriple=!triple.section.hidden;
   if(!assembly.active()&&!src.section.hidden){
@@ -1668,14 +1697,14 @@ const kvSpiral=(()=>{
    if(i<0&&j<0)continue;
    const u=bits[i],v=bits[j];
    const mask=changes?changes[k]:splitChanges?changeMask(i,j,deltaRef):0;
-   const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
-   const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
+   const ca=rowColors&&i>=0?rowPaint.tone(i,u,flipPair):0;
+   const cb=rowColors&&j>=0?rowPaint.tone(j,v,flipPair):0;
    if(i>=0&&showA){
-    const color=rowColors?ca:changes?(deltaA[mask]^(flip?3:0)):((u==='1')!==flip?slot.a1:slot.a0);
+    const color=rowColors?rowPaint.tone(i,u,flipA):changes?(deltaA[mask]^(flipA?3:0)):((u==='1')!==flipA?slot.a1:slot.a0);
     if(A.dense)A.pixels[k]=rgba[color];else cell(A,x,y,ink[color],u);
    }
    if(j>=0&&showB){
-    const color=rowColors?cb:changes?(deltaB[mask]^(flip?3:0)):((v==='1')!==flip?slot.b1:slot.b0);
+    const color=rowColors?rowPaint.tone(j,v,flipB):changes?(deltaB[mask]^(flipB?3:0)):((v==='1')!==flipB?slot.b1:slot.b0);
     if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
    }
    if(showTriple){
@@ -1685,9 +1714,9 @@ const kvSpiral=(()=>{
    if(showDelta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip);
    if(i<0||j<0){
     if(showBoth&&!emptyAB){
-     if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+     if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flipPair);
      else{
-      const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
+      const color=rowColors?ca||cb:changes?mask^(flipPair?3:0):loneColor(i);
       if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
       else both.pixels[k]=rgba[color];
      }
@@ -1696,22 +1725,22 @@ const kvSpiral=(()=>{
    }
    const bit=u!==v;
    if(showBoth&&(!emptyAB||bit)&&pairOn('ab',u,v)){
-    if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+    if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flipPair);
     else if(both.dual){
      const swapped=swapInputs(i,j);
      both.pixels[2*k]=rgba[swapped?cb:ca];both.pixels[2*k+1]=rgba[swapped?ca:cb];
     }
     else if(rowColors&&!emptyAB)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
     else{
-     const color=rowColors?ca:changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
+     const color=rowColors?ca:changes?mask^(flipPair?3:0):((u==='1')!==flipPair?2:0)+((v==='1')!==flipPair?1:0);
      both.pixels[k]=rgba[color];
     }
    }
    if(xorViews.length&&pairOn('xor',u,v))for(const target of xorViews){
     if(target.dense){
-     const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?slot.xor1:slot.xor0);
+     const color=rowColors?rowPaint.xor(i,j,u,v,flipXor):changes?(deltaXor[mask]^(flipXor?3:0)):(bit!==flipXor?slot.xor1:slot.xor0);
      target.pixels[k]=rgba[color];
-    }else deltaCell(target,x,y,i,j,ink,rgba,mask,flip);
+    }else deltaCell(target,x,y,i,j,ink,rgba,mask,flipXor);
    }
   }
   syncScale();
@@ -1814,10 +1843,40 @@ const kvSpiral=(()=>{
   if(keepSquare)state=[...state,'square=1'];
   return bAxis.id==='diag'?state:[...state,'bAxis='+bAxis.id];
  }
- function save(){
+ function currentState(){
   const state=stateOfFrame();
   // A short pendulum frame may temporarily contain fewer bits than the user's cap.
   if(source==='pend'&&pendLimit&&count===bits.length)state.push(pendLimit);
+  return state;
+ }
+ const share=byId('sp-link');
+ let shareReset;
+ share.onclick=async()=>{
+  const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
+  url.hash='spiral/'+currentState().join('/');
+  const params=url.searchParams;
+  params.set('v','265');params.set('grid',cellGrid?'1':'0');
+  params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
+  params.set('overview',overview?'1':'0');
+  for(const name of ['pitch','spot','pan','lens','compact'])params.delete(name);
+  if(pitch){
+   params.set('pitch',String(pitch));
+   params.set('pan',[...viewCenter,...sourceCenter].join(','));
+  }
+  if(bar.hasAttribute('data-compact'))params.set('compact','1');
+  const lens=optics.capture();
+  if(lens.visible&&lens.center){
+   params.set('lens',[lens.zoom,lens.diameter,...lens.center,...(lens.aim||lens.center)].join(','));
+  }
+  try{
+   await navigator.clipboard.writeText(url.href);
+   clearTimeout(shareReset);
+   share.textContent='Готово ✓';share.dataset.copied='';
+   shareReset=setTimeout(()=>{share.textContent='Ссылка';delete share.dataset.copied},1600);
+  }catch{window.prompt('Скопируйте ссылку на кадр',url.href)}
+ };
+ function save(){
+  const state=currentState();
   try{localStorage.setItem(key,JSON.stringify(withAxis(state)))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
@@ -1882,12 +1941,25 @@ const kvSpiral=(()=>{
   const initialPitch=Number(params.get('pitch'));
   if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96){
    setPitch(initialPitch);
+   const pan=params.get('pan')?.split(',').map(Number);
+   if(pan?.length===4&&pan.every(v=>Number.isFinite(v)&&Math.abs(v)<=10)){
+    [viewCenter[0],viewCenter[1],sourceCenter[0],sourceCenter[1]]=pan;
+   }
    const spot=params.get('spot')?.match(/^(\d+),(\d+)$/);
    if(spot&&+spot[1]<side&&+spot[2]<side&&!sideLayout()&&!phases&&!levels.length){
     viewCenter[0]=(+spot[1]+.5)/side;viewCenter[1]=(+spot[2]+.5)/side;
    }
   }
   if(!restoring){search.opened();center.opened(params);paletteEditor.show(params.get('palette')==='1')}
+  if(!restoring&&!transfer){
+   if(params.get('compact')==='1')compactPlayer(true);
+   const lens=params.get('lens')?.split(',').map(Number);
+   if(!assembly.active()&&lens?.length===6&&[2,4,8,16,32].includes(lens[0])&&lens[1]>=113&&lens[1]<=8192&&
+    lens.slice(2).every(v=>v>=0&&v<=1)){
+    if(!optics.lensVisible)showLens(true);
+    optics.restore({zoom:lens[0],diameter:lens[1],center:lens.slice(2,4),aim:lens.slice(4),pinned:true});
+   }
+  }
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
  function check(){
@@ -2015,6 +2087,7 @@ const kvSpiral=(()=>{
    e.preventDefault();paletteEditor.show(false);return;
   }
   if(target.closest('#sp-palette'))return;
+  if(e.key==='Escape'&&blink.mode){e.preventDefault();blink.stop();return}
   if(e.key==='Escape'&&screenMode){e.preventDefault();leaveScreenMode();return}
   if(e.key==='Escape'&&center.escape()){e.preventDefault();return}
   if(e.key==='Escape'&&optics.lensVisible){e.preventDefault();showLens(false);return}
@@ -2023,6 +2096,9 @@ const kvSpiral=(()=>{
   if(e.key==='Escape'&&!zen&&groups.escape()){e.preventDefault();return}
   if(target.closest('.zgh-head')&&e.key!=='Escape')return;
   if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!target.closest('input,textarea,select')){
+   if(!e.shiftKey&&!target.isContentEditable&&!assembly.active()&&(e.key==='1'||e.key==='2')){
+    e.preventDefault();if(!e.repeat)blinkButtons[Number(e.key)-1].click();return;
+   }
    if(e.code==='KeyL'&&!assembly.active()){e.preventDefault();if(!e.repeat)lensButton.click();return}
    if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setCompare(compare==='off'?'prev':compare==='prev'?'zero':'off');return}
    if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)setPitch(0,!overview);return}
@@ -2067,6 +2143,7 @@ const kvSpiral=(()=>{
   }
  });
  dialog.onclose=()=>{
+  blink.stop();
   if(screenMode)leaveScreenMode();
   if(optics.lensVisible)showLens(false);
   details.close();center.close();enclosures.close();assembly.close();

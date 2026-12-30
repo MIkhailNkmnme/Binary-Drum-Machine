@@ -392,6 +392,7 @@ window.HubOptics = function (options) {
     const x=Math.floor((px-rect.left)/sx)-Math.floor(w/2);
     const y=Math.floor((py-rect.top)/sy)-Math.floor(h/2);
     const inks=new Uint32Array(context.getImageData(x,y,w,h).data.buffer);
+    options.filterLensPixels?.(panel,inks);
     const crop={left:rect.left+x*sx,top:rect.top+y*sy,width:w*sx,height:h*sy};
     // The panel already contains the screen operation. The background only
     // fills transparent pixels, exactly as it does outside the magnifier.

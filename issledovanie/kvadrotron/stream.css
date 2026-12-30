@@ -292,3 +292,41 @@
 }
 #sp-player #romb-speed:is([data-screen],[data-max])::-webkit-slider-thumb{background-size:24px 28px!important}
 #sp-player #romb-speed:is([data-screen],[data-max])::-moz-range-thumb{background-size:24px 28px!important}
+
+/* Спираль · ссылка доступна и при свёрнутом плеере. */
+#sp-link{
+ position:absolute;right:41px;top:3px;z-index:1;pointer-events:auto;cursor:pointer;
+ width:60px;height:24px;padding:0;font:600 11px system-ui;
+ border:1px solid #497186;background:#142e3e;color:#aceaff
+}
+#sp-link:is(:hover,:focus-visible){border-color:#94efff}
+#sp-link[data-copied]{color:#081b29;background:#91ffe0}
+:host([data-floating]):has(#sp-link) #sp-compare{padding-right:100px}
+:host([data-compact]):has(#sp-link) #sp-player{padding-right:99px}
+#sp-player #romb-strobe-group :is(#sp-blink-lens,#sp-blink-quarters){border-radius:0;touch-action:manipulation}
+@container (max-width:350px){
+ :host([data-compact]):has(#sp-link) #sp-mini-pane{display:none}
+}
+@container (max-width:270px){
+ :host([data-compact]) #sp-link{width:28px;font-size:0}
+ :host([data-compact]) #sp-link:after{content:'↗';font:700 16px system-ui}
+ :host([data-compact]) #sp-link[data-copied]:after{content:'✓'}
+ :host([data-compact]):has(#sp-link) #sp-player{padding-right:67px}
+}
+@media(pointer:coarse){
+ #sp-player #romb-strobe-group :is(#sp-blink-lens,#sp-blink-quarters){height:34px;padding:0 9px}
+}
+@container (max-width:310px){
+ :host([data-floating]):has(#sp-link) #sp-compare{padding:30px 2px 3px}
+ :host([data-floating]):has(#sp-link) #sp-current-pane{
+  position:absolute;left:10px;top:4px;max-width:calc(100% - 120px);overflow:hidden;
+  white-space:nowrap;text-overflow:ellipsis
+ }
+}
+@container (max-width:270px){
+ :host([data-floating]:not([data-compact])):has(#sp-link) #sp-player{
+  grid-template-columns:26px minmax(0,1fr) 74px
+ }
+ :host([data-floating]:not([data-compact])):has(#sp-link) #sp-player label{grid-area:2/3;justify-self:center}
+ :host([data-floating]:not([data-compact])):has(#sp-link) #sp-player .romb-frame-speed{grid-area:2/2}
+}
