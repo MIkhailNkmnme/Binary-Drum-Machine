@@ -90,14 +90,18 @@ static void overlay(int v){
  }
 }
 int main(int argc,char **argv){
- if(argc!=4)return 1;
+ if(argc!=4&&argc!=5)return 1;
+ int brief=argc==5&&strcmp(argv[4],"short")==0;
+ if(argc==5&&!brief)return 1;
  int start=atoi(argv[1]),end=atoi(argv[2]);
  S=atoi(argv[3]);W=S==2?3840:1080;H=S==2?2160:1920;
- if(start<0||end>N||start>=end||(S!=1&&S!=2))return 1;
+ if(start<0||end>(brief?41400:N)||(brief&&S!=1)||start>=end||(S!=1&&S!=2))return 1;
  load();
  for(int t=start;t<end;t++){
   int v=t/300%VIEWS;
-  if(S==2)paint(t,2);else{memset(plane,0,W*H);paint(t,1);}
+  // Both endpoints are included. Only the field moves faster, never the lens.
+  int step=brief?(int)(((int64_t)t*(N-1)+20699)/41399):t;
+  if(S==2)paint(step,2);else{memset(plane,0,W*H);paint(step,1);}
   magnify(t,v);
   convert();overlay(v);overlay(VIEWS);
   if(fwrite(frame,1,W*H*3/2,stdout)!=(size_t)(W*H*3/2))return 2;

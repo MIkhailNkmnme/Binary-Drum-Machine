@@ -1896,7 +1896,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','266');params.set('grid',cellGrid?'1':'0');
+  params.set('v','267');params.set('grid',cellGrid?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
   for(const name of ['pitch','spot','pan','lens','compact'])params.delete(name);

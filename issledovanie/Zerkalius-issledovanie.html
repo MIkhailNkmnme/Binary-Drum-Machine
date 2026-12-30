@@ -1,3 +1,4 @@
+<!-- v0.373 · 30.12.2026 · Отдельный Букварь, четыре окна и разбиения до 2048 фаз. -->
 <!-- v0.372 · 30.12.2026 · Букварь Битполя, 131 769 бит и объяснение от исходной строки. -->
 <!-- v0.371 · 30.12.2026 · Букварь Битполя, построение в двух форматах. -->
 <!-- v0.370 · 30.12.2026 · Букварь Битполя, автолупа и четверти. -->
@@ -248,7 +249,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.372</title>
+<title>Zerkalius Исследования · v0.373</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -269,7 +270,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 30.12.2026　 /　 v0.372</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 30.12.2026　 /　 v0.373</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -301,6 +302,7 @@ document.addEventListener('error', event => {
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
+    <li><span class="nv-title"><a href="kvadrotron/bukvar/gallery.html?v=267"><img class="nv-thumb" src="kvadrotron/bukvar/frame-3666-2x.png" width="60" height="39" decoding="async" alt="">Букварь Битполя · Видео и картинки</a> · <a href="kvadrotron/bukvar/gallery.html?v=267#phases">От 16 до 2048 фаз</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
     <li><span class="nv-title"><a href="bitfield-atlas/?v=4"><img class="nv-thumb" src="bitfield-atlas/cover.svg" width="60" height="39" decoding="async" alt="">Как исследовать битовые поля · Атлас методов</a> · <a href="bitfield-atlas/?v=4#numbers">Статистика</a> · <a href="bitfield-atlas/?v=4#changes">Поправки</a></span> <time datetime="2026-12-29">29.12.2026</time></li>
     <li><span class="nv-title"><a href="digit-cells/?v=2#atlas"><img class="nv-thumb" src="digit-cells/atlas.svg" width="60" height="39" decoding="async" alt="">Цифра и ячейка · Все блоки 2×2 и 3×3 · Поле ×3 и лупа ×2</a></span> <time datetime="2026-12-28">28.12.2026</time></li>
     <li><span class="nv-title"><a href="spiral-512/?v=50"><img class="nv-thumb" src="spiral-512/frame-3505.png" width="60" height="39" decoding="async" alt="">Как строятся четыре спирали · Схемы и пошаговый разбор</a> · <a href="spiral-512/?v=50#build">Построить по битам ↗</a> · <a href="spiral-512/?v=50#large-fields">Большие поля +Δ и XOR ↗</a> · <a href="kvadrotron/?v=256&amp;wide=four#spiral/serp/512/131328/both/3505">Четыре спирали · 512 рядов · Кадр 3505</a> · <a href="kvadrotron/?v=227&amp;find=1#spiral/serp/512/131328/both/0">Поиск Ромба‑2 и найденные кадры</a></span> <time datetime="2026-12-29">29.12.2026</time></li>
@@ -397,14 +399,14 @@ document.addEventListener('error', event => {
     <li><span class="nv-title"><a href="#mayatnik-boka"><img class="nv-thumb" src="mayatnik-boka-povtor.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.5. Маятник: одинаковые узоры по бокам по всей длине</a></span> <time datetime="2026-10-20">20.10.2026</time></li>
     <li><span class="nv-title"><a href="#mayatnik-zerkala"><img class="nv-thumb" src="mayatnik-podsvetka-2.png" width="60" height="39" loading="lazy" decoding="async" alt="">7.4. Маятник: подсветка, зеркало в чёрных треугольниках и застывшая зона</a></span> <time datetime="2026-10-17">17.10.2026</time></li>
   </ol></div>
-  <div class="nv-pic"><a class="nv-image-link" href="bitfield-atlas/?v=4"><img src="bitfield-atlas/cover.svg" alt="Атлас методов · Четыре пары, два результата XOR"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
+  <div class="nv-pic"><a class="nv-image-link" href="kvadrotron/bukvar/gallery.html?v=267"><img src="kvadrotron/bukvar/frame-3666-2x.png" alt="Букварь Битполя · Кадр 3666"></a><video class="nv-video" controls playsinline muted loop preload="metadata" hidden></video></div>
 </section>
 
 <nav id="toc" aria-labelledby="toc-title">
 <small>02　 /　 По направлениям</small>
 <div class="toc-heading">
   <h2 class="toc-h" id="toc-title">Оглавление</h2>
-  <p class="sub">Обновлено <time datetime="2026-12-29">29.12.2026</time></p>
+  <p class="sub">Обновлено <time datetime="2026-12-30">30.12.2026</time></p>
 </div>
 <div class="group-jumps"><a href="#research-rhombs">Маятник и ромбы</a><a href="#research-rules">Клеточные правила и масштаб</a><a href="#research-music">Музыка и глифы</a><a href="#research-journal">Журнал и оформление</a><a href="#research-pendulum">Материалы о Маятнике</a></div>
 <div class="publication-groups">
@@ -440,13 +442,18 @@ document.addEventListener('error', event => {
       <p><a href="filmoskop/index.html?v=4">Фильм № 01 · Девять уровней ромба</a> · 36 секунд, 72 хода. Выберите «Смотреть с музыкой» или «Без звука». Во время показа можно вращать ромб, ставить на паузу и выбирать уровни. Ноты синтезируются из движений единиц.</p>
     </li>
     <li id="kv-unfold"><b><a href="kv-unfold/?v=1">Впрямление и углы кубов</a></b> <time datetime="2026-12-27">27.12.2026</time>. Слева оригинал, справа пять способов впрямления. Маятник на 64 рядах, Ромб-2 на 64 + 63, обе ветви. Четыре угла, доля совпадений и узоры 3 × 3.</li>
+    <li id="bukvar-bitpolya">
+      <b><a href="kvadrotron/bukvar/gallery.html?v=267">Букварь Битполя · Кадр 3666</a></b> <time datetime="2026-12-30">30.12.2026</time>
+      <p>Как из одной строки получаются две спирали, A+B и XOR. Построение за 30 секунд · <a href="kvadrotron/bukvar/build-4k.mp4?v=266">Смотреть в 4К</a> · <a href="kvadrotron/bukvar/build-phone.mp4?v=266">Для телефона</a></p>
+      <p>Картинки · <a href="kvadrotron/bukvar/frame-3666-2x.png">4К</a> · <a href="kvadrotron/bukvar/frame-3666-1x-mobile.png">Вертикальная</a> · <a href="kvadrotron/bukvar/gallery.html?v=267#windows">Четыре окна отдельно</a></p>
+      <p>HTML с автолупой · <a href="kvadrotron/bukvar/?v=266">На компьютере</a> · <a href="kvadrotron/bukvar/mobile.html?v=266">На телефоне</a>. Клавиша 1 включает стробоскоп в лупе, 2 чередует пары треугольников в каждой фазе.</p>
+      <p><a href="kvadrotron/bukvar/gallery.html?v=267#phases">Картинки по фазам</a> · <a href="kvadrotron/?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024#spiral/triangle/512/131769/both/3666">Спираль как в видео</a> · <a href="kvadrotron/?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=2048#spiral/triangle/512/131769/both/3666">2048 фаз отдельно</a></p>
+    </li>
     <li id="kvadrotron-pyramids">
       <b><a href="kvadrotron.html?v=58">Квадротрон · Все Кватроскопы</a></b> ·
       <a href="../mayatnik/Zerkalius-mayatnik.html?v=1111&amp;chisto=1&amp;preset=kv256&amp;n=256&amp;s=256&amp;k=4&amp;mode=pend&amp;zerkalo=0&amp;anim=0">Обычный Маятник · 256 рядов · Кадр 4</a> · <a href="kvadrotron.html?v=58#create">Создать</a> · <a href="kvadrotron.html?v=58#catalog">Готовые построения</a> ·
       <a href="kvadrotron.html?v=58#saved">Мои работы</a> <time datetime="2026-12-27">27.12.2026</time> · Черновик.
       <p id="spiral-512"><a href="spiral-512/?v=50#large-fields">Как строятся большие поля +Δ и XOR · Разбор по клеткам</a> · <a href="spiral-512/?v=50#build">Построить спирали по шагам · Бит, отрезок, виток</a> · <a href="spiral-512/?v=50#enclosures">Кадр 1104 · Окружённые нули и единицы, одна прореха в углу</a> · <a href="spiral-512/?v=50#holes-494">Кадр 494 · Дырки в центре A при обратном ходе</a> · <a href="spiral-512/?v=50#assembly">Сборка из 16 треугольников</a> · <a href="spiral-512/?v=50#levels">Фазы от 1 до 1024</a> · <b><a href="spiral-512/?v=50">Как строятся четыре спирали · Пошаговые схемы и разбор кадра 3505</a></b>. Выберите клетку в примере на 25 битах и проследите обе цифры при встречном движении. <a href="spiral-512/frame-3505.png">Кадр с подсветкой · PNG</a></p>
-      <p><b><a href="kvadrotron/bukvar/?v=266">Букварь Битполя · Кадр 3666</a></b> · <a href="kvadrotron/bukvar/mobile.html?v=266">Для телефона</a> · <a href="kvadrotron/?v=266&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024#spiral/triangle/512/131769/both/3666">Открыть Спираль · 131 769 бит</a>. Автолупа меняет участок каждые пять секунд. Клавиша 1 включает стробоскоп в лупе, 2 чередует пары треугольников внутри каждой фазы. В начале оба режима выключены.</p>
-      <p>Как строится поле за 30 секунд · <a href="kvadrotron/bukvar/build-4k.mp4?v=266">4К</a> · <a href="kvadrotron/bukvar/build-phone.mp4?v=266">Для телефона</a>. Из первых 25 бит строятся две спирали. Сравните A+B и XOR на четырёх парах, затем рассмотрите квадрат внутри одной из 16 фаз.</p>
       <p><b><a href="kvadrotron/?v=227&amp;wide=four#spiral/serp/512/131328/both/3505">Четыре спирали · 512 рядов · Кадр 3505</a> · <a href="kvadrotron/?v=227&amp;find=1#spiral/serp/512/131328/both/0">Поиск Ромба‑2 и найденные кадры</a></b>. Кнопки A, B, A+B и XOR разворачивают один вид. «Все 4» показывает их вместе без исходного треугольника. <a href="kvadrotron/?v=227&amp;wide=four&amp;zen=1#spiral/serp/512/131328/both/3505">Дзен · Только спирали</a>.</p>
       <p><b><a href="kvadrotron/?v=167#spiral/serp/40/820/both/0">Спираль · 820 бит</a></b> · <a href="kvadrotron/?v=167#spiral/triangle/39/820/both/0">Треугольник −1</a> · <a href="kvadrotron/?v=167#spiral/serp-rhomb/16/481/both/0">Ромб Серпинского</a>. Откройте «Своя» для ввода нулей и единиц или «Серпи» для выбора заготовки.</p>
       <p><b><a href="kvadrotron/four.html?v=236#four45">Квадроромб · Поворот на 45°</a></b>. На первом шаге Ромба-2 четыре просвета дают квадрат с 1 020 единицами на границе. Сравните <a href="kvadrotron/four.html?v=236#fourpm">+3 и −3</a> и <a href="kvadrotron/four.html?v=236#four">два соседних кадра Маятника</a>.</p>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Букварь Битполя · Видео и фазы · Зеркалиус</title>
+<meta name="theme-color" content="#0b1721">
+<link rel="icon" href="../../../favicon.svg">
+<meta property="og:image" content="https://1001100.online/issledovanie/kvadrotron/bukvar/frame-3666-2x.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#e5f2fc;background:#0b1721;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1192px;margin:auto;padding:24px clamp(16px,4vw,44px) 64px}
+a{color:#88deff;text-underline-offset:4px;text-decoration-color:#497b99}
+a:hover,a:focus-visible{color:#fff;text-decoration-color:#fff}
+nav,.links,figcaption{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline}
+nav,.eyebrow{font:600 13px/1.7 monospace;letter-spacing:.04em;color:#a6bed1}
+nav{justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #345162}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,72px);margin:28px 0 14px}
+h2{font-size:clamp(25px,4vw,38px);margin:10px 0 12px}
+p{color:#b3cddd;max-width:76ch;margin-bottom:14px;text-wrap:pretty}
+section{padding-top:24px;margin-top:32px;border-top:1px solid #345162}
+.gallery,.grid{display:grid;gap:22px 16px;margin-top:20px;align-items:start}
+.gallery{grid-template-columns:256fr 81fr}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+img,video{display:block;width:100%;height:auto;outline:1px solid #284250;background:#09141c}
+
+figcaption{margin-top:10px;font-size:15px;gap:4px 14px}
+figcaption b{font-variant-numeric:tabular-nums}
+.grid b{flex-basis:100%}
+.cyan{color:#62d4ff}.pink{color:#ff8fb6}.violet{color:#cbb1ff}
+@media(max-width:680px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gallery{grid-template-columns:1fr}
+ .gallery figure+figure{width:min(100%,36vh);justify-self:center}
+ .gallery.video figure+figure{grid-row:1}
+ nav{font-size:12px}body{font-size:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html?v=373#bukvar-bitpolya">← Исследования</a><span>ЗЕРКАЛИУС　/　КАДР 3666</span></nav>
+<h1>Букварь Битполя</h1>
+<p>Одна строка битов расходится из центра в две стороны. Проследите, как из неё получаются <b class="cyan">A</b> и <b class="pink">B</b>, где в A+B остаются пустые клетки и почему в <b class="violet">XOR</b> на их месте стоят нули.</p>
+<div class="links"><a href="#build">Построение</a><a href="#frame">Картинки и лупа</a><a href="#windows">Четыре окна</a><a href="#phases">Фазы до 2048</a></div>
+<!-- youtube -->
+<section id="build">
+<div class="eyebrow">30 СЕКУНД　/　60 КАДРОВ В СЕКУНДУ</div>
+<h2>Как строится поле</h2>
+<p>Сначала следите за первыми 25 битами. Затем рамка покажет одну клетку сразу в четырёх окнах. В конце один из квадратов увеличится дважды.</p>
+<div class="gallery video">
+<figure><video controls playsinline preload="none" width="3840" height="2160" aria-label="Построение в 4К" src="build-4k.mp4" poster="frame-3666-2x.png"></video><figcaption><b>4К · 3840 × 2160</b> <a href="build-4k.mp4">Открыть MP4</a></figcaption></figure>
+<figure><video controls playsinline preload="none" width="1080" height="1920" aria-label="Построение для телефона" src="build-phone.mp4" poster="frame-3666-1x-mobile.png"></video><figcaption><b>Для телефона</b> <a href="build-phone.mp4">Открыть MP4</a></figcaption></figure>
+</div>
+</section>
+<section id="frame">
+<div class="eyebrow">16　/　512　/　1024 ФАЗЫ</div>
+<h2>Кадр 3666 с лупой</h2>
+<p>Нажмите на картинку, чтобы открыть PNG. В HTML лупа меняет участок каждые 5 секунд. Клавиша 1 включает стробоскоп в лупе, клавиша 2 чередует треугольники внутри каждой фазы. На телефоне коснитесь экрана, чтобы увидеть кнопки.</p>
+<div class="links"><a href="./?v=266">HTML с лупой · 4К</a><a href="mobile.html?v=266">HTML с лупой · Телефон</a><a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024#spiral/triangle/512/131769/both/3666">Запустить в Спирали</a></div>
+<div class="gallery">
+<figure><a href="frame-3666-2x.png"><img alt="Кадр 3666 с ромбовидной лупой в центре" width="3840" height="2160" src="frame-3666-2x.png" loading="lazy"></a><figcaption><b>4К</b> <a href="frame-3666-2x.png">2 × 2 пикселя на клетку</a> <a href="frame-3666-1x.png">1 × 1</a></figcaption></figure>
+<figure><a href="frame-3666-1x-mobile.png"><img alt="Вертикальная компоновка с большой лупой" width="1080" height="1920" src="frame-3666-1x-mobile.png" loading="lazy"></a><figcaption><a href="frame-3666-1x-mobile.png">Телефон · 1080 × 1920</a></figcaption></figure>
+</div>
+</section>
+<section id="windows">
+<div class="eyebrow">363 × 363　/　ЦЕНТР (181, 181)</div>
+<h2>Четыре окна по отдельности</h2>
+<p>Строки начинаются с нуля и растут на один бит за шаг. Соединяем <code>0 · 01 · 010 · 0101 · …</code> без пробелов. В квадрат входят первые 131 769 бит. Последние 72 отбрасываем до сдвига.</p>
+<div class="grid">
+<figure><a href="window-a.png"><img loading="lazy" width="1452" height="1452" src="window-a.png" alt="A · Вверх и вправо"></a><figcaption><a class="cyan" href="window-a.png">A · Вверх и вправо</a></figcaption></figure>
+<figure><a href="window-b.png"><img loading="lazy" width="1452" height="1452" src="window-b.png" alt="B · Влево и вниз"></a><figcaption><a class="pink" href="window-b.png">B · Влево и вниз</a></figcaption></figure>
+<figure><a href="window-ab.png"><img loading="lazy" width="1452" height="1452" src="window-ab.png" alt="A+B · Разные пары"></a><figcaption><a class="" href="window-ab.png">A+B · Разные пары</a></figcaption></figure>
+<figure><a href="window-xor.png"><img loading="lazy" width="1452" height="1452" src="window-xor.png" alt="XOR · Отличия"></a><figcaption><a class="violet" href="window-xor.png">XOR · Отличия</a></figcaption></figure>
+</div>
+</section>
+<section id="phases">
+<div class="eyebrow">РАЗБИЕНИЕ ПО КООРДИНАТАМ</div>
+<h2>От 16 до 2048 фаз</h2>
+<p>На уровне 2048 в одну фазу попадает каждая 32-я клетка по горизонтали и каждая 64-я по вертикали. Получаются участки шириной 11 или 12 и высотой 5 или 6 клеток. Вместе они восстанавливают все 131 769 клеток каждого окна.</p>
+<div class="grid">
+<figure id="phase-16"><a href="phase-16.png"><img loading="lazy" alt="16 фаз" width="1504" height="1504" src="phase-16.png"></a><figcaption><b>16 · 4 × 4</b><a href="phase-16.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-512"><a href="phase-512.png"><img loading="lazy" alt="512 фаз" width="1624" height="1624" src="phase-512.png"></a><figcaption><b>512 · 16 × 32</b><a href="phase-512.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=512#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-1024"><a href="phase-1024.png"><img loading="lazy" alt="1024 фаз" width="1624" height="1624" src="phase-1024.png"></a><figcaption><b>1024 · 32 × 32</b><a href="phase-1024.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=1024#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-2048"><a href="phase-2048.png"><img loading="lazy" alt="2048 фаз" width="1752" height="1752" src="phase-2048.png"></a><figcaption><b>2048 · 32 × 64</b><a href="phase-2048.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=2048#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+</div>
+<p style="margin-top:24px">Уровень 2048 можно включить отдельно или вместе с тремя уровнями из видео.</p>
+<div class="links"><a href="phase-all.png">Все четыре уровня · PNG</a><a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024,2048#spiral/triangle/512/131769/both/3666">Сравнить в Спирали</a></div>
+</section>
+</main>
+<script>
+const videos=document.querySelectorAll('video');
+for(const v of videos)v.addEventListener('play',()=>{for(const other of videos)if(v!==other)other.pause()});
+</script>
+</body></html>

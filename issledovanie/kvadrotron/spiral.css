@@ -333,7 +333,7 @@
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
 #spiral #sp-window-keys{--squares:11}
-#spiral #sp-levels{--squares:8;background:#0b1721}
+#spiral #sp-levels{--squares:9;background:#0b1721}
 #spiral #sp-levels[hidden]{display:none}
 #spiral :is(#sp-window-keys,#sp-levels){
  --span:var(--rail-height,100dvh);
