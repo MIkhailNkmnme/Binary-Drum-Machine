@@ -1374,12 +1374,12 @@ html,body{width:100%;height:100%;padding:0;margin:0;max-width:none;overflow:hidd
 }
 #sq-abcdef,#sq-abcdef-pieces{display:flex;align-items:center;gap:2px;--c:#98e5c2}
 #sq-abcdef-pieces{flex-wrap:wrap}
-#scale-squares-25 :is(#sq-abcdef,#sq-abcdef-pieces) button{
+#scale-squares-25 :is(#sq-abcdef,#sq-abcdef-pieces) button:not(:where(#sq-py-boards *)){
  width:min(32px,var(--view-size));height:min(32px,var(--view-size));border:1px solid #466478;
  color:var(--c);font:650 11px/1 system-ui
 }
 #scale-squares-25 #sq-abcdef button:first-child{width:auto;padding-inline:6px}
-#scale-squares-25 :is(#sq-abcdef,#sq-abcdef-pieces) button[aria-pressed=true]{color:#09141e;background:var(--c);border-color:var(--c)}
+#scale-squares-25 :is(#sq-abcdef,#sq-abcdef-pieces) button:not(:where(#sq-py-boards *))[aria-pressed=true]{color:#09141e;background:var(--c);border-color:var(--c)}
 #sq-abcdef-count{margin-inline:5px;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums}
 #scale-squares-25 #sq-abcdef-pieces #sq-path-toggle{width:auto;padding-inline:7px;--c:#84d6ff}
 #sq-path-bar{
@@ -1903,6 +1903,8 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #scale-squares-25 #sq-abcdef-pieces #sq-py-toggle{width:auto;padding-inline:7px;--c:#84f1ce}
 #sq-py-bar:not([hidden]){
  display:flex;gap:4px;order:5;flex:1 0 100%;max-width:min(1020px,100%);min-width:0;
+ /* Длина сообщения зависит от числа выбранных центров. */
+ height:90px;overflow:auto;scrollbar-width:thin;
  padding:4px;background:#121f30;border-left:2px solid #84f1ce;white-space:normal;
  font:12px/1.4 system-ui;text-transform:none
 }
@@ -1917,17 +1919,23 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #scale-squares-25 #sq-py-bar button:hover{border-color:white}
 #sq-py-status{color:#ffdb87;overflow-wrap:anywhere}
 #sq-py-detail{flex-basis:100%;overflow-wrap:anywhere;user-select:text}
+@media(max-width:1160px){
+ #sq-py-bar:not([hidden]){height:126px}
+}
+@media(max-width:800px){
+ #sq-py-bar:not([hidden]){height:155px}
+}
 @media(max-width:650px){
- #sq-py-bar:not([hidden]){max-height:30dvh;overflow:auto;flex-wrap:wrap}
+ #sq-py-bar:not([hidden]){height:min(30dvh,232px);flex-wrap:wrap}
  #scale-squares-25 #sq-py-bar textarea{width:100%;height:40px}
- #scale-squares-25 #sq-py-bar :is(button,select,input){flex:1 1 102px}
+ #scale-squares-25 #sq-py-bar :is(button,select,input){flex:1 1 110px}
 }
 #sq-py-count{color:#99d5ff;margin-right:6px}
 #scale-squares-25 #sq-py-bar #sq-py-pause{font-size:10px;white-space:nowrap}
 @media(max-width:720px),(max-height:540px){
- #scale-squares-25 .sq-field-title:has(:is(#sq-py-bar,#sq-py-boards):not([hidden])) :is(#sq-hub,h1,.kv-band:not(.kv-count),#spiral-open,#sq-table-rhomb,#sq-path-toggle,#sq-abcdef-count,#sq-path-bar),
- #scale-squares-25:has(:is(#sq-py-bar,#sq-py-boards):not([hidden])) .sq-panel:is([data-panel=levels],[data-panel=rotation],[data-panel=player],[data-panel=views]){display:none!important}
- #scale-squares-25 #sq-py-bar:not([hidden]){max-height:30dvh;overflow:auto}
+ #scale-squares-25 .sq-field-title:has(#sq-py-bar:not([hidden])) :is(#sq-hub,h1,.kv-band:not(.kv-count),#spiral-open,#sq-table-rhomb,#sq-path-toggle,#sq-abcdef-count,#sq-path-bar),
+ #scale-squares-25:has(#sq-py-bar:not([hidden])) .sq-panel:is([data-panel=levels],[data-panel=rotation],[data-panel=player],[data-panel=views]){display:none!important}
+ #scale-squares-25 #sq-py-bar:not([hidden]){max-height:30dvh}
 }
 
 /* Стыки на нижних гранях A. Цвет кнопок соответствует кубикам и меткам. */
@@ -1935,7 +1943,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  width:auto;padding:0 7px;--c:#b9afff
 }
 #sq-py-boards:not([hidden]){
- display:flex;flex-wrap:wrap;align-items:center;gap:4px;order:5;flex:1 0 100%;min-width:0;
+ display:flex;align-items:center;gap:4px;
  font:600 12px/1.35 system-ui;color:#bee1ff;--c:#bee1ff;text-transform:none
 }
 #sq-py-corners{display:grid;grid-template-columns:repeat(4,auto);gap:2px}
@@ -1949,16 +1957,63 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #scale-squares-25 #sq-py-boards button:hover{border-color:white}
 #sq-py-summary{margin-inline:4px;font-variant-numeric:tabular-nums}
 @media(max-width:1080px){
- #sq-py-corners:has(:nth-child(5)){grid-template-columns:repeat(8,auto)}
+ #scale-squares-25 #sq-py-boards button{min-width:29px;padding-inline:3px}
 }
 @media(max-width:620px){
- #sq-py-corners:has(:nth-child(5)){order:1;flex-basis:100%}
  #scale-squares-25 #sq-py-boards button{min-width:28px;padding-inline:2px}
  #sq-py-summary{font-size:11px;margin:0}
 }
 #scale-squares-25 #sq-py-boards button:disabled{opacity:.5;cursor:default}
 #sq-py-legend:not(:empty){
- display:flex;order:2;align-items:center;gap:10px;max-width:100%;overflow:auto;
+ display:flex;order:2;align-items:center;gap:10px;
  font:600 11px/1.6 system-ui;white-space:nowrap
 }
 #sq-py-legend span::before{content:"";display:inline-block;width:10px;height:10px;background:currentColor;margin-right:3px}
+
+/* Пирамида ABCDEF. Строка центров заменяет счётчик на том же месте.
+   Высота заголовка определяет размер 3D-поля и масштаб проекции. */
+.sq-main-tools,.sq-abc-info,.sq-abc-keys{display:contents}
+#sq-abcdef-pieces:has(#sq-py-four:not([hidden])){
+ display:contents;--board-h:32px;
+ & .sq-abc-keys{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+ & :is(.sq-abc-keys,.sq-abc-info,#sq-py-boards){order:5}
+ & :is(.sq-abc-info,#sq-py-boards){
+  flex:0 0 100%;min-width:0;height:var(--board-h);align-items:center;
+ }
+ & .sq-abc-info{display:flex;gap:4px}
+ &:has(#sq-py-boards:not([hidden])) .sq-abc-info{display:none}
+}
+.sq-board-tools,.sq-board-info{
+ display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;
+ overflow-x:auto;scrollbar-width:thin;white-space:nowrap
+}
+.sq-board-tools{flex:none;scrollbar-width:none}
+.sq-board-info>*{flex:none}
+@media(max-width:1080px),(max-height:540px){
+ #scale-squares-25 .sq-field-title:has(#sq-py-four:not([hidden])) .sq-main-tools{
+  display:flex;align-items:center;gap:3px;max-width:100%;overflow-x:auto;scrollbar-width:thin;
+  & :is(.kv-band,h1,#sq-hub,#spiral-open){flex:none}
+  & .kv-count{order:-1}
+ }
+ #scale-squares-25 #sq-abcdef-pieces:has(#sq-py-four:not([hidden])){
+  --board-h:52px;
+  & #sq-py-boards:not([hidden]){flex-direction:column;align-items:start;gap:2px}
+  & .sq-board-info{font-size:11px;scrollbar-width:none}
+  & #sq-py-legend{gap:6px}
+ }
+}
+@media(max-width:720px),(max-height:540px){
+ /* Не закрываем кубики навигатором и не меняем зарезервированный отступ. */
+ #scale-squares-25:has(#sq-py-boards:not([hidden])) #sq-views-panel[data-docked]{visibility:hidden}
+ #scale-squares-25 .sq-field-title:has(#sq-py-bar:not([hidden])) .sq-main-tools{display:contents}
+ #scale-squares-25 #sq-abcdef-pieces:has(#sq-py-four:not([hidden])){
+  & .sq-abc-keys>button{height:28px;width:24px}
+  & :is(#sq-py-four,#sq-py-sixteen,#sq-py-toggle){width:auto;white-space:nowrap;padding-inline:3px;font-size:10px}
+  & #sq-abcdef-count{margin:0}
+  & .sq-abc-info{overflow-x:auto}
+  & .sq-board-tools{gap:2px}
+  & #sq-py-corners:has(:nth-child(5)){min-width:105px;overflow-x:auto;scrollbar-width:none}
+  & #sq-py-corners:has(:nth-child(5)) button{min-width:32px}
+  & .sq-board-tools>button{flex:none}
+ }
+}
