@@ -130,6 +130,9 @@ function draw(){
  $('middle-name').textContent='Середина '+titles[mode];$('middle-name').style.color=colors[mode];
  $('full-name').textContent='Поле '+titles[mode];$('middle-size').textContent=dims(width);
  $('frame').value=$('cursor').value=step;
+ $('save-phase').disabled=step!==0;$('save-json').hidden=step!==0;
+ $('note').textContent=step?'Сохранение фаз доступно на кадре 0.':'';
+ $('save').title=step?'Выгрузить тот же участок на кадре 0':'Сохранить выбранный центр';
  document.querySelector('.zero').style.setProperty('--swatch',tone(mode,'0'));
  document.querySelector('.one').style.setProperty('--swatch',colors[mode]);
  $('meaning').textContent={A:'A идёт вверх и вправо.',B:'B идёт влево и вниз.',AB:'00 серый, 01 розовый, 10 голубой, 11 жёлтый. Один вход светло-серый.',XOR:'Совпадение даёт 0, различие даёт 1. Нужны оба входа.'}[mode];
@@ -214,17 +217,16 @@ function name(){return kind+'-'+n+'-t'+step+'-'+mode}
 const json=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 $('save').onclick=()=>{
  const c=document.createElement('canvas');
- paint(c,width,i=>grid[crop.keys[i]][mode],{res:1800});
- c.toBlob(blob=>save(blob,name()+'-'+width+'.png'));
+ paint(c,width,i=>data.coords[crop.keys[i]][mode],{res:1800});
+ c.toBlob(blob=>save(blob,kind+'-'+n+'-t0-'+mode+'-'+width+'.png'));
 };
 $('save-phase').onclick=()=>{
  const c=document.createElement('canvas');phases(c,true);
  c.toBlob(blob=>save(blob,name()+'-phases-'+2**level+'.png'));
 };
 $('save-json').onclick=e=>{
- e.preventDefault();save(json({kind,n,step,side:data.side,field:mode,source:data.rows,nx:split.nx,ny:split.ny,points:split.points,cells:grid}),name()+'-phases.json');
+ e.preventDefault();if(step)return;save(json({kind,n,step,side:data.side,field:mode,source:data.rows,nx:split.nx,ny:split.ny,points:split.points,cells:grid}),name()+'-phases.json');
 };
-$('export').onclick=()=>save(json({kind,n,width,side:data.side,source:data.rows,entries:book.entries.map(({text,frames})=>({text,frames,repeats:frames.length}))}),kind+'-'+n+'-XOR-'+width+'.json');
 $('link').onclick=async()=>{
  const link=url().href;
  try{await navigator.clipboard.writeText(link);$('link').textContent='Готово';clearTimeout(linkTimeout);linkTimeout=setTimeout(()=>$('link').textContent='Ссылка',1600)}
@@ -243,6 +245,7 @@ $('less').onclick=()=>zoom(width-2);
 $('more').onclick=()=>zoom(width+2);
 $('width').oninput=()=>{$('width-label').textContent=$('width').value};
 $('width').onchange=()=>zoom(+$('width').value);
+$('zero').onclick=()=>{stop();move(0)};
 $('prev').onclick=()=>{stop();move(step-1)};
 $('next').onclick=()=>{stop();move(step+1)};
 $('frame').onchange=()=>{stop();move(clamp(Math.trunc(+$('frame').value),0,data.bits.length-1))};

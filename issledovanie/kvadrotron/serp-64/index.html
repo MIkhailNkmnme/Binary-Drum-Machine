@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Середины спиралей Серпинского · Зеркалиус</title>
 <meta name="theme-color" content="#0b1721">
-<meta property="og:image" content="https://1001100.online/issledovanie/kvadrotron/serp-64/cover.png">
-<link rel="stylesheet" href="study.css?v=1">
+<meta property="og:image" content="https://1001100.online/issledovanie/kvadrotron/serp-64/cover.png?v=2">
+<link rel="stylesheet" href="study.css?v=2">
 <script defer src="../spiral-sources.js?v=263"></script>
 <script defer src="../spiral-layout.js?v=268"></script>
 <script defer src="../spiral-axis.js?v=249"></script>
 <script defer src="model.js?v=1"></script>
 <script type="application/json" id="summary">[{"n":2,"kind":"serp","first":null,"width":3,"length":3},{"n":4,"kind":"serp","first":null,"width":5,"length":10},{"n":8,"kind":"serp","first":5,"width":7,"length":36},{"n":16,"kind":"serp","first":5,"width":9,"length":136},{"n":32,"kind":"serp","first":7,"width":17,"length":528},{"n":64,"kind":"serp","first":7,"width":25,"length":2080},{"n":2,"kind":"serp90","first":null,"width":3,"length":4},{"n":4,"kind":"serp90","first":null,"width":5,"length":16},{"n":8,"kind":"serp90","first":7,"width":7,"length":64},{"n":16,"kind":"serp90","first":7,"width":9,"length":256},{"n":32,"kind":"serp90","first":9,"width":17,"length":1024},{"n":64,"kind":"serp90","first":11,"width":25,"length":4096}]</script>
-<script defer src="study.js?v=1"></script>
+<script defer src="study.js?v=2"></script>
 </head>
 <body>
 <main>
-<nav class="row"><a href="../../Zerkalius-issledovanie.html#serp-64">← Исследования</a><a href="../bukvar/gallery.html#films">Букварь Битполя</a><a href="#split">Фазы ↓</a><a href="#archive">Каталог середин ↓</a></nav>
+<nav class="row"><a href="../../Zerkalius-issledovanie.html#serp-64">← Исследования</a><a href="../bukvar/gallery.html#films">Букварь Битполя</a><a href="#split">Фазы ↓</a><a href="#archive">Повторы XOR ↓</a></nav>
 <header>
 <h1>Середины спиралей Серпинского</h1>
 <p>Выберите число строк. Рамка на целой спирали показывает, какой участок увеличен.</p>
@@ -44,12 +44,13 @@
 <div class="row"><label for="width">Сторона центра</label><button id="less" aria-label="Уменьшить центр">−</button><output id="width-label"></output><button id="more" aria-label="Увеличить центр">+</button></div>
 <input id="width" type="range" min="1" max="3" step="2" value="3">
 <div class="row" id="widths" role="group" aria-label="Размер середины"></div>
-<div class="row"><button id="digits" aria-pressed="false" title="Цифры в клетках">01</button><button id="save">Сохранить PNG</button><button id="link">Ссылка</button></div>
+<div class="row"><button id="digits" aria-pressed="false" title="Цифры в клетках">01</button><button id="save">PNG кадра 0</button><button id="link">Ссылка</button></div>
+<a href="centers.zip?v=2" download>Все середины кадра 0 · ZIP</a>
 <a href="#" id="open">Открыть в Спирали ↗</a>
 </div>
 </section>
 <div class="transport" id="motion">
-<div class="row"><button id="play">Пуск</button><button id="prev" aria-label="Предыдущий кадр">◀</button><button id="next" aria-label="Следующий кадр">▶</button><label for="frame">Кадр</label><input id="frame" type="number" min="0" value="0"><output id="max"></output></div>
+<div class="row"><button id="zero" title="Перейти на кадр 0">Кадр 0</button><button id="play">Пуск</button><button id="prev" aria-label="Предыдущий кадр">◀</button><button id="next" aria-label="Следующий кадр">▶</button><label for="frame">Кадр</label><input id="frame" type="number" min="0" value="0"><output id="max"></output></div>
 <input id="cursor" type="range" min="0" value="0" aria-label="Кадр цикла">
 </div>
 <div class="legend row"><span class="zero">0</span><span class="one">1</span><span class="void">Нет бита</span><span id="meaning"></span></div>
@@ -65,7 +66,7 @@
 <div class="row"><button id="back" aria-label="Предыдущий шаг">←</button><button id="advance">Шаг →</button><button id="run">Разобрать</button><button id="join">Собрать</button></div>
 <p id="step-text"></p><p id="location"></p>
 <p class="hint">Выберите клетку на любой схеме. Жёлтая рамка отметит её на поле и в разбиении. В исходнике A отмечена голубым, B розовым. При общей позиции рамка жёлтая.</p>
-<div class="row"><button id="save-phase">PNG фаз</button><a id="save-json" href="#" download>Координаты JSON</a></div>
+<div class="row"><button id="save-phase">PNG фаз</button><a id="save-json" href="#" download>Координаты JSON</a><span id="note"></span></div>
 </div>
 </div>
 </section>
@@ -73,7 +74,7 @@
 <div class="kicker">02　/　ВЕСЬ ЦИКЛ</div>
 <h2>Какие середины XOR повторяются</h2>
 <p id="counts"></p>
-<div class="row"><button id="repeats" aria-pressed="false">Только повторы</button><button id="export">Сохранить все</button><span id="page-info"></span></div>
+<div class="row"><button id="repeats" aria-pressed="false">Только повторы</button><span id="page-info"></span></div>
 <div id="patterns"></div>
 <div class="row"><button id="older">← Назад</button><button id="newer">Ещё →</button><span id="matches"></span></div>
 <div class="case">
@@ -89,14 +90,14 @@
 <h2>Шесть размеров, два источника</h2>
 <p>Центры на кадре 0. Выберите строку, чтобы открыть её вверху. Для каждого варианта указана наименьшая нечётная сторона квадрата XOR, по которому можно различить все кадры цикла.</p>
 <div id="collection-grid"></div>
-<p><a href="centers.zip" download>Скачать середины и данные циклов · ZIP</a>　 <a href="results.json">Таблица результатов · JSON</a></p>
+<p><a href="centers.zip?v=2" download>Кадр 0 · 48 PNG и 12 матриц JSON · ZIP</a>　 <a href="results.json">Таблица результатов · JSON</a></p>
 </section>
 <section>
 <h2>Как проверить</h2>
 <p>Нумеруем строки, столбцы и кадры с нуля. В сжатом треугольнике строка состоит из сумм соседних битов по модулю 2. «Правило 90» вставляет между ними по нулю. Читаем строки слева направо, от вершины к основанию.</p>
 <p>Берём наименьший нечётный квадрат, в который помещается весь поток. От верхнего левого угла ось x идёт вправо, y вниз. При стороне S центр имеет координаты ((S − 1)/2, (S − 1)/2). Все середины вырезаются симметрично относительно него. Незанятые клетки внешнего витка остаются пустыми.</p>
 <p>Из центра A идёт вверх и вправо, B влево и вниз. На кадре t читаем поток в A со сдвигом +t, в B со сдвигом −t по кругу. Для определения совпадения сопоставляем все позиции XOR в одном порядке, включая пустые. Повороты и отражения не применяем.</p>
-<p>PNG сохраняет клетки целиком, без сетки и выделения. В JSON точка «·» обозначает отсутствие бита. В каталог входит по одной записи на каждый точный узор с перечнем кадров.</p>
+<p>PNG сохраняет клетки целиком, без сетки и выделения. В JSON точка «·» обозначает отсутствие бита. В архиве только кадр 0. Остальные кадры и повторы XOR вычисляются в браузере для сравнения. Кнопка «Кадр 0» возвращает к началу цикла.</p>
 </section>
 </main>
 </body>

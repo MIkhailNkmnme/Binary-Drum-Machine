@@ -15,11 +15,15 @@ function square(name,rows,unit,mode){
 for(const kind of ['serp','serp90'])for(const n of sizes){
  const data=build(n,kind),{bits,side,ones}=data,name=kind+'-'+n;
  const width=Math.min(side,n<16?7:n<32?9:n<64?17:25);
- const keys=region(side,width).keys;
+ const {keys,start}=region(side,width);
+ const saved={frame:0,kind,n,side,width,start,center:(side-1)/2,source:data.rows,fields:{}};
  for(const mode of ['A','B','AB','XOR']){
   const grid=Array.from({length:width},(_,i)=>keys.slice(i*width,(i+1)*width).map(k=>data.coords[k][mode]));
+  saved.fields[mode]=grid;
   square(name+'-'+mode,grid,Math.floor(720/width),mode);
+  for(let i=0;i<keys.length;i++)assert.equal(grid[Math.floor(i/width)][i%width],cellAt(data,keys[i],0)[mode]);
  }
+ fs.writeFileSync(dir+'/'+name+'-t0.json',JSON.stringify(saved)+'\n');
  const counts=[];let first=null;
  for(let w=1;w<=width;w+=2){
   const {entries,byStep}=catalog(data,w);
@@ -35,18 +39,6 @@ for(const kind of ['serp','serp90'])for(const n of sizes){
     assert.equal(text[i],cell.XOR);
    }
   }
-  const path=dir+'/'+name+'-'+w;
-  fs.writeFileSync(path+'.json',JSON.stringify({kind,n,side,width:w,source:data.rows,entries:entries.map(({text,frames})=>({text,frames,repeats:frames.length}))}));
-  const cols=Math.ceil(Math.sqrt(entries.length)),pitch=w+1;
-  const c=createCanvas(cols*pitch,Math.ceil(entries.length/cols)*pitch),g=c.getContext('2d');
-  g.fillStyle='#02070d';g.fillRect(0,0,c.width,c.height);
-  entries.forEach(({text},i)=>{
-   const ox=i%cols*pitch,oy=Math.floor(i/cols)*pitch;
-   for(let j=0;j<w*w;j++){
-    g.fillStyle=tone('XOR',text[j]);g.fillRect(ox+j%w,oy+Math.floor(j/w),1,1);
-   }
-  });
-  fs.writeFileSync(path+'-atlas.png',c.toBuffer('image/png'));
  }
  console.log(name,bits.length,first,counts.at(-1));
  results.push({kind,n,width,side,ones,length:bits.length,first,counts});
@@ -58,13 +50,13 @@ for(const [index,mode] of ['A','B','XOR'].entries()){
  const width=25,u=14;
  const {keys}=region(d.side,width);
  keys.forEach((k,i)=>{
-  ctx.fillStyle=tone(mode,cellAt(d,k,528)[mode]);
+  ctx.fillStyle=tone(mode,cellAt(d,k,0)[mode]);
   ctx.fillRect(37+388*index+i%width*u,215+Math.floor(i/width)*u,u-1,u-1);
  });
 }
 ctx.fillStyle='#def4ff';ctx.font='bold 62px "DejaVu Sans"';ctx.textAlign='center';
 ctx.fillText('Середины спиралей',600,136);
-ctx.fillStyle='#a2c6dd';ctx.font='32px "DejaVu Sans"';ctx.fillText('Серпинский   /   64 строки   /   кадр 528',600,672);
+ctx.fillStyle='#a2c6dd';ctx.font='32px "DejaVu Sans"';ctx.fillText('Серпинский   /   64 строки   /   кадр 0',600,672);
 fs.writeFileSync('cover.png',cover.toBuffer('image/png'));
 fs.writeFileSync('results.json',JSON.stringify(results,null,1)+'\n');
 const summary=JSON.stringify(results.map(({n,kind,first,width,length})=>({n,kind,first,width,length})));
@@ -73,13 +65,19 @@ fs.writeFileSync('index.html',html.replace(/(<script type="application\/json" id
 fs.writeFileSync('centers/README.txt',[
  'Середины спиралей Серпинского. serp — сжатый, serp90 — Правило 90.',
  'Для каждого размера A, B, AB, XOR — середины кадра 0. AB показывает 00 серым, 01 розовым, 10 голубым, 11 жёлтым и одиночный вход светло-серым.',
- 'Имена данных и атласов составлены из источника, количества строк и стороны середины.',
- 'Файлы atlas содержат все различные центры XOR, по строкам слева направо в порядке entries. Клетка — 1 пиксель. Между соседними квадратами зазор 1 пиксель. В конце возможны неиспользованные места.',
- 'В JSON text — строки квадрата подряд, · означает отсутствие пары. frames — кадры с нуля, repeats — их количество.',
- 'В results.json first — минимальная нечётная сторона, при которой различаются все кадры. null означает, что такой стороны нет. counts — пары [сторона, число разных узоров].'
+ 'Сохранён только кадр 0 для шести размеров и обоих источников.',
+ 'Для каждого варианта четыре PNG и один JSON с матрицами A, B, AB, XOR. В JSON символ · означает отсутствие бита.',
+ 'Координаты с нуля, x вправо и y вниз. side — сторона полного поля, width — сторона середины, start — отступ по каждой оси, center — координата центра полного поля.'
 ].join('\n')+'\n');
 execFileSync('python3',['-c',`from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 with ZipFile('centers.zip','w',ZIP_DEFLATED) as z:
- for f in sorted(Path('centers').glob('*'))+[Path('results.json')]: z.write(f)
-with ZipFile('centers.zip') as z: assert z.testzip() is None`]);
+ for f in sorted(Path('centers').glob('*')):
+  if f.name=='README.txt' or f.name.endswith(('-t0.json','-A.png','-B.png','-AB.png','-XOR.png')): z.write(f)
+with ZipFile('centers.zip') as z:
+ import json
+ assert z.testzip() is None and len(z.namelist())==61
+ docs=[json.loads(z.read(f)) for f in z.namelist() if f.endswith('.json')]
+ assert len(docs)==12 and all(item['frame']==0 for item in docs)
+ for item in docs:
+  for key in item['fields']: assert f"centers/{item['kind']}-{item['n']}-{key}.png" in z.namelist()`]);
