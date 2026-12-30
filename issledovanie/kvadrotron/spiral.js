@@ -948,7 +948,22 @@ const kvSpiral=(()=>{
  }
  get('fit').onclick=()=>setPitch(0);
  get('overview').onclick=zenScale.onclick=()=>setPitch(0,!overview);
- get('digits').onclick=()=>setPitch(24);
+ const digitButton=get('digits');
+ let cellDigits=true;
+ function setDigits(enabled,persist=false){
+  cellDigits=enabled;
+  digitButton.setAttribute('aria-pressed',String(enabled));
+  digitButton.setAttribute('aria-label','Цифры в ячейках');
+  setViewHint(digitButton,(enabled?'Скрыть':'Показать')+' цифры в ячейках без изменения масштаба');
+  if(persist){
+   const url=new URL(location.href);
+   url.searchParams.set('digits',enabled?'1':'0');
+   history.replaceState(history.state,'',url);
+   try{localStorage.setItem(key+':digits',enabled?'1':'0')}catch{}
+   center.refreshDigits();schedule();
+  }
+ }
+ digitButton.onclick=()=>setDigits(!cellDigits,true);
  get('larger').onclick=()=>zoomBy(1);
  get('smaller').onclick=()=>zoomBy(-1);
  for(const [i,f] of fields.entries()){
@@ -1379,7 +1394,7 @@ const kvSpiral=(()=>{
     }
     const tone=i===3?fourth:i===2&&third?third:right?(i?right:color):text[i]==='1'?color:zero;
     ctx.fillStyle=tone;ctx.fillRect(px,py,size,size);
-    if(u>=12){
+    if(cellDigits&&u>=12){
      ctx.fillStyle=darkInk.has(tone)?'#fff':'#061422';
      ctx.fillText(text[i],px+size/2,py+size/2,size);
     }
@@ -1396,7 +1411,7 @@ const kvSpiral=(()=>{
    const channel=field.flow-1;
    SpiralArrivals.overlay(ctx,l,t,u,channel,arrivals.code(original,channel,motion,step),arrivals.departure(original,channel,motion,step));
   }
-  if(u>=(text.length>1?12:9)){
+  if(cellDigits&&u>=(text.length>1?12:9)){
    ctx.fillStyle=outline?color:darkInk.has(color)?'#fff':'#061422';
    ctx.fillText(text,l+u/2,t+u/2,Math.max(1,u-2));
   }
@@ -1896,7 +1911,8 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','268');params.set('grid',cellGrid?'1':'0');
+  params.set('v','269');params.set('grid',cellGrid?'1':'0');
+  params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
   for(const name of ['pitch','spot','pan','lens','compact'])params.delete(name);
@@ -1965,6 +1981,9 @@ const kvSpiral=(()=>{
   let grid=params.get('grid');
   if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
   setCellGrid(grid!=='0');
+  let digits=params.get('digits');
+  if(digits===null)try{digits=localStorage.getItem(key+':digits')}catch{}
+  setDigits(digits!=='0');
   setOrder(params.get('order')==='source');
   setArrows(params.get('arrows')==='1');
   setCompare(params.get('compare'),false);
@@ -2415,6 +2434,7 @@ const kvSpiral=(()=>{
   }
  });
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
+  showDigits:()=>cellDigits,
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
   input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),

@@ -570,3 +570,5 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 }
 #spiral #sp-find #sp-find-resize:is(:hover,:focus-visible){color:white;border-color:var(--a)}
 
+
+#spiral .sp-view>.sp-zoom button[data-digits][aria-pressed=true]{background:#ffdb75;color:#091620;border-color:#ffdb75}

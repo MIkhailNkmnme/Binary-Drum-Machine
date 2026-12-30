@@ -9,15 +9,15 @@ const section=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(
 // Exercise the same split-cell renderer used by the field and PNG export.
 const ink=resolve();
 const render=vm.runInNewContext(
- `(function(bits,i,j,{step=1,compare='prev',motion='both',flip=false,delta=false,dense=false,sourceOrder=false}={}){const count=bits.length;`+
+ `(function(bits,i,j,{step=1,compare='prev',motion='both',flip=false,delta=false,dense=false,cellDigits=true,sourceOrder=false}={}){const count=bits.length;`+
  section(' function cell(',' function tripleCell(')+
  section(' const deltaA=', '\n')+
  section(' const baseline=', ' function setCompare(')+
  `const mask=changeMask(i,j,baseline());
   const text=Array(4).fill('·'),colors=Array(4).fill(null);
-  const ctx={fillRect(){this.background=this.fillStyle},fillText(t,x,y){
+  const ctx={fillRect(x,y){colors[Number(x>=12)+2*Number(y>=12)]=this.fillStyle},fillText(t,x,y){
    const index=Number(x>12)+2*Number(y>12);
-   text[index]=t;colors[index]=this.background;
+   text[index]=t;
   }};
   const field={ctx,u:24,x:0,y:0,dense,pixels:Array(4).fill(null)};
   if(delta)deltaCell(field,0,0,i,j,ink,ink,mask,flip);
@@ -106,6 +106,17 @@ test('Порядок по № · вход, прежний цвет и измен
    assert.equal(label,expected);
    assert.equal(tones,colors);
    if(delta)assert.equal(render(bits,i,j,{delta,sourceOrder:true,dense:true}),colors);
+  }
+ }
+});
+
+test('01 · скрытие цифр оставляет цвета половин, четвертей и пустые позиции',()=>{
+ for(let n=0;n<16;n++)for(const delta of [false,true])for(const flip of [false,true]){
+  const source=n.toString(2).padStart(4,'0');
+  for(const [a,b] of [[1,2],[-1,2],[1,-1]]){
+   const original=render(source,a,b,{delta,flip});
+   const hidden=render(source,a,b,{delta,flip,cellDigits:false});
+   assert.equal(hidden[0],'····');assert.equal(hidden[1],original[1]);
   }
  }
 });

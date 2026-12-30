@@ -145,7 +145,7 @@ function mountSpiralCenter(dialog,button,host){
      ctx.fillRect(x+d,y+d,u-2*d,u-2*d);
     }
    }
-   if(u>=(pair?15:10)){
+   if(host.showDigits()&&u>=(pair?15:10)){
     ctx.fillStyle=value<=0?'#f3f8ff':'#071821';
     const digit=x=>x<0?'·':String(x);
     ctx.fillText(pair?digit(a)+digit(b):digit(value),x+u/2,y+u/2,u*.78);
@@ -487,7 +487,11 @@ function mountSpiralCenter(dialog,button,host){
   }
   paint(fields,live);
  }
- return {render,close,opened,sync,active,waiting:()=>writes>0||busy,
+ function refreshDigits(){
+  const item=past||live;
+  if(!panel.hidden&&item)panes.forEach(({canvas},i)=>tile(canvas,item,item.ops[i]));
+ }
+ return {render,close,opened,sync,active,refreshDigits,waiting:()=>writes>0||busy,
   escape(){if(panel.hidden||tool.active())return false;close();return true}};
 }
 
