@@ -59,3 +59,4 @@ bash join.sh "$out" "$out" 1080x1920 short
 ## Фильмы на YouTube
 
 * [Телефон · 12 мин](https://youtu.be/j0wvd3HVEiw) · @BinaryDrumMachineZerkalius
+* [Телефон · 37 мин 07 с](https://youtu.be/IkuPV5aHAjI) · @BinaryDrumMachineZerkalius
