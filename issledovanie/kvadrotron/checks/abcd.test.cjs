@@ -232,3 +232,25 @@ test('Поиск в сложенных блоках · 0010 есть тольк�
  assert.equal(hits.length,1);assert.equal(label(hits[0].phaseName),'B·C');
  assert.deepEqual(hits[0].cells,[1,5,11,15]);
 });
+test('Вплотную · без заголовков, перекрытий и вставок между соседними блоками',()=>{
+ const {layout}=require('../spiral-abcd.js');
+ for(const side of [5,9,33,257])for(const kind of ['root','abcd','abcd16','between','between16'])
+ for(const start of ['center','neighbor','both'])for(const step of [0,2]){
+  const blocks=tiles(side,'pack-'+kind,step,'all',start);
+  for(const [w,h] of [[1000,600],[380,880]]){
+   const regular=layout(blocks,kind,w,h),tight=layout(blocks,kind,w,h,true);
+   assert.deepEqual(tight.branches.map(q=>q.name).sort(),regular.branches.map(q=>q.name).sort());
+   for(const a of tight.branches){
+    assert.equal(a.head,0);
+    assert.ok(a.left>=0&&a.top>=0&&a.left+a.tile.w<=tight.cols&&a.top+a.tile.h<=tight.rows);
+    assert.ok(regular.branches.some(b=>a.tile===b.tile&&a.name===b.name));
+    let above=!a.top;
+    for(const b of tight.branches)if(b!==a&&b.left+b.tile.w>a.left&&a.left+a.tile.w>b.left){
+     assert.ok(a.top+a.tile.h<=b.top||b.top+b.tile.h<=a.top);
+     if(b.top+b.tile.h===a.top)above=true;
+    }
+    assert.ok(above);
+   }
+  }
+ }
+});

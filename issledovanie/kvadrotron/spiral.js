@@ -763,7 +763,8 @@ const kvSpiral=(()=>{
  // Keep the four inner corners together in side layouts and four-pane Zen.
  // A deliberate drag may inspect the outer cells until the next zoom.
  const zenInset=[0,0];
- const outward=()=>focused===-1&&(sideLayout()||zen&&wide==='four');
+ const outward=()=>focused===-1&&(sideLayout()||zen&&wide==='four'||
+  inspector.tight&&!gridMode&&(wide==='four'||!wide&&sourceHidden));
  function cornerOrigin(span,length,end,inset){
   const shift=Math.min(inset,Math.max(0,length-span));
   return end?span-length+shift:-shift;
@@ -1970,7 +1971,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','276');params.set('grid',cellGrid?'1':'0');
+  params.set('v','280');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');

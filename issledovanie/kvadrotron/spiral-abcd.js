@@ -267,8 +267,32 @@ const SpiralPhases=(()=>{
   }
   return {area,columns,rows,items};
  }
- function layout(tiles,kind,W,H){
+ // Each row starts where the preceding tile ends. Place it as high as
+ // possible without crossing any earlier row. Keep real edge holes intact.
+ function closeLayout(tiles,kind,dual,stack){
+  const {items}=slots(tiles,kind,dual,stack);
+  const branches=[];
+  let cols=0,rows=0,left=0,previous=-1;
+  for(const {name,tile,row} of items.sort((a,b)=>a.row-b.row||a.col-b.col)){
+   if(row!==previous){previous=row;left=0}
+   let top=0;
+   for(const q of branches)if(q.left<left+tile.w&&left<q.left+q.tile.w)
+    top=Math.max(top,q.top+q.tile.h);
+   branches.push({name,tile,left,top,head:0});
+   left+=tile.w;
+   cols=Math.max(cols,left);rows=Math.max(rows,top+tile.h);
+  }
+  return {cols:cols||1,rows:rows||1,dx:0,dy:0,noBase:true,branches};
+ }
+ function layout(tiles,kind,W,H,tight=false){
   const dual=tiles.some(t=>t.origin==='Ц')&&tiles.some(t=>t.origin==='С');
+  if(tight&&tiles.length){
+   const across=closeLayout(tiles,kind,dual,false);
+   if(!dual)return across;
+   const stacked=closeLayout(tiles,kind,true,true);
+   const fit=b=>Math.min(W/b.cols,H/b.rows);
+   return fit(stacked)>fit(across)?stacked:across;
+  }
   const w=Math.max(3,...tiles.map(t=>t.w)),h=Math.max(1,...tiles.map(t=>t.h));
   const gap=Math.max(1,Math.ceil(w/18)),head=Math.max(1,Math.ceil(h/16));
   const dx=w+gap,dy=h+gap+head;
@@ -293,7 +317,8 @@ function mountSpiralPhases(view,host){
  <div class="ap-row ap-map">
   <button data-map aria-label="Показать фазы на поле" title="Показать или скрыть фазы на поле. Метки остаются после закрытия панели.">▦</button>
   <button data-pack title="Сложить ветви на основном поле и искать внутри каждой" aria-pressed="false">Сложить</button>
-  <span>A　<b>● 1</b>　<b>● 4</b>　　 B　<b>◆ 2</b>　<b>◆ 3</b></span>
+  <button data-tight title="Показать все блоки без заголовков, рамок и промежутков" aria-pressed="false">Вплотную</button>
+  <span>A <b>●1</b> <b>●4</b>　B <b>◆2</b> <b>◆3</b></span>
   <span class="ap-half" hidden>◆ Центры между битами</span>
  </div>
  <div class="ap-row ap-start"><button data-start="center">A · Центр</button><button data-start="neighbor">B · Справа</button><button data-start="both">A и B</button></div>
@@ -326,7 +351,19 @@ function mountSpiralPhases(view,host){
  mapButton.onclick=q('[data-map]').onclick=toggleMap;
  syncMap();
  const packButton=view.querySelector('#sp-phase-pack');
- let packed=false;
+ let packed=false,tight=false;
+ const tightButton=q('[data-tight]');
+ tightButton.onclick=()=>{
+  tight=!tight;
+  const url=new URL(location.href);
+  if(tight)url.searchParams.set('phaseTight','1');else url.searchParams.delete('phaseTight');
+  history.replaceState(history.state,'',url);
+  if(!packed)togglePack();
+  else{
+   tightButton.setAttribute('aria-pressed',String(tight));
+   host.layout(true);host.draw();
+  }
+ };
  const keyKind=()=>(packed?'pack-':'')+kind;
  function togglePack(){
   if(packed)set(kind,step,true,filter,start,false);
@@ -340,7 +377,15 @@ function mountSpiralPhases(view,host){
  const min=()=>kind==='abcd16'?2:1;
  function set(k,n,notify,f=filter,from=start,fold=notify?packed:k.startsWith('pack-')){
   const changed=packed!==fold;
-  packed=fold;k=k.replace(/^pack-/,'');
+  packed=fold;
+  if(packed&&!notify)tight=new URLSearchParams(location.search).get('phaseTight')==='1';
+  if(!packed&&tight){
+   tight=false;
+   const url=new URL(location.href);url.searchParams.delete('phaseTight');
+   history.replaceState(history.state,'',url);
+  }
+  tightButton.setAttribute('aria-pressed',String(tight));
+  k=k.replace(/^pack-/,'');
   mapButton.disabled=q('[data-map]').disabled=packed;
   for(const b of [packButton,q('[data-pack]')])b.setAttribute('aria-pressed',String(packed));
   start=['center','neighbor'].includes(from)?from:'both';
@@ -476,13 +521,16 @@ function mountSpiralPhases(view,host){
   const logic=layer===3&&hit?.field===3&&hit?.phaseName&&['or','and'].includes(hit.reading)?hit.reading:null;
   const paired=layer===3&&!host.empty()&&!logic;
   const label=v=>v<0?'·':paired?['00','01','10','11'][v]:String(v);
-  const u0=W/columns,v0=H/rows,gap=columns>8?0:3,caption=v0>38?16:0;
+  const joined=tight?box(W,H):null;
+  const unit=joined?Math.min(W/joined.cols,H/joined.rows):0;
+  const u0=W/columns,v0=H/rows,gap=columns>8?0:3,caption=!joined&&v0>38?16:0;
   const selected=hit?.phaseName&&hit.field===layer?new Set(hit.cells):null;
   const common=[];
-  for(const {name,tile,col,row} of slots){
+  for(const {name,tile,col,row,left,top} of joined?.branches||slots){
    const {w,h}=tile;
-   const u=Math.min((u0-gap*2)/w,(v0-caption-gap*2)/h);
-   const x=col*u0+(u0-u*w)/2,y=row*v0+caption+(v0-caption-u*h)/2;
+   const u=unit||Math.min((u0-gap*2)/w,(v0-caption-gap*2)/h);
+   const x=joined?(W-joined.cols*u)/2+left*u:col*u0+(u0-u*w)/2;
+   const y=joined?(H-joined.rows*u)/2+top*u:row*v0+caption+(v0-caption-u*h)/2;
    regions.push({tile,x,y,u});
    const match=selected&&hit.phaseName===tile.id;
    if(caption){
@@ -519,7 +567,7 @@ function mountSpiralPhases(view,host){
     }
    }
    if(tiny){
-    small.putImageData(img,0,0);ctx.drawImage(raster,x,y,w*u,h*u);
+    small.putImageData(img,0,0);ctx.imageSmoothingEnabled=u<1;ctx.drawImage(raster,x,y,w*u,h*u);
     const highlight=(p,color)=>{
      if(p==null)return;
      const xy=tile.local?.(p);
@@ -672,7 +720,7 @@ function mountSpiralPhases(view,host){
  }
  function box(W,H){
   prepare();
-  return SpiralPhases.layout(plan.tiles,host.side()===1?'root':kind,W,H);
+  return SpiralPhases.layout(plan.tiles,host.side()===1?'root':kind,W,H,tight);
  }
  function labels(f){
   if(!f.branches)return;
@@ -687,11 +735,13 @@ function mountSpiralPhases(view,host){
    if(x+w<0||x>f.W||y+h<0||y-head*u>f.H)continue;
    const color=tile.origin==='Ц'?'#59dcff':'#86edaa';
    const selected=hit?.phaseName===tile.id;
-   ctx.strokeStyle=selected?'#78ff9f':color+'77';ctx.lineWidth=selected?2:1;
-   ctx.strokeRect(x-.5,y-.5,w+1,h+1);
-   ctx.fillStyle=selected?'#78ff9f':color;
-   ctx.font='bold '+Math.min(20,Math.max(7,Math.floor(head*u*.78)))+'px system-ui';
-   ctx.fillText(name,x+w/2,y-head*u/2,Math.max(1,w));
+   if(!tight){
+    ctx.strokeStyle=selected?'#78ff9f':color+'77';ctx.lineWidth=selected?2:1;
+    ctx.strokeRect(x-.5,y-.5,w+1,h+1);
+    ctx.fillStyle=selected?'#78ff9f':color;
+    ctx.font='bold '+Math.min(20,Math.max(7,Math.floor(head*u*.78)))+'px system-ui';
+    ctx.fillText(name,x+w/2,y-head*u/2,Math.max(1,w));
+   }
    if(tile.radius)markCentre(ctx,x+tile.radius*u,y+tile.radius*u,u,selected);
    const pos=tile.local(picked??tile.root);
    if(pos&&u>=4){
@@ -701,7 +751,7 @@ function mountSpiralPhases(view,host){
   }
   ctx.restore();
  }
- const api={show,set,draw,project,describe,outline,box,labels,get packed(){return packed},
+ const api={show,set,draw,project,describe,outline,box,labels,get packed(){return packed},get tight(){return packed&&tight},
   unpack(){if(packed)togglePack()},get layer(){return layer},get selected(){return hit},
   mark(value){
   if(hit!==value&&value?.phaseName){layer=value.field;picked=null}

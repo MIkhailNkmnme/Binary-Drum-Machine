@@ -626,3 +626,8 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  #spiral:has(#sp-find:not([hidden])) #sp-abcd-panel:not([hidden]){display:none}
  #spiral #sp-abcd-panel:not([hidden]){top:6dvh;max-height:90dvh}
 }
+
+#spiral #sp-abcd-panel .ap-map{flex-wrap:wrap}
+#spiral #sp-abcd-panel .ap-map [data-tight]{flex:0 0 81px;font-size:12px}
+#spiral #sp-abcd-panel .ap-map .ap-half{font-size:10px;white-space:normal}
+#spiral:has(#sp-abcd-panel [data-tight][aria-pressed=true]) .sp-panes.four{gap:0;background:#0b1721}
