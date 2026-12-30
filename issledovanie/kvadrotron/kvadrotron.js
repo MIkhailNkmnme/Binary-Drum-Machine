@@ -54,6 +54,12 @@ const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
  scheduleSpace();if(persist)save();
 }):null;
 let abcMask=63,abcCache=null;
+const pyramidSearch=host.querySelector('#sq-py-bar')?kvCatalog.mountPyramidSearch(host,
+ ()=>({height:rowLimit,cubes:abcLayers()[0]?.cubes||[],include:shownPoint}),scheduleSpace):null;
+function syncPyramidSearch(){
+ pyramidSearch?.sync(abcActive()&&shape==='pyramid6'&&rowLimit<=64,rowLimit,
+  [shape,rowLimit,abcMask,...(rowFilter||[])].join('/'));
+}
 // После просмотра ABCDEF вернуть высокую таблицу и её выбранные ряды.
 let tallRows=0,tallFilter=null;
 if(abcBar){
@@ -73,7 +79,7 @@ if(abcBar){
 function syncABC(){
  if(!abcBar)return;
  abcBar.hidden=!abcActive();
- numberPath.setActive(!abcBar.hidden);
+ numberPath.setActive(!abcBar.hidden);syncPyramidSearch();
  if(abcBar.hidden)return;
  abcButtons.forEach((button,i)=>{
   button.disabled=i>0&&rowLimit===1;
@@ -336,7 +342,7 @@ function readRows(values){
 }
 function commitRows(selected){
  rowFilter=selected?readRows([...selected]):null;
- paintSelection(rowFilter);
+ paintSelection(rowFilter);syncPyramidSearch();
  if(rowFilter&&!zoom&&mode==='grid'&&![...rowFilter].some(n=>n>=start&&n<=start+32)){
   start=Math.min(lastPage(),32*Math.floor((Math.min(...rowFilter)-1)/32));
   build();
@@ -5665,8 +5671,9 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
   centers();return;
  }
  drawUnitBlocks(c,list,axes,scale,ox,oy,w,h);
- const pathOn=!preview&&list[0].abcdef&&numberPath?.enabled;
- if(mode!=='space'&&!section&&!pathOn&&!numbered){
+ const searchOn=!preview&&list[0].abcdef&&pyramidSearch?.selected;
+ const pathOn=!searchOn&&!preview&&list[0].abcdef&&numberPath?.enabled;
+ if(mode!=='space'&&!section&&!pathOn&&!searchOn&&!numbered){
   const diamond=mode==='diamond';
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
   const angled=!diamond&&!Number.isInteger(state.turn);
@@ -5823,7 +5830,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
   }
   if(mesh?.cap){ctx.strokeStyle='#ffda86';ctx.globalAlpha=.95;ctx.stroke(mesh.cap)}
  }
- let cacheable=classic&&!preview&&mode==='space'&&!spin&&!strobeTimer&&!section&&!pathOn&&
+ let cacheable=classic&&!preview&&mode==='space'&&!spin&&!strobeTimer&&!section&&!pathOn&&!searchOn&&
   !markMask&&!mirrorMarks&&!moveFocus&&!orbit?.moved&&!ringDrag&&!originDrag&&!pinch&&
   !list.some(layer=>unitBlockOffset(layer));
  const visible=[];
@@ -5854,6 +5861,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits,rhomb))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
  if(numbered)paintMoveNumbers(c,visible,axes);
+ if(searchOn)pyramidSearch.paint(c,visible,cube);
  if(pathOn)numberPath.paint(c,visible,axes,cube,p=>{
   if(!rowSelected(p.y+1)||!keptCube(p,2))return null;
   const u=p.x*X[0]+p.y*Y[0]+p.z*Z[0],v=p.x*X[1]+p.y*Y[1]+p.z*Z[1];

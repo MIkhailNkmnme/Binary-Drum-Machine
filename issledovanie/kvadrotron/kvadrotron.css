@@ -1898,3 +1898,34 @@ html:not([data-edition=quarters]) #scale-squares-25 {
    & #sq-abcdef-pieces,& #sq-path-bar{order:5}
  }
 }
+
+/* ABCDEF · последовательный поиск по центрам кубиков */
+#scale-squares-25 #sq-abcdef-pieces #sq-py-toggle{width:auto;padding-inline:7px;--c:#84f1ce}
+#sq-py-bar:not([hidden]){
+ display:flex;gap:4px;order:5;flex:1 0 100%;max-width:min(1020px,100%);min-width:0;
+ padding:4px;background:#121f30;border-left:2px solid #84f1ce;white-space:normal;
+ font:12px/1.4 system-ui;text-transform:none
+}
+#sq-py-bar>div{display:flex;flex-wrap:wrap;gap:2px;align-items:center;min-width:0;flex:1}
+#scale-squares-25 #sq-py-bar :is(button,select,textarea,input){
+ width:120px;max-width:100%;height:24px;min-height:0;border:1px solid #42647c;
+ color:#cfecff;background:#122c40;font:600 11px/1.2 system-ui;padding:0 3px
+}
+#scale-squares-25 #sq-py-bar :is(input,textarea){background:#071523;user-select:text;font:13px/1.35 monospace}
+#scale-squares-25 #sq-py-bar textarea{resize:none;flex:none;height:76px}
+#scale-squares-25 #sq-py-bar button[aria-pressed=true]{background:#84f1ce;color:#0c1c26}
+#scale-squares-25 #sq-py-bar button:hover{border-color:white}
+#sq-py-status{color:#ffdb87;overflow-wrap:anywhere}
+#sq-py-detail{flex-basis:100%;overflow-wrap:anywhere;user-select:text}
+@media(max-width:650px){
+ #sq-py-bar:not([hidden]){max-height:30dvh;overflow:auto;flex-wrap:wrap}
+ #scale-squares-25 #sq-py-bar textarea{width:100%;height:40px}
+ #scale-squares-25 #sq-py-bar :is(button,select,input){flex:1 1 102px}
+}
+#sq-py-count{color:#99d5ff;margin-right:6px}
+#scale-squares-25 #sq-py-bar #sq-py-pause{font-size:10px;white-space:nowrap}
+@media(max-width:720px),(max-height:540px){
+ #scale-squares-25 .sq-field-title:has(#sq-py-bar:not([hidden])) :is(#sq-hub,h1,.kv-band:not(.kv-count),#spiral-open,#sq-table-rhomb,#sq-path-toggle,#sq-abcdef-count,#sq-path-bar),
+ #scale-squares-25:has(#sq-py-bar:not([hidden])) .sq-panel:is([data-panel=levels],[data-panel=rotation],[data-panel=player],[data-panel=views]){display:none!important}
+ #scale-squares-25 #sq-py-bar:not([hidden]){max-height:30dvh;overflow:auto}
+}

@@ -1,0 +1,104 @@
+// ABCDEF. Each concentric shell starts with its own apex and follows
+// the exact square spiral. The outer shell is the original field.
+const PyramidSearch=(()=>{
+ 'use strict';
+ const offsets=y=>y*(4*y*y-1)/3;
+ const labels='ABCDEF';
+ const mask=name=>[...name].reduce((n,ch)=>n|(1<<labels.indexOf(ch)),0);
+ const groupNames={parts:[...labels],shared:['CD','EF'],volume:['']};
+ const dirs=[];
+ for(let y=0;y<=1;y++)for(let z=-1;z<=1;z++)for(let x=-1;x<=1;x++){
+  if(y||z>0||!z&&x>0)dirs.push([x,y,z]);
+ }
+ // Points of one part have constant (X+Y, Z+Y) modulo two.
+ // A numbered phase instead fixes the column and row parity on the base.
+ function vectors(part,phase,dir){
+  const result=[];
+  for(const v of dirs){
+   const [x,y,z]=v,axes=(x?'X':'')+(y?'Y':'')+(z?'Z':'');
+   if(dir!=='all'&&dir!==axes)continue;
+   const stride=(part&&((x+y)%2||(z+y)%2))||(phase&&(x||z))?2:1;
+   for(const sign of [1,-1])result.push(v.map(t=>t*sign*stride||0));
+  }
+  return result;
+ }
+ function geometry(height,cubes,squarePath,include=()=>true){
+  if(!Number.isInteger(height)||height<1||height>64)throw Error('Выберите от 1 до 64 рядов.');
+  const r=height-1,n=2*r+1,slots=new Int32Array(n*n*height).fill(-1),members=new Uint8Array(slots.length);
+  const order=new Int32Array(n*n);
+  squarePath(n).forEach((p,i)=>{order[p]=i});
+  let count=0;
+  for(const d of cubes){
+   if(!include(d))continue;
+   const {x,y,z}=d,p=(z+r)*n+x+r,k=y*n*n+p;
+   if(y<0||y>=height||Math.abs(x)>y||Math.abs(z)>y||members[k])throw Error('Неверный центр ABCDEF');
+   // Depth zero is the surface, depth one starts directly under A at B.
+   const depth=y-Math.max(Math.abs(x),Math.abs(z));
+   slots[k]=offsets(height)-offsets(height-depth)+order[p];
+   members[k]=mask(d.members);count++;
+  }
+  return {n,slots,members,count};
+ }
+ function prepare(grid,{scope,phase,dir}){
+  const {n,members,slots}=grid,groups=[];
+  for(const part of groupNames[scope]||[scope])for(const f of phase==='each'?[1,2,3,4]:[Number(phase)]){
+   const required=mask(part),starts=[];
+   for(let k=0;k<members.length;k++){
+    if(!members[k]||(members[k]&required)!==required)continue;
+    if(f&&1+(k%n%2)+2*(Math.floor(k/n)%n%2)!==f)continue;
+    starts.push(k);
+   }
+   if(!starts.length)continue;
+   const steps=vectors(part,f,dir).map(v=>({v,delta:v[0]+n*(v[2]+n*v[1])}));
+   groups.push({part,required,f,starts:Int32Array.from(starts),steps});
+  }
+  return {n,members,slots,groups};
+ }
+ function find(plan,period,word,from=0,progress=()=>{}){
+  const {n,members,slots,groups}=plan,r=(n-1)/2,last=word.length-1;
+  if(!groups.length||last>=n)return null;
+  let tick=Date.now();
+  for(let shift=from;shift<period.length;shift++){
+   let possible=false;
+   for(const {part,required,f,starts,steps} of groups){
+    for(const k of starts){
+     const x=k%n-r,z=Math.floor(k/n)%n-r,y=Math.floor(k/(n*n));
+     if(shift>from&&period[(slots[k]+shift)%period.length]!==word[0])continue;
+     for(const {v,delta} of steps){
+      const ey=y+last*v[1];
+      if(ey>r||Math.abs(x+last*v[0])>ey||Math.abs(z+last*v[2])>ey)continue;
+      // On the first pass also check whether a complete geometric route
+      // exists. No shift can repair a missing member or an excluded row.
+      let ok=true,i=0;
+      for(;i<=last;i++){
+       const p=k+i*delta;
+       if(!members[p]||(members[p]&required)!==required)break;
+       if(period[(slots[p]+shift)%period.length]!==word[i]){
+        ok=false;if(possible)break;
+       }
+      }
+      if(i<=last)continue;
+      possible=true;
+      if(!ok)continue;
+      const cells=Array.from({length:last+1},(_,j)=>[x+j*v[0],y+j*v[1],z+j*v[2]]);
+      return {part,phase:f,shift,cells,step:v};
+     }
+    }
+   }
+   if(!possible&&shift===from)return null;
+   if(Date.now()-tick>150){progress(shift+1);tick=Date.now()}
+  }
+  return null;
+ }
+ return {geometry,prepare,find,offsets,vectors};
+})();
+if(typeof module!=='undefined')module.exports=PyramidSearch;
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
+ let plan;
+ self.onmessage=({data})=>{
+  const {grid,config,period,word,from}=data;
+  if(grid)plan=PyramidSearch.prepare(grid,config);
+  const hit=PyramidSearch.find(plan,period,word,from,progress=>self.postMessage({progress}));
+  self.postMessage({hit,empty:!plan.groups.length});
+ };
+}
