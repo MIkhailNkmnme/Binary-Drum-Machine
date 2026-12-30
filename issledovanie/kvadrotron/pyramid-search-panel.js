@@ -55,7 +55,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
  let boardScope='',roots=[],cached=null,previousScope=scope.value;
  let selected=[],choice='',common='';
  function syncBoards(){
-  four.hidden=sixteen.hidden=toggle.hidden;
+  four.hidden=sixteen.hidden=get('live').hidden=toggle.hidden;
   boards.hidden=toggle.hidden||!boardScope;
   originalCount.hidden=pathToggle.hidden=!boards.hidden;
   const label=boards.hidden?'Все фазы':'Любая чётность';
@@ -193,6 +193,20 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
    countBits();
   }else if(bar.hidden&&worker){halt();info('Пауза')}
  }
+ get('live').onclick=()=>{
+  const {height,cubes,include}=model();
+  const visible=boardScope?boardView({cubes}).cubes:cubes.filter(include);
+  if(!visible.length){info(boardScope?empty():'Включите шахматку и ряд');return}
+  if(worker){halt();info('Пауза для 3D')}
+  const side=2*height-1,r=height-1;
+  // Keep the original coordinates. A visibility mask never renumbers bits.
+  const mask=new Uint8Array(height*side*side);
+  const parts=['','A','B','C','D','E','F','CD','EF'];
+  for(const {x,y,z,members} of visible)mask[y*side*side+(z+r)*side+x+r]=parts.indexOf(members);
+  const label=boardScope?targetName():'ABCDEF';
+  document.getElementById('spiral').dispatchEvent(new CustomEvent('spiralvolume',
+   {detail:{side,mask,parts,label,count:visible.length}}));
+ };
  toggle.onclick=()=>{
   enabled=!enabled;bar.hidden=!enabled;pressed(toggle,enabled);
   if(!enabled&&worker){halt();info('Пауза')}

@@ -51,7 +51,7 @@ const kvSpiral=(()=>{
  const direct=()=>/^#spiral(?:\/|$)/.test(location.hash);
  const key='kvadrotron:classic:spiral:v1';
  const customKey=key+':custom',maxBits=524288;
- let custom=['1001100'],cyclePeriod='010';
+ let custom=['1001100'],cyclePeriod='010',temporaryVolume=false;
  kinds.set('cycle','АктвПоиск');
  kinds.set('cycle2','АктивПоиск2');
  const isCycle=kind=>kind==='cycle'||kind==='cycle2';
@@ -254,7 +254,8 @@ const kvSpiral=(()=>{
     // Only the explicit maximum may advance past a pending drawing.
     timer=setInterval(()=>{
      if(!canAdvance())return;
-     if(pendulum.running()&&!pendulum.linked()){
+     // Commit a 3D tick and both views in the same animation frame.
+     if(pyramid.visible()||pendulum.running()&&!pendulum.linked()){
       spiralDue=true;queuePaint();
      }else if(!pending||value===117&&!center.active()&&!pendulum.running())transportTick();
     },player.delayAt(value));
@@ -1730,6 +1731,9 @@ const kvSpiral=(()=>{
  }
  let statsKey='';
  function render(){
+  // The modal and its 2D inset share this transport and its exact frame.
+  // Do not repaint the covered workspaces on every 3D tick.
+  if(pyramid.visible()){pyramid.refresh();return}
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
   const [src,A,B,both,xor,triple,delta]=fields;
@@ -1971,7 +1975,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','281');params.set('grid',cellGrid?'1':'0');
+  params.set('v','283');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -1994,7 +1998,7 @@ const kvSpiral=(()=>{
  };
  function save(){
   const state=currentState();
-  try{localStorage.setItem(key,JSON.stringify(withAxis(state)))}catch{}
+  if(!temporaryVolume)try{localStorage.setItem(key,JSON.stringify(withAxis(state)))}catch{}
   if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
  }
  function open(transfer,restoring=false){
@@ -2086,7 +2090,7 @@ const kvSpiral=(()=>{
     optics.restore({zoom:lens[0],diameter:lens[1],center:lens.slice(2,4),aim:lens.slice(4),pinned:true});
    }
   }
-  if(!error&&!restoring&&params.has('pyramid'))pyramid.open(params.get('pyramid'));
+  if(!error&&!restoring&&params.has('pyramid')&&!transfer)pyramid.open(params.get('pyramid'),null,params.get('play3d')==='1');
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
  function check(){
@@ -2278,7 +2282,7 @@ const kvSpiral=(()=>{
   details.close();center.close();enclosures.close();assembly.close();
   strobe.stop();pendulum.stopAll();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
-  returnHash='';
+  returnHash='';temporaryVolume=false;
  };
  window.addEventListener('pagehide',()=>{if(dialog.open){strobe.stop();pendulum.stopAll();save()}});
  window.addEventListener('hashchange',()=>{
@@ -2531,12 +2535,36 @@ const kvSpiral=(()=>{
   }
  });
  const pyramid=mountSpiralPyramid(view,{
-  stop(){pausePlayers();search.pauseFor3D()},
+  prepare(){search.pauseFor3D()},
   capture(){
    const hit=inspector.selected;
-   return {step,side,a:plane(1).values,b:plane(2).values,hit:hit?.field?hit:null,
+   return {step,side,bits,slots,count,reflect,motion,axis:bAxis.sign,hit:hit?.field?hit:null,
+    source:fields[0].canvas.getAttribute('aria-label').replace('Источник · ',''),
+    playing:!!timer,speed:speed.valueAsNumber,delay:speedText.textContent,stride:stride(),
     plane:hit?.field||(!view.querySelector('#sp-abcd-panel').hidden?inspector.layer:focused>=1&&focused<=4?focused:1)};
+  },
+  toggle(){play.click();schedule()},
+  seek(n){pausePlayers();jump(n)},
+  setMotion(value){setMotion(value);move(step);save()},
+  setSpeed(n){speed.value=n;changeSpeed();schedule()},
+  setStride(n){strideInput.value=n;syncStride();schedule()},
+  leave(toModel){
+   if(!dialog.open)return;
+   if(toModel){pausePlayers();dialog.close();return}
+   temporaryVolume=false;save();schedule();
   }
+ });
+ dialog.addEventListener('spiralvolume',({detail})=>{
+  if(dialog.open)return;
+  returnHash=location.hash;
+  const n=detail.side;
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+  const reuse=Array.isArray(saved)&&Number.isSafeInteger(saved[2])&&saved[2]>0&&
+   SpiralLayout.plan(saved[2],saved.includes('square=1')).side===n;
+  temporaryVolume=!reuse;
+  open(reuse?saved:['serp90',n,n*n,'both',0]);
+  pyramid.open('volume',side===n?detail:null,true);
  });
  view.querySelector('#sp-phase-3d').onclick=view.querySelector('[data-pyramid]').onclick=()=>pyramid.open();
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{

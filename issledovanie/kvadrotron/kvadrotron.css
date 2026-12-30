@@ -1900,7 +1900,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 }
 
 /* ABCDEF · последовательный поиск по центрам кубиков */
-#scale-squares-25 #sq-abcdef-pieces #sq-py-toggle{width:auto;padding-inline:7px;--c:#84f1ce}
+#scale-squares-25 #sq-abcdef-pieces :is(#sq-py-toggle,#sq-py-live){width:auto;padding-inline:7px;--c:#84f1ce}
 #sq-py-bar:not([hidden]){
  display:flex;gap:4px;order:5;flex:1 0 100%;max-width:min(1020px,100%);min-width:0;
  /* Длина сообщения зависит от числа выбранных центров. */
@@ -2008,7 +2008,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  #scale-squares-25 .sq-field-title:has(#sq-py-bar:not([hidden])) .sq-main-tools{display:contents}
  #scale-squares-25 #sq-abcdef-pieces:has(#sq-py-four:not([hidden])){
   & .sq-abc-keys>button{height:28px;width:24px}
-  & :is(#sq-py-four,#sq-py-sixteen,#sq-py-toggle){width:auto;white-space:nowrap;padding-inline:3px;font-size:10px}
+  & :is(#sq-py-four,#sq-py-sixteen,#sq-py-toggle,#sq-py-live){width:auto;white-space:nowrap;padding-inline:3px;font-size:10px}
   & #sq-abcdef-count{margin:0}
   & .sq-abc-info{overflow-x:auto}
   & .sq-board-tools{gap:2px}
