@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {tiles,lines}=require('../spiral-abcd.js');
+const {tiles,lines,coverage}=require('../spiral-abcd.js');
 const {squarePath}=require('../spiral-sources.js');
 const corners=[[-1,-1],[1,-1],[-1,1],[1,1]];
 function unpack(t){
@@ -153,5 +153,28 @@ test('Ц + С · строки и спирали не склеивают обхо
    for(const p of h.cells)found.add(p);
   }
   assert.equal(found.size,width**2);
+ }
+});
+
+test('Метки на поле · исходные координаты четырёх фаз, выбор старта, шага и общих клеток',()=>{
+ for(const n of [1,3,5,7,33]){
+  const ordinary=tiles(n,4),all=coverage(n,ordinary);
+  assert.equal(all.count,n*n);
+  if(n===33)assert.deepEqual([1,2,3,4].map(i=>all.map.filter(v=>v===i).length),[289,272,272,256]);
+  for(const t of ordinary)for(const p of unpack(t))assert.equal(all.map[p],+t.id.split(' · ')[1]);
+  for(const kind of ['root','abcd','abcd16'])for(const from of ['both','center','neighbor']){
+   for(const step of [0,1,2,(n+1)/2])for(const filter of ['all','single','shared']){
+    const phases=tiles(n,kind,step,filter,from),{map,counts,count}=coverage(n,phases);
+    const expected=new Uint8Array(n*n);
+    for(let p=0;p<expected.length;p++)if(phases.some(t=>t.local(p)))expected[p]=all.map[p];
+    assert.deepEqual(map,expected);
+    assert.equal(count,expected.filter(Boolean).length);
+    assert.equal(counts.Ц,expected.filter(i=>i===1||i===4).length);
+    assert.equal(counts.С,expected.filter(i=>i===2||i===3).length);
+    if(from==='center')assert.equal(counts.С,0);
+    if(from==='neighbor')assert.equal(counts.Ц,0);
+    if(from==='both'&&!step&&filter==='all')assert.deepEqual(map,all.map);
+   }
+  }
  }
 });

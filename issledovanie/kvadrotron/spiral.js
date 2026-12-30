@@ -1544,6 +1544,8 @@ const kvSpiral=(()=>{
     '01 · Сверху биты A и B, под ними стрелки к предыдущим клеткам · Обзор возвращает общий вид'):
    focused===tripleIndex?'Сверху A и B · Снизу слева XOR · Справа пусто · 01 приближает до цифр':
    'Из центра ↑ → ↓ ← · 01 приближает до цифр · Потяните для сдвига · Квадраты переключают окна';
+  const phase=inspector.describe(p);
+  if(phase)outputs.info.textContent=phase+' · '+outputs.info.textContent;
  }
  function inspect(i,e){
   const field=fields[i];
@@ -1801,6 +1803,7 @@ const kvSpiral=(()=>{
   }
   syncScale();
   for(const field of fields)flush(field);
+  inspector.project(visible);
   enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
   center.render(fields,slots,step,motion,side);
   search.paint(fields);inspector.draw(step);
@@ -1912,7 +1915,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','272');params.set('grid',cellGrid?'1':'0');
+  params.set('v','273');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2014,6 +2017,12 @@ const kvSpiral=(()=>{
   if(!restoring){search.opened();center.opened(params);paletteEditor.show(params.get('palette')==='1')}
   if(!restoring&&!transfer){
    if(params.get('compact')==='1')compactPlayer(true);
+   // One clean view for shared phase examples. A tap restores the controls.
+   if(params.get('phaseMap')==='full'&&!error&&!assembly.active()){
+    const url=new URL(location.href);url.searchParams.set('phaseMap','1');
+    history.replaceState(history.state,'',url);
+    screenStage(2);
+   }
    const lens=params.get('lens')?.split(',').map(Number);
    if(!assembly.active()&&lens?.length===6&&[2,4,8,16,32].includes(lens[0])&&lens[1]>=113&&lens[1]<=8192&&
     lens.slice(2).every(v=>v>=0&&v<=1)){
