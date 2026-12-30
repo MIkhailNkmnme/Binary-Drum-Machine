@@ -1,5 +1,9 @@
 // Move the live controls, leaving workers, playback and state in the opener.
 'use strict';
+// Let the open picker handle Escape before the panel or its host window.
+function spiralPickerOpen(target){
+ return CSS.supports('selector(select:open)')&&!!target.closest?.('#sp-find select:open');
+}
 function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked,appName='Спираль'}){
  const slot=document.createComment(appName+' · '+title);
  panel.before(slot);
@@ -50,7 +54,7 @@ function mountSpiralWindow(panel,{title,bodyId,styles,before,after,blocked,appNa
    doc.body.append(panel);
    win.addEventListener('pagehide',()=>{if(popup===win)dock(false)},{once:true});
    win.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!e.defaultPrevented&&popup===win){e.preventDefault();dock()}
+    if(e.key==='Escape'&&!e.defaultPrevented&&popup===win&&!spiralPickerOpen(e.target)){e.preventDefault();dock()}
    });
    watch=setInterval(()=>{if(!owns())dock(false)},1000);
    after(win);

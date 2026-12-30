@@ -288,6 +288,23 @@
 #spiral header:has(#sp-find-toggle){column-gap:6px}
 #spiral #sp-find-toggle{width:110px}
 #spiral #sp-find select option{font:13px/1.3 monospace}
+/* Keep search pickers in the document. The native Chrome/X11 menu can
+   oscillate between two heights while holding a desktop pointer grab. */
+@supports (appearance:base-select) and selector(select::picker(select)){
+ #spiral #sp-find select,#spiral #sp-find select::picker(select){appearance:base-select}
+ #spiral #sp-find select:not([hidden]){display:flex}
+ #spiral #sp-find select{align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden}
+ #spiral #sp-find select::picker-icon{margin-left:auto}
+ #spiral #sp-find select::picker(select){
+  max-width:calc(100vw - 12px);max-height:min(60dvh,420px);overflow:auto;overscroll-behavior:contain;
+  background:#101f2c;color:#d8edfb;border:1px solid #496980;box-shadow:0 6px 20px #0009
+ }
+ #spiral #sp-find select option{
+  min-height:24px;padding:2px 6px;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;cursor:pointer
+ }
+ #spiral #sp-find select option:checked{color:#ffdb75;background:#20354a}
+ #spiral #sp-find select option:is(:hover,:focus-visible){background:#30516b}
+}
 
 /* One shared camera and transport for the four projections. */
 #spiral #sp-transport{display:block;min-width:0}

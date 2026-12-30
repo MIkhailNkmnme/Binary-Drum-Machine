@@ -2143,6 +2143,7 @@ const kvSpiral=(()=>{
   e.stopPropagation();
   const target=e.composedPath()[0];
   if(e.defaultPrevented)return;
+  if(spiralPickerOpen(target))return;
   if(e.key==='Escape'&&paletteEditor.visible()&&!dialog.classList.contains('sp-clean')){
    e.preventDefault();paletteEditor.show(false);return;
   }

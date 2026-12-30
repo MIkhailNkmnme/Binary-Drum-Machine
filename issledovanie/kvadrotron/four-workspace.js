@@ -10,7 +10,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  header.hidden=aside.hidden=true;
  const brand=make('nav','fk-brand');
  brand.setAttribute('aria-label','Квадроромб');
- brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=57">Квадротрон</a><strong>Квадроромб <small>v0.264</small></strong>'+
+ brand.innerHTML='<a href="../../">Хаб</a><a href="../kvadrotron.html?v=57">Квадротрон</a><strong>Квадроромб <small>v0.270</small></strong>'+
   '<button type="button" data-home aria-label="Вернуть группы на места" title="Вернуть группы на места">↺</button>';
  const turn=el('turn');
  turn.classList.remove('gz-hx');
@@ -217,13 +217,13 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
   const a=make('a','gz-hx');a.href=href;
   const label=document.createElement('span');label.textContent=text;a.append(label);return a
  };
- scenes.append(el('back'),link('Кватроскоп','./?v=264'),link('Спирали','./?v=264#spiral/serp/512/131328/both/3505'),
+ scenes.append(el('back'),link('Кватроскоп','./?v=270'),link('Спирали','./?v=270#spiral/serp/512/131328/both/3505'),
   el('first'),el('pm'),el('pair'),el('prevset'),el('same'),el('example'),el('transfer'));
  if(!standalone){
-  const page=link('Отдельная страница ↗','four.html?v=264');
+  const page=link('Отдельная страница ↗','four.html?v=270');
   page.target='_blank';page.rel='noopener';
   const update=()=>{
-   const url=new URL('four.html?v=264',location.href);
+   const url=new URL('four.html?v=270',location.href);
    url.searchParams.set('four',JSON.stringify(share()));
    if(rectangle.coordinates)url.searchParams.set('rect',rectangle.coordinates);
    for(const [key,value] of new URLSearchParams(location.search))if(key.startsWith('four-'))url.searchParams.set(key,value);
@@ -564,6 +564,7 @@ function mountFourWorkspace({dialog,canvas,num,el,standalone,listen,seek,waiting
  listen(document,'keydown',e=>{
   if(!view.isConnected||e.ctrlKey||e.metaKey||e.altKey)return;
   const target=e.composedPath()[0];
+  if(spiralPickerOpen(target))return;
   if(e.key==='Escape'&&mode!==2&&editor.visible()){
    e.preventDefault();e.stopPropagation();editor.show(false);return;
   }
