@@ -165,20 +165,74 @@ const SpiralPhases=(()=>{
   }
   return tiles;
  }
- // Rank on the doubled lattice for even widths and rectangular phases.
+ // Walk the doubled lattice in shell order without sorting the whole field.
+ // Only coordinates of the correct parity exist on each axis.
  function spiral(w,h,ccw){
-  const rank=new Float64Array(w*h);
-  for(let p=0;p<rank.length;p++){
-   let x=2*(p%w)-(w-1),y=2*Math.floor(p/w)-(h-1);
-   if(ccw)[x,y]=[y,x];
-   const d=Math.max(Math.abs(x),Math.abs(y));
-   rank[p]=d===0?0:(2*d-1)**2-1+(y===-d&&x>-d?d+x:x===d?3*d+y:y===d?5*d-x:7*d-y);
+  const path=new Int32Array(w*h),X=(ccw?h:w)-1,Y=(ccw?w:h)-1;
+  let i=0;
+  function point(x,y){
+   const c=(X+x)/2,r=(Y+y)/2;
+   path[i++]=ccw?c*w+r:r*w+c;
   }
-  return Int32Array.from({length:w*h},(_,p)=>p).sort((a,b)=>rank[a]-rank[b]);
+  if(!(X%2||Y%2))point(0,0);
+  for(let d=1;d<=Math.max(X,Y);d++){
+   const horizontal=d<=Y&&(Y-d)%2===0,vertical=d<=X&&(X-d)%2===0;
+   const a=Math.min(d,X),b=Math.min(d,Y);
+   const x0=-a+(a===d?2-(X-d)%2:0),y0=-b+(b===d?2-(Y-d)%2:0);
+   if(horizontal)for(let x=x0;x<=a;x+=2)point(x,-d);
+   if(vertical)for(let y=y0;y<=b;y+=2)point(d,y);
+   if(horizontal)for(let x=x0;x<=a;x+=2)point(-x,d);
+   if(vertical)for(let y=y0;y<=b;y+=2)point(-d,-y);
+  }
+  return path;
  }
- // Worker rows never cross a phase boundary. Decode from the same route
- // table even after transferring the binary buffer to the worker.
+ // A displayed occurrence is identified by its block AND its source cell.
+ // Index the rectangles by row. Duplicate centres keep their own rectangles.
+ function joined(box){
+  const {cols:w,rows:h,branches}=box;
+  const rows=Array.from({length:h},()=>[]);
+  for(const q of branches)for(let y=q.top;y<q.top+q.tile.h;y++)rows[y].push(q);
+  function branch(x,y){
+   for(const q of rows[y])if(x>=q.left&&x<q.left+q.tile.w)return q;
+  }
+  function at(x,y){
+   const q=branch(x,y);
+   return q?q.tile.at(x-q.left,y-q.top):-1;
+  }
+  return {w,h,branch,at,branches};
+ }
+ function joinedHit(hit,cells,names,width){
+  const start=cells[0];
+  const route=names.filter((name,i)=>name!==names[i-1]);
+  return {...hit,cells,start,step:null,scale:1,width,c:start%width,r:Math.floor(start/width),
+   branchNames:names,joinedLabel:route.length<=5?route.join(' → '):route[0]+' → … → '+route.at(-1)+' · переходов '+(route.length-1)};
+ }
+ // Let the standard worker read a single rectangle for straight lines.
+ // Only the byte raster crosses the worker boundary. Holes stay at -1.
+ function joinedGrid(tile,a,mode){
+  const {w:width,h:height}=tile,values=new Int8Array(width*height).fill(-1);
+  for(const q of tile.branches)for(let y=0;y<q.tile.h;y++){
+   let dest=(q.top+y)*width+q.left;
+   for(let x=0;x<q.tile.w;x++,dest++){
+    const p=q.tile.at(x,y);
+    if(p>=0)values[dest]=a.values[p];
+   }
+  }
+  function decode(hit){
+   const cells=[],names=[];
+   for(let i=0;i<hit.n;i++){
+    const p=hit.cells?hit.cells[i]:hit.start+i*hit.step,x=p%width,y=Math.floor(p/width);
+    const source=tile.at(x,y);
+    if(source<0||a.values[source]!==Number(hit.text[i]))throw Error('Ошибка координат сложенного поля');
+    cells.push(source);names.push(tile.branch(x,y).name);
+   }
+   return joinedHit(hit,cells,names,a.width);
+  }
+  return {width,height,values,decode,workerMode:mode};
+ }
+ // Each worker row is one complete route in a tile or the joined rectangle.
  function lines(tiles,a,b,mode,dir){
+  if(tiles[0]?.branch&&!b&&dirs[mode].every(Number.isInteger))return joinedGrid(tiles[0],a,mode);
   const routes=[],channels=b?2:1,paths=new Map();
   let longest=1;
   for(const tile of tiles){
@@ -203,9 +257,11 @@ const SpiralPhases=(()=>{
   }
   const width=longest*channels,height=Math.max(1,routes.length);
   const values=new Int8Array(width*height).fill(-1);
-  function point(r,i){
-   if(!r.path)return r.tile.at(r.x+i*r.dx,r.y+i*r.dy);
-   const p=r.path[i];return r.tile.at(p%r.tile.w,Math.floor(p/r.tile.w));
+  function point(r,i,names){
+   const x=r.path?r.path[i]%r.tile.w:r.x+i*r.dx;
+   const y=r.path?Math.floor(r.path[i]/r.tile.w):r.y+i*r.dy;
+   if(names&&r.tile.branch)names.push(r.tile.branch(x,y).name);
+   return r.tile.at(x,y);
   }
   for(let row=0;row<routes.length;row++){
    const r=routes[row];
@@ -216,14 +272,15 @@ const SpiralPhases=(()=>{
    }
   }
   function decode(hit){
-   const cells=[],layers=[],row=Math.floor((hit.cells?.[0]??hit.start)/width),r=routes[row];
+   const cells=[],layers=[],names=[],row=Math.floor((hit.cells?.[0]??hit.start)/width),r=routes[row];
    for(let i=0;i<hit.n;i++){
     const k=hit.cells?hit.cells[i]:hit.start+i*hit.step;
-    const p=point(r,Math.floor((k%width)/channels)),second=b&&(k&1);
+    const p=point(r,Math.floor((k%width)/channels),names),second=b&&(k&1);
     if(Math.floor(k/width)!==row||(second?b:a).values[p]!==Number(hit.text[i]))throw Error('Ошибка координат фазы');
     cells.push(p);if(b)layers.push(second?'B':'A');
    }
    const start=cells[0];
+   if(r.tile.branch)return joinedHit({...hit,dir:r.d,layers:b?layers.join(''):undefined},cells,names,a.width);
    return {...hit,phaseName:r.tile.id,dir:r.d,width:a.width,scale:1,cells,start,step:null,
     layers:b?layers.join(''):undefined,c:start%a.width,r:Math.floor(start/a.width)};
   }
@@ -303,7 +360,7 @@ const SpiralPhases=(()=>{
   }));
   return {cols:columns*dx-gap,rows:rows*dy-gap,dx:0,dy:0,noBase:true,branches};
  }
- return {regular,diagonal,tiles,lines,coverage,slots,layout,label,distinct};
+ return {regular,diagonal,tiles,joined,lines,coverage,slots,layout,label,distinct};
 })();
 if(typeof module!=='undefined')module.exports=SpiralPhases;
 
@@ -352,16 +409,20 @@ function mountSpiralPhases(view,host){
  syncMap();
  const packButton=view.querySelector('#sp-phase-pack');
  let packed=false,tight=false;
- const tightButton=q('[data-tight]');
- tightButton.onclick=()=>{
+ const tightButton=q('[data-tight]'),sideTight=view.querySelector('#sp-tight-toggle');
+ let joinedSize=null;
+ function syncTight(){
+  for(const b of [tightButton,sideTight])b.setAttribute('aria-pressed',String(tight));
+  if(!tight)joinedSize=null;
+ }
+ sideTight.onclick=tightButton.onclick=()=>{
   tight=!tight;
   const url=new URL(location.href);
   if(tight)url.searchParams.set('phaseTight','1');else url.searchParams.delete('phaseTight');
   history.replaceState(history.state,'',url);
   if(!packed)togglePack();
   else{
-   tightButton.setAttribute('aria-pressed',String(tight));
-   host.layout(true);host.draw();
+   syncTight();host.layout(true);api.onchange?.(tight);host.draw();
   }
  };
  const keyKind=()=>(packed?'pack-':'')+kind;
@@ -375,16 +436,16 @@ function mountSpiralPhases(view,host){
  const half=()=>kind.startsWith('between');
  const limit=()=>host.side()===1?0:(host.side()-1)/2+(half()||start==='center'?0:1);
  const min=()=>kind==='abcd16'?2:1;
- function set(k,n,notify,f=filter,from=start,fold=notify?packed:k.startsWith('pack-')){
+ function set(k,n,notify,f=filter,from=start,fold=notify?packed:k.startsWith('pack-'),join){
   const changed=packed!==fold;
   packed=fold;
-  if(packed&&!notify)tight=new URLSearchParams(location.search).get('phaseTight')==='1';
+  if(packed&&!notify)tight=join??(new URLSearchParams(location.search).get('phaseTight')==='1');
   if(!packed&&tight){
    tight=false;
    const url=new URL(location.href);url.searchParams.delete('phaseTight');
    history.replaceState(history.state,'',url);
   }
-  tightButton.setAttribute('aria-pressed',String(tight));
+  syncTight();
   k=k.replace(/^pack-/,'');
   mapButton.disabled=q('[data-map]').disabled=packed;
   for(const b of [packButton,q('[data-pack]')])b.setAttribute('aria-pressed',String(packed));
@@ -397,7 +458,7 @@ function mountSpiralPhases(view,host){
   packButton.setAttribute('aria-label',packButton.title);
   picked=null;hit=null;
   if(changed)host.layout?.(packed);
-  if(notify)api.onchange?.();
+  if(notify)api.onchange?.(changed?tight:undefined);
   host.draw();
  }
  function show(on,save=true){
@@ -525,6 +586,11 @@ function mountSpiralPhases(view,host){
   const unit=joined?Math.min(W/joined.cols,H/joined.rows):0;
   const u0=W/columns,v0=H/rows,gap=columns>8?0:3,caption=!joined&&v0>38?16:0;
   const selected=hit?.phaseName&&hit.field===layer?new Set(hit.cells):null;
+  const occurrences=new Map();
+  if(hit?.branchNames&&hit.field===layer)hit.branchNames.forEach((name,i)=>{
+   if(!occurrences.has(name))occurrences.set(name,new Set());
+   occurrences.get(name).add(hit.cells[i]);
+  });
   const common=[];
   for(const {name,tile,col,row,left,top} of joined?.branches||slots){
    const {w,h}=tile;
@@ -532,7 +598,7 @@ function mountSpiralPhases(view,host){
    const x=joined?(W-joined.cols*u)/2+left*u:col*u0+(u0-u*w)/2;
    const y=joined?(H-joined.rows*u)/2+top*u:row*v0+caption+(v0-caption-u*h)/2;
    regions.push({tile,x,y,u});
-   const match=selected&&hit.phaseName===tile.id;
+   const match=occurrences.get(name)||(selected&&hit.phaseName===tile.id?selected:null);
    if(caption){
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 12px system-ui';
     ctx.fillStyle=match?'#77ffab':colors[layer];
@@ -560,8 +626,8 @@ function mountSpiralPhases(view,host){
      }
     }
     if(p===picked)common.push(name);
-    if(p===picked||match&&selected.has(p)||!tile.radius&&(p===tile.root||p===(side*side-1)/2+(tile.origin==='С'?1:0))){
-     ctx.strokeStyle=p===picked?'#ff785e':match&&selected.has(p)?'#7cff9c':'#ffdb75';
+    if(p===picked||match&&match.has(p)||!tile.radius&&(p===tile.root||p===(side*side-1)/2+(tile.origin==='С'?1:0))){
+     ctx.strokeStyle=p===picked?'#ff785e':match&&match.has(p)?'#7cff9c':'#ffdb75';
      ctx.lineWidth=p===picked?3:2;
      if(!tiny)ctx.strokeRect(left+.5,top+.5,u-1,u-1);
     }
@@ -574,11 +640,12 @@ function mountSpiralPhases(view,host){
      if(xy){ctx.fillStyle=color;ctx.fillRect(x+(xy[0]+.5)*u-1.5,y+(xy[1]+.5)*u-1.5,3,3)}
     };
     highlight(tile.root,'#ffdb75');highlight(picked,'#ff785e');
-    if(match)for(const p of selected)highlight(p,'#7cff9c');
+    if(match)for(const p of match)highlight(p,'#7cff9c');
    }
    if(tile.radius)markCentre(ctx,x+tile.radius*u,y+tile.radius*u,u,match);
   }
   info.textContent=picked!==null&&common.length?'X '+picked%side+' · Y '+Math.floor(picked/side)+' · '+fields[layer]+' '+label(read(picked))+' · '+common.join(' ')+' · ×'+common.length:
+   occurrences.size?'Вплотную · '+hit.joinedLabel:
    selected?'Найдено · '+SpiralPhases.label(hit.phaseName)+' · '+(logic==='or'?'ИЛИ':logic==='and'?'И':fields[layer])+' · X '+hit.c+' · Y '+hit.r:
    +kind?'Нажмите на ячейку для просмотра координат':
    half()?(kind==='between16'?'Первое число — угол, второе — стык. ':'Стык четырёх битов. ')+
@@ -720,6 +787,7 @@ function mountSpiralPhases(view,host){
  }
  function box(W,H){
   prepare();
+  if(tight&&joinedSize)[W,H]=joinedSize;
   return SpiralPhases.layout(plan.tiles,host.side()===1?'root':kind,W,H,tight);
  }
  function labels(f){
@@ -751,10 +819,11 @@ function mountSpiralPhases(view,host){
   }
   ctx.restore();
  }
- const api={show,set,draw,project,describe,outline,box,labels,get packed(){return packed},get tight(){return packed&&tight},
+ const api={show,set,draw,project,describe,outline,box,labels,
+  joinSize(size){joinedSize=size;host.draw()},get packed(){return packed},get tight(){return packed&&tight},
   unpack(){if(packed)togglePack()},get layer(){return layer},get selected(){return hit},
   mark(value){
-  if(hit!==value&&value?.phaseName){layer=value.field;picked=null}
+  if(hit!==value&&(value?.phaseName||value?.branchNames)){layer=value.field;picked=null}
   hit=value;
  },get start(){return start},get filter(){return filter},get kind(){return keyKind()},get step(){return step}};
  return api;

@@ -7,13 +7,13 @@
 <title>Шахматки и фазы · Спираль и пирамида ABCDEF · Зеркалиус</title>
 <meta name="description" content="Иллюстрированная таблица фаз Кватроскопа I. Два старта, диагональные ветви, центры между битами и общие ячейки. Разбор кадра 1296.">
 <link rel="stylesheet" href="page.css">
-<script defer src="../spiral-abcd.js?v=280"></script>
+<script defer src="../spiral-abcd.js?v=281"></script>
 <script defer src="../spiral-sources.js"></script>
-<script defer src="views.js"></script>
-<script defer src="page.js"></script>
+<script defer src="views.js?v=281"></script>
+<script defer src="page.js?v=281"></script>
 </head>
 <body id="top">
-<header><a href="../../Zerkalius-issledovanie.html?v=379#kv-phases">← Исследования</a><a href="../../kvadrotron-guide.html">Кватроскоп I</a><span>30.12.2026　/　v0.280</span></header>
+<header><a href="../../Zerkalius-issledovanie.html?v=379#kv-phases">← Исследования</a><a href="../../kvadrotron-guide.html">Кватроскоп I</a><span>30.12.2026　/　v0.281</span></header>
 <main>
 <section class="hero">
 <div><small>Спираль　/　Кадр 1296</small>
@@ -52,14 +52,14 @@
 </details>
 <h3>Как меняется рисунок</h3>
 <p>В режиме «Навстречу» при шаге в один бит поток A сдвигается на −1, B на +1. При «Только B» поток A стоит. Внутри одного окна названия A·C и B·C указывают начало обхода. Ветви читают тот же кадр по своим адресам. Рамки остаются на месте.</p>
-<p><a id="panel">Открыть панель кадра 1296 ↗</a>. «Сложить» собирает ветви на основном поле. «Вплотную» убирает заголовки блоков, рамки и интервалы. Нажмите ещё раз для возврата. Двойной щелчок по полю запускает или останавливает движение.</p>
+<p><a id="panel">Открыть панель кадра 1296 ↗</a>. «Сложить» собирает ветви на основном поле. Квадрат из четырёх плиток под «Фазы» включает «Вплотную» и убирает заголовки, рамки и интервалы. Кнопка ⌕↔ под квадратом открывает <a href="../?v=281&amp;phaseMap=0&amp;compact=1&amp;phaseSearch=joined&amp;phaseTight=1&amp;phaseMenu=1&amp;find=open&amp;phaseKind=pack-abcd16&amp;phaseStart=both&amp;phaseStep=0&amp;phaseCells=all&amp;empty=0&amp;field=1&amp;direction=combined&amp;pane=a&amp;grid=1&amp;digits=1&amp;overview=1&amp;abcd=1#spiral/serp90/256/65536/both/1296">поиск через границы на кадре 1296</a>. Нажмите ещё раз для возврата. Двойной щелчок по полю запускает или останавливает движение.</p>
 </section>
 <section id="centres"><small>03　/　Карта центров</small><h2>В ячейке или на стыке</h2>
 <p>Выберите построение и нажмите на точку. Число показывает, сколько подписей совпало в этом месте. Координаты приведены относительно A. Вправо растёт x, вниз растёт y.</p>
 <div class="tabs" id="kinds"><button data-kind="abcd">CDEF</button><button data-kind="abcd16">C1–F4</button><button data-kind="between">4 стыка</button><button data-kind="between16">4 × 4 стыка</button></div>
 <div class="demo"><div id="points" aria-label="Центры двух стартов"></div>
 <div><small id="amount"></small><h3 id="position"></h3><output id="names"></output><p id="explain"></p><a id="inspect">Посмотреть в Спирали ↗</a></div></div>
-<p>Пример с двумя стартами для стыков на шаге 1. Восемь подписей дают 6 стыков и 12 разных ячеек, из них 8 общих. У 32 подписей получается 20 стыков и 30 разных ячеек, из них 26 общих. Каждый совпавший стык проверяется в поиске один раз.</p>
+<p>Пример с двумя стартами для стыков на шаге 1. Восемь подписей дают 6 стыков и 12 разных ячеек, из них 8 общих. У 32 подписей получается 20 стыков и 30 разных ячеек, из них 26 общих. В режиме «Фазы отдельно» поиск проверяет каждый совпавший стык один раз. В режиме «Через границы» учитывается каждое видимое место в раскладке.</p>
 </section>
 <section id="volume"><small>04　/　Пирамида ABCDEF</small><h2>Что в 3D считается общим</h2>
 <p>Вершина A находится в (0, 0, 0). Вниз растёт Y. В следующем слое B стоит под вершиной, четыре диагональных кубика принадлежат A. Слева и справа расположены C и D, сзади и спереди E и F. В плоской Спирали B обозначает соседний старт справа.</p>
@@ -84,13 +84,14 @@
 </section>
 <section id="search"><small>05　/　АктивПоиск</small><h2>Где проходит строка</h2>
 <table><thead><tr><th>Режим</th><th>Границы и направление</th></tr></thead><tbody>
-<tr><th><a id="search2d">Спираль ↗</a></th><td>«Поле» проверяет исходную раскладку, «Только фазы» проверяет блоки отдельно. «Поле + фазы» включает оба варианта. Доступны строки, столбцы, диагонали и обходы по спирали. Через стык соседних блоков слово не продолжается.</td></tr>
-<tr><th><a href="../?v=280&amp;rows=8&amp;serp3d=90&amp;active3d=parts#abcdef">Пирамида ↗</a></th><td>Поиск в объёме проверяет прямые по 26 направлениям. Он учитывает части A–F, выбранные ряды и чётность основания. Для каждого следующего внутреннего слоя спираль начинается заново с продолжением нумерации.</td></tr>
-<tr><th><a href="../?v=280&amp;rows=5&amp;boards=4&amp;board=A1,A2,A3&amp;common=all&amp;active3d=between#abcdef">У всех ↗</a></th><td>Каждая ячейка маршрута должна принадлежать всем выбранным областям. При «Общие ≥2» требуется хотя бы два совпадения и весь маршрут остаётся в одной ветви. Вращение камеры состав выборки не меняет.</td></tr>
+<tr><th><a id="search2d">Спираль ↗</a></th><td>«Поле» проверяет исходную раскладку, «Фазы отдельно» проверяет блоки отдельно. «Поле + фазы» включает оба варианта. Доступны строки, столбцы, диагонали и обходы по спирали.</td></tr>
+<tr><th><a href="../?v=281&amp;phaseMap=0&amp;compact=1&amp;phaseSearch=joined&amp;phaseTight=1&amp;phaseMenu=1&amp;find=open&amp;phaseKind=pack-between16&amp;phaseStart=center&amp;phaseStep=1&amp;phaseCells=all&amp;empty=0&amp;field=1&amp;direction=row&amp;pane=a&amp;grid=1&amp;digits=1&amp;overview=1&amp;abcd=1#spiral/serp90/9/81/both/0">Через границы ↗</a></th><td>На сложенном поле поиск продолжает слово в соседнем блоке. У каждого окна своя сетка. В примере введите 00011000 и нажмите «АктивПоиск». Первая строка проходит через A1·1 → A1·2 → A2·1 → A2·2. Каждый блок даёт два бита. Для «АктивПоиск2» попробуйте 01100110.</td></tr>
+<tr><th><a href="../?v=281&amp;rows=8&amp;serp3d=90&amp;active3d=parts#abcdef">Пирамида ↗</a></th><td>Поиск в объёме проверяет прямые по 26 направлениям. Он учитывает части A–F, выбранные ряды и чётность основания. Для каждого следующего внутреннего слоя спираль начинается заново с продолжением нумерации.</td></tr>
+<tr><th><a href="../?v=281&amp;rows=5&amp;boards=4&amp;board=A1,A2,A3&amp;common=all&amp;active3d=between#abcdef">У всех ↗</a></th><td>Каждая ячейка маршрута должна принадлежать всем выбранным областям. При «Общие ≥2» требуется хотя бы два совпадения и весь маршрут остаётся в одной ветви. Вращение камеры состав выборки не меняет.</td></tr>
 </tbody></table>
 <p>В 3D цвет показывает принадлежность кубика. Биты для поиска задаёт цикл. АктивПоиск начинает с 010, перебирает сдвиги и после совпадения дописывает найденную строку. В Спирали у «АктивПоиска2» начало 01.</p>
 </section>
 </main>
-<footer><a href="#top">↑ Наверх</a><a href="../spiral-abcd.js?v=280">Расчёт ветвей</a><a href="../pyramid-search.js?v=279">Поиск в объёме</a><a href="../../kvadrotron-guide.html">Справка</a></footer>
+<footer><a href="#top">↑ Наверх</a><a href="../spiral-abcd.js?v=281">Расчёт ветвей</a><a href="../pyramid-search.js?v=279">Поиск в объёме</a><a href="../../kvadrotron-guide.html">Справка</a></footer>
 <dialog><button aria-label="Закрыть">×</button><img alt=""></dialog>
 </body></html>

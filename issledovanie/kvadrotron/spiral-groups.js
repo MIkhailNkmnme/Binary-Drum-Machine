@@ -156,6 +156,7 @@ function mountSpiralGroups(dialog,enclosures){
  }catch{}
  const levelToggle=q('#sp-level-toggle'),levels=q('#sp-levels');
  const levelPrefs=state.levelKeys??={};
+ if(new URLSearchParams(location.search).get('phaseMenu')==='1')levelPrefs.pin=true;
  const phaseStrip=mountSpiralStrip(levels,levelPrefs,'phaseKeys','left',()=>pinLevels(true),layout);
  const strips=[
   mountSpiralStrip(q('#sp-window-keys'),screenMenu.state,'screenKeys','left',save,layout),

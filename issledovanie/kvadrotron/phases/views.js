@@ -1,9 +1,9 @@
 const PhaseViews=(()=>{
  const spiral=(kind,start='both',step=0,n=33,frame=0,pane='a')=>
-  './?v=280&phaseMap=full&compact=1&phaseSearch=only&phaseKind='+kind+'&phaseStart='+start+
+  './?v=281&phaseMap=full&compact=1&phaseSearch=only&phaseKind='+kind+'&phaseStart='+start+
   '&phaseStep='+step+'&phaseCells=all&empty=0&field=1&direction=combined&'+(pane?'pane='+pane:'wide=four&sourceHidden=1')+
   '&grid=1&digits=1&overview=1#spiral/serp90/'+n+'/'+(n*n)+'/both/'+frame;
- const pyramid=params=>'./?v=280&rows=3'+params+'#abcdef';
+ const pyramid=params=>'./?v=281&rows=3'+params+'#abcdef';
  const views={
   tight:spiral('pack-abcd16','both',0,256,1296,'').replace('&phaseMap','&phaseTight=1&phaseMap'),
   frame:spiral('pack-abcd16','both',0,256,1296,''),

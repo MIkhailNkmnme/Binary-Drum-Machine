@@ -3,8 +3,8 @@ const byId=id=>document.getElementById(id);
 const {views,spiral}=PhaseViews;
 const link=url=>new URL(url,new URL('../',location.href)).href;
 for(const a of document.querySelectorAll('[data-view]'))a.href=link(views[a.dataset.view]);
-byId('panel').href=link(views.frame.replace('phaseMap=full','phaseMap=1&abcd=1'));
-byId('search2d').href=link(spiral('pack-between16','center',1,9).replace('phaseMap=full','phaseMap=0&find=1'));
+byId('panel').href=link(views.frame.replace('phaseMap=full','phaseMap=1&abcd=1&phaseMenu=1'));
+byId('search2d').href=link(spiral('pack-between16','center',1,9).replace('phaseMap=full','phaseMap=0&find=open&phaseMenu=1'));
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
  const img=byId('scene'),key=b.dataset.mode;
  img.src=img.parentElement.href=key+'.png';

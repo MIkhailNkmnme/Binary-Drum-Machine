@@ -1971,7 +1971,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','280');params.set('grid',cellGrid?'1':'0');
+  params.set('v','281');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2335,19 +2335,24 @@ const kvSpiral=(()=>{
   const name=fields[0].title.replace('Источник · ','');
   return {state:withAxis(state),step,frameKey,title:name+(keepSquare?' · Квадрат '+side+' × '+side:'')+' · B '+bAxis.sign+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
  }
- function reveal(i,points,phaseName){
+ function reveal(i,points,phaseName,branchNames){
   focus(i);
   if(i&&inspector.packed){
    const f=fields[i],rect=f.canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;
    const W=rect.width*ratio,H=rect.height*ratio,box=inspector.box(W,H);
    const q=box.branches.find(b=>b.tile.id===phaseName);
-   if(!q){setPitch(0,true);return}
-   const local=points.map(([x,y])=>q.tile.local(y*side+x)).filter(Boolean);
+   if(!q&&!branchNames){setPitch(0,true);return}
+   const byName=new Map(box.branches.map(b=>[b.name,b]));
+   const local=points.map(([x,y],j)=>{
+    const block=branchNames?byName.get(branchNames[j]):q;
+    const xy=block?.tile.local(y*side+x);
+    return xy&&[xy[0]+block.left,xy[1]+block.top];
+   }).filter(Boolean);
    if(!local.length)return;
    const xs=local.map(v=>v[0]),ys=local.map(v=>v[1]);
    const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l+1,h=Math.max(...ys)-t+1;
    setPitch(Math.max(1,Math.floor(Math.min(32,(W-12)/(w+2),(H-12)/(h+2)))));
-   const c=centerOf(f);c[0]=(q.left+l+w/2)/box.cols;c[1]=(q.top+t+h/2)/box.rows;
+   const c=centerOf(f);c[0]=(l+w/2)/box.cols;c[1]=(t+h/2)/box.rows;
    return;
   }
   const f=fields[i],xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
@@ -2502,7 +2507,11 @@ const kvSpiral=(()=>{
    if(packed&&assembly.active())assembly.toggle();
    syncLevels();setPitch(0,true);
   }});
- const search=createSpiralSearch(dialog,{inspector,side:()=>side,plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
+ const search=createSpiralSearch(dialog,{inspector,side:()=>side,
+  phaseViewport(){
+   const rect=fields[focused>0?focused:1].canvas.getBoundingClientRect();
+   return [rect.width||innerWidth,rect.height||innerHeight];
+  },plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop:pausePlayers,
   setCycle(period,edge,kind){
