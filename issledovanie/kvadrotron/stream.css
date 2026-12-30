@@ -330,3 +330,7 @@
  :host([data-floating]:not([data-compact])):has(#sp-link) #sp-player label{grid-area:2/3;justify-self:center}
  :host([data-floating]:not([data-compact])):has(#sp-link) #sp-player .romb-frame-speed{grid-area:2/2}
 }
+
+#sp-sectors:not([hidden]){display:flex;justify-content:center;gap:4px;order:2;flex-basis:100%}
+#sp-player #sp-sectors button{padding:0;width:44px;border-radius:0;font:700 13px monospace}
+@media(pointer:coarse){#sp-player #sp-sectors button{height:34px}}

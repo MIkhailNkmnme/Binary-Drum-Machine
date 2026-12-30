@@ -3,13 +3,13 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {squarePath}=require('../spiral-sources.js');
-const side=363,total=side*side,n=131841;
+const side=363,total=side*side,n=total;
 const walk=squarePath(side),slots=new Int32Array(total);
 for(let i=0;i<n;i++)slots[walk[i%total]]=i;
 for(const [file,W,H,unit] of [['map.bin',3840,2160,2],['mobile.bin',1080,1920,1]]){
  const map=fs.readFileSync(path.join(process.argv[2],file));
  let next=0;
- for(let row=0;row<=512;row++)for(let j=0;j<=row;j++)assert.equal(map[next++],(j+(row%2===0?row:0))%2);
+ for(let row=0;row<=512;row++)for(let j=0;j<=row&&next<n;j++)assert.equal(map[next++],j%2);
  assert.equal(next,n);
  const value=(k,j)=>map.readInt32LE(n+4*(k*14+j));
  const occupied=new Uint8Array(W*H);

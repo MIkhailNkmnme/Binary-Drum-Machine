@@ -794,16 +794,36 @@ const kvSpiral=(()=>{
  function filterLensPixels(canvas,pixels){
   if(!blink.inverted)return;
   const id=fields.findIndex(f=>f.canvas===canvas);
-  const swaps=[[[slot.src0,slot.src1]],[[slot.a0,slot.a1]],[[slot.b0,slot.b1]],
+  const map=swapPalette(id,strobe.rgb?negativePixels:normalPixels,false);
+  for(let i=0;i<pixels.length;i++)pixels[i]=map.get(pixels[i])??pixels[i];
+ }
+ function swapPalette(id,colors,large){
+  let swaps=[[[slot.src0,slot.src1]],[[slot.a0,slot.a1]],[[slot.b0,slot.b1]],
    [[0,3],[1,2]],[[slot.xor0,slot.xor1]]][id]||[];
+  if(large&&id>=3)swaps=[[slot.zoomA,slot.a1],[slot.zoomB,slot.b1],[0,3]];
+  else if(compare!=='off'&&id>0)swaps=[[0,3],[1,2]];
   const map=new Map();
   for(const [a,b] of swaps){
-   map.set(normalPixels[a],normalPixels[b]);map.set(normalPixels[b],normalPixels[a]);
+   map.set(colors[a],colors[b]);map.set(colors[b],colors[a]);
   }
-  if(rowColors)for(let i=rowStart;i<normalPixels.length;i+=2){
-   map.set(normalPixels[i],normalPixels[i+1]);map.set(normalPixels[i+1],normalPixels[i]);
+  if(rowColors)for(let i=rowStart;i<colors.length;i+=2){
+   map.set(colors[i],colors[i+1]);map.set(colors[i+1],colors[i]);
   }
-  for(let i=0;i<pixels.length;i++)pixels[i]=map.get(pixels[i])??pixels[i];
+  return map;
+ }
+ // Keep the source raster untouched. After verifying the permutation, apply
+ // the selected triangles in the local coordinates of each displayed tile.
+ function swapTile(pixels,swap,mask,width,height,samples,ox=0,oy=0){
+  for(let y=0;y<height;y++){
+   let p=((oy+y)*side+ox)*samples;
+   for(let x=0;x<width;x++,p+=samples){
+    if(!(mask&SpiralLayout.sector(x,y,width,height)))continue;
+    for(let c=0;c<samples;c++){
+     const value=pixels[p+c];
+     if(value)pixels[p+c]=swap.get(value)??value;
+    }
+   }
+  }
  }
  const optics=window.HubOptics({
   host:view,canvas:fields[1].canvas,secondary:'.sp-panes section',
@@ -1208,6 +1228,14 @@ const kvSpiral=(()=>{
   }
   mountTiles(field,box);
   field.dense=u<6;
+  const id=fields.indexOf(field);
+  field.sectors=id>=1&&id<=4?blink.sectors:0;
+  if(field.sectors){
+   field.swap=swapPalette(id,field.dense?(strobe.rgb?negativePixels:normalPixels):(strobe.rgb?negative:palette),!field.dense);
+   if(!field.dense&&field.corners)for(const q of field.corners){
+    q.sectors=field.sectors;q.swap=field.swap;
+   }
+  }
   // A+B stores two samples per lattice site when there is room for both.
   field.dual=field.dense&&(field.delta||u>=2&&rowColors&&field===fields[3]&&!emptyAB);
   if(field.dense){
@@ -1254,7 +1282,15 @@ const kvSpiral=(()=>{
   const {ctx,layer,image,x,y,u}=field;
   ctx.imageSmoothingEnabled=u<(field.delta?2:1);
   if(!field.noBase){
-   layer.getContext('2d').putImageData(image,0,0);
+   let display=image;
+   if(field.sectors){
+    if(!field.local||field.local.width!==image.width||field.local.height!==image.height)
+     field.local=ctx.createImageData(image.width,image.height);
+    display=field.local;
+    display.data.set(image.data);
+    swapTile(new Uint32Array(display.data.buffer),field.swap,field.sectors,side,side,field.dual?2:1);
+   }
+   layer.getContext('2d').putImageData(display,0,0);
    ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,(field.delta?side:layer.height)*u);
   }
   if(!field.corners)return;
@@ -1295,6 +1331,8 @@ const kvSpiral=(()=>{
      throw Error('Ошибка сборки фаз в клетке '+x+', '+y);
    }
   }
+  if(field.sectors)for(const q of tiles)
+   swapTile(field.packed,field.swap,field.sectors,q.cols,q.rows,samples,q.sx,q.sy);
   field.atlas.getContext('2d').putImageData(field.quarters,0,0);
   for(const q of tiles)if(q.cols&&q.rows)ctx.drawImage(field.atlas,q.sx*samples,q.sy*lines,q.cols*samples,q.rows*lines,q.x,q.y,q.cols*u,q.rows*u);
  }
@@ -1310,6 +1348,11 @@ const kvSpiral=(()=>{
   }
   if(field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
+  }
+  if(field.sectors&&(field.sectors&SpiralLayout.sector(x,y,field.canvas?side:field.cols,field.canvas?side:field.rows))){
+   const map=field.swap;
+   color=map.get(color)??color;right=map.get(right)??right;
+   third=map.get(third)??third;fourth=map.get(fourth)??fourth;
   }
   const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
   // +, XOR and +⊕ share the top row. A dot denotes a missing sample.
@@ -1618,8 +1661,6 @@ const kvSpiral=(()=>{
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
   const [src,A,B,both,xor,triple,delta]=fields;
-  const q=blink.quarter;
-  const flipA=flip!==(q===1),flipB=flip!==(q===2),flipPair=flip!==(q===3),flipXor=flip!==(q===4);
   const showDelta=!delta.section.hidden,deltaRef=baseline();
   const showTriple=!triple.section.hidden;
   if(!assembly.active()&&!src.section.hidden){
@@ -1697,14 +1738,14 @@ const kvSpiral=(()=>{
    if(i<0&&j<0)continue;
    const u=bits[i],v=bits[j];
    const mask=changes?changes[k]:splitChanges?changeMask(i,j,deltaRef):0;
-   const ca=rowColors&&i>=0?rowPaint.tone(i,u,flipPair):0;
-   const cb=rowColors&&j>=0?rowPaint.tone(j,v,flipPair):0;
+   const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
+   const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
    if(i>=0&&showA){
-    const color=rowColors?rowPaint.tone(i,u,flipA):changes?(deltaA[mask]^(flipA?3:0)):((u==='1')!==flipA?slot.a1:slot.a0);
+    const color=rowColors?ca:changes?(deltaA[mask]^(flip?3:0)):((u==='1')!==flip?slot.a1:slot.a0);
     if(A.dense)A.pixels[k]=rgba[color];else cell(A,x,y,ink[color],u);
    }
    if(j>=0&&showB){
-    const color=rowColors?rowPaint.tone(j,v,flipB):changes?(deltaB[mask]^(flipB?3:0)):((v==='1')!==flipB?slot.b1:slot.b0);
+    const color=rowColors?cb:changes?(deltaB[mask]^(flip?3:0)):((v==='1')!==flip?slot.b1:slot.b0);
     if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
    }
    if(showTriple){
@@ -1714,9 +1755,9 @@ const kvSpiral=(()=>{
    if(showDelta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip);
    if(i<0||j<0){
     if(showBoth&&!emptyAB){
-     if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flipPair);
+     if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
      else{
-      const color=rowColors?ca||cb:changes?mask^(flipPair?3:0):loneColor(i);
+      const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
       if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
       else both.pixels[k]=rgba[color];
      }
@@ -1725,22 +1766,22 @@ const kvSpiral=(()=>{
    }
    const bit=u!==v;
    if(showBoth&&(!emptyAB||bit)&&pairOn('ab',u,v)){
-    if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flipPair);
+    if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
     else if(both.dual){
      const swapped=swapInputs(i,j);
      both.pixels[2*k]=rgba[swapped?cb:ca];both.pixels[2*k+1]=rgba[swapped?ca:cb];
     }
     else if(rowColors&&!emptyAB)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
     else{
-     const color=rowColors?ca:changes?mask^(flipPair?3:0):((u==='1')!==flipPair?2:0)+((v==='1')!==flipPair?1:0);
+     const color=rowColors?ca:changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
      both.pixels[k]=rgba[color];
     }
    }
    if(xorViews.length&&pairOn('xor',u,v))for(const target of xorViews){
     if(target.dense){
-     const color=rowColors?rowPaint.xor(i,j,u,v,flipXor):changes?(deltaXor[mask]^(flipXor?3:0)):(bit!==flipXor?slot.xor1:slot.xor0);
+     const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?slot.xor1:slot.xor0);
      target.pixels[k]=rgba[color];
-    }else deltaCell(target,x,y,i,j,ink,rgba,mask,flipXor);
+    }else deltaCell(target,x,y,i,j,ink,rgba,mask,flip);
    }
   }
   syncScale();
@@ -1855,7 +1896,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','265');params.set('grid',cellGrid?'1':'0');
+  params.set('v','266');params.set('grid',cellGrid?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
   for(const name of ['pitch','spot','pan','lens','compact'])params.delete(name);

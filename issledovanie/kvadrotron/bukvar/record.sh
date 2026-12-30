@@ -4,14 +4,14 @@ set -euo pipefail
 out=$1
 scale=$2
 start=${3:-0}
-end=${4:-133641}
+end=${4:-131769}
 case "$scale" in
  2) size=3840x2160; q=39; map=map.bin;;
  1) size=1080x1920; q=40; map=mobile.bin;;
  *) exit 1;;
 esac
-name="$out/Bukvar-$size-60"
-if ((start!=0 || end!=133641)); then name="$name-$start-$end"; fi
+name="$out/Cycle-$size-60"
+if ((start!=0 || end!=131769)); then name="$name-$start-$end"; fi
 "$out/render" "$start" "$end" "$scale" < "$out/$map" |
  ffmpeg -nostdin -hide_banner -loglevel warning -stats_period 10 -progress "$name.progress" \
  -vaapi_device /dev/dri/renderD128 -f rawvideo -pix_fmt nv12 -s "$size" -r 60 \

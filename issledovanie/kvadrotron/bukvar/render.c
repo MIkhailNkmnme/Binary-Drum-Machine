@@ -4,13 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <immintrin.h>
-enum { N=131841, M=363*363, MAX=3840*2160, VIEWS=8 };
+enum { N=131769, M=363*363, MAX=3840*2160, VIEWS=8 };
 typedef uint8_t byte;
 static int W,H,S;
 static byte bits[2*N], plane[MAX], frame[MAX*3/2], glass[640*640];
 static int cells[M][14];
 typedef struct { unsigned p; byte r,g,b,a; } Line;
-static struct { int x,y,n; Line *marks; } aim[VIEWS+5];
+static struct { int x,y,n; Line *marks; } aim[VIEWS+1];
 static byte yuv[3][16];
 static void color(int i,double r,double g,double b){
  double y=.2126*r+.7152*g+.0722*b;
@@ -25,8 +25,8 @@ static void load(void){
  readMap(bits,N);memcpy(bits+N,bits,N);
  readMap(cells,sizeof cells);
  for(int i=0;i<7;i++){byte c[3];readMap(c,3);color(i,c[0],c[1],c[2]);}
- for(int j=-5;j<VIEWS;j++){
-  int i=j<0?VIEWS+5+j:j;
+ for(int j=-1;j<VIEWS;j++){
+  int i=j<0?VIEWS+1+j:j;
   if(j>=0){readMap(&aim[i].x,4);readMap(&aim[i].y,4);}
   readMap(&aim[i].n,4);
   size_t size=sizeof(Line)*aim[i].n;
@@ -51,7 +51,7 @@ static void paint(int t,int scale){
  }
 }
 static void magnify(int t,int v){
- int r=160*S, x=aim[v].x,y=aim[v].y;
+ int r=S==1?336:320, x=aim[v].x,y=aim[v].y;
  const byte normal[]={0,1,2,3,4,5,6},inv[]={0,2,1,4,3,6,5},pair[]={0,1,4,3,2,5,6};
  const byte *lut=t%60<30?normal:(x<W/2&&y>H/2?pair:inv);
  for(int j=0;j<r;j++)memcpy(glass+j*r,plane+(y-r/2+j)*W+x-r/2,r);
@@ -89,47 +89,16 @@ static void overlay(int v){
    frame[q+k]=(frame[q+k]*(255-l.a)+yuv[1+k][7]*l.a+127)/255;
  }
 }
-// From the same square at step zero, reveal each disjoint residue class.
-// Keep all earlier levels on screen. No resampling, intermediate bitmaps or tweening.
-static int build(int t){
- int stage=t<420?0:t<840?1:t<1260?2:3;
- int elapsed=t-stage*420;
- memset(plane,0,W*H);
- for(int i=0;i<M;i++){
-  int *m=cells[i],x=i%363,y=i/363;
-  byte a=bits[m[0]],b=bits[m[1]];
-  byte c[4]={1+a,3+b,a==b?0:a?2:4,5+(a^b)};
-  int nx=stage==1?4:stage==2?16:32,ny=stage==1?4:32;
-  int phase=(y%ny)*nx+x%nx;
-  int next=phase*360<elapsed*nx*ny;
-  for(int panel=0;panel<4;panel++){
-   if(!stage){
-    if((m[panel==1?1:0]%M)*360>=elapsed*M)continue;
-    int ox=(panel%2)*W/2+(W/2-363*S)/2,oy=(panel/2)*H/2+(H/2-363*S)/2;
-    byte *d=plane+(oy+y*S)*W+ox+x*S;
-    d[0]=c[panel];
-    if(S==2)d[1]=d[W]=d[W+1]=c[panel];
-   }else for(int layer=0;layer<stage-1+next;layer++){
-    byte *d=plane+m[2+3*panel+layer];
-    d[0]=c[panel];
-    if(S==2)d[1]=d[W]=d[W+1]=c[panel];
-   }
-  }
- }
- return VIEWS+1+stage;
-}
 int main(int argc,char **argv){
  if(argc!=4)return 1;
  int start=atoi(argv[1]),end=atoi(argv[2]);
  S=atoi(argv[3]);W=S==2?3840:1080;H=S==2?2160:1920;
- if(start<0||end>N+1800||start>=end||(S!=1&&S!=2))return 1;
+ if(start<0||end>N||start>=end||(S!=1&&S!=2))return 1;
  load();
  for(int t=start;t<end;t++){
   int v=t/300%VIEWS;
-  if(t<N){
-   if(S==2)paint(t,2);else paint(t,1);
-   magnify(t,v);
-  }else v=build(t-N);
+  if(S==2)paint(t,2);else{memset(plane,0,W*H);paint(t,1);}
+  magnify(t,v);
   convert();overlay(v);overlay(VIEWS);
   if(fwrite(frame,1,W*H*3/2,stdout)!=(size_t)(W*H*3/2))return 2;
  }

@@ -34,6 +34,15 @@ const SpiralLayout=(()=>{
   const bits=period.repeat(Math.floor(n/period.length))+period.slice(0,n%period.length);
   return Array.from({length:side},(_,i)=>bits.slice(i*side,(i+1)*side));
  }
- return {plan,bFirst,cyclePlan,cycleRows};
+ // Compare exact normalised distances from the two centre axes.
+ // On a diagonal, use the sector immediately clockwise. Centre stays fixed.
+ function sector(x,y,w,h){
+  const dx=(2*x+1-w)*h,dy=(2*y+1-h)*w;
+  if(!dx&&!dy)return 0;
+  if(Math.abs(dy)>Math.abs(dx)||(Math.abs(dy)===Math.abs(dx)&&dx*dy>0))
+   return dy<0?1:4;
+  return dx>0?2:8;
+ }
+ return {plan,bFirst,cyclePlan,cycleRows,sector};
 })();
 if(typeof module!=='undefined')module.exports=SpiralLayout;

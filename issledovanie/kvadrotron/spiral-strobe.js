@@ -74,34 +74,43 @@ function mountSpiralStrobe({root,byId,player,playing,delay,draw}){
   draw();
  }
  document.addEventListener('visibilitychange',refresh);
- return {frame,refresh,controls:[manual,auto],stop:()=>setMode(false,false),
+ return {frame,refresh,autoButton:auto,stopAuto(){if(automatic)setMode(false,false)},stop:()=>setMode(false,false),
   get mono(){return mono&&inverted},get rgb(){return rgb&&inverted}};
 }
 
 // Independent of the playback clock. These modes also work on a still frame.
 function mountSpiralBlink({byId,openLens,refresh,draw,globalStrobe}){
  const lens=byId('sp-blink-lens'),quarters=byId('sp-blink-quarters');
- let mode='',phase=0,clock;
+ let mode='',phase=0,clock,selected=15;
+ const sectors=byId('sp-sectors');
+ for(const button of sectors.querySelectorAll('[data-sector]'))button.onclick=()=>{
+  const bit=Number(button.dataset.sector);
+  selected^=bit;
+  button.setAttribute('aria-pressed',String(!!(selected&bit)));
+  draw();
+ };
  function set(next){
   const previous=mode;
   clearInterval(clock);mode=next;phase=0;
-  if(next)globalStrobe.stop();
+  // Only one clock at a time. Manual phase is the baseline for local inversions.
+  if(next)globalStrobe.stopAuto();
   if(next==='lens')openLens();
   lens.setAttribute('aria-pressed',String(next==='lens'));
   quarters.setAttribute('aria-pressed',String(next==='quarters'));
+  sectors.hidden=next!=='quarters';
   if(previous==='quarters'||next==='quarters')draw();
   else if(previous==='lens')refresh();
   if(next)clock=setInterval(()=>{
-   phase=(phase+1)%(mode==='lens'?2:4);
+   phase^=1;
    if(mode==='lens')refresh();else draw();
   },500);
  }
  const stop=()=>{if(mode)set('')};
  lens.onclick=()=>set(mode==='lens'?'':'lens');
  quarters.onclick=()=>set(mode==='quarters'?'':'quarters');
- for(const button of globalStrobe.controls)button.addEventListener('click',stop,true);
+ globalStrobe.autoButton.addEventListener('click',stop,true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
  return {stop,get mode(){return mode},get inverted(){return mode==='lens'&&phase===1},
-  get quarter(){return mode==='quarters'?[1,2,4,3][phase]:-1}};
+  get sectors(){return mode==='quarters'?selected&(phase?10:5):0}};
 }

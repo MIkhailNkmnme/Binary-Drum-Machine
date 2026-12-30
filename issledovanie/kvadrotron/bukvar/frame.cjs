@@ -9,8 +9,10 @@ const W=mobile?1080:3840,H=mobile?1920:2160,step=Number(process.argv[2]??3666);
 const code=fs.readFileSync('../spiral.js','utf8');
 const section=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const unfold=vm.runInNewContext('('+section(' function unfold(',' const {extend,sierpinski')+')');
-const bits=unfold(512).join(''),count=bits.length;
-assert.equal(count,131841);
+const stream=unfold(512).join('');
+assert.equal(stream.length,131841);
+const bits=stream.slice(0,363*363),count=bits.length;
+assert.equal(count,131769);
 assert.ok(Number.isInteger(step)&&step>=0&&step<count);
 const layout=Layout.plan(count,true),{side}=layout;
 assert.equal(side,363);
@@ -22,9 +24,10 @@ for(let i=0;i<positions.length;i++)slots[positions[i]]=layout.visit(i);
 const colors=['#0b1721','#2b2a2a','#62d4ff','#212020','#ff8fb6','#1d1d1d','#cbb1ff'];
 const movie=process.env.BUKVAR_MAP;
 const cells=movie?new Int32Array(side*side*14):null;
+const rectangles=[];
 const ids=new Uint8Array(W*H),seen=new Uint8Array(W*H);
 function render(scale,mark){
- ids.fill(0);seen.fill(0);
+ ids.fill(0);seen.fill(0);rectangles.length=0;
  for(let i=1;i<=4;i++){
   const box=levelBox(i,1920,1080),left=i%2===1,top=i<=2;
   assert.deepEqual([box.cols,box.rows],[998,498]);
@@ -61,6 +64,7 @@ function render(scale,mark){
      for(const t of group)t[axis]=origin.get(t[axis]);
     }
    }
+   if(!movie)for(const {x,y,w,h} of tiles)rectangles.push([x,y,w,h]);
    let samples=0;
    for(const {x,y,w,h,rx,ry} of tiles)for(let r=0;r<h;r++)for(let c=0;c<w;c++){
     const k=(ry+r*ny)*side+rx+c*nx;
@@ -93,20 +97,12 @@ function render(scale,mark){
    write(Uint32Array.from([lines.length/2,...lines]));
    g.clearRect(0,0,W,H);
   }
-  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
-  function label(text,y,size){
-   g.font='bold '+size+'px "DejaVu Sans Mono"';
-   if(mobile){const w=Math.ceil(g.measureText(text).width/2)+9;g.fillStyle="#0b1721e6";g.fillRect(W/2-w,y-18,w*2,36)}
-   g.lineWidth=scale*4;g.strokeStyle='#0b1721e8';g.strokeText(text,W/2,y);
-   g.fillStyle='#d5f2ffc9';g.fillText(text,W/2,y);
-   marks();
-  }
+
   const barW=480*scale,barH=54*scale;
   g.fillStyle='#07131de0';
   g.fillRect((W-barW)/2,H-(mobile?84:260),barW,barH);
   g.drawImage(mark,(W-barW)/2,H-(mobile?84:260),barW,barH);
   marks();
-  for(const stage of ['Цельные спирали','16 фаз','512 фаз','1024 фазы'])label(stage,30*scale,20*scale);
   for(const point of targets(scale,mobile)){
    write(Int32Array.from(point));
    g.clearRect(0,0,W,H);drawLens(g,empty,point,scale);
@@ -128,5 +124,5 @@ function render(scale,mark){
 if(movie){loadImage('mark.png').then(mark=>render(mobile?1:2,mark));return}
 if(!mobile)render(1);
 const normal=render(mobile?1:2);
-const html=fs.readFileSync('preview.tpl','utf8').replaceAll('@WIDTH@',String(W)).replaceAll('@HEIGHT@',String(H)).replaceAll('@FRAME@',String(step)).replace('@SOURCE@',normal.toString('base64')).replace('@LENS@',fs.readFileSync('lens.js','utf8'));
+const html=fs.readFileSync('preview.tpl','utf8').replaceAll('@WIDTH@',String(W)).replaceAll('@HEIGHT@',String(H)).replaceAll('@FRAME@',String(step)).replace('@SOURCE@',normal.toString('base64')).replace('@TILES@',JSON.stringify(rectangles)).replace('@SECTOR@',Layout.sector.toString()).replace('@LENS@',fs.readFileSync('lens.js','utf8'));
 fs.writeFileSync(mobile?'mobile.html':'index.html',html);
