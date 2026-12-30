@@ -63,20 +63,36 @@ const PyramidSearch=(()=>{
   for(let i=0;i<roots.length;i++)if(inside(roots[i],x,y,z))bits|=1<<i;
   return bits;
  }
- function prepare(grid,{scope,phase,dir,board=''}){
+ // Empty selection means overview. Older snapshots store 'common' in board.
+ function boardSelection(roots,board='',common=''){
+  const names=typeof board==='string'?board.split(','):[];
+  const picked=roots.filter(v=>names.includes(v.name));
+  const selected=picked.length?picked:roots;
+  if(board==='common')common='any';
+  if(selected.length<2||!['any','all'].includes(common))common='';
+  if(selected.length===2&&common==='all')common='any';
+  return {selected,choice:picked.map(v=>v.name).join(','),common};
+ }
+ function matchesBoards(bits,total,common){
+  if(common==='all')return bits===(1<<total)-1;
+  if(common==='any')return !!(bits&(bits-1));
+  return !!bits;
+ }
+ function prepare(grid,{scope,phase,dir,board='',common=''}){
   const {n,slots}=grid,groups=[];
   let members=grid.members;
   const roots=corners(scope),r=(n-1)/2;
-  const active=roots.filter(v=>members[(v.y*n+v.z+r)*n+v.x+r]&1);
-  if(board==='common'&&active.length){
+  const selection=boardSelection(roots,board,common);
+  const active=selection.selected.filter(v=>members[(v.y*n+v.z+r)*n+v.x+r]&1);
+  if(selection.common&&active.length){
    // Filter the whole route, including intermediate cells. Keep anchors above it.
    members=members.slice();
    for(let k=0;k<members.length;k++)if(members[k]){
     const bits=boardMask(active,k%n-r,Math.floor(k/(n*n)),Math.floor(k/n)%n-r);
-    if(!(bits&(bits-1)))members[k]=0;
+    if(!matchesBoards(bits,selection.selected.length,selection.common))members[k]=0;
    }
   }
-  const regions=roots.length?active.filter(v=>!board||board==='common'||board===v.name).map(vertex=>({part:'',vertex})):(groupNames[scope]||[scope]).map(part=>({part}));
+  const regions=roots.length?active.map(vertex=>({part:'',vertex})):(groupNames[scope]||[scope]).map(part=>({part}));
   for(const {part,vertex} of regions)for(const f of phase==='each'?[1,2,3,4]:[Number(phase)]){
    const required=mask(part),starts=[];
    for(let k=0;k<members.length;k++){
@@ -129,7 +145,7 @@ const PyramidSearch=(()=>{
   }
   return null;
  }
- return {geometry,prepare,find,offsets,vectors,corners,boardMask};
+ return {geometry,prepare,find,offsets,vectors,corners,boardMask,boardSelection,matchesBoards};
 })();
 if(typeof module!=='undefined')module.exports=PyramidSearch;
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){

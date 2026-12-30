@@ -45,8 +45,15 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
  // Быстрый просмотр в самой пирамиде. A–F остаются фильтром исходных кубиков.
  const boards=get('boards'),buttons=get('corners'),four=get('four'),sixteen=get('sixteen');
  const originalCount=host.querySelector('#sq-abcdef-count'),pathToggle=host.querySelector('#sq-path-toggle');
- const colors=['#58dcff','#ff92ac','#80edbc','#c9a3ff'],gold='#ffcd65';
- let boardScope='',choice='',roots=[],cached=null,previousScope=scope.value;
+ const colors=['#58dcff','#ff92ac','#80edbc','#c9a3ff','#ffac6d','#8dacf9','#cbef65','#f796fc',
+  '#4ce6dd','#ff8070','#b2d4ff','#d4ba90','#89e971','#fc91cc','#9fc7bf','#d8d9f7'];
+ const overlaps=['#ff713d','#93a3ff','#19e5ad','#fd68bc','#bbe33c','#d69cff','#ffeaa2',
+  '#6bdefc','#ef9494','#a9c9d9','#e287ff','#82f577','#ffb9d0','#e1efd1'];
+ const gold='#ffcd65',legend=get('legend');
+ const overview=boards.querySelector('[data-board=""]'),any=boards.querySelector('[data-board=common]'),
+  every=boards.querySelector('[data-board=all]');
+ let boardScope='',roots=[],cached=null,previousScope=scope.value;
+ let selected=[],choice='',common='';
  function syncBoards(){
   four.hidden=sixteen.hidden=toggle.hidden;
   boards.hidden=toggle.hidden||!boardScope;
@@ -54,9 +61,13 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
   const label=boards.hidden?'Все фазы':'Любая чётность';
   if(phase.options[0].text!==label)phase.options[0].text=label;
   pressed(four,boardScope==='between');pressed(sixteen,boardScope==='between16');
-  for(const btn of boards.querySelectorAll('[data-board]'))pressed(btn,btn.dataset.board===choice);
+  pressed(overview,!choice);pressed(any,common==='any');pressed(every,common==='all');
+  any.disabled=selected.length<2;
+  any.textContent=selected.length>2?'Общие ≥2':'Общие';
+  every.hidden=selected.length<3;
+  for(const btn of buttons.children)pressed(btn,!!choice&&selected.some(v=>v.name===btn.dataset.board));
  }
- function setBoards(kind,pick=''){
+ function setBoards(kind,pick='',filter=''){
   if(kind!==boardScope){
    if(!boardScope)previousScope=scope.value;
    boardScope=kind;
@@ -65,48 +76,71 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
    for(const [i,v] of roots.entries()){
     const b=document.createElement('button');
     b.type='button';b.textContent=b.dataset.board=v.name;
-    v.color=colors[roots.length===4?i:i>>2];
+    v.color=colors[i];
     b.style.setProperty('--c',v.color);
-    b.title='Показать только '+v.name+' · Центр ('+[v.X,v.Y,v.Z].join(', ')+')';
+    b.title='Включить или убрать '+v.name+' · Центр ('+[v.X,v.Y,v.Z].join(', ')+')';
     buttons.append(b);
    }
   }
-  choice=pick==='common'||roots.some(v=>v.name===pick)?pick:'';
+  ({selected,choice,common}=PyramidSearch.boardSelection(roots,pick,filter));
   scope.value=kind||previousScope;
-  cached=null;syncBoards();clear();
+  cached=null;legend.replaceChildren();syncBoards();clear();
  }
- function choose(kind,pick){
-  setBoards(kind,pick);remember();commit();
+ function choose(kind,pick,filter){
+  setBoards(kind,pick,filter);remember();commit();
  }
  four.onclick=()=>choose(boardScope==='between'?'':'between');
  sixteen.onclick=()=>choose(boardScope==='between16'?'':'between16');
  get('close').onclick=()=>choose('');
- boards.onclick=e=>{
+ overview.onclick=()=>choose(boardScope);
+ any.onclick=()=>choose(boardScope,choice,common==='any'?'':'any');
+ every.onclick=()=>choose(boardScope,choice,common==='all'?'':'all');
+ buttons.onclick=e=>{
   const b=e.target.closest('[data-board]');
-  if(b)choose(boardScope,b.dataset.board);
+  if(!b)return;
+  const names=new Set(choice?choice.split(','):[]);
+  if(!names.delete(b.dataset.board))names.add(b.dataset.board);
+  choose(boardScope,[...names].join(','),common);
  };
  function restoreBoards({cornerBoards}){
   const kind=cornerBoards?.scope;
-  if(kind==='between'||kind==='between16')setBoards(kind,cornerBoards.choice);
+  if(kind==='between'||kind==='between16')setBoards(kind,cornerBoards.choice,cornerBoards.common);
   else if(boardScope)setBoards('');
  }
  function snapshot(){
-  return boardScope?{cornerBoards:{scope:boardScope,choice}}:{};
+  return boardScope?{cornerBoards:{scope:boardScope,choice,common}}:{};
+ }
+ // Up to four boards give at most ten partial intersections. For larger sets,
+ // group by multiplicity so that the legend stays readable even with 16 phases.
+ function intersection(bits){
+  const names=selected.filter((v,i)=>bits&(1<<i)).map(v=>v.name);
+  if(names.length===selected.length)return {label:'У всех',color:gold};
+  if(selected.length>4)return {label:'×'+names.length,color:overlaps[names.length-2]};
+  const index=[3,5,6,9,10,12,7,11,13,14].indexOf(bits);
+  return {label:names.join('∩'),color:overlaps[index]};
  }
  function boardView(layer){
   if(cached?.layer===layer)return cached.view;
-  const {include}=model(),cubes=[];
-  // В каждом ряду родительские A включаются вместе. Скрытие ряда убирает и его центры.
+  const {include}=model(),cubes=[],inks=new Map(),labels=new Map();
   const anchored=layer.cubes.some(d=>d.y===roots[0].y&&d.members==='A'&&include(d));
-  const solo=roots.findIndex(v=>v.name===choice);
   if(anchored)for(const d of layer.cubes){
    if(!include(d))continue;
-   const bits=PyramidSearch.boardMask(roots,d.x,d.y,d.z);
-   if(!bits||solo>=0&&!(bits&(1<<solo)))continue;
+   const bits=PyramidSearch.boardMask(selected,d.x,d.y,d.z);
+   if(!PyramidSearch.matchesBoards(bits,selected.length,common))continue;
    const shared=!!(bits&(bits-1));
-   if(choice==='common'&&!shared)continue;
-   const tint=solo>=0?roots[solo].color:shared?gold:roots[31-Math.clz32(bits)].color;
+   if(shared&&!inks.has(bits)){
+    const {label,color}=intersection(bits);
+    inks.set(bits,color);labels.set(label,color);
+   }
+   const tint=shared?inks.get(bits):selected[31-Math.clz32(bits)].color;
    cubes.push({...d,shared,tint});
+  }
+  legend.replaceChildren();
+  for(const [label,color] of labels){
+   const tag=document.createElement('span');
+   tag.textContent=label;tag.style.color=color;
+   if(label.startsWith('×'))tag.title='Число выбранных шахматок с этой ячейкой';
+   legend.append(tag);
   }
   const view={...layer,cubes};
   cached={layer,view,anchored};
@@ -115,11 +149,18 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
  function empty(){
   if(currentHeight<roots[0].y+2)return 'Нужно рядов от '+(roots[0].y+2);
   if(!cached?.anchored)return 'Включите A и ряд '+(roots[0].y+1);
+  if(common)return 'В выбранных рядах нет таких общих ячеек';
   return 'Нет кубиков в выборе · Проверьте A–F и ряды';
  }
+ function targetName(){
+  const group=!choice?'Все':selected.length===1?choice:'Выбрано '+selected.length;
+  return group+(common==='all'?' · У всех':common?' · Общие':'');
+ }
  function summary(n,shared){
-  const text=(choice==='common'?'Общие':choice||'Все')+' · Кубиков '+n+(choice==='common'?'':' · Из них общих '+shared);
-  if(get('summary').textContent!==text)get('summary').textContent=text;
+  legend.hidden=!n;
+  const text=targetName()+' · Кубиков '+n+(!common&&selected.length>1?' · Из них общих '+shared:'');
+  const caption=selected.length===1?text+' · Нажмите ещё одну шахматку':text;
+  if(get('summary').textContent!==caption)get('summary').textContent=caption;
  }
  function info(text){status.textContent=text}
  function halt(){
@@ -137,7 +178,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
   detail.textContent='';period.value='010';run.title='Начать поиск с цикла 010';
   if(refresh)redraw();
   const roots=corners();
-  const target=choice==='common'?'Только общие кубики':choice?'Только '+choice:'Центров между битами · '+roots.length;
+  const target=boardScope?targetName():'Центров между битами · '+roots.length;
   info(!roots.length?'Спираль от A по поверхности · Затем от B внутри':
    currentHeight<roots[0].y+2?'Для поиска нужно рядов от '+(roots[0].y+2):
    target+' · Первый квадрат под точкой 2 × 2');
@@ -201,7 +242,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
   if(!worker){
    const {height,cubes,include}=model();
    message.grid=PyramidSearch.geometry(height,cubes,KvSearchSource.squarePath,include);
-   message.config={scope:scope.value,board:choice,phase:phase.value,dir:dir.value};
+   message.config={scope:scope.value,board:choice,common,phase:phase.value,dir:dir.value};
    const task=worker=new Worker(workerURL);
    task.onerror=()=>{if(task===worker){halt();info('Ошибка потока поиска. Обновите страницу.')}};
    task.onmessage=({data})=>{if(task===worker)receive(data)};
@@ -253,10 +294,9 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
   ctx.save();
   const anchors=boards.hidden?new Set(visible.filter(v=>v.d.y===points[0].y&&v.d.members==='A')
    .map(v=>code(v.d.x,v.d.y,v.d.z))):null;
-  const solo=choice&&choice!=='common';
-  for(const t of points){
+  const solo=selected.length===1;
+  for(const t of anchors?points:selected){
    if(anchors&&!anchors.has(code(t.x,t.y,t.z)))continue;
-   if(solo&&choice!==t.name)continue;
    const project=i=>scale*(t.X*axes[0][i]+t.Y*axes[1][i]+t.Z*axes[2][i]);
    const x=ox+project(0),y=oy+project(1),lit=!bar.hidden&&active?.name===t.name;
    const radius=Math.min(6,Math.max(2,scale*.14));
@@ -269,7 +309,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
     ctx.fillText(t.name,x,y);continue;
    }
    ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
-   ctx.fillStyle=lit?'#ffff83':'#ff5047';ctx.fill();
+   ctx.fillStyle=lit?'#ffff83':t.color||'#ff5047';ctx.fill();
    ctx.lineWidth=lit?2:1.25;ctx.strokeStyle=lit?'#fff':'#451725';ctx.stroke();
    if(lit){ctx.beginPath();ctx.arc(x,y,radius+4,0,Math.PI*2);ctx.stroke()}
   }

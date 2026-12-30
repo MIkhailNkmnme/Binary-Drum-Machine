@@ -121,3 +121,28 @@ test('В пирамиде выбор шахматки и общих кубико
   assert.equal(g.members.filter(Boolean).length,35);
  }
 });
+test('Выбранные шахматки · объединение, пересечения по две и у всех, поиск по тем же адресам',()=>{
+ const cubes=[];
+ for(let y=0;y<5;y++)for(let z=-y;z<=y;z++)for(let x=-y;x<=y;x++)cubes.push({x,y,z,members:members(x,y,z)});
+ const g=Pyramid.geometry(5,cubes,squarePath);
+ for(const scope of ['between','between16']){
+  const roots=Pyramid.corners(scope);
+  const sets=roots.map(v=>new Set(Pyramid.prepare(g,{scope,board:v.name,dir:'all',phase:'0'}).groups[0].starts));
+  for(const ids of [[0],[0,1],[1,3],[0,1,2],[0,1,2,3],...(roots.length===16?[[0,15],[0,3,9,12,15],roots.map((_,i)=>i)]:[])]){
+   const board=ids.map(i=>roots[i].name).join(',');
+   for(const common of ['', 'any','all']){
+    const plan=Pyramid.prepare(g,{scope,board,common,phase:'0',dir:'all'});
+    const actual=new Set(plan.groups.flatMap(group=>[...group.starts]));
+    const expected=new Set();
+    for(let k=0;k<g.members.length;k++){
+     const count=ids.filter(i=>sets[i].has(k)).length;
+     if(count>=(common==='all'?ids.length:common==='any'?Math.min(2,ids.length):1))expected.add(k);
+    }
+    assert.deepEqual(actual,expected);
+    for(const group of plan.groups)assert.ok(ids.includes(roots.findIndex(v=>v.name===group.vertex.name)));
+    const hit=Pyramid.find(plan,'0','000');
+    if(hit)for(const [x,y,z] of hit.cells)assert.ok(expected.has(y*81+(z+4)*9+x+4));
+   }
+  }
+ }
+});

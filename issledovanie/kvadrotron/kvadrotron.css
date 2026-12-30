@@ -1944,7 +1944,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  width:auto;min-width:34px;height:28px;padding:0 5px;font:650 11px/1 system-ui;
  color:var(--c);border:1px solid var(--c);background:#0e1929
 }
-#scale-squares-25 #sq-py-boards [data-board=common]{--c:#ffcd65}
+#scale-squares-25 #sq-py-boards :is([data-board=common],[data-board=all]){--c:#ffcd65}
 #scale-squares-25 #sq-py-boards button[aria-pressed=true]{background:var(--c);color:#09141e}
 #scale-squares-25 #sq-py-boards button:hover{border-color:white}
 #sq-py-summary{margin-inline:4px;font-variant-numeric:tabular-nums}
@@ -1956,3 +1956,9 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  #scale-squares-25 #sq-py-boards button{min-width:28px;padding-inline:2px}
  #sq-py-summary{font-size:11px;margin:0}
 }
+#scale-squares-25 #sq-py-boards button:disabled{opacity:.5;cursor:default}
+#sq-py-legend:not(:empty){
+ display:flex;order:2;align-items:center;gap:10px;max-width:100%;overflow:auto;
+ font:600 11px/1.6 system-ui;white-space:nowrap
+}
+#sq-py-legend span::before{content:"";display:inline-block;width:10px;height:10px;background:currentColor;margin-right:3px}

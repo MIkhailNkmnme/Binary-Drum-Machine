@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=278':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=279':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -144,7 +144,7 @@ const kvCatalog=(()=>{
     rowLimit:Number.isInteger(rows)&&rows>0&&rows<=64?rows:7};
    const boards=params.get('boards');
    if(!six&&['4','16'].includes(boards))
-    initial.build.modelContent.cornerBoards={scope:boards==='4'?'between':'between16',choice:params.get('board')};
+    initial.build.modelContent.cornerBoards={scope:boards==='4'?'between':'between16',choice:params.get('board'),common:params.get('common')};
    if(!six&&(initial.build.modelContent.cornerBoards||['between','between16'].includes(params.get('active3d'))))
     Object.assign(initial.build.modelContent,{direction:'',yaw:Math.PI+.25,pitch:.9});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
