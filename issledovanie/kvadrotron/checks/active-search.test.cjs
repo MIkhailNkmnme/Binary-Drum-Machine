@@ -38,3 +38,23 @@ test('АктвПоиск · размер по всем битам, включа�
   for(let j=0;j<bits.length;j++)assert.equal(bits[j],period[j%period.length]);
  }
 });
+
+test('АктивПоиск2 · 01 → 011, полная искомая строка справа, без изменения первого режима',()=>{
+ const rows=['1','101','0001','10','1'],plan=cyclePlan(rows,'01');
+ assert.equal(plan.prefix(0),'01');
+ assert.equal(plan.prefix(1),'011');
+ assert.equal(plan.prefix(2),'011101');
+ for(let i=0;i<=rows.length;i++){
+  const prefix='01'+rows.slice(0,i).join('');
+  assert.equal(plan.prefix(i),prefix);
+  const stream=cycleRows(prefix,plan.side).join('');
+  assert.equal(stream.length,plan.side**2);
+  for(let j=0;j<stream.length;j++)assert.equal(stream[j],prefix[j%prefix.length]);
+ }
+ assert.equal(cyclePlan(rows).prefix(0),'010');
+ assert.equal(cyclePlan(['1111111'],'01').side,3);
+ assert.equal(cyclePlan(['1111111']).side,5);
+ const full=cyclePlan(sierpinski('serp90',256),'01');
+ assert.equal(full.total,65538);assert.equal(full.side,257);
+ assert.equal(full.prefix(256),'01'+sierpinski('serp90',256).join(''));
+});

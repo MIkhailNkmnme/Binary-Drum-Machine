@@ -103,6 +103,7 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
         </div>
         <div class="sp-cycle">
           <button type="button" id="sp-cycle" aria-pressed="false" title="Начать с 010. Искать строго по порядку и после каждой находки повторять дополненный цикл на всём квадрате. Повторное нажатие — пауза или продолжение.">АктвПоиск</button>
+          <button type="button" id="sp-cycle2" aria-pressed="false" title="Начать с 01. После каждой находки дописать исходную строку справа и заново заполнить квадрат. Повторное нажатие ставит поиск на паузу или продолжает его.">АктивПоиск2</button>
           <input id="sp-period" type="text" readonly hidden aria-label="Цикл Спирали с найденными строками">
           <output id="sp-remaining"></output>
         </div>
@@ -186,7 +187,7 @@ function createSpiralSearch(dialog,host){
  }
  const viewSource=el('view-source'),viewAB=el('view-ab');
  if(custom){
-  el('cycle').hidden=true;
+  el('cycle').hidden=el('cycle2').hidden=true;
   emptySource.closest('.sp-find-row').hidden=true;
   target.replaceChildren(...host.fields.map(([id,label])=>new Option(label,String(id))));
   panel.setAttribute('aria-label','Поиск по Квадроромбу');
@@ -624,7 +625,7 @@ function createSpiralSearch(dialog,host){
   if(show){place();page(0)}
   remember();
  }
- function options(){
+ function options(singleStage=false){
   const p=prefs(),rows=p.text.split(/\r?\n/).map(line=>line.replace(/\s/g,'')).filter(Boolean);
   if(p.phaseSearch==='only'&&p.target==='0')throw Error('Для фаз выберите спираль A, B, A+B или XOR.');
   if(!rows.length||rows.length>4096||rows.some(row=>!/^[01]{1,4096}$/.test(row))||
@@ -632,7 +633,7 @@ function createSpiralSearch(dialog,host){
    words.setAttribute('aria-invalid','true');
    throw Error('Нужны строки из 0 и 1, до 4096 строк по 4096 бит, всего до 1 000 000 бит.');
   }
-  if(p.skipFirstBit&&rows.every(row=>row.length===1))throw Error('Снимите «Без 1-го бита» или введите более длинную строку.');
+  if(!singleStage&&p.skipFirstBit&&rows.every(row=>row.length===1))throw Error('Снимите «Без 1-го бита» или введите более длинную строку.');
   if(!p.unmasked&&!p.mask01&&!p.mask10)throw Error('Выберите чтение без маски, 01 или 10.');
   return {...p,rows,skipSpaces:true,dense:true};
  }
@@ -802,13 +803,15 @@ function createSpiralSearch(dialog,host){
   return mixed?[first,...rest.map(task=>[task])]:[...first,...rest].map(task=>[task]);
  }
  // One row per stage. Matching a transformed word always appends the original.
- const cycleButton=el('cycle'),period=el('period'),origin=el('origin'),originRow=el('origin-row');
+ const cycleModes=new Map([['cycle','010'],['cycle2','01']]);
+ const period=el('period'),origin=el('origin'),originRow=el('origin-row');
  const cycleKey=prefKey+':cycle';
  let cycle=null,writingCycle=false;
  function leaveCycle(){
   if(!cycle)return;
   cancel();cycle=null;settings=null;
-  setPressed(cycleButton,false);toggle.classList.remove('on');
+  for(const id of cycleModes.keys())setPressed(el(id),false);
+  toggle.classList.remove('on');
   query.removeAttribute('data-cycle');origin.parentElement.hidden=period.hidden=true;
   for(const item of marks.querySelectorAll('.sp-prefix'))item.remove();
   clearMarks();remaining.textContent='';toggle.dataset.total='';
@@ -840,15 +843,16 @@ function createSpiralSearch(dialog,host){
  function cycleProgress(){
   const {index,plan,config}=cycle,n=config.rows.length;
   toggle.dataset.total=index;
-  remaining.textContent='Найдено '+index+' из '+n+' · Цикл '+period.value.length+' из '+plan.total+
+  remaining.textContent=cycle.label+' · Найдено '+index+' из '+n+' · Цикл '+period.value.length+' из '+plan.total+
    ' бит · '+plan.side+' × '+plan.side+' = '+plan.side**2;
  }
  function saveCycle(){
-  try{sessionStorage.setItem(cycleKey,JSON.stringify({text:cycle.config.text,log:cycle.log,retry:cycle.retry}))}catch{}
+  try{sessionStorage.setItem(cycleKey,JSON.stringify({kind:cycle.kind,text:cycle.config.text,log:cycle.log,retry:cycle.retry}))}catch{}
  }
  function pauseCycle(note){
   cancel();cycle.running=false;
-  setPressed(cycleButton,false);toggle.classList.remove('on');
+  for(const id of cycleModes.keys())setPressed(el(id),false);
+  toggle.classList.remove('on');
   settings=null;host.saveCycle();saveCycle();remember();message(note);
  }
  function writeCycle(reset){
@@ -857,7 +861,7 @@ function createSpiralSearch(dialog,host){
    if(reset){
     period.value=cycle.plan.prefix(cycle.index);
     period.scrollLeft=period.scrollWidth;
-    host.setCycle(period.value,cycle.plan.side);
+    host.setCycle(period.value,cycle.plan.side,cycle.kind);
     cycleProgress();saveCycle();
    }else host.moveCycle(cycle.step);
   }finally{writingCycle=false}
@@ -866,11 +870,11 @@ function createSpiralSearch(dialog,host){
   const mark=lineMarks[hit.i];
   addMatch(mark,hit,step);mark.classList.add('found');marked.set(hit.i,mark);
  }
- function setupCycle(config,log=[]){
+ function setupCycle(config,kind,log=[]){
   cancel();leaveCycle();clearMarks();pass=null;series=null;
   settings=config;clear();
-  const plan=SpiralLayout.cyclePlan(config.rows);
-  cycle={plan,config,log,step:0,index:log.length,running:false};
+  const plan=SpiralLayout.cyclePlan(config.rows,cycleModes.get(kind));
+  cycle={kind,label:el(kind).textContent,plan,config,log,step:0,index:log.length,running:false};
   query.removeAttribute('data-pend');query.setAttribute('data-cycle','');
   origin.parentElement.hidden=period.hidden=false;
   for(let i=0;i<log.length;i++){
@@ -883,41 +887,47 @@ function createSpiralSearch(dialog,host){
   pointToRow(Math.min(log.length,config.rows.length-1));
  }
  function restoreCycle(){
-  if(custom||host.snapshot().state[0]!=='cycle')return false;
+  if(custom)return false;
+  const {state,step}=host.snapshot(),kind=state[0];
+  if(!cycleModes.has(kind))return false;
   try{
-   const data=JSON.parse(sessionStorage.getItem(cycleKey));
-   if(!data||data.text!==words.value)return false;
-   const config=options(),plan=SpiralLayout.cyclePlan(config.rows);
-   const {state,step}=host.snapshot();
+   const saved=JSON.parse(sessionStorage.getItem(cycleKey));
+   const fresh=kind==='cycle2'&&state[5]==='01'&&!(saved?.kind===kind&&saved.text===words.value&&!saved.log.length);
+   const data=fresh?{log:[]}:saved;
+   if(!fresh&&(!data||(data.kind??'cycle')!==kind||data.text!==words.value))return false;
+   const config=options(true),plan=SpiralLayout.cyclePlan(config.rows,cycleModes.get(kind));
    if(state[1]!==plan.side||state[2]!==plan.side**2||data.log.length>config.rows.length||
       state[5]!==plan.prefix(data.log.length))return false;
-   setupCycle(config,data.log);cycle.step=step;cycle.retry=data.retry;settings=null;
-   message(cycle.index===config.rows.length?'Все строки найдены':'АктвПоиск · Пауза · №'+(cycle.index+1));
+   setupCycle(config,kind,data.log);cycle.step=step;cycle.retry=data.retry;settings=null;
+   message(cycle.index===config.rows.length?'Все строки найдены':cycle.label+' · Пауза · №'+(cycle.index+1));
    return true;
   }catch{return false}
  }
- function startCycle(reset=false){
+ function startCycle(kind,reset=false){
   host.stop();words.removeAttribute('aria-invalid');
   try{
-   if(reset||!cycle||cycle.index===cycle.config.rows.length){
-    setupCycle(options());writeCycle(true);
+   if(reset||cycle?.kind!==kind||cycle.index===cycle.config.rows.length){
+    setupCycle(options(true),kind);writeCycle(true);
    }else if(cycle.retry){
     cycle.step=0;cycle.retry=false;writeCycle(false);
    }
    settings=cycle.config;cycle.running=true;
-   setPressed(cycleButton,true);setPressed(run,false);
+   setPressed(el(kind),true);setPressed(run,false);
    run.firstElementChild.textContent='Искать';toggle.classList.add('on');
    remember();queued=setTimeout(scan,0);
   }catch(error){disable();message(error.message,true)}
  }
- cycleButton.onclick=()=>cycle?.running?pauseCycle('Пауза · Строка №'+(cycle.index+1)):startCycle();
+ for(const id of cycleModes.keys())el(id).onclick=()=>{
+  if(cycle?.kind===id&&cycle.running)pauseCycle('Пауза · Строка №'+(cycle.index+1));
+  else startCycle(id);
+ };
  function cycleResult(state,step,hit){
   busy=false;
   const {config,plan,index}=cycle;
   if(hit){
    hit.i=index;
    // Journal geometry belongs to the pre-append square.
-   saveFrame(state,'АктвПоиск · №'+(index+1)+' · '+sequenceName,step,[hit]);
+   saveFrame(state,cycle.label+' · №'+(index+1)+' · '+sequenceName,step,[hit]);
    const {field,reading,dir,variantFlags,variantLabel,c,r,scale,layers}=hit;
    cycle.log.push({step,hit:{i:index,phaseName:hit.phaseName,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
    showCycleHit(hit,step);
@@ -1032,10 +1042,10 @@ function createSpiralSearch(dialog,host){
   restoring++;
   if(cycle){
    const {state,step}=host.snapshot();
-   if(state[0]!=='cycle'||state[5]!==period.value||state[2]!==cycle.plan.side**2)leaveCycle();
+   if(state[0]!==cycle.kind||state[5]!==period.value||state[2]!==cycle.plan.side**2)leaveCycle();
    else{
     cycle.step=step;cycle.retry=true;
-    if(cycle.running)pauseCycle('АктвПоиск · Пауза · №'+(cycle.index+1));
+    if(cycle.running)pauseCycle(cycle.label+' · Пауза · №'+(cycle.index+1));
     return;
    }
   }
@@ -1102,7 +1112,7 @@ function createSpiralSearch(dialog,host){
   current.seen.add(step);
   try{
    const db=await connect();
-   current.key??=state[0]==='cycle'?read(db.transaction('series','readwrite').objectStore('series').add(signature)):seriesKey(db,signature);
+   current.key??=cycleModes.has(state[0])?read(db.transaction('series','readwrite').objectStore('series').add(signature)):seriesKey(db,signature);
    const group=await current.key;
    const tx=db.transaction('frames','readwrite');
    const done=new Promise((resolve,reject)=>{
@@ -1290,7 +1300,7 @@ function createSpiralSearch(dialog,host){
  };
  toggle.onclick=()=>{if(!toolWindow.focus())expand(panel.hidden)};
  run.onclick=()=>{if(settings&&!cycle){host.stop();disable()}else start()};
- el('restart').onclick=()=>{host.stop();if(cycle)startCycle(true);else start(true)};
+ el('restart').onclick=()=>{host.stop();if(cycle)startCycle(cycle.kind,true);else start(true)};
  words.oninput=()=>{
   host.stop();clearMarks();presets();setPressed(skip,false);words.removeAttribute('aria-invalid');disable();
   message('Нажмите «Искать» или Ctrl + Enter');
@@ -1327,7 +1337,7 @@ function createSpiralSearch(dialog,host){
   if(control===scope||control===kind||control===target||control===pairMode||control===direction||control===emptySource||control===emptyAB)syncFieldUrl();
   if(cycle){
    if(cycle.running)pauseCycle('Настройки изменены · Пауза');
-   try{cycle.config=options();cycle.retry=true;saveCycle();remember()}catch(error){disable();message(error.message,true)}
+   try{cycle.config=options(true);cycle.retry=true;saveCycle();remember()}catch(error){disable();message(error.message,true)}
   }else{clearMarks();if(settings)start();else remember()}
  }
  function opened(){
@@ -1360,11 +1370,15 @@ function createSpiralSearch(dialog,host){
    resume();
    const direct=new URLSearchParams(location.search).get('find')==='1';
    expand(direct||!!saved?.open);
-   if(!restoreCycle()&&((direct&&!custom)||saved?.enabled))start();
+   if(!restoreCycle()){
+    // A shared field contains its period but no other person's query or hit log.
+    if(!custom&&host.snapshot().state[0]==='cycle2')message('Поле АктивПоиска2 · Для нового поиска нажмите «АктивПоиск2»');
+    else if((direct&&!custom)||saved?.enabled)start();
+   }
   }else changed();
  }
- return {opened,changed,paint,pauseFor3D(){if(cycle?.running)pauseCycle('АктвПоиск · Пауза для 3D')},waiting:()=>busy||!!queued,
-  close(){if(cycle?.running)pauseCycle('АктвПоиск · Пауза');toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
+ return {opened,changed,paint,pauseFor3D(){if(cycle?.running)pauseCycle(cycle.label+' · Пауза для 3D')},waiting:()=>busy||!!queued,
+  close(){if(cycle?.running)pauseCycle(cycle.label+' · Пауза');toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
   destroy(){
    this.close();tracker.disconnect();marksTracker.disconnect();toolWindow.destroy();
    view.removeEventListener('spiraldock',place);window.removeEventListener('resize',place);

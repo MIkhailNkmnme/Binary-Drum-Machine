@@ -23,8 +23,9 @@ const SpiralLayout=(()=>{
  function bFirst(i,j){return j>=0&&j<i}
  // Reserve the final odd square before searching. Each stage repeats its
  // own complete prefix, including both the seed and any matching zeros.
- function cyclePlan(rows){
-  const seed='010',offsets=[seed.length];
+ function cyclePlan(rows,seed='010'){
+  if(seed!=='01'&&seed!=='010')throw RangeError('Неверное начало цикла');
+  const offsets=[seed.length];
   for(const row of rows)offsets.push(offsets.at(-1)+row.length);
   const stream=seed+rows.join(''),side=plan(stream.length).side;
   return {side,total:stream.length,prefix:i=>stream.slice(0,offsets[i])};

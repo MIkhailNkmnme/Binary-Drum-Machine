@@ -140,7 +140,7 @@
 #spiral #sp-find :is(#sp-run,#sp-sequences){--key-color:#85ffaf}
 #spiral #sp-find #sp-pause-hit{font:600 11px/1 Arial,sans-serif;padding:0}
 #spiral #sp-find .sp-cycle{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
-#spiral #sp-find #sp-cycle{--key-color:#85ffaf}
+#spiral #sp-find :is(#sp-cycle,#sp-cycle2){--key-color:#85ffaf}
 #spiral #sp-find #sp-period{
  flex:1 1 130px;min-width:0;height:24px;border:1px solid #496980;border-radius:0;
  background:#09141d;color:#b7e7ff;font:12px/1 monospace;user-select:text;cursor:text

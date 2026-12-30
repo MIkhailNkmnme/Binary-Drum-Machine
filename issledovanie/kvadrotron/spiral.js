@@ -53,6 +53,8 @@ const kvSpiral=(()=>{
  const customKey=key+':custom',maxBits=524288;
  let custom=['1001100'],cyclePeriod='010';
  kinds.set('cycle','АктвПоиск');
+ kinds.set('cycle2','АктивПоиск2');
+ const isCycle=kind=>kind==='cycle'||kind==='cycle2';
  try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
  let source,rows,bits,starts,rowByBit,width,axis,count,side,slots,positions,arrivals,step,motion,focused=-1;
  let timer=null,pending=false,spiralDue=false,hover=null,returnHash='';
@@ -93,17 +95,17 @@ const kvSpiral=(()=>{
   pendulum.show(isPend);sourceGap=1;
   let generated;
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
-  size.max=source==='cycle'?1001:carpet?5:source==='fib-word'?fibonacciWords.length:512;
+  size.max=isCycle(source)?1001:carpet?5:source==='fib-word'?fibonacciWords.length:512;
   const defaults={initial:8,fib:256,'fib-word':fibonacciWords.length,'serp-carpet':3};
   const dim=number(n,1,+size.max,defaults[source]??(serpi?32:39));
   size.value=dim;
-  get('dimension').hidden=source==='custom'||source==='cycle'||fromTable;
+  get('dimension').hidden=source==='custom'||isCycle(source)||fromTable;
   get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||source==='serp-down'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
   if(isPend){
    generated=pendulum.read(dim);rows=generated.rows;sourceGap=generated.gap;
   }else if(source==='triangle')rows=unfold(dim);
   else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
-  else if(source==='cycle')rows=SpiralLayout.cycleRows(cyclePeriod,dim);
+  else if(isCycle(source))rows=SpiralLayout.cycleRows(cyclePeriod,dim);
   else if(source==='fib')rows=fibonacci(dim);
   else if(source==='fib-word')rows=fibonacciWords.slice(0,dim);
   else if(serpi)rows=sierpinski(source,dim);
@@ -1945,7 +1947,7 @@ const kvSpiral=(()=>{
  function stateOfFrame(){
   const state=[source,+size.value,count,motion,step];
   if(source==='custom')state.push(custom.join('.'));
-  if(source==='cycle')state.push(cyclePeriod);
+  if(isCycle(source))state.push(cyclePeriod);
   if(tableKinds.has(source))state.push(tableCode);
   if(source==='pend')state.push(...pendulum.state());
   return state;
@@ -1968,7 +1970,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','274');params.set('grid',cellGrid?'1':'0');
+  params.set('v','276');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2014,8 +2016,8 @@ const kvSpiral=(()=>{
    if(!tableLine)error='В ссылке неверная строка таблицы.';
    else tableCode=encodeTable(tableLine);
   }
-  if(src==='cycle'){
-   if(!Number.isInteger(+n)||n<1||n>1001||n%2!==1||typeof text!=='string'||text.length>n*n||!/^010[01]*$/.test(text))
+  if(isCycle(src)){
+   if(!Number.isInteger(+n)||n<1||n>1001||n%2!==1||typeof text!=='string'||text.length>n*n||!text.startsWith(src==='cycle2'?'01':'010')||!/^[01]+$/.test(text))
     error='Неверный цикл АктвПоиска.';
    else cyclePeriod=text;
   }
@@ -2502,9 +2504,9 @@ const kvSpiral=(()=>{
  const search=createSpiralSearch(dialog,{inspector,side:()=>side,plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop:pausePlayers,
-  setCycle(period,edge){
+  setCycle(period,edge,kind){
    cyclePeriod=period;
-   readSource('cycle',edge,edge*edge,0);
+   readSource(kind,edge,edge*edge,0);
    save();
   },
   moveCycle:move,saveCycle:save,
