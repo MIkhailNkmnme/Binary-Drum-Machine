@@ -21,6 +21,19 @@ const SpiralLayout=(()=>{
  }
  // Keep a lone input in its own column. Equal source indices keep A first.
  function bFirst(i,j){return j>=0&&j<i}
- return {plan,bFirst};
+ // Reserve the final odd square before searching. Each stage repeats its
+ // own complete prefix, including both the seed and any matching zeros.
+ function cyclePlan(rows){
+  const seed='010',offsets=[seed.length];
+  for(const row of rows)offsets.push(offsets.at(-1)+row.length);
+  const stream=seed+rows.join(''),side=plan(stream.length).side;
+  return {side,total:stream.length,prefix:i=>stream.slice(0,offsets[i])};
+ }
+ function cycleRows(period,side){
+  const n=side*side;
+  const bits=period.repeat(Math.floor(n/period.length))+period.slice(0,n%period.length);
+  return Array.from({length:side},(_,i)=>bits.slice(i*side,(i+1)*side));
+ }
+ return {plan,bFirst,cyclePlan,cycleRows};
 })();
 if(typeof module!=='undefined')module.exports=SpiralLayout;

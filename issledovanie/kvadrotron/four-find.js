@@ -6,8 +6,8 @@ function mountFourFind({view,heading,toggle,canvas,scheme,model,snapshot,restore
  host.className='fk-finder';
  const root=host.attachShadow({mode:'open'});
  root.innerHTML='<link rel="stylesheet" href="../../_js/grozd.css?v=50">'+
-  '<link rel="stylesheet" href="spiral.css?v=233">'+
-  '<link rel="stylesheet" href="spiral-groups.css?v=227">'+
+  '<link rel="stylesheet" href="spiral.css?v=264">'+
+  '<link rel="stylesheet" href="spiral-groups.css?v=264">'+
   '<style>#spiral{display:contents}#spiral #sp-find{pointer-events:auto}#spiral #sp-find[hidden]{display:none!important}</style>'+
   '<div id="spiral">'+kvSearchForm+'</div>';
  const dialog=root.querySelector('#spiral');

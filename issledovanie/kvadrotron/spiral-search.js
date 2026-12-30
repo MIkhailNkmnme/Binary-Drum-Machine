@@ -4,92 +4,113 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
         <span>✥　Поиск</span>
         <small>Поле · Кадр · Метод · №</small>
         <button type="button" id="sp-find-window" aria-label="Открыть поиск в отдельном окне" title="Открыть поиск в отдельном окне">↗ Окно</button>
-        <button type="button" id="sp-find-home" aria-label="Вернуть размер и положение поиска" title="Вернуть исходный размер и положение поиска">↺</button>
-        <button type="button" id="sp-find-hide" aria-label="Свернуть поиск" title="Свернуть поиск">×</button>
+        <button type="button" class="sp-square-key" id="sp-find-home" aria-label="Вернуть размер и положение поиска" title="Вернуть исходный размер и положение поиска">↺</button>
+        <button type="button" class="sp-square-key" id="sp-find-hide" aria-label="Свернуть поиск" title="Свернуть поиск">×</button>
         <output id="sp-window-note" role="status" hidden>Окно не открылось. Разрешите всплывающие окна для сайта и нажмите «↗ Окно» ещё раз.</output>
       </div>
       <div id="sp-find-body">
       <div class="sp-query">
+        <div class="sp-origin" hidden>
+          <label>Исходная № <input id="sp-origin-row" type="number" min="1" value="1"></label>
+          <input id="sp-origin" readonly type="text" aria-label="Исходный цикл до поиска строки">
+          <small id="sp-origin-size"></small>
+        </div>
         <div class="sp-word-editor">
           <div class="sp-mark-clip" aria-hidden="true"><div id="sp-marks"></div></div>
           <textarea id="sp-words" wrap="off" rows="3" spellcheck="false" autocomplete="off" aria-label="Последовательности для поиска, по одной на строку" placeholder="Введите 0 и 1, каждая строка отдельно"></textarea>
         </div>
-        <div class="sp-find-row">
-          <button type="button" class="gz-hx" id="sp-sequences" aria-controls="sp-seq-list" aria-expanded="false"><span>Последовательность ▾</span></button>
+        <div class="sp-find-row sp-actions">
+          <button type="button" id="sp-sequences" aria-controls="sp-seq-list" aria-label="Последовательность" aria-expanded="false"><span>Последоват. ▾</span></button>
           <div id="sp-seq-list" role="group" aria-label="Последовательности поиска" hidden></div>
-          <button type="button" class="gz-hx" id="sp-run" aria-pressed="false" title="Искать в этом кадре и на каждом следующем · Ctrl + Enter"><span>Искать</span></button>
-          <button type="button" id="sp-expand-words" aria-expanded="false" aria-controls="sp-full-list" aria-label="Развернуть список строк" title="Развернуть список на всё окно">⛶</button>
+          <button type="button" id="sp-run" aria-pressed="false" title="Искать в этом кадре и на каждом следующем · Ctrl + Enter"><span>Искать</span></button>
+          <button type="button" class="sp-square-key" id="sp-expand-words" aria-expanded="false" aria-controls="sp-full-list" aria-label="Развернуть список строк" title="Развернуть список на всё окно">⛶</button>
+          <div class="sp-run-actions">
+            <button type="button" id="sp-restart" title="Искать все строки с текущего кадра. Сохранённые кадры останутся в журнале."><span>Заново</span></button>
+            <button type="button" id="sp-pause-hit" aria-pressed="false">Пауза при находке</button>
+          </div>
         </div>
       </div>
       <dialog id="sp-full-list" aria-label="Искомые строки"></dialog>
       <div class="sp-options">
         <div class="sp-find-row">
-          <label>Поле <select id="sp-target">
-            <option value="3" selected>A+B · Вместе</option>
-            <option value="every">Все сразу</option>
-            <option value="all">A, B и XOR</option><option value="1">A · Спираль</option>
-            <option value="2">B · Зеркало</option><option value="4">XOR</option><option value="0">Источник</option>
-          </select></label>
-          <select id="sp-pair-mode" aria-label="Чтение A+B" title="Чтение совмещённой спирали">
-            <option value="pair">A затем B</option>
-            <option value="all">Все сразу</option>
-            <option value="separate">Раздельно</option>
-            <option value="or">ИЛИ</option>
-            <option value="and">И</option>
-          </select>
-          <select id="sp-direction" aria-label="Направление поиска">
-            <option value="all">Все прямые</option>
-            <option value="combined">Все сразу · 4 + 2</option>
-            <optgroup label="Сквозная спираль из центра">
-              <option value="spiral">↻ ↺ Обе спирали</option>
-              <option value="cw">↻ По часовой</option>
-              <option value="ccw">↺ Против часовой</option>
-            </optgroup>
-            <option value="row">→ По рядам</option>
-            <option value="col">↓ По столбцам</option><option value="diag">↘ Диагональ</option>
-            <option value="antidiag">↙ Противодиагональ</option>
-          </select>
+          <label for="sp-target">Поле</label>
+          <div class="sp-controls">
+            <select id="sp-target">
+              <option value="3" selected>A+B · Вместе</option>
+              <option value="every">Все сразу</option>
+              <option value="all">A, B и XOR</option><option value="1">A · Спираль</option>
+              <option value="2">B · Зеркало</option><option value="4">XOR</option><option value="0">Источник</option>
+            </select>
+            <select id="sp-pair-mode" aria-label="Чтение A+B" title="Чтение совмещённой спирали">
+              <option value="pair">A затем B</option>
+              <option value="all">Все сразу</option>
+              <option value="separate">Раздельно</option>
+              <option value="or">ИЛИ</option>
+              <option value="and">И</option>
+            </select>
+            <select id="sp-direction" aria-label="Направление поиска">
+              <option value="all">Все прямые</option>
+              <option value="combined">Все сразу · 4 + 2</option>
+              <optgroup label="Сквозная спираль из центра">
+                <option value="spiral">↻ ↺ Обе спирали</option>
+                <option value="cw">↻ По часовой</option>
+                <option value="ccw">↺ Против часовой</option>
+              </optgroup>
+              <option value="row">→ По рядам</option>
+              <option value="col">↓ По столбцам</option><option value="diag">↘ Диагональ</option>
+              <option value="antidiag">↙ Противодиагональ</option>
+            </select>
+          </div>
         </div>
         <div class="sp-find-row">
-          <button type="button" title="Пропустить первый бит каждой строки запроса" data-flag="skipFirstBit" aria-pressed="false">Без 1-го бита</button>
-          <button type="button" data-flag="inverse" aria-pressed="false">Инверсия</button>
-          <button type="button" data-flag="reverse" aria-pressed="false">Реверс</button>
-          <button type="button" data-flag="half" aria-pressed="false">Полуинверсия</button>
+          <b>Строка</b>
+          <div class="sp-controls">
+            <button type="button" title="Пропустить первый бит каждой строки запроса" data-flag="skipFirstBit" aria-pressed="false">Без 1-го бита</button>
+            <button type="button" data-flag="inverse" aria-pressed="false">Инверсия</button>
+            <button type="button" data-flag="reverse" aria-pressed="false">Реверс</button>
+            <button type="button" data-flag="half" aria-pressed="false">Полуинверсия</button>
+          </div>
         </div>
         <div class="sp-find-row">
-          <button type="button" title="Читать все биты линии" data-flag="unmasked" aria-pressed="true">Без маски</button>
-          <button type="button" title="Читать второй, четвёртый и следующие чётные биты" data-flag="mask01" aria-pressed="false">01</button>
-          <button type="button" title="Читать первый, третий и следующие нечётные биты" data-flag="mask10" aria-pressed="false">10</button>
-          <button type="button" title="Сравнивать только биты, совпадающие с реверсом строки" data-flag="rowReverseMask" aria-pressed="false">Маска реверса</button>
+          <b>Маска</b>
+          <div class="sp-controls">
+            <button type="button" title="Читать все биты линии" data-flag="unmasked" aria-pressed="true">Без маски</button>
+            <button type="button" title="Читать второй, четвёртый и следующие чётные биты" class="sp-square-key" data-flag="mask01" aria-pressed="false">01</button>
+            <button type="button" title="Читать первый, третий и следующие нечётные биты" class="sp-square-key" data-flag="mask10" aria-pressed="false">10</button>
+            <button type="button" title="Сравнивать только биты, совпадающие с реверсом строки" data-flag="rowReverseMask" aria-pressed="false">Маска реверса</button>
+          </div>
         </div>
         <div class="sp-find-row">
           <b>Пустоты</b>
-          <button type="button" id="sp-empty-source" data-flag="emptySource" aria-pressed="false">Источник · 0</button>
-          <button type="button" id="sp-empty-ab" data-flag="emptyAB" aria-pressed="false">A+B · 00 и 11 пусты, 01=0, 10=1</button>
+          <div class="sp-controls">
+            <button type="button" id="sp-empty-source" data-flag="emptySource" aria-pressed="false">Источник · 0</button>
+            <button type="button" id="sp-empty-ab" data-flag="emptyAB" aria-pressed="false" aria-label="A+B · 00 и 11 пусты, 01=0, 10=1">A+B · 00 и 11</button>
+            <small>01=0, 10=1</small>
+          </div>
         </div>
-        <div class="sp-find-row">
-          <button type="button" id="sp-pause-hit" aria-pressed="false">Пауза при находке</button>
-          <button type="button" class="gz-hx" id="sp-restart" title="Искать все строки с текущего кадра. Сохранённые кадры останутся в журнале."><span>Заново</span></button>
+        <div class="sp-cycle">
+          <button type="button" id="sp-cycle" aria-pressed="false" title="Начать с 010. Искать строго по порядку и после каждой находки повторять дополненный цикл на всём квадрате. Повторное нажатие — пауза или продолжение.">АктвПоиск</button>
+          <input id="sp-period" type="text" readonly hidden aria-label="Цикл Спирали с найденными строками">
+          <output id="sp-remaining"></output>
         </div>
-        <output id="sp-remaining"></output>
       </div>
       <div class="sp-hits">
         <div class="sp-find-row">
           <output id="sp-result" role="status">Каждую строку ищем до первой находки</output>
-          <button type="button" class="gz-hx" id="sp-png" disabled title="Сохранить полный кадр с подсветкой в PNG"><span>↓ PNG</span></button>
+          <button type="button" id="sp-png" disabled title="Сохранить полный кадр с подсветкой в PNG"><span>↓ PNG</span></button>
         </div>
         <div class="sp-find-row">
           <select id="sp-hit" aria-label="Совпадения в текущем кадре" disabled></select>
-          <button type="button" class="gz-hx" id="sp-locate" disabled title="Приблизить выбранное совпадение"><span>⌖ Показать</span></button>
+          <button type="button" id="sp-locate" disabled title="Приблизить выбранное совпадение"><span>⌖ Показать</span></button>
         </div>
         <div class="sp-find-row">
           <select id="sp-frames" aria-label="Сохранённые кадры Спирали"><option>Найденные кадры</option></select>
-          <button type="button" class="gz-hx" id="sp-restore" disabled title="Открыть сохранённый кадр с подсветкой и настройками поиска"><span>К кадру</span></button>
+          <button type="button" id="sp-restore" disabled title="Открыть сохранённый кадр с подсветкой и настройками поиска"><span>К кадру</span></button>
         </div>
         <div class="sp-find-row"><small id="sp-storage">Кадры с находками сохраняются в этом браузере</small></div>
       </div>
       </div>
-      <button type="button" id="sp-find-resize" aria-label="Изменить размер поиска перетаскиванием или стрелками" title="Потяните за угол или нажмите стрелки, чтобы изменить размер">↘</button>
+      <button type="button" class="sp-square-key" id="sp-find-resize" aria-label="Изменить размер поиска перетаскиванием или стрелками" title="Потяните за угол или нажмите стрелки, чтобы изменить размер">↘</button>
     </div>
 `;
 const kvSearchSlot=document.getElementById('sp-search-slot');
@@ -111,6 +132,7 @@ function createSpiralSearch(dialog,host){
  const emptySource=el('empty-source'),emptyAB=el('empty-ab');
  const viewSource=el('view-source'),viewAB=el('view-ab');
  if(custom){
+  el('cycle').hidden=true;
   emptySource.closest('.sp-find-row').hidden=true;
   target.replaceChildren(...host.fields.map(([id,label])=>new Option(label,String(id))));
   panel.setAttribute('aria-label','Поиск по Квадроромбу');
@@ -351,10 +373,12 @@ function createSpiralSearch(dialog,host){
  sequences.onclick=()=>{
   if(!menu.hidden){hideMenu();return}
   menu.hidden=false;sequences.setAttribute('aria-expanded','true');
-  const rect=sequences.getBoundingClientRect(),below=panel.ownerDocument.defaultView.innerHeight-rect.bottom;
-  const above=below<menu.scrollHeight+12&&rect.top>below;
+  const rect=sequences.parentElement.getBoundingClientRect();
+  const bounds=(full.open?full:body).getBoundingClientRect();
+  const below=bounds.bottom-rect.bottom,over=rect.top-bounds.top;
+  const above=below<menu.scrollHeight+6&&over>below;
   menu.classList.toggle('above',above);
-  menu.style.maxHeight=Math.max(72,(above?rect.top:below)-12)+'px';
+  menu.style.maxHeight=Math.max(52,(above?over:below)-4)+'px';
   (menu.querySelector('[aria-pressed=true]')||menu.firstElementChild).focus();
  };
  menu.onkeydown=e=>{
@@ -459,7 +483,7 @@ function createSpiralSearch(dialog,host){
    full.close();full.before(query);
   }
   words.wrap=open?'soft':'off';
-  expandWords.textContent=open?'↙ Свернуть':'⛶';
+  expandWords.textContent=open?'↙':'⛶';
   expandWords.title=open?'Свернуть список · Esc':'Развернуть список на всё окно';
   expandWords.setAttribute('aria-label',open?'Свернуть список строк':'Развернуть список строк');
   expandWords.setAttribute('aria-expanded',String(open));
@@ -504,7 +528,7 @@ function createSpiralSearch(dialog,host){
  };
  function pointToRow(index){
   marks.querySelector('.picked')?.classList.remove('picked');
-  const mark=marked.get(index);if(!mark)return;
+  const mark=marked.get(index)||(cycle&&lineMarks[index]);if(!mark)return;
   mark.classList.add('picked');words.scrollLeft=0;
   const top=mark.offsetTop;
   if(top<words.scrollTop||top+mark.offsetHeight+8>words.scrollTop+words.clientHeight){
@@ -523,7 +547,7 @@ function createSpiralSearch(dialog,host){
   syncEmpties();
  }
  function remember(){
-  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),default90:true,combined:true,enabled:!!settings,open:!panel.hidden}))}catch{}
+  try{localStorage.setItem(prefKey,JSON.stringify({...prefs(),default90:true,combined:true,enabled:!!settings&&!cycle,open:!panel.hidden}))}catch{}
  }
  function message(text,error=false){
   result.classList.toggle('error',error);result.textContent=text;
@@ -575,10 +599,11 @@ function createSpiralSearch(dialog,host){
   if(redraw)host.draw();
  }
  function disable(){
-  cancel();setRunning(null);clear();
+  leaveCycle();cancel();setRunning(null);clear();
   message('Каждую строку ищем до первой находки');
  }
  function start(reset=false){
+  leaveCycle();
   if(reset){clearMarks();remaining.textContent='';pass=null;try{sessionStorage.removeItem(passKey)}catch{}}
   cancel();words.removeAttribute('aria-invalid');
   try{setRunning(options());changed()}
@@ -713,25 +738,168 @@ function createSpiralSearch(dialog,host){
   for(const task of [...first,...rest])task.mode=path;
   return mixed?[first,...rest.map(task=>[task])]:[...first,...rest].map(task=>[task]);
  }
+ // One row per stage. Matching a transformed word always appends the original.
+ const cycleButton=el('cycle'),period=el('period'),origin=el('origin'),originRow=el('origin-row');
+ const cycleKey=prefKey+':cycle';
+ let cycle=null,writingCycle=false;
+ function leaveCycle(){
+  if(!cycle)return;
+  cancel();cycle=null;settings=null;
+  setPressed(cycleButton,false);toggle.classList.remove('on');
+  query.removeAttribute('data-cycle');origin.parentElement.hidden=period.hidden=true;
+  for(const item of marks.querySelectorAll('.sp-prefix'))item.remove();
+  clearMarks();remaining.textContent='';toggle.dataset.total='';
+  try{sessionStorage.removeItem(cycleKey)}catch{}
+ }
+ function showOrigin(index){
+  originRow.value=index+1;
+  origin.value=cycle.plan.prefix(index);
+  el('origin-size').textContent=origin.value.length+' бит';
+  origin.scrollLeft=origin.scrollWidth;
+ }
+ originRow.onchange=()=>{
+  if(!cycle)return;
+  const i=Math.max(0,Math.min(+originRow.max-1,Math.floor(+originRow.value)-1));
+  showOrigin(i);pointToRow(i);
+ };
+ origin.onclick=()=>origin.select();
+ period.onclick=()=>period.select();
+ function markOrigin(i,follow=true){
+  const row=lineMarks[i],prefix=cycle.plan.prefix(i);
+  const item=document.createElement('i');
+  item.className='sp-prefix';
+  item.textContent=prefix.length<=14?prefix:prefix.slice(0,3)+'…'+prefix.slice(-10);
+  item.onclick=()=>{if(cycle){showOrigin(i);origin.focus();origin.select()}};
+  row.append(item);
+  originRow.max=i+1;
+  if(follow&&(i===0||+originRow.value===i&&origin.ownerDocument.activeElement!==origin))showOrigin(i);
+ }
+ function cycleProgress(){
+  const {index,plan,config}=cycle,n=config.rows.length;
+  toggle.dataset.total=index;
+  remaining.textContent='Найдено '+index+' из '+n+' · Цикл '+period.value.length+' из '+plan.total+
+   ' бит · '+plan.side+' × '+plan.side+' = '+plan.side**2;
+ }
+ function saveCycle(){
+  try{sessionStorage.setItem(cycleKey,JSON.stringify({text:cycle.config.text,log:cycle.log,retry:cycle.retry}))}catch{}
+ }
+ function pauseCycle(note){
+  cancel();cycle.running=false;
+  setPressed(cycleButton,false);toggle.classList.remove('on');
+  settings=null;host.saveCycle();saveCycle();remember();message(note);
+ }
+ function writeCycle(reset){
+  writingCycle=true;
+  try{
+   if(reset){
+    period.value=cycle.plan.prefix(cycle.index);
+    period.scrollLeft=period.scrollWidth;
+    host.setCycle(period.value,cycle.plan.side);
+    cycleProgress();saveCycle();
+   }else host.moveCycle(cycle.step);
+  }finally{writingCycle=false}
+ }
+ function showCycleHit(hit,step){
+  const mark=lineMarks[hit.i];
+  addMatch(mark,hit,step);mark.classList.add('found');marked.set(hit.i,mark);
+ }
+ function setupCycle(config,log=[]){
+  cancel();leaveCycle();clearMarks();pass=null;series=null;
+  settings=config;clear();
+  const plan=SpiralLayout.cyclePlan(config.rows);
+  cycle={plan,config,log,step:0,index:log.length,running:false};
+  query.removeAttribute('data-pend');query.setAttribute('data-cycle','');
+  origin.parentElement.hidden=period.hidden=false;
+  for(let i=0;i<log.length;i++){
+   markOrigin(i,false);
+   showCycleHit(log[i].hit,log[i].step);
+  }
+  if(log.length<config.rows.length)markOrigin(log.length,false);
+  showOrigin(Math.min(log.length,config.rows.length-1));
+  period.value=plan.prefix(log.length);cycleProgress();sizeMarks();
+  pointToRow(Math.min(log.length,config.rows.length-1));
+ }
+ function restoreCycle(){
+  if(custom||host.snapshot().state[0]!=='cycle')return false;
+  try{
+   const data=JSON.parse(sessionStorage.getItem(cycleKey));
+   if(!data||data.text!==words.value)return false;
+   const config=options(),plan=SpiralLayout.cyclePlan(config.rows);
+   const {state,step}=host.snapshot();
+   if(state[1]!==plan.side||state[2]!==plan.side**2||data.log.length>config.rows.length||
+      state[5]!==plan.prefix(data.log.length))return false;
+   setupCycle(config,data.log);cycle.step=step;cycle.retry=data.retry;settings=null;
+   message(cycle.index===config.rows.length?'Все строки найдены':'АктвПоиск · Пауза · №'+(cycle.index+1));
+   return true;
+  }catch{return false}
+ }
+ function startCycle(reset=false){
+  host.stop();words.removeAttribute('aria-invalid');
+  try{
+   if(reset||!cycle||cycle.index===cycle.config.rows.length){
+    setupCycle(options());writeCycle(true);
+   }else if(cycle.retry){
+    cycle.step=0;cycle.retry=false;writeCycle(false);
+   }
+   settings=cycle.config;cycle.running=true;
+   setPressed(cycleButton,true);setPressed(run,false);
+   run.firstElementChild.textContent='Искать';toggle.classList.add('on');
+   remember();queued=setTimeout(scan,0);
+  }catch(error){disable();message(error.message,true)}
+ }
+ cycleButton.onclick=()=>cycle?.running?pauseCycle('Пауза · Строка №'+(cycle.index+1)):startCycle();
+ function cycleResult(state,step,hit){
+  busy=false;
+  const {config,plan,index}=cycle;
+  if(hit){
+   hit.i=index;
+   // Journal geometry belongs to the pre-append square.
+   saveFrame(state,'АктвПоиск · №'+(index+1)+' · '+sequenceName,step,[hit]);
+   const {field,reading,dir,variantFlags,variantLabel,c,r,scale,layers}=hit;
+   cycle.log.push({step,hit:{i:index,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
+   showCycleHit(hit,step);
+   cycle.index++;cycle.step=0;
+   if(cycle.index<config.rows.length)markOrigin(cycle.index);
+   pointToRow(Math.min(cycle.index,config.rows.length-1));
+   writeCycle(true);
+   if(cycle.index===config.rows.length){pauseCycle('Все строки найдены · '+config.rows.length);return}
+   if(pressed(pause)){pauseCycle('Найдена №'+(index+1)+' · Пауза перед №'+(index+2));return}
+  }else{
+   // A static source, or stationary A, cannot change on later shifts.
+   if(step+1===plan.side**2||config.target==='0'||config.target==='1'&&state[3]!=='both'){
+    cycle.retry=true;
+    pauseCycle('№'+(index+1)+' не найдена · Дальше не искали');return;
+   }
+   cycle.step=step+1;writeCycle(false);
+  }
+  queued=setTimeout(scan,0);
+ }
  function scan(){
   queued=0;
   if(!active()||!settings)return;
   busy=true;
   try{
    const {frameKey:step,state,title}=host.snapshot();
-   if(!samePass(state)){begin(state,step);rememberPass()}
-   if(markedPass!==pass)progress();
-   const saved=pass.frames.get(step);
-   if(saved||emptyFrames.has(step)||pass.seen.size===pass.total){display(saved||[],step,true);return}
-   const excluded=new Set(pass.seen),found=[],rounds=searchRounds();
+   let request=settings;
+   if(cycle){
+    const word=settings.rows[cycle.index];
+    request={...settings,text:word,rows:[word],skipFirstBit:settings.skipFirstBit&&word.length>1};
+   }else{
+    if(!samePass(state)){begin(state,step);rememberPass()}
+    if(markedPass!==pass)progress();
+    const saved=pass.frames.get(step);
+    if(saved||emptyFrames.has(step)||pass.seen.size===pass.total){display(saved||[],step,true);return}
+   }
+   const excluded=new Set(cycle?[]:pass.seen),found=[],rounds=searchRounds();
    const label=(settings.target==='every'?' · Все поля':'')+
     (hasPair(settings.target)?' · A+B '+readings[settings.emptyAB?'empty':settings.pairMode]:'')+
     (settings.emptySource?' · Источник без 0':'')+(settings.mode==='combined'||spiralModes[settings.mode]?' · '+direction.selectedOptions[0].text:'');
    while(workers.length>rounds[0].length)workers.pop().terminate();
-   const query={...settings,mode:'row'};
+   const query={...request,mode:'row'};
    let sources;
    function next(){
-    if(!rounds.length||excluded.size===pass.total){
+    if(cycle&&(!rounds.length||found.length)){cycleResult(state,step,found[0]);return}
+    if(!cycle&&(!rounds.length||excluded.size===pass.total)){
      if(found.length){
       pass.seen=excluded;pass.frames.set(step,found);rememberPass();
      }else{
@@ -745,7 +913,7 @@ function createSpiralSearch(dialog,host){
     const tasks=rounds.shift(),results=[],skip=[...excluded];
     let remaining=tasks.length;
     const where=settings.target==='every'?'Все поля':'Все чтения A+B';
-    message(frameLabel(step)+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
+    message((cycle?'№'+(cycle.index+1)+' · ':'')+frameLabel(step)+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
     tasks.forEach(({field,reading,dir,mode},lane)=>{
      const engine=workers[lane]??=new Worker(workerURL);
      if(field===3&&reading!=='empty')sources??=[host.plane(1),host.plane(2)];
@@ -769,14 +937,24 @@ function createSpiralSearch(dialog,host){
       }catch(error){fail(error)}
      };
      engine.onerror=e=>{if(workers[lane]===engine)fail(Error(e.message||'Не удалось загрузить поиск Ромба‑2'))};
-     engine.postMessage({width,height,values,settings:decode?query:{...settings,mode},skip,includeUnmasked:settings.unmasked},[values.buffer]);
+     engine.postMessage({width,height,values,settings:decode?query:{...request,mode},skip,includeUnmasked:settings.unmasked},[values.buffer]);
     });
    }
    next();
   }catch(error){fail(error)}
  }
  function changed(delay=0,redraw=true){
+  if(writingCycle)return;
   restoring++;
+  if(cycle){
+   const {state,step}=host.snapshot();
+   if(state[0]!=='cycle'||state[5]!==period.value||state[2]!==cycle.plan.side**2)leaveCycle();
+   else{
+    cycle.step=step;cycle.retry=true;
+    if(cycle.running)pauseCycle('АктвПоиск · Пауза · №'+(cycle.index+1));
+    return;
+   }
+  }
   if(!settings){
    if(markedPass&&!samePass(host.snapshot().state))clearMarks();
    return;
@@ -832,15 +1010,15 @@ function createSpiralSearch(dialog,host){
   return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags,n:text.length,c:start%width,r:Math.floor(start/width)};
  }
  async function saveFrame(state,title,step,found){
-  const signature=JSON.stringify([state,{...settings,pause:pressed(pause),once:true,first:pass.first}]);
-  const seen=[...pass.seen];
+  const signature=JSON.stringify([state,{...settings,pause:pressed(pause),once:true,first:cycle?step:pass.first}]);
+  const seen=cycle?[found[0].i]:[...pass.seen];
   if(series?.signature!==signature)series={signature,seen:new Set()};
   const current=series;
   if(current.seen.has(step)){storageNote(frameLabel(step)+' уже в журнале');return}
   current.seen.add(step);
   try{
    const db=await connect();
-   current.key??=seriesKey(db,signature);
+   current.key??=state[0]==='cycle'?read(db.transaction('series','readwrite').objectStore('series').add(signature)):seriesKey(db,signature);
    const group=await current.key;
    const tx=db.transaction('frames','readwrite');
    const done=new Promise((resolve,reject)=>{
@@ -919,7 +1097,7 @@ function createSpiralSearch(dialog,host){
   });
  }
  restore.onclick=async()=>{
-  host.stop();cancel();
+  host.stop();leaveCycle();cancel();
   const token=++restoring;
   const [group,id]=frames.value.split(':');
   const key=[Number(group),id.includes('/')?id:Number(id)];
@@ -1019,8 +1197,8 @@ function createSpiralSearch(dialog,host){
   }catch(error){storageNote('PNG · '+error.message,true)}
  };
  toggle.onclick=()=>{if(!toolWindow.focus())expand(panel.hidden)};
- run.onclick=()=>{if(settings){host.stop();disable()}else start()};
- el('restart').onclick=()=>{host.stop();start(true)};
+ run.onclick=()=>{if(settings&&!cycle){host.stop();disable()}else start()};
+ el('restart').onclick=()=>{host.stop();if(cycle)startCycle(true);else start(true)};
  words.oninput=()=>{
   host.stop();clearMarks();presets();setPressed(skip,false);words.removeAttribute('aria-invalid');disable();
   message('Нажмите «Искать» или Ctrl + Enter');
@@ -1048,7 +1226,10 @@ function createSpiralSearch(dialog,host){
   syncEmpties();
   if(control===target&&target.value==='every')pairMode.value='all';
   if(control===target||control===pairMode||control===direction||control===emptySource||control===emptyAB)syncFieldUrl();
-  clearMarks();if(settings)start();else remember();
+  if(cycle){
+   if(cycle.running)pauseCycle('Настройки изменены · Пауза');
+   try{cycle.config=options();cycle.retry=true;saveCycle();remember()}catch(error){disable();message(error.message,true)}
+  }else{clearMarks();if(settings)start();else remember()}
  }
  function opened(){
   if(firstOpen){
@@ -1075,11 +1256,11 @@ function createSpiralSearch(dialog,host){
    resume();
    const direct=new URLSearchParams(location.search).get('find')==='1';
    expand(direct||!!saved?.open);
-   if((direct&&!custom)||saved?.enabled)start();
+   if(!restoreCycle()&&((direct&&!custom)||saved?.enabled))start();
   }else changed();
  }
  return {opened,changed,paint,waiting:()=>busy||!!queued,
-  close(){toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
+  close(){if(cycle?.running)pauseCycle('АктвПоиск · Пауза');toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
   destroy(){
    this.close();tracker.disconnect();marksTracker.disconnect();toolWindow.destroy();
    view.removeEventListener('spiraldock',place);window.removeEventListener('resize',place);

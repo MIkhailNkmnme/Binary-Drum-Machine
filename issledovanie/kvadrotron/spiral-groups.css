@@ -75,7 +75,3 @@
 @media(max-width:740px){
  #spiral #sp-groups{flex-basis:100%}
 }
-
-#spiral #sp-find .sp-options .sp-find-row:first-child{gap:3px 5px}
-#spiral #sp-find .sp-options .sp-find-row:first-child select{font-size:11px}
-#spiral #sp-find #sp-pair-mode{color:#ffda83}
