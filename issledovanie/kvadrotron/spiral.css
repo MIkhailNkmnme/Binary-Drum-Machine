@@ -350,7 +350,7 @@
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
 #spiral #sp-window-keys{--squares:11}
-#spiral #sp-levels{--squares:11;background:#0b1721}
+#spiral #sp-levels{--squares:13;background:#0b1721}
 #spiral #sp-levels[hidden]{display:none}
 #spiral :is(#sp-window-keys,#sp-levels){
  --span:var(--rail-height,100dvh);
@@ -606,9 +606,12 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  font:600 12px/1 system-ui
 }
 #spiral #sp-abcd-panel .ap-head button{flex:0 0 24px}
+#spiral #sp-abcd-panel .ap-head [data-pyramid]{flex-basis:36px;color:#8ff0cb}
 #spiral #sp-abcd-panel .ap-map button{flex:0 0 42px;font-size:18px}
 #spiral #sp-abcd-panel .ap-map span{flex:1;text-align:center;white-space:nowrap}
-#spiral #sp-abcd-panel .ap-map button[aria-pressed=false]+span{opacity:.6}
+#spiral #sp-abcd-panel .ap-map [data-pack]{flex-basis:78px;font-size:12px}
+#spiral #sp-abcd-panel .ap-map [data-map][aria-pressed=false]~span{opacity:.6}
+@media(max-width:380px){#spiral #sp-abcd-panel .ap-map span{font-size:10px}}
 #spiral #sp-abcd-panel input{width:46px}
 #spiral #sp-abcd-panel canvas{display:block;width:100%;height:min(350px,88vw,53dvh);cursor:crosshair;touch-action:manipulation}
 #spiral #sp-abcd-panel .ap-info{min-height:2.5em;color:#c6ddef}

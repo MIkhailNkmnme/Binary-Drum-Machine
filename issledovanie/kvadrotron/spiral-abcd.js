@@ -50,9 +50,35 @@ const SpiralPhases=(()=>{
   for(const t of groups.values())t.id=t.branches[0]?((dual||offset)?origin+' · ':'')+t.branches.join('/'):origin;
   return [...groups.values()];
  }
+ // Pack each row of a branch in original X order. Only geometric
+ // gaps disappear. Data holes and excluded addresses keep their slots.
+ function pack(side,t,step){
+  const stride=step?2:1,m=(t.w-1)*stride/2;
+  const x0=t.root%side-m,y0=Math.floor(t.root/side)-m;
+  const top=Math.max(0,Math.ceil(-y0/stride)),end=Math.min(t.h,Math.ceil((side-y0)/stride));
+  const left=[],length=[],dx=2/stride;
+  let w=0;
+  for(let j=top;j<end;j++){
+   let first=Math.max(0,Math.ceil(-x0/stride));
+   if(!step&&((first+j)&1))first++;
+   const stop=Math.min(t.w,Math.ceil((side-x0)/stride));
+   const size=Math.max(0,Math.ceil((stop-first)/dx));
+   w=Math.max(w,size);left.push(first);length.push(size);
+  }
+  return {...t,w,h:end-top,
+   at(i,j){return i>=0&&i<length[j]?t.at(left[j]+dx*i,top+j):-1},
+   local(p){
+    const xy=t.local(p);if(!xy)return null;
+    const j=xy[1]-top;
+    return [(xy[0]-left[j])/dx,j];
+   }};
+ }
  function tiles(side,kind,step,filter='all',start='center'){
   if(+kind)return regular(side,+kind);
-  const groups=diagonal(side,kind,step,start);
+  const packed=kind.startsWith('pack-');
+  if(packed)kind=kind.slice(5);
+  const raw=diagonal(side,kind,step,start);
+  const groups=packed?raw.map(t=>pack(side,t,step)):raw;
   if(kind==='root'||filter==='all')return groups;
   // Count memberships, including distinct prefixes reaching the same root.
   // A filtered slot stays at its coordinates. It never becomes a zero.
@@ -158,7 +184,43 @@ const SpiralPhases=(()=>{
   }
   return {map,counts,count:counts.Ц+counts.С};
  }
- return {regular,diagonal,tiles,lines,coverage};
+ // Preserve saved frame keys. The pyramid's opposite pairs C/D and
+ // E/F lie on the two diagonals in this projection (C E above F D).
+ function label(id){
+  if(/^\d/.test(id))return id;
+  const start=id[0]==='С'?'B':'A';
+  if(id==='Ц'||id==='С')return start;
+  return start+'·'+id.replace(/^[ЦС] · /,'').replace(/[ABCD]/g,c=>'CEFD'[names.indexOf(c)]);
+ }
+ function slots(tiles,kind,dual,stack=false){
+  const area=kind==='root'?1:kind==='abcd'?2:4;
+  const columns=+kind?2**Math.floor(Math.log2(+kind)/2):area*(dual&&!stack?2:1);
+  const rows=+kind?(+kind)/columns:area*(dual&&stack?2:1);
+  const items=[];
+  for(const tile of tiles)for(const name of tile.branches||[tile.id]){
+   const index=+kind?Number(name.split(' · ')[1])-1:0;
+   const a=names.indexOf(name[0]),b=Number(name[1])-1;
+   const col=+kind?index%columns:!name?0:area===2?a%2:2*(a%2)+b%2;
+   const row=+kind?Math.floor(index/columns):!name?0:area===2?a>>1:2*(a>>1)+(b>>1);
+   const offset=dual&&tile.origin==='С'?area:0;
+   const display=+kind?name:label(name?tile.origin+' · '+name:tile.origin);
+   items.push({name:display,tile,col:col+(stack?0:offset),row:row+(stack?offset:0)});
+  }
+  return {area,columns,rows,items};
+ }
+ function layout(tiles,kind,W,H){
+  const dual=tiles.some(t=>t.origin==='Ц')&&tiles.some(t=>t.origin==='С');
+  const w=Math.max(3,...tiles.map(t=>t.w)),h=Math.max(1,...tiles.map(t=>t.h));
+  const gap=Math.max(1,Math.ceil(w/18)),head=Math.max(1,Math.ceil(h/16));
+  const dx=w+gap,dy=h+gap+head;
+  const {items,columns,rows}=slots(tiles,kind,dual,dual&&W*dy<H*dx);
+  const branches=items.map(({name,tile,col,row})=>({
+   name,tile,
+   left:col*dx+Math.floor((w-tile.w)/2),top:row*dy+head,head
+  }));
+  return {cols:columns*dx-gap,rows:rows*dy-gap,dx:0,dy:0,noBase:true,branches};
+ }
+ return {regular,diagonal,tiles,lines,coverage,slots,layout,label};
 })();
 if(typeof module!=='undefined')module.exports=SpiralPhases;
 
@@ -168,13 +230,14 @@ function mountSpiralPhases(view,host){
  panel.id='sp-abcd-panel';panel.hidden=true;
  panel.setAttribute('aria-label','Диагональные фазы');
  panel.innerHTML=`
- <div class="ap-head"><strong>✥ Фазы</strong><output></output><button data-close-phases aria-label="Закрыть фазы">×</button></div>
+ <div class="ap-head"><strong>✥ Фазы</strong><output></output><button data-pyramid title="Пирамида ABCDEF и сравнение общих ячеек">3D</button><button data-close-phases aria-label="Закрыть фазы">×</button></div>
  <div class="ap-row ap-map">
   <button data-map aria-label="Показать фазы на поле" title="Показать или скрыть фазы на поле. Метки остаются после закрытия панели.">▦</button>
-  <span>Ц　<b>● 1</b>　<b>● 4</b>　　 С　<b>◆ 2</b>　<b>◆ 3</b></span>
+  <button data-pack title="Сложить ветви на основном поле и искать внутри каждой" aria-pressed="false">Сложить</button>
+  <span>A　<b>● 1</b>　<b>● 4</b>　　 B　<b>◆ 2</b>　<b>◆ 3</b></span>
  </div>
- <div class="ap-row ap-start"><button data-start="center">Ц · Центр</button><button data-start="neighbor">С · Справа</button><button data-start="both">Ц + С</button></div>
- <div class="ap-row"><button data-branch="root">Все ветви</button><button data-branch="abcd">ABCD</button><button data-branch="abcd16">A1–D4</button><button data-phase-search>Поиск</button></div>
+ <div class="ap-row ap-start"><button data-start="center">A · Центр</button><button data-start="neighbor">B · Справа</button><button data-start="both">A и B</button></div>
+ <div class="ap-row"><button data-branch="root">Все ветви</button><button data-branch="abcd" title="Сверху C и E, снизу F и D">CDEF</button><button data-branch="abcd16">C1–F4</button><button data-phase-search>Поиск</button></div>
  <div class="ap-row"><button data-layer="1">A</button><button data-layer="2">B</button><button data-layer="3">A+B</button><button data-layer="4">XOR</button></div>
  <div class="ap-row ap-steps"><button data-edge-all>До края</button><button data-dec aria-label="Предыдущий шаг">−</button><label>Шаг <input type="number" min="1" aria-label="Шаг от начала обхода"></label><button data-inc aria-label="Следующий шаг">+</button></div>
  <div class="ap-row ap-filter"><button data-cells="all">Все ячейки</button><button data-cells="shared">Общие</button><button data-cells="single">Одиночные</button></div>
@@ -201,18 +264,33 @@ function mountSpiralPhases(view,host){
  }
  mapButton.onclick=q('[data-map]').onclick=toggleMap;
  syncMap();
+ const packButton=view.querySelector('#sp-phase-pack');
+ let packed=false;
+ const keyKind=()=>(packed?'pack-':'')+kind;
+ function togglePack(){
+  if(packed)set(kind,step,true,filter,start,false);
+  else if(+kind)set('abcd',0,true,'all','both',true);
+  else set(kind,step,true,filter,start,true);
+ }
+ packButton.onclick=()=>packed?togglePack():set('abcd',0,true,'all','both',true);
+ q('[data-pack]').onclick=togglePack;
  const limit=()=>host.side()===1?0:(host.side()-1)/2+(start==='center'?0:1);
  const min=()=>kind==='abcd16'?2:1;
- function set(k,n,notify,f=filter,from=start){
+ function set(k,n,notify,f=filter,from=start,fold=notify?packed:k.startsWith('pack-')){
+  const changed=packed!==fold;
+  packed=fold;k=k.replace(/^pack-/,'');
+  mapButton.disabled=q('[data-map]').disabled=packed;
+  for(const b of [packButton,q('[data-pack]')])b.setAttribute('aria-pressed',String(packed));
   start=['center','neighbor'].includes(from)?from:'both';
   filter=+k||k==='root'||!['shared','single'].includes(f)?'all':f;
   kind=k;step=+kind||!Number.isInteger(n)||n<min()?0:n;
   picked=null;hit=null;
+  if(changed)host.layout?.(packed);
   if(notify)api.onchange?.();
   host.draw();
  }
  function show(on,save=true){
-  if(on&&mapped===null){mapped=true;syncMap()}
+  if(on&&!packed&&mapped===null){mapped=true;syncMap()}
   panel.hidden=!on;button.setAttribute('aria-pressed',String(on));
   if(save){
    const url=new URL(location.href);
@@ -273,13 +351,13 @@ function mountSpiralPhases(view,host){
  const pixels=[0xff463122,0xfff2d162,0xffaf7eff,0xff86edff];
  let plan;
  function prepare(){
-  const side=host.side(),key=[side,kind,step,filter,start].join('/');
+  const side=host.side(),key=[side,keyKind(),step,filter,start].join('/');
   if(plan?.key!==key){
-   const tiles=SpiralPhases.tiles(side,kind,step,filter,start);
+   const tiles=SpiralPhases.tiles(side,keyKind(),step,filter,start);
    const coverage=SpiralPhases.coverage(side,tiles);
    // For comparison show both complete squares in the original coordinates.
    // Only the route for a spiral needs symmetric padding around С.
-   const visible=kind==='root'&&!step?tiles.map(t=>t.origin==='Ц'?t:{...t,w:side,h:side,
+   const visible=!packed&&kind==='root'&&!step?tiles.map(t=>t.origin==='Ц'?t:{...t,w:side,h:side,
     at:(i,j)=>t.at(i,j+1),
     local(p){const xy=t.local(p);return xy&&[xy[0],xy[1]-1]}
    }):tiles;
@@ -298,9 +376,7 @@ function mountSpiralPhases(view,host){
   }
   q('.ap-filter').hidden=!!+kind||kind==='root';
   for(const b of panel.querySelectorAll('[data-cells]'))b.setAttribute('aria-pressed',String(filter===b.dataset.cells));
-  const area=kind==='root'||side===1?1:kind==='abcd'?2:4;
-  const columns=+kind?2**Math.floor(Math.log2(+kind)/2):area*(dual?2:1);
-  const rows=+kind?(+kind)/columns:area;
+  const {area,columns,rows,items:slots}=SpiralPhases.slots(tiles,side===1&&!+kind?'root':kind,dual);
   counter.textContent='к'+frame+' · '+(+kind?kind+' фаз':step?'шаг '+step+' / '+end:'клеток '+plan.count+' / '+side**2);
   for(const b of panel.querySelectorAll('[data-branch]'))b.setAttribute('aria-pressed',String(b.dataset.branch===kind));
   for(const b of panel.querySelectorAll('[data-layer]'))b.setAttribute('aria-pressed',String(+b.dataset.layer===layer));
@@ -319,15 +395,6 @@ function mountSpiralPhases(view,host){
   ctx.imageSmoothingEnabled=false;
   regions=[];
   if(!tiles.length){info.textContent='Шаг вне поля. Выберите «До края» или увеличьте квадрат.';return}
-  const slots=[];
-  for(const tile of tiles)for(const name of tile.branches||[tile.id]){
-   const index=+kind?Number(name.split(' · ')[1])-1:0;
-   const a='ABCD'.indexOf(name[0]),b=Number(name[1])-1;
-   const col=+kind?index%columns:area===1?0:area===2?a%2:2*(a%2)+b%2;
-   const row=+kind?Math.floor(index/columns):area===1?0:area===2?a>>1:2*(a>>1)+(b>>1);
-   const label=+kind?name:!name?tile.origin:dual?tile.origin+'·'+name:name;
-   slots.push({name:label,tile,col:col+(dual&&tile.origin==='С'?area:0),row});
-  }
   const grid=host.plane(layer===3?1:layer),other=layer===3?host.plane(2):null;
   const read=p=>{
    const a=grid.values[p];if(!other)return a;
@@ -391,9 +458,9 @@ function mountSpiralPhases(view,host){
    }
   }
   info.textContent=picked!==null&&common.length?'X '+picked%side+' · Y '+Math.floor(picked/side)+' · '+fields[layer]+' '+label(read(picked))+' · '+common.join(' ')+' · ×'+common.length:
-   selected?'Найдено · '+hit.phaseName+' · '+(logic==='or'?'ИЛИ':logic==='and'?'И':fields[layer])+' · X '+hit.c+' · Y '+hit.r:
+   selected?'Найдено · '+SpiralPhases.label(hit.phaseName)+' · '+(logic==='or'?'ИЛИ':logic==='and'?'И':fields[layer])+' · X '+hit.c+' · Y '+hit.r:
    +kind?'Нажмите на ячейку для просмотра координат':
-   kind==='root'?'Ц — центр, С — клетка справа. Нажмите на клетку, чтобы увидеть её координаты.':
+   kind==='root'?'A — центр, B — клетка справа. Нажмите на клетку, чтобы увидеть её координаты.':
    'Жёлтым отмечены начала ветвей. Нажмите на клетку, чтобы увидеть все её вхождения.';
  }
  // Cache the stationary marks independently of playback. Only actual
@@ -426,8 +493,8 @@ function mountSpiralPhases(view,host){
   for(const tiles of f.groups)group(tiles);
  }
  function project(visible){
-  for(const f of layers.keys())if(!mapped||!visible.includes(f))layers.delete(f);
-  if(!mapped)return;
+  for(const f of layers.keys())if(!mapped||packed||!visible.includes(f))layers.delete(f);
+  if(!mapped||packed)return;
   prepare();
   const side=host.side(),middle=(side*side-1)/2;
   for(const f of visible){
@@ -486,12 +553,12 @@ function mountSpiralPhases(view,host){
   }
  }
  function describe(p){
-  if(!mapped||!plan||p===undefined)return '';
+  if((!mapped&&!packed)||!plan||p===undefined)return '';
   const n=plan.map[p];
   if(!n)return 'Вне выбранных фаз';
   const origin=n===1||n===4?'Ц':'С';
-  const names=kind==='root'||+kind?[]:plan.tiles.filter(t=>t.local(p)).flatMap(t=>t.branches);
-  return 'Фаза '+n+' · '+origin+(names.length?' · '+names.join(' '):'');
+  const names=kind==='root'||+kind?[]:plan.tiles.filter(t=>t.local(p)).map(t=>SpiralPhases.label(t.id));
+  return 'Фаза '+n+' · '+(names.length?names.join(' '):SpiralPhases.label(origin));
  }
  function outline(fields){
   if(panel.hidden||!panel.offsetWidth||picked===null)return;
@@ -502,9 +569,41 @@ function mountSpiralPhases(view,host){
   ctx.save();ctx.lineWidth=2;ctx.strokeStyle='#90ffae';
   ctx.strokeRect(x-size/2+1,y-size/2+1,size-2,size-2);ctx.restore();
  }
- const api={show,set,draw,project,describe,outline,mark(value){
+ function box(W,H){
+  prepare();
+  return SpiralPhases.layout(plan.tiles,host.side()===1?'root':kind,W,H);
+ }
+ function labels(f){
+  if(!f.branches)return;
+  const {ctx,u}=f;
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  if(!f.branches.length){
+   ctx.fillStyle='#ffdb75';ctx.font='14px system-ui';
+   ctx.fillText('Шаг вне поля · выберите «До края»',f.x+f.cols*u/2,f.y+f.rows*u/2);
+  }
+  for(const {tile,name,x,y,head} of f.branches){
+   const w=tile.w*u,h=tile.h*u;
+   if(x+w<0||x>f.W||y+h<0||y-head*u>f.H)continue;
+   const color=tile.origin==='Ц'?'#59dcff':'#86edaa';
+   const selected=hit?.phaseName===tile.id;
+   ctx.strokeStyle=selected?'#78ff9f':color+'77';ctx.lineWidth=selected?2:1;
+   ctx.strokeRect(x-.5,y-.5,w+1,h+1);
+   ctx.fillStyle=selected?'#78ff9f':color;
+   ctx.font='bold '+Math.min(20,Math.max(7,Math.floor(head*u*.78)))+'px system-ui';
+   ctx.fillText(name,x+w/2,y-head*u/2,Math.max(1,w));
+   const pos=tile.local(picked??tile.root);
+   if(pos&&u>=4){
+    ctx.strokeStyle=picked===null?color:'#90ffae';ctx.lineWidth=2;
+    ctx.strokeRect(x+pos[0]*u+1,y+pos[1]*u+1,u-2,u-2);
+   }
+  }
+  ctx.restore();
+ }
+ const api={show,set,draw,project,describe,outline,box,labels,get packed(){return packed},
+  unpack(){if(packed)togglePack()},get layer(){return layer},get selected(){return hit},
+  mark(value){
   if(hit!==value&&value?.phaseName){layer=value.field;picked=null}
   hit=value;
- },get start(){return start},get filter(){return filter},get kind(){return kind},get step(){return step}};
+ },get start(){return start},get filter(){return filter},get kind(){return keyKind()},get step(){return step}};
  return api;
 }

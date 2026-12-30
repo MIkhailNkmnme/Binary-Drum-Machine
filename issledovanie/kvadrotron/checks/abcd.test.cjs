@@ -178,3 +178,57 @@ test('Метки на поле · исходные координаты четы
   }
  }
 });
+test('Сложенные CDEF · все ряды в порядке X, адреса и фильтры обратимы',()=>{
+ const {layout,label}=require('../spiral-abcd.js');
+ for(const side of [1,3,5,7,9,17,33])for(const kind of ['root','abcd','abcd16'])
+ for(const from of ['center','neighbor','both'])for(const step of [0,1,2,(side+1)/2]){
+  const raw=tiles(side,kind,step,'all',from);
+  const blocks=tiles(side,'pack-'+kind,step,'all',from);
+  assert.equal(blocks.length,raw.length);
+  for(const [index,t] of blocks.entries()){
+   assert.deepEqual(unpack(t),unpack(raw[index]));
+   assert.equal(t.id,raw[index].id);
+   for(let j=0;j<t.h;j++)for(let i=1;i<t.w;i++){
+    const p=t.at(i,j);if(p<0)continue;
+    assert.equal(p,t.at(i-1,j)+2);
+    assert.equal(Math.floor(p/side),Math.floor(t.at(i-1,j)/side));
+   }
+  }
+  for(const mode of ['single','shared']){
+   const filtered=tiles(side,'pack-'+kind,step,mode,from);
+   for(const [index,t] of filtered.entries()){
+    const src=blocks[index];
+    for(const p of unpack(t))assert.deepEqual(t.local(p),src.local(p));
+   }
+  }
+  for(const [W,H] of [[1440,900],[390,844]]){
+   const {cols,rows,branches}=layout(blocks,kind,W,H);
+   for(const [i,b] of branches.entries()){
+    assert.ok(b.left>=0&&b.top>=b.head&&b.left+b.tile.w<=cols&&b.top+b.tile.h<=rows);
+    for(const c of branches.slice(0,i))assert.ok(b.left+b.tile.w<=c.left||c.left+c.tile.w<=b.left||
+     b.top+b.tile.h<=c.top-c.head||c.top+c.tile.h<=b.top-b.head);
+   }
+  }
+ }
+ const groups=tiles(33,'pack-abcd',0,'all','both');
+ assert.deepEqual(groups.map(t=>label(t.id)),['A·C','A·E','A·F','A·D','B·C','B·E','B·F','B·D']);
+ assert.deepEqual(groups.map(t=>unpack(t).length),[481,481,481,481,528,496,528,496]);
+});
+test('Поиск в сложенных блоках · 0010 есть только в столбце B·C, без склейки ветвей',()=>{
+ const {label}=require('../spiral-abcd.js'),width=5,values=new Int8Array(25);
+ squarePath(5).forEach((p,i)=>values[p]=Number('010'[i%3]));
+ function scan(kind){
+  const g=lines(tiles(width,kind,0,'all','both'),{width,values},null,'col'),matches=[];
+  for(let y=0;y<g.height;y++){
+   const cells=[];
+   for(let k=y*g.width;k<(y+1)*g.width;k++)if(g.values[k]>=0)cells.push(k);
+   const i=cells.map(k=>g.values[k]).join('').indexOf('0010');
+   if(i>=0)matches.push(g.decode({cells:cells.slice(i,i+4),n:4,text:'0010'}));
+  }
+  return matches;
+ }
+ assert.deepEqual(scan('abcd'),[]);
+ const hits=scan('pack-abcd');
+ assert.equal(hits.length,1);assert.equal(label(hits[0].phaseName),'B·C');
+ assert.deepEqual(hits[0].cells,[1,5,11,15]);
+});

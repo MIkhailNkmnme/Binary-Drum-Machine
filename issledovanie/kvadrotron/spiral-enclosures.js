@@ -89,6 +89,9 @@ const SpiralEnclosures=(()=>{
    for(let j=region.start;j<region.end;j++){
     const p=points[j],x=p%width/scale,y=Math.floor(p/width);
     if(!field.noBase)draw(field,x,y,cuts[p]);
+    if(field.branches)for(const q of field.branches){
+     const xy=q.tile.local(y*q.side+x);if(xy)draw(q,...xy,0);
+    }
     // Project the original result into every visible phase. Adjacent
     // pixels of different phase tiles never become neighbours in scan().
     if(field.corners)for(const tiles of field.groups){

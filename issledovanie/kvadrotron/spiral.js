@@ -433,7 +433,7 @@ const kvSpiral=(()=>{
  const counts=levelButtons.map(b=>+b.dataset.level);
  let levels=[],phases=false;
  function syncLevels(){
-  const shown=levels.length?levels:wide==='sides'?[1,4]:wide==='sides64'?[1,16]:phases&&!sideLayout()?[1,4]:[1];
+  const shown=inspector.packed?[]:levels.length?levels:wide==='sides'?[1,4]:wide==='sides64'?[1,16]:phases&&!sideLayout()?[1,4]:[1];
   for(const b of levelButtons)b.setAttribute('aria-pressed',String(shown.includes(+b.dataset.level)));
   panes.classList.toggle('many',levels.length>0);
  }
@@ -447,6 +447,7 @@ const kvSpiral=(()=>{
   history.replaceState(history.state,'',url);
  }
  for(const b of levelButtons)b.onclick=()=>{
+  inspector.unpack();
   const selection=levelButtons.filter(node=>node.getAttribute('aria-pressed')==='true').map(node=>+node.dataset.level);
   const n=+b.dataset.level;
   const next=selection.includes(n)?selection.filter(m=>m!==n):[...selection,n];
@@ -456,6 +457,7 @@ const kvSpiral=(()=>{
   setLevels(next);setPitch(0,true);save();
  };
  function setPhases(on,update=true){
+  if(update)inspector.unpack();
   if(update&&assembly.active())assembly.toggle();
   if(update&&sideLayout())leaveSides();
   phases=on;
@@ -626,6 +628,7 @@ const kvSpiral=(()=>{
   else foldSource(true);
  }
  function toggleSides(name){
+  inspector.unpack();
   // Closing the menu hides its focused button. Keep the next shortcut in Spiral.
   view.focus({preventScroll:true});
   if(wide===name){leaveSides();return}
@@ -690,7 +693,7 @@ const kvSpiral=(()=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
  // Wait for a possible double click (play/pause) before restoring the controls.
- const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,#sp-abcd-panel,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,#sp-abcd-panel,#sp-pyramid,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -1165,6 +1168,9 @@ const kvSpiral=(()=>{
  }
  function mountTiles(field,box){
   field.noBase=!!box.noBase;
+  field.branches=box.branches?.map(b=>({...b,side,cols:b.tile.w,rows:b.tile.h,
+   x:field.x+b.left*field.u,y:field.y+b.top*field.u,
+   u:field.u,ctx:field.ctx,W:field.W,H:field.H,flow:field.flow}));
   if(box.blocks){
    field.groups=box.blocks.map(g=>corners(field,{...g,dx:box.dx,dy:box.dy}));
    field.corners=field.groups.length?field.groups.flat():null;
@@ -1215,7 +1221,7 @@ const kvSpiral=(()=>{
   const H=field.H=field.deviceHeight||Math.max(1,Math.round(rect.height*ratio));
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   ctx.clearRect(0,0,W,H);
-  const box=levels.length&&field!==fields[0]?levelBox(fields.indexOf(field),W,H):
+  const box=inspector.packed&&field!==fields[0]?inspector.box(W,H):levels.length&&field!==fields[0]?levelBox(fields.indexOf(field),W,H):
    sideLayout()&&field!==fields[0]?sideBox(fields.indexOf(field)):
    phaseBox(w,h,W,H,phases&&field!==fields[0]);
   field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
@@ -1308,8 +1314,40 @@ const kvSpiral=(()=>{
    layer.getContext('2d').putImageData(display,0,0);
    ctx.drawImage(layer,x,y,(field===fields[0]?width:side)*u,(field.delta?side:layer.height)*u);
   }
-  if(!field.corners)return;
-  for(const tiles of field.groups)packTiles(field,tiles);
+  if(field.branches)flushBranches(field);
+  if(field.corners)for(const tiles of field.groups)packTiles(field,tiles);
+ }
+ // Each compact branch is a separate image. Shared source cells are
+ // copied to each of their destinations without changing the source.
+ function flushBranches(f){
+  const samples=f.dual?2:1,lines=f.delta?2:1;
+  const buffer=f.branchBuffer??=document.createElement('canvas');
+  const brush=buffer.getContext('2d');
+  for(const q of f.branches){
+   const {tile,x,y,u,cols,rows}=q;
+   if(x+cols*u<=0||x>=f.W||y+rows*u<=0||y>=f.H)continue;
+   const w=cols*samples,h=rows*lines;
+   if(buffer.width<w||buffer.height<h){
+    buffer.width=Math.max(w,buffer.width);buffer.height=Math.max(h,buffer.height);
+    f.branchImage=null;
+   }
+   if(!f.branchImage){
+    f.branchImage=brush.createImageData(buffer.width,buffer.height);
+    f.branchPixels=new Uint32Array(f.branchImage.data.buffer);
+   }
+   const pixels=f.branchPixels;
+   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const p=tile.at(i,j);
+    for(let l=0;l<lines;l++){
+     const dest=(j*lines+l)*buffer.width+i*samples;
+     const src=(p*lines+l*side)*samples;
+     pixels[dest]=p<0?0:f.pixels[src];
+     if(samples===2)pixels[dest+1]=p<0?0:f.pixels[src+1];
+    }
+   }
+   brush.putImageData(f.branchImage,0,0,0,0,w,h);
+   f.ctx.drawImage(buffer,0,0,w,h,x,y,cols*u,rows*u);
+  }
  }
  const phaseMaps=new Map();
  function packTiles(field,tiles){
@@ -1354,6 +1392,13 @@ const kvSpiral=(()=>{
  function cell(field,x,y,color,text,outline=false,right=null,zero=palette[0],third=null,fourth=null,swapped=false,original=y*side+x){
   const {ctx,u}=field;
   if(u<=0)return;
+  if(field.branches){
+   for(const q of field.branches){
+    const xy=q.tile.local(original);
+    if(xy)cell(q,xy[0],xy[1],color,text,outline,right,zero,third,fourth,swapped,original);
+   }
+   return;
+  }
   if(field.corners){
    for(const tiles of field.groups){
     const {nx,ny}=tiles[0];
@@ -1361,7 +1406,7 @@ const kvSpiral=(()=>{
    }
    if(field.noBase)return;
   }
-  if(field.corners||field.rx!==undefined){
+  if(field.tile||field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
   if(field.sectors&&(field.sectors&SpiralLayout.sector(x,y,field.canvas?side:field.cols,field.canvas?side:field.rows))){
@@ -1369,7 +1414,7 @@ const kvSpiral=(()=>{
    color=map.get(color)??color;right=map.get(right)??right;
    third=map.get(third)??third;fourth=map.get(fourth)??fourth;
   }
-  const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.rx!==undefined?1:.5):0;
+  const l=field.x+x*u,t=field.y+y*u,gap=cellGrid&&u>=6?(field.canvas||field.tile||field.rx!==undefined?1:.5):0;
   // +, XOR and +⊕ share the top row. A dot denotes a missing sample.
   // Only ordinary + uses arrows. XOR and +Δ supply four digits.
   if(text.length>1&&(u>=6||text.length===4)){
@@ -1553,6 +1598,13 @@ const kvSpiral=(()=>{
   const [px,py]=pointer(field,e);
   let x=(px-field.x)/field.u,y=Math.floor((py-field.y)/field.u);
   if(field.noBase)x=-1;
+  if(field.branches)for(const q of field.branches){
+   const col=Math.floor((px-q.x)/q.u),row=Math.floor((py-q.y)/q.u);
+   if(col<0||col>=q.cols||row<0||row>=q.rows)continue;
+   const p=q.tile.at(col,row);
+   if(p>=0){x=p%side;y=Math.floor(p/side)}
+   break;
+  }
   if(field.corners)for(const q of field.corners){
    const col=Math.floor((px-q.x)/q.u),row=Math.floor((py-q.y)/q.u);
    if(col>=0&&col<q.cols&&row>=0&&row<q.rows){x=q.nx*col+q.rx;y=q.ny*row+q.ry;break}
@@ -1743,7 +1795,7 @@ const kvSpiral=(()=>{
   }
   let x0=side,y0=side,x1=0,y1=0;
   for(const f of visible){
-   if(f.dense||f.corners){x0=y0=0;x1=y1=side;break}
+   if(f.dense||f.corners||f.branches){x0=y0=0;x1=y1=side;break}
    x0=Math.max(0,Math.min(x0,Math.floor(-f.x/f.u)));
    y0=Math.max(0,Math.min(y0,Math.floor(-f.y/f.u)));
    x1=Math.min(side,Math.max(x1,Math.ceil((f.W-f.x)/f.u)));
@@ -1807,6 +1859,7 @@ const kvSpiral=(()=>{
   enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
   center.render(fields,slots,step,motion,side);
   search.paint(fields);inspector.draw(step);
+  for(const f of visible)inspector.labels(f);
   for(const f of visible)if(f.u>=6){
    if(!f.noBase)drawCentre(f,side,side);
    if(f.corners)for(const tile of f.corners)drawCentre(tile,tile.cols,tile.rows);
@@ -1915,7 +1968,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','273');params.set('grid',cellGrid?'1':'0');
+  params.set('v','274');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2030,6 +2083,7 @@ const kvSpiral=(()=>{
     optics.restore({zoom:lens[0],diameter:lens[1],center:lens.slice(2,4),aim:lens.slice(4),pinned:true});
    }
   }
+  if(!error&&!restoring&&params.has('pyramid'))pyramid.open(params.get('pyramid'));
   if(error){showPanel(edit);get('feedback').textContent=error}
  }
  function check(){
@@ -2217,6 +2271,7 @@ const kvSpiral=(()=>{
   blink.stop();
   if(screenMode)leaveScreenMode();
   if(optics.lensVisible)showLens(false);
+  if(pyramid.visible())pyramid.close();
   details.close();center.close();enclosures.close();assembly.close();
   strobe.stop();pendulum.stopAll();search.close();if(wide)setWide('');save();
   if(direct())history.replaceState(history.state,'',location.pathname+location.search+returnHash);
@@ -2277,8 +2332,21 @@ const kvSpiral=(()=>{
   const name=fields[0].title.replace('Источник · ','');
   return {state:withAxis(state),step,frameKey,title:name+(keepSquare?' · Квадрат '+side+' × '+side:'')+' · B '+bAxis.sign+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
  }
- function reveal(i,points){
+ function reveal(i,points,phaseName){
   focus(i);
+  if(i&&inspector.packed){
+   const f=fields[i],rect=f.canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;
+   const W=rect.width*ratio,H=rect.height*ratio,box=inspector.box(W,H);
+   const q=box.branches.find(b=>b.tile.id===phaseName);
+   if(!q){setPitch(0,true);return}
+   const local=points.map(([x,y])=>q.tile.local(y*side+x)).filter(Boolean);
+   if(!local.length)return;
+   const xs=local.map(v=>v[0]),ys=local.map(v=>v[1]);
+   const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l+1,h=Math.max(...ys)-t+1;
+   setPitch(Math.max(1,Math.floor(Math.min(32,(W-12)/(w+2),(H-12)/(h+2)))));
+   const c=centerOf(f);c[0]=(q.left+l+w/2)/box.cols;c[1]=(q.top+t+h/2)/box.rows;
+   return;
+  }
   const f=fields[i],xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const l=Math.min(...xs),t=Math.min(...ys),w=Math.max(...xs)-l+1,h=Math.max(...ys)-t+1;
   const rect=f.canvas.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
@@ -2294,8 +2362,8 @@ const kvSpiral=(()=>{
  // Source pitch is even so a half-cell origin is an integer pixel.
  function image(title,at,paint){
   const output=document.createElement('canvas'),ctx=output.getContext('2d');
-  const box=levels.length?levelBox(1,2,1):sideLayout()?sideBox(1):phaseBox(side,side,1,1,phases);
-  const unit=Math.max(levels.length?(rowColors?2:1):phases?2:4,Math.min(24,Math.floor(1500/box.cols)));
+  const box=inspector.packed?inspector.box(2,1):levels.length?levelBox(1,2,1):sideLayout()?sideBox(1):phaseBox(side,side,1,1,phases);
+  const unit=Math.max(inspector.packed?1:levels.length?(rowColors?2:1):phases?2:4,Math.min(24,Math.floor(1500/(inspector.packed?Math.max(box.cols,box.rows):box.cols))));
   const srcUnit=2*Math.max(1,Math.min(12,Math.floor(1700/Math.max(width,rows.length)/2)));
   const col=Math.max(360,box.cols*unit+24),first=Math.max(360,width*srcUnit+24);
   const row=Math.max(180,box.rows*unit+56);
@@ -2328,8 +2396,8 @@ const kvSpiral=(()=>{
    ctx.fillStyle='#122331';ctx.fillRect(x+1,y,(big?2*col:i?col:first)-2,32);
    ctx.fillStyle='#b2eaff';ctx.font='bold 15px system-ui';
    ctx.fillText(f.title,x+12,y+22,(i?col:first)-24);
-   const layout=levels.length&&i?levelBox(i,2,1):sideLayout()&&i?sideBox(i):box;
-   const map={ctx,u,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false},flow:f.flow,triple:f.triple,pair:f.pair,delta:f.delta,largeXor:f.largeXor};
+   const layout=inspector.packed?box:levels.length&&i?levelBox(i,2,1):sideLayout()&&i?sideBox(i):box;
+   const map={ctx,u,cols:layout.cols,rows:layout.rows,x:x+12+(i?layout.dx*u:0),y:y+44+(i?layout.dy*u:0),W:output.width,H:output.height,section:{hidden:false},flow:f.flow,triple:f.triple,pair:f.pair,delta:f.delta,largeXor:f.largeXor};
    if(i)mountTiles(map,layout);
    return map;
   });
@@ -2394,6 +2462,7 @@ const kvSpiral=(()=>{
     }
    }
   }
+  for(const f of maps)inspector.labels(f);
   enclosures.render(maps,slots,enclosureKey(),!emptyAB,true);
   paint(maps,true);
   return output;
@@ -2425,7 +2494,11 @@ const kvSpiral=(()=>{
  overlayObserver.observe(header);
  overlayObserver.observe(nav);
  overlayObserver.observe(assembly.tools);
- const inspector=mountSpiralPhases(view,{side:()=>side,plane,draw:schedule,empty:()=>emptyAB});
+ const inspector=mountSpiralPhases(view,{side:()=>side,plane,draw:schedule,empty:()=>emptyAB,
+  layout(packed){
+   if(packed&&assembly.active())assembly.toggle();
+   syncLevels();setPitch(0,true);
+  }});
  const search=createSpiralSearch(dialog,{inspector,side:()=>side,plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop:pausePlayers,
@@ -2445,6 +2518,15 @@ const kvSpiral=(()=>{
    open(state,true);save();
   }
  });
+ const pyramid=mountSpiralPyramid(view,{
+  stop(){pausePlayers();search.pauseFor3D()},
+  capture(){
+   const hit=inspector.selected;
+   return {step,side,a:plane(1).values,b:plane(2).values,hit:hit?.field?hit:null,
+    plane:hit?.field||(!view.querySelector('#sp-abcd-panel').hidden?inspector.layer:focused>=1&&focused<=4?focused:1)};
+  }
+ });
+ view.querySelector('#sp-phase-3d').onclick=view.querySelector('[data-pyramid]').onclick=()=>pyramid.open();
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
   showDigits:()=>cellDigits,
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),

@@ -190,6 +190,9 @@ function mountSpiralCenter(dialog,button,host){
     ctx.globalAlpha=zone%2 ? .17 : 1;
     ctx.fillStyle=ctx.strokeStyle=zone%2?'#ffffff':colors[zone];ctx.lineWidth=Math.min(3,u/4);
     if(!f.noBase)mark(f,x,y);
+    if(f.branches)for(const q of f.branches){
+     const xy=q.tile.local(y*q.side+x);if(xy)mark(q,...xy);
+    }
     if(f.corners)for(const group of f.groups){
      const {nx,ny}=group[0];
      mark(group[x%nx+nx*(y%ny)],Math.floor(x/nx),Math.floor(y/ny));
