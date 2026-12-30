@@ -89,3 +89,69 @@ test('ABCD · общие и одиночные, с повторами имён �
  const distinct=mode=>new Set(tiles(5,'abcd16',2,mode).flatMap(unpack)).size;
  assert.equal(distinct('shared'),5);assert.equal(distinct('single'),4);
 });
+test('Ц + С · каждый шаг и каждая ветвь совпадают с обходом без выхода за границы',()=>{
+ for(let n=3;n<=21;n+=2){
+  const c=(n-1)/2;
+  const next=p=>corners.map(([dx,dy])=>[p%n+dx,Math.floor(p/n)+dy])
+   .map(([x,y])=>x<0||y<0||x>=n||y>=n?-1:y*n+x);
+  for(const [depth,kind] of ['root','abcd','abcd16'].entries()){
+   const all=tiles(n,kind,0,'all','both');
+   const steps=Array.from({length:c+2},(_,k)=>tiles(n,kind,k,'all','both'));
+   for(const [offset,origin] of ['Ц','С'].entries()){
+    let roots=[['',c*n+c+offset]];
+    for(let d=0;d<depth;d++)roots=roots.flatMap(([name,p])=>next(p).map((q,i)=>[name+(d?i+1:'ABCD'[i]),q])).filter(([,q])=>q>=0);
+    const group=all.filter(t=>t.origin===origin);
+    assert.equal(group.flatMap(t=>t.branches).length,roots.length);
+    for(const [name,p] of roots){
+     const t=group.find(t=>t.branches.includes(name));
+     assert.equal(t.root,p);
+     let ends=new Set([p]);
+     const through=new Set();
+     for(let k=depth;k<=Math.max(c+offset,depth+1);k++){
+      for(const q of ends)through.add(q);
+      if(k&&k<=c+offset)assert.deepEqual(new Set(unpack(steps[k].find(q=>q.id===t.id))),ends);
+      ends=new Set([...ends].flatMap(next).filter(q=>q>=0));
+     }
+     assert.deepEqual(new Set(unpack(t)),through);
+    }
+   }
+   assert.ok(steps[c+1].every(t=>t.origin==='С'));
+   assert.equal(new Set(all.flatMap(unpack)).size,n*n);
+  }
+ }
+});
+test('Ц + С · полное покрытие и обратная сборка битов и пустых позиций',()=>{
+ for(const side of [1,3,5,33,257,363])for(const kind of ['root','abcd','abcd16']){
+  const src=Int8Array.from({length:side**2},(_,i)=>i%7?i%2:-1);
+  const back=new Int8Array(src.length).fill(-2),seen=new Uint8Array(src.length);
+  for(const t of tiles(side,kind,0,'all','both'))for(let j=0;j<t.h;j++)for(let i=0;i<t.w;i++){
+   const p=t.at(i,j);if(p===-1)continue;
+   const xy=t.local(p);
+   if(!xy||xy[0]!==i||xy[1]!==j)assert.fail('Нарушено соответствие координат');
+   seen[p]|=t.origin==='Ц'?1:2;
+   back[t.at(...xy)]=src[p];
+  }
+  assert.deepEqual(back,src);
+  assert.ok(seen.every((v,i)=>v===1+i%2));
+  if(side===33)assert.equal(seen.filter(v=>v===2).length,544);
+ }
+});
+test('Ц + С · строки и спирали не склеивают обходы, есть находки только из С',()=>{
+ const width=33,a={width,values:Int8Array.from({length:width**2},(_,p)=>p%2)};
+ for(const kind of ['root','abcd','abcd16'])for(const mode of ['all','spiral']){
+  const g=lines(tiles(width,kind,0,'all','both'),a,null,mode);
+  const found=new Set();
+  for(let row=0;row<g.height;row++){
+   const cells=[];
+   for(let i=row*g.width;i<(row+1)*g.width;i++)if(g.values[i]>=0)cells.push(i);
+   if(!cells.length)continue;
+   const text=cells.map(i=>g.values[i]).join('');
+   assert.ok(/^0+$|^1+$/.test(text));
+   const h=g.decode({cells,n:cells.length,text});
+   assert.equal(h.phaseName[0],text[0]==='1'?'С':'Ц');
+   if(kind==='root'&&mode==='spiral')assert.equal(h.start,544+Number(text[0]));
+   for(const p of h.cells)found.add(p);
+  }
+  assert.equal(found.size,width**2);
+ }
+});

@@ -615,7 +615,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-find .sp-options .sp-find-row[hidden]{display:none}
 #spiral #sp-marks .sp-match b{overflow:hidden;text-overflow:ellipsis}
 #spiral #sp-abcd-panel:not([hidden]){z-index:7}
-#spiral #sp-abcd-panel :is(.ap-steps,.ap-filter)[hidden]{display:none}
+#spiral #sp-abcd-panel :is(.ap-start,.ap-steps,.ap-filter)[hidden]{display:none}
 @media(max-width:1099px){
  #spiral:has(#sp-find:not([hidden])) #sp-abcd-panel:not([hidden]){display:none}
  #spiral #sp-abcd-panel:not([hidden]){top:6dvh;max-height:90dvh}

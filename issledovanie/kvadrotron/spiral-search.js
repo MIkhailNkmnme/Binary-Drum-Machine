@@ -69,9 +69,9 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
               <option value="field">Поле</option><option value="plus">Поле + фазы</option><option value="only">Только фазы</option>
             </select>
             <select id="sp-phase-kind" aria-label="Фазы для поиска">
-              <option value="abcd">ABCD · 4</option><option value="abcd16">A1–D4 · 16</option><option value="root">Ц · Все ветви</option>
+              <option value="abcd">ABCD · 4</option><option value="abcd16">A1–D4 · 16</option><option value="root">Все ветви</option>
             </select>
-            <button type="button" id="sp-phase-show" title="Показать фазы и выбрать шаг">До края</button>
+            <button type="button" id="sp-phase-show" title="Выбрать начало обхода, шаг и ячейки">До края</button>
           </div>
         </div>
         <div class="sp-find-row">
@@ -165,14 +165,16 @@ function createSpiralSearch(dialog,host){
   };
  }
  function syncStep(){
-  const label=+kind.value?'Показать':inspector.step?'Шаг '+inspector.step:'До края';
+  const from={center:'Ц',neighbor:'С',both:'Ц+С'}[inspector.start];
+  const label=+kind.value?'Показать':from+' · '+(inspector.step?'Шаг '+inspector.step:'До края');
   showPhases.textContent=label+(inspector.filter==='shared'?' · Общ.':inspector.filter==='single'?' · Од.':'');
  }
  function loadPhases(p){
   if(!inspector)return;
   scope.value=['only','plus'].includes(p.phaseSearch)?p.phaseSearch:'field';
   kind.value=[...kind.options].some(o=>o.value===p.phaseKind)?p.phaseKind:'abcd';
-  inspector.set(kind.value,Number(p.phaseStep)||0,false,p.phaseCells||'all');syncStep();
+  const legacy=p.v==='271'||p.phaseSearch&&p.text!==undefined;
+  inspector.set(kind.value,Number(p.phaseStep)||0,false,p.phaseCells||'all',p.phaseStart||(legacy?'center':'both'));syncStep();
  }
  const viewSource=el('view-source'),viewAB=el('view-ab');
  if(custom){
@@ -492,7 +494,7 @@ function createSpiralSearch(dialog,host){
   const kind=hit.reading||(hit.field===3?settings.pairMode:null);
   field.textContent=hit.field===0?(settings.emptySource?'Исх1':'Исх'):
    hit.field===3?({or:'A∨B',and:'A∧B',empty:'A≠B'}[kind]||'A+B'):labels[hit.field];
-  if(hit.phaseName)field.textContent=hit.phaseName.split('/')[0].replace(/.* · /,'№');
+  if(hit.phaseName)field.textContent=hit.phaseName.split('/')[0].replace(/^\d+ · /,'№');
   xy.textContent=hit.c/hit.scale+','+hit.r+(hit.layers?.[0]||'');
   const pend=typeof step==='string';
   frame.textContent=pend?frameLabel(step):'к'+step;
@@ -588,7 +590,7 @@ function createSpiralSearch(dialog,host){
  }
 
  function prefs(){
-  return {...(inspector?{phaseSearch:scope.value,phaseKind:kind.value,phaseStep:inspector.step,phaseCells:inspector.filter}:{}),text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pressed(pause),
+  return {...(inspector?{phaseSearch:scope.value,phaseKind:kind.value,phaseStep:inspector.step,phaseCells:inspector.filter,phaseStart:inspector.start}:{}),text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pressed(pause),
    ...Object.fromEntries(flags.map(node=>[node.dataset.flag,pressed(node)]))};
  }
  function apply(p){
@@ -947,8 +949,8 @@ function createSpiralSearch(dialog,host){
    const excluded=new Set(cycle?[]:pass.seen),found=[];
    let rounds=searchRounds();
    if(inspector&&['only','plus'].includes(settings.phaseSearch)&&settings.target!=='0'){
-    const key=[host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells].join('/');
-    if(phasePlan?.key!==key)phasePlan={key,tiles:SpiralPhases.tiles(host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells)};
+    const key=[host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells,settings.phaseStart].join('/');
+    if(phasePlan?.key!==key)phasePlan={key,tiles:SpiralPhases.tiles(host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells,settings.phaseStart)};
     const tiles=phasePlan.tiles;
     if(!tiles.length&&settings.phaseSearch==='only')throw Error('Для этих фаз не хватает клеток. Увеличьте квадрат или выберите «До края».');
     const extra=[];
@@ -965,7 +967,7 @@ function createSpiralSearch(dialog,host){
     }
     rounds=settings.phaseSearch==='only'?extra:rounds.concat(extra);
    }
-   const label=(settings.phaseSearch&&settings.phaseSearch!=='field'?' · Фазы '+settings.phaseKind:'')+(settings.target==='every'?' · Все поля':'')+
+   const label=(settings.phaseSearch&&settings.phaseSearch!=='field'?' · Фазы '+kind.selectedOptions[0].text+(+settings.phaseKind?'':' · '+showPhases.textContent):'')+(settings.target==='every'?' · Все поля':'')+
     (hasPair(settings.target)?' · A+B '+readings[settings.emptyAB?'empty':settings.pairMode]:'')+
     (settings.emptySource?' · Источник без 0':'')+(settings.mode==='combined'||spiralModes[settings.mode]?' · '+direction.selectedOptions[0].text:'');
    while(workers.length>rounds[0].length)workers.pop().terminate();
@@ -1292,6 +1294,7 @@ function createSpiralSearch(dialog,host){
    url.searchParams.set('phaseKind',kind.value);
    url.searchParams.set('phaseStep',inspector.step);
    url.searchParams.set('phaseCells',inspector.filter);
+   url.searchParams.set('phaseStart',inspector.start);
   }
   url.searchParams.set('direction',direction.value);
   url.searchParams.set('empty',String(Number(pressed(emptySource))+2*Number(pressed(emptyAB))));
@@ -1323,10 +1326,11 @@ function createSpiralSearch(dialog,host){
    // Upgrade the previous built-in default once, preserving hand-entered lists.
    if(saved&&!saved.default90&&saved.text===ZZ_INITIAL_ROWS.join('\n')){saved.text=defaultRows.join('\n');saved.skipFirstBit=false}
    if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
-   if(saved)apply(saved);
+   if(saved)apply({...saved,phaseStart:saved.phaseStart||'both'});
+   else if(inspector)syncStep();
    const params=new URLSearchParams(custom?'':location.search);
    if(inspector){
-    if(params.has('phaseSearch')||params.has('phaseKind')||params.has('phaseStep')||params.has('phaseCells'))loadPhases(Object.fromEntries(params));
+    if(params.has('phaseSearch')||params.has('phaseKind')||params.has('phaseStep')||params.has('phaseCells')||params.has('phaseStart'))loadPhases(Object.fromEntries(params));
     inspector.show(params.get('abcd')==='1',false);
    }
    const field=params.get('field'),reading=params.get('pair'),mode=params.get('direction');
