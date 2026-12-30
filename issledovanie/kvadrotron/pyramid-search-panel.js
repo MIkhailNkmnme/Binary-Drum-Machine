@@ -8,7 +8,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   before.before(el);
  }
  select('scope','Выберите части пирамиды',[
-  ['parts','A–F отдельно'],['shared','Общие 3D'],['CD','Только C∩D'],['EF','Только E∩F'],
+  ['parts','A–F отдельно'],['between','Между · 4'],['between16','Углы · 4 × 4'],['shared','Общие 3D'],['CD','Только C∩D'],['EF','Только E∩F'],
   ...[...'ABCDEF'].map(c=>[c,'Часть '+c]),['volume','Весь объём']],run);
  select('phase','Фазы по чётности столбца и ряда основания',[
   ['0','Все фазы'],['each','1–4 отдельно'],...[1,2,3,4].map(f=>[f,'Фаза '+f])],run);
@@ -22,7 +22,8 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
  const workerURL=host.ownerDocument.getElementById('sq-py-engine').src;
  let enabled=!!direct,worker=null,job=null,selection=null,timer=0,modelKey='';
  let preset='serp90',currentHeight=0;
- const label=name=>name?name.split('').join('∩'):'Объём';
+ const label=hit=>hit.vertex?.name||(hit.part?hit.part.split('').join('∩'):'Объём');
+ const corners=()=>PyramidSearch.corners(scope.value);
  const defaults=()=>KvSearchSource.sierpinski(preset,Math.min(64,currentHeight)).join('\n');
  function remember(){
   try{sessionStorage.setItem(key,JSON.stringify({scope:scope.value,phase:phase.value,dir:dir.value,
@@ -56,7 +57,10 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   job=null;halt();selection=null;log.replaceChildren(new Option('Находки',''));log.disabled=true;
   detail.textContent='';period.value='010';run.title='Начать поиск с цикла 010';
   if(refresh)redraw();
-  info('Спираль от A по поверхности · Затем от B внутри');
+  const roots=corners();
+  info(!roots.length?'Спираль от A по поверхности · Затем от B внутри':
+   currentHeight<roots[0].y+2?'Для поиска нужно рядов от '+(roots[0].y+2):
+   'Центров между битами · '+roots.length+' · Первый квадрат под точкой 2 × 2');
  }
  function sync(visible,height,identity){
   currentHeight=height;
@@ -73,7 +77,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   if(!enabled&&worker){halt();info('Пауза')}
   redraw();
  };
- for(const el of [scope,phase,dir])el.onchange=()=>{clear();remember()};
+ for(const el of [scope,phase,dir])el.onchange=()=>{clear();remember();redraw()};
  function edit(kind){
   preset=kind;
   if(preset)words.value=defaults();
@@ -97,8 +101,9 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   const hit=job.hits[i],word=job.rows[i];
   log.value=String(i);
   const points=hit.cells.map(v=>'('+v.join(', ')+')');
-  const text='№'+(i+1)+' · '+label(hit.part)+(hit.phase?' · Фаза '+hit.phase:'')+' · Сдвиг '+hit.shift+' · '+word;
-  detail.textContent=text+' · XYZ '+points[0]+(points.length>1?' → '+points.at(-1):'');
+  const text='№'+(i+1)+' · '+label(hit)+(hit.phase?' · Фаза '+hit.phase:'')+' · Сдвиг '+hit.shift+' · '+word;
+  const v=hit.vertex;
+  detail.textContent=text+(v?' · Центр ('+[v.X,v.Y,v.Z].join(', ')+')':'')+' · XYZ '+points[0]+(points.length>1?' → '+points.at(-1):'');
   detail.title=points.map((p,j)=>p+' = '+word[j]).join('\n');
   selection=new Map(hit.cells.map((v,j)=>[code(...v),{i:j,bit:word[j]}]));
   period.value=job.plan.prefix(i+1);period.scrollLeft=period.scrollWidth;
@@ -127,11 +132,12 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   }
   if(!hit){
    job.done=true;halt();redraw();
-   info(empty?'Нет ячеек · Проверьте A–F, ряды и фазы':'№'+(i+1)+' не найдена · Дальше не искали');
+   const root=corners()[0];
+   info(root&&currentHeight<root.y+2?'Для поиска нужно рядов от '+(root.y+2):empty?'Нет ячеек · Проверьте A–F, ряды и фазы':'№'+(i+1)+' не найдена · Дальше не искали');
    return;
   }
   job.from=0;job.hits.push(hit);
-  const item=new Option('№'+(i+1)+' · '+label(hit.part)+(hit.phase?' · Ф'+hit.phase:'')+' · '+job.rows[i],String(i));
+  const item=new Option('№'+(i+1)+' · '+label(hit)+(hit.phase?' · Ф'+hit.phase:'')+' · '+job.rows[i],String(i));
   if(!i)log.replaceChildren();
   job.done=job.hits.length===job.rows.length;
   log.append(item);log.disabled=false;show(i);
@@ -154,7 +160,29 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   }catch(e){halt();info(e.message)}
  };
  // Draw the exact selected centres after the depth pass, even inside a solid.
- function paint(ctx,visible,cube){
+ function paint(ctx,visible,cube,axes){
+  if(bar.hidden)return;
+  paintHit(ctx,visible,cube);
+  const roots=corners();
+  if(!roots.length)return;
+  const active=job?.hits[+log.value]?.vertex;
+  ctx.save();
+  const anchors=new Map(visible.filter(v=>v.d.y===roots[0].y&&v.d.members==='A')
+   .map(v=>[code(v.d.x,v.d.y,v.d.z),v]));
+  for(const t of roots){
+   const anchor=anchors.get(code(t.x,t.y,t.z));
+   if(!anchor)continue;
+   const project=i=>anchor.edge*((t.X-t.x)*axes[0][i]+.5*axes[1][i]+(t.Z-t.z)*axes[2][i]);
+   const x=anchor.x+project(0),y=anchor.y+project(1),lit=active?.name===t.name;
+   const radius=Math.min(6,Math.max(2,anchor.edge*.14));
+   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
+   ctx.fillStyle=lit?'#ffff83':'#ff5047';ctx.fill();
+   ctx.lineWidth=lit?2:1.25;ctx.strokeStyle=lit?'#fff':'#451725';ctx.stroke();
+   if(lit){ctx.beginPath();ctx.arc(x,y,radius+4,0,Math.PI*2);ctx.stroke()}
+  }
+  ctx.restore();
+ }
+ function paintHit(ctx,visible,cube){
   if(!selection||bar.hidden)return;
   const path=[];
   for(const v of visible){
@@ -179,5 +207,5 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   }
   ctx.restore();
  }
- return {sync,paint,get selected(){return !bar.hidden&&!!selection}};
+ return {sync,paint,get selected(){return !bar.hidden&&(!!selection||scope.value.startsWith('between'))}};
 };

@@ -39,18 +39,40 @@ const PyramidSearch=(()=>{
   }
   return {n,slots,members,count};
  }
+ // Bottom vertices of the tip, then of its four diagonal A children.
+ // The first plane below each vertex is a 2×2 square of actual cells.
+ function corners(scope){
+  const roots=[];
+  if(scope!=='between'&&scope!=='between16')return roots;
+  const deep=scope==='between16';
+  for(let i=0;i<(deep?4:1);i++){
+   const x=deep?(i%2?1:-1):0,z=deep?(i<2?-1:1):0,y=deep?1:0;
+   for(let j=0;j<4;j++){
+    const name='A'+(deep?(i+1)+'·':'')+(j+1);
+    roots.push({name,x,y,z,X:x+(j%2 ? .5 : -.5),Y:y+.5,Z:z+(j<2 ? -.5 : .5)});
+   }
+  }
+  return roots;
+ }
+ function inside(vertex,x,y,z){
+  return Math.max(Math.abs(x-vertex.X),Math.abs(z-vertex.Z))<=y-vertex.Y;
+ }
  function prepare(grid,{scope,phase,dir}){
   const {n,members,slots}=grid,groups=[];
-  for(const part of groupNames[scope]||[scope])for(const f of phase==='each'?[1,2,3,4]:[Number(phase)]){
+  const roots=corners(scope),r=(n-1)/2;
+  const regions=roots.length?roots.map(vertex=>({part:'',vertex})):(groupNames[scope]||[scope]).map(part=>({part}));
+  for(const {part,vertex} of regions)for(const f of phase==='each'?[1,2,3,4]:[Number(phase)]){
    const required=mask(part),starts=[];
+   if(vertex&&!(members[(vertex.y*n+vertex.z+r)*n+vertex.x+r]&1))continue;
    for(let k=0;k<members.length;k++){
     if(!members[k]||(members[k]&required)!==required)continue;
     if(f&&1+(k%n%2)+2*(Math.floor(k/n)%n%2)!==f)continue;
+    if(vertex&&!inside(vertex,k%n-r,Math.floor(k/(n*n)),Math.floor(k/n)%n-r))continue;
     starts.push(k);
    }
    if(!starts.length)continue;
    const steps=vectors(part,f,dir).map(v=>({v,delta:v[0]+n*(v[2]+n*v[1])}));
-   groups.push({part,required,f,starts:Int32Array.from(starts),steps});
+   groups.push({part,vertex,required,f,starts:Int32Array.from(starts),steps});
   }
   return {n,members,slots,groups};
  }
@@ -60,13 +82,15 @@ const PyramidSearch=(()=>{
   let tick=Date.now();
   for(let shift=from;shift<period.length;shift++){
    let possible=false;
-   for(const {part,required,f,starts,steps} of groups){
+   for(const {part,vertex,required,f,starts,steps} of groups){
     for(const k of starts){
      const x=k%n-r,z=Math.floor(k/n)%n-r,y=Math.floor(k/(n*n));
      if(shift>from&&period[(slots[k]+shift)%period.length]!==word[0])continue;
      for(const {v,delta} of steps){
       const ey=y+last*v[1];
       if(ey>r||Math.abs(x+last*v[0])>ey||Math.abs(z+last*v[2])>ey)continue;
+      // A straight segment stays within a convex pyramid if both ends do.
+      if(vertex&&!inside(vertex,x+last*v[0],ey,z+last*v[2]))continue;
       // On the first pass also check whether a complete geometric route
       // exists. No shift can repair a missing member or an excluded row.
       let ok=true,i=0;
@@ -81,7 +105,7 @@ const PyramidSearch=(()=>{
       possible=true;
       if(!ok)continue;
       const cells=Array.from({length:last+1},(_,j)=>[x+j*v[0],y+j*v[1],z+j*v[2]]);
-      return {part,phase:f,shift,cells,step:v};
+      return {part,phase:f,shift,cells,step:v,...(vertex?{vertex}:{})};
      }
     }
    }
@@ -90,7 +114,7 @@ const PyramidSearch=(()=>{
   }
   return null;
  }
- return {geometry,prepare,find,offsets,vectors};
+ return {geometry,prepare,find,offsets,vectors,corners};
 })();
 if(typeof module!=='undefined')module.exports=PyramidSearch;
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){

@@ -69,6 +69,8 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
               <option value="field">Поле</option><option value="plus">Поле + фазы</option><option value="only">Только фазы</option>
             </select>
             <select id="sp-phase-kind" aria-label="Фазы для поиска">
+              <option value="between">Между битами · 4</option><option value="between16">Углы · 4 × 4</option>
+              <option value="pack-between">Между · 4 сложены</option><option value="pack-between16">Углы · 16 сложены</option>
               <option value="pack-abcd">CDEF · сложены</option><option value="pack-abcd16">C1–F4 · сложены</option><option value="pack-root">A, B · сложены</option>
               <option value="abcd" selected>CDEF · 4</option><option value="abcd16">C1–F4 · 16</option><option value="root">Все ветви</option>
             </select>
@@ -163,12 +165,14 @@ function createSpiralSearch(dialog,host){
   };
   kind.onchange=()=>{
    if(scope.value==='field')scope.value='only';
-   inspector.set(kind.value,0,false);syncStep();updateOptions(kind);
+   if(kind.value.includes('between'))inspector.set(kind.value,1,false,'all','center');
+   else inspector.set(kind.value,0,false);
+   syncStep();updateOptions(kind);
   };
   showPhases.onclick=()=>inspector.show(true);
   inspector.onchange=()=>{
    kind.value=inspector.kind;syncStep();
-   if(inspector.packed)scope.value='only';
+   if(inspector.packed||kind.value.includes('between')&&scope.value==='field')scope.value='only';
    if(scope.value!=='field')updateOptions(kind);else{syncFieldUrl();remember()}
   };
  }
@@ -181,9 +185,11 @@ function createSpiralSearch(dialog,host){
   if(!inspector)return;
   scope.value=['only','plus'].includes(p.phaseSearch)?p.phaseSearch:'field';
   kind.value=[...kind.options].some(o=>o.value===p.phaseKind)?p.phaseKind:'abcd';
-  if(kind.value.startsWith('pack-')&&scope.value==='field')scope.value='only';
+  const half=kind.value.includes('between');
+  if((kind.value.startsWith('pack-')||half&&!p.phaseSearch)&&scope.value==='field')scope.value='only';
   const legacy=p.v==='271'||p.phaseSearch&&p.text!==undefined;
-  inspector.set(kind.value,Number(p.phaseStep)||0,false,p.phaseCells||'all',p.phaseStart||(legacy?'center':'both'));syncStep();
+  const step=p.phaseStep==null&&half?1:Number(p.phaseStep)||0;
+  inspector.set(kind.value,step,false,p.phaseCells||'all',p.phaseStart||(legacy||half?'center':'both'));syncStep();
  }
  const viewSource=el('view-source'),viewAB=el('view-ab');
  if(custom){
@@ -870,10 +876,18 @@ function createSpiralSearch(dialog,host){
   const mark=lineMarks[hit.i];
   addMatch(mark,hit,step);mark.classList.add('found');marked.set(hit.i,mark);
  }
+ function planCycle(config,kind){
+  const plan=SpiralLayout.cyclePlan(config.rows,cycleModes.get(kind));
+  if(config.phaseSearch!=='field'&&config.phaseKind?.includes('between')){
+   const reach=(config.phaseKind.endsWith('16')?1:0)+(config.phaseStart==='center'?0:1);
+   plan.side=Math.max(plan.side,2*(reach+1)+1);
+  }
+  return plan;
+ }
  function setupCycle(config,kind,log=[]){
   cancel();leaveCycle();clearMarks();pass=null;series=null;
   settings=config;clear();
-  const plan=SpiralLayout.cyclePlan(config.rows,cycleModes.get(kind));
+  const plan=planCycle(config,kind);
   cycle={kind,label:el(kind).textContent,plan,config,log,step:0,index:log.length,running:false};
   query.removeAttribute('data-pend');query.setAttribute('data-cycle','');
   origin.parentElement.hidden=period.hidden=false;
@@ -895,7 +909,7 @@ function createSpiralSearch(dialog,host){
    const fresh=kind==='cycle2'&&state[5]==='01'&&!(saved?.kind===kind&&saved.text===words.value&&!saved.log.length);
    const data=fresh?{log:[]}:saved;
    if(!fresh&&(!data||(data.kind??'cycle')!==kind||data.text!==words.value))return false;
-   const config=options(true),plan=SpiralLayout.cyclePlan(config.rows,cycleModes.get(kind));
+   const config=options(true),plan=planCycle(config,kind);
    if(state[1]!==plan.side||state[2]!==plan.side**2||data.log.length>config.rows.length||
       state[5]!==plan.prefix(data.log.length))return false;
    setupCycle(config,kind,data.log);cycle.step=step;cycle.retry=data.retry;settings=null;
@@ -968,7 +982,10 @@ function createSpiralSearch(dialog,host){
    let rounds=searchRounds();
    if(inspector&&['only','plus'].includes(settings.phaseSearch)&&settings.target!=='0'){
     const key=[host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells,settings.phaseStart].join('/');
-    if(phasePlan?.key!==key)phasePlan={key,tiles:SpiralPhases.tiles(host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells,settings.phaseStart)};
+    if(phasePlan?.key!==key){
+     const blocks=SpiralPhases.tiles(host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells,settings.phaseStart);
+     phasePlan={key,tiles:SpiralPhases.distinct(blocks)};
+    }
     const tiles=phasePlan.tiles;
     if(!tiles.length&&settings.phaseSearch==='only')throw Error('Для этих фаз не хватает клеток. Увеличьте квадрат или выберите «До края».');
     const extra=[];
@@ -984,6 +1001,20 @@ function createSpiralSearch(dialog,host){
      if(group.length)extra.push([{...task,tiles:group}]);
     }
     rounds=settings.phaseSearch==='only'?extra:rounds.concat(extra);
+    if(cycle&&settings.phaseSearch==='only'&&tiles[0]?.radius){
+     // A longer word cannot fit after any shift. Avoid cycling through
+     // every frame of a large square for a 2 × 2 neighbourhood.
+     let capacity=0;
+     for(const batch of rounds)for(const task of batch)for(const tile of task.tiles){
+      const length=spiralModes[task.mode]?tile.w*tile.h:Math.max(tile.w,tile.h);
+      capacity=Math.max(capacity,length*(task.reading==='pair'?2:1));
+     }
+     if(request.text.length-Number(request.skipFirstBit)>capacity){
+      cycle.retry=true;
+      pauseCycle('№'+(cycle.index+1)+' · До '+capacity+' бит на пути. Увеличьте шаг или выберите «До края».');
+      return;
+     }
+    }
    }
    const label=(settings.phaseSearch&&settings.phaseSearch!=='field'?' · Фазы '+kind.selectedOptions[0].text+(+settings.phaseKind?'':' · '+showPhases.textContent):'')+(settings.target==='every'?' · Все поля':'')+
     (hasPair(settings.target)?' · A+B '+readings[settings.emptyAB?'empty':settings.pairMode]:'')+

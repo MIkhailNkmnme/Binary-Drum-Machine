@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=276':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=277':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -142,6 +142,8 @@ const kvCatalog=(()=>{
    initial.build.modelContent={...classicStart,shape:six?'six':'pyramid6',direction:params.get('path')==='1'?'':'iso+-+',abcMask,
     numberPath:params.get('path')==='1',pathBits:params.get('bits')||'',
     rowLimit:Number.isInteger(rows)&&rows>0&&rows<=64?rows:7};
+   if(!six&&['between','between16'].includes(params.get('active3d')))
+    Object.assign(initial.build.modelContent,{direction:'',yaw:Math.PI+.25,pitch:.9});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
   if(['#units4','#even4','#cubes4','#front4','#levels4'].includes(location.hash)){

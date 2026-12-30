@@ -5861,7 +5861,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits,rhomb))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
  if(numbered)paintMoveNumbers(c,visible,axes);
- if(searchOn)pyramidSearch.paint(c,visible,cube);
+ if(searchOn)pyramidSearch.paint(c,visible,cube,axes);
  if(pathOn)numberPath.paint(c,visible,axes,cube,p=>{
   if(!rowSelected(p.y+1)||!keptCube(p,2))return null;
   const u=p.x*X[0]+p.y*Y[0]+p.z*Z[0],v=p.x*X[1]+p.y*Y[1]+p.z*Z[1];
