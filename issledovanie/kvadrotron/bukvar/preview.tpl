@@ -7,17 +7,21 @@ nav.hide{opacity:0;pointer-events:none}button{width:116px;height:36px;border:1px
 button[aria-pressed=true]{border:2px solid #80e8c0;color:#80e8c0}button:focus-visible,button:hover{border-color:#a9ecff}output{padding:0 8px;color:#a4e2ff}
 @media(max-width:750px){button,output{width:98px;font-size:11px;text-align:center;padding:0}button{height:42px}}
 #sectors:not([hidden]){display:flex;gap:4px;justify-content:center;flex-basis:100%}
-#sectors button{width:53px;font-size:16px}
+#sectors{flex-wrap:wrap}#sectors button[data-sector]{width:53px;font-size:16px}
+#sectors button[data-current]{box-shadow:inset 0 -4px #80e8c0}
+#sectors span{display:flex;gap:4px}
 </style><canvas width="@WIDTH@" height="@HEIGHT@" aria-label="Спираль. Фазы 16, 512, 1024. Четыре поля и лупа в центре"></canvas>
-<nav><output>Кадр @FRAME@</output><button id="auto" aria-pressed="true">Авто · 5 с</button><button id="next">Дальше →</button>
+<nav><output>Кадр @FRAME@</output><button id="auto" aria-pressed="true">Лупа · 5 с</button><button id="next">Дальше →</button>
 <button id="lens" aria-pressed="false" aria-keyshortcuts="1" title="Стробоскоп в лупе · 1 Гц">1 · Лупа ϟ</button>
-<button id="quarters" aria-pressed="false" aria-keyshortcuts="2" title="Разделить каждую фазу по диагоналям X. Верх и низ, затем право и лево">2 · Четверти ϟ</button>
+<button id="quarters" aria-pressed="false" aria-keyshortcuts="2" title="Разделить каждую фазу по диагоналям X. Вручную меняет пару. Авто запускает чередование">2 · Четверти ϟ</button>
 <button id="full">Во весь экран</button>
-<div id="sectors" role="group" aria-label="Какие треугольники мигают" hidden>
-<button aria-label="1 · Верх" data-sector="1" aria-pressed="true">1 ↑</button>
+<div id="sectors" role="group" aria-label="Выбор треугольников" hidden>
+<span><button id="manual" aria-pressed="true" title="Остановить и поменять пару один раз">Вручную</button>
+<button id="alternate" aria-pressed="false" title="Чередовать каждые полсекунды или остановить">Авто</button></span>
+<span><button aria-label="1 · Верх" data-sector="1" aria-pressed="true">1 ↑</button>
 <button aria-label="2 · Право" data-sector="2" aria-pressed="true">2 →</button>
 <button aria-label="3 · Низ" data-sector="4" aria-pressed="true">3 ↓</button>
-<button aria-label="4 · Лево" data-sector="8" aria-pressed="true">4 ←</button>
+<button aria-label="4 · Лево" data-sector="8" aria-pressed="true">4 ←</button></span>
 </div></nav>
 <script>
 @LENS@
@@ -25,6 +29,8 @@ const q=s=>document.querySelector(s),ctx=q('canvas').getContext('2d'),base=new I
 const {width:w,height:h}=ctx.canvas,scale=w===1080?1:2,aims=targets(scale,scale===1),nav=q('nav');
 let at=0,automatic=true,mode='',phase=0,tick,blink,hide;
 @SECTOR@
+@QUARTERS@
+const control=makeQuarterSwitch(paint);
 let selected=15,regions,mixed,normal,reverse;
 function triangles(){
  if(!regions){
@@ -43,7 +49,10 @@ function triangles(){
   normal=new Uint32Array(mixed.data.buffer).slice();
   new Uint32Array(mixed.data.buffer).set(reverse);input.putImageData(mixed,0,0);
  }
- const mask=selected&(phase?10:5),pixels=new Uint32Array(mixed.data.buffer);
+ q('#manual').setAttribute('aria-pressed',String(!control.running));
+ q('#alternate').setAttribute('aria-pressed',String(control.running));
+ const mask=selected&control.pair,pixels=new Uint32Array(mixed.data.buffer);
+ for(const b of document.querySelectorAll('[data-sector]'))b.toggleAttribute('data-current',!!(mask&Number(b.dataset.sector)));
  for(let i=0;i<regions.length;i++)pixels[i]=regions[i]&mask?reverse[i]:normal[i];
  ctx.putImageData(mixed,0,0);
 }
@@ -61,11 +70,11 @@ function controls(){
  hide=setTimeout(()=>{if(!nav.matches(':focus-visible')&&!nav.querySelector(':focus-visible'))nav.classList.add('hide')},4000);
 }
 function strobe(next){
- clearInterval(blink);mode=mode===next?'':next;phase=0;
+ clearInterval(blink);control.reset();mode=mode===next?'':next;phase=0;
  q('#sectors').hidden=mode!=='quarters';
  for(const id of ['lens','quarters'])q('#'+id).setAttribute('aria-pressed',String(mode===id));
  paint();
- if(mode)blink=setInterval(()=>{phase^=1;paint()},500);
+ if(mode==='lens')blink=setInterval(()=>{phase^=1;paint()},500);
 }
 base.onload=()=>{
  flipped.width=w;flipped.height=h;
@@ -83,7 +92,9 @@ base.onload=()=>{
  q('#auto').onclick=()=>{automatic=!automatic;timer()};
  q('#next').onclick=()=>{advance();timer()};
  for(const id of ['lens','quarters'])q('#'+id).onclick=()=>strobe(id);
- for(const button of q('#sectors').querySelectorAll('button'))button.onclick=()=>{
+ q('#manual').onclick=control.step;
+ q('#alternate').onclick=control.toggle;
+ for(const button of q('#sectors').querySelectorAll('[data-sector]'))button.onclick=()=>{
   const bit=Number(button.dataset.sector);selected^=bit;
   button.setAttribute('aria-pressed',String(!!(selected&bit)));paint();
  };

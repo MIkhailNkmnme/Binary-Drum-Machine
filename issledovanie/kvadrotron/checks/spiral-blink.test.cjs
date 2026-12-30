@@ -6,7 +6,7 @@ function setup(){
   if(!buttons.has(id))buttons.set(id,{addEventListener(type,fn){this.beforeClick=fn},toggleAttribute(){},setAttribute(key,value){this[key]=value}});
   return buttons.get(id);
  };
- const sectorButtons=[1,2,4,8].map(sector=>({dataset:{sector},setAttribute(key,value){this[key]=value}}));
+ const sectorButtons=[1,2,4,8].map(sector=>({dataset:{sector},toggleAttribute(k,v){this[k]=v},setAttribute(key,value){this[key]=value}}));
  byId('sp-sectors').querySelectorAll=()=>sectorButtons;
  const doc={addEventListener(type,fn){events[type]=fn}};
  const api=vm.runInNewContext(fs.readFileSync(require.resolve('../spiral-strobe.js'),'utf8')+';({mountSpiralBlink,mountSpiralStrobe})',{
@@ -22,7 +22,7 @@ function setup(){
  }};
  const globalStrobe=api.mountSpiralStrobe({byId,player,draw(){}});
  const mode=api.mountSpiralBlink({byId,openLens(){},draw(){},refresh(){},globalStrobe});
- return {mode,manual,auto,globalStrobe,sectorButtons,tick:()=>tick(),button:id=>byId('sp-blink-'+id),doc,events};
+ return {mode,manual,auto,globalStrobe,sectorButtons,running:()=>!!tick,tick:()=>tick?.(),button:id=>byId('sp-blink-'+id),doc,events};
 }
 test('Лупа · два полупериода за секунду, выключение и скрытие вкладки',()=>{
  const {mode,tick,button,events,doc}=setup();
@@ -35,9 +35,10 @@ test('Лупа · два полупериода за секунду, выклю�
  assert.equal(mode.mode,'');assert.equal(mode.inverted,false);
 });
 test('Четверти · верх с низом, затем право с левым, при переходе лупа перестаёт мигать',()=>{
- const {mode,tick,button}=setup();
+ const {mode,tick,button,auto}=setup();
  button('lens').onclick();tick();button('quarters').onclick();
  assert.equal(button('lens')['aria-pressed'],'false');
+ auto.click();
  for(const id of [5,10,5,10,5]){
   assert.equal(mode.sectors,id);assert.equal(mode.inverted,false);tick();
  }
@@ -48,7 +49,7 @@ test('Ручная фаза сохраняется при выборе четв�
  const {mode,manual,auto,globalStrobe,button,tick}=setup();
  manual.click();button('quarters').onclick();tick();
  assert.equal(globalStrobe.mono,true);assert.equal(manual['aria-pressed'],'true');
- manual.click();assert.equal(mode.mode,'quarters');assert.equal(globalStrobe.mono,false);
+ manual.click();assert.equal(mode.mode,'quarters');assert.equal(globalStrobe.mono,true);assert.equal(mode.sectors,10);
  manual.click();button('quarters').onclick();assert.equal(globalStrobe.mono,true);
  button('lens').onclick();assert.equal(globalStrobe.mono,true);
  auto.click();assert.equal(mode.mode,'');assert.equal(auto['aria-pressed'],'true');
@@ -56,9 +57,9 @@ test('Ручная фаза сохраняется при выборе четв�
 });
 
 test('У каждого из четырёх треугольников свой переключатель',()=>{
- const {mode,tick,button,sectorButtons}=setup();
+ const {mode,tick,button,sectorButtons,auto}=setup();
  button('quarters').onclick();
- sectorButtons[0].onclick();assert.equal(mode.sectors,4);
+ auto.click();sectorButtons[0].onclick();assert.equal(mode.sectors,4);
  tick();sectorButtons[3].onclick();assert.equal(mode.sectors,2);
  sectorButtons[1].onclick();assert.equal(mode.sectors,0);
  tick();sectorButtons[2].onclick();assert.equal(mode.sectors,0);
@@ -77,4 +78,24 @@ test('Диагонали · единственный сектор, симмет�
   }
   assert.equal(centre,w%2*h%2);
  }
+});
+
+test('Четверти · без часов до Авто, ручной шаг в обе стороны и остановка на видимой паре',()=>{
+ const {mode,manual,auto,button,tick,running,sectorButtons,doc,events}=setup();
+ button('quarters').onclick();
+ const check=(mask,clock)=>{
+  assert.equal(mode.sectors,mask);assert.equal(running(),clock);
+  assert.equal(manual['aria-pressed'],String(!clock));assert.equal(auto['aria-pressed'],String(clock));
+  for(const item of sectorButtons)assert.equal(item['data-current'],!!(item.dataset.sector&mask));
+ };
+ tick();check(5,false);
+ manual.click();tick();check(10,false);
+ manual.click();tick();check(5,false);
+ auto.click();tick();check(10,true);
+ auto.click();tick();check(10,false);
+ auto.click();tick();check(5,true);
+ manual.click();tick();check(10,false);
+ sectorButtons[1].onclick();tick();check(8,false);
+ auto.click();tick();check(5,true);
+ doc.hidden=true;events.visibilitychange();assert.equal(running(),false);assert.equal(mode.sectors,0);
 });

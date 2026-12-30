@@ -4,16 +4,21 @@ function mountSpiralStrobe({root,byId,player,playing,delay,draw}){
  const bits=byId('romb-strobe-bits'),paint=byId('romb-strobe-paint');
  const numerator=byId('romb-strobe-numerator'),denominator=byId('romb-strobe-denominator');
  const group=byId('romb-strobe-group');
+ let quarters=null;
  let mono=false,rgb=false,automatic=false,inverted=false,n=1,d=1;
  let lastFrame=null,units=0,anchor=0,raf=0,paused=false;
  const {strobeManualButton:manual,strobeAutoButton:auto}=player.mountStrobe({
   root,byId,draftTwo:true,grouped:true,fieldId:'sp-player',
-  manual(){defaultChannel();setMode(false,!inverted)},
-  auto(){defaultChannel();setMode(!automatic,false)}
+  manual(){if(quarters)return quarters.step();defaultChannel();setMode(false,!inverted)},
+  auto(){if(quarters)return quarters.toggle();defaultChannel();setMode(!automatic,false)}
  });
+ const titles=[manual.title,auto.title];
  function defaultChannel(){if(!mono&&!rgb)mono=true}
  function sync(){
-  for(const [button,on] of [[bits,mono],[paint,rgb],[manual,!automatic&&inverted],[auto,automatic]]){
+  manual.title=quarters?'Остановить автоматику и один раз поменять пару треугольников':titles[0];
+  auto.title=quarters?'Чередовать пары каждые полсекунды или остановить на текущей паре':titles[1];
+  const running=quarters?quarters.running:automatic;
+  for(const [button,on] of [[bits,mono],[paint,rgb],[manual,!running&&(!!quarters||inverted)],[auto,running]]){
    button.setAttribute('aria-pressed',String(on));
   }
   group.toggleAttribute('data-inverted',inverted);
@@ -74,25 +79,46 @@ function mountSpiralStrobe({root,byId,player,playing,delay,draw}){
   draw();
  }
  document.addEventListener('visibilitychange',refresh);
- return {frame,refresh,autoButton:auto,stopAuto(){if(automatic)setMode(false,false)},stop:()=>setMode(false,false),
+ return {frame,refresh,autoButton:auto,setQuarters(value){quarters=value;sync()},stopAuto(){if(automatic)setMode(false,false)},stop:()=>setMode(false,false),
   get mono(){return mono&&inverted},get rgb(){return rgb&&inverted}};
 }
 
+// Both standalone pages embed this same switch. Only «Авто» starts the clock.
+function makeQuarterSwitch(changed){
+ let pair=5,clock=null;
+ function pause(){if(clock!==null)clearInterval(clock);clock=null}
+ function advance(){pair^=15;changed()}
+ return {
+  get running(){return clock!==null},
+  get pair(){return pair},
+  reset(){pause();pair=5},
+  step(){pause();advance()},
+  toggle(){if(clock===null)clock=setInterval(advance,500);else pause();changed()}
+ };
+}
+if(typeof module!=='undefined')module.exports={makeQuarterSwitch};
 // Independent of the playback clock. These modes also work on a still frame.
 function mountSpiralBlink({byId,openLens,refresh,draw,globalStrobe}){
  const lens=byId('sp-blink-lens'),quarters=byId('sp-blink-quarters');
  let mode='',phase=0,clock,selected=15;
  const sectors=byId('sp-sectors');
- for(const button of sectors.querySelectorAll('[data-sector]'))button.onclick=()=>{
+ const buttons=sectors.querySelectorAll('[data-sector]');
+ const control=makeQuarterSwitch(()=>{globalStrobe.setQuarters(control);showPair();draw()});
+ function showPair(){
+  for(const b of buttons)b.toggleAttribute('data-current',!!(selected&control.pair&Number(b.dataset.sector)));
+ }
+ for(const button of buttons)button.onclick=()=>{
   const bit=Number(button.dataset.sector);
   selected^=bit;
   button.setAttribute('aria-pressed',String(!!(selected&bit)));
-  draw();
+  showPair();draw();
  };
  function set(next){
   const previous=mode;
   clearInterval(clock);mode=next;phase=0;
-  // Only one clock at a time. Manual phase is the baseline for local inversions.
+  control.reset();
+  globalStrobe.setQuarters(next==='quarters'?control:null);
+  if(next==='quarters')showPair();
   if(next)globalStrobe.stopAuto();
   if(next==='lens')openLens();
   lens.setAttribute('aria-pressed',String(next==='lens'));
@@ -100,17 +126,14 @@ function mountSpiralBlink({byId,openLens,refresh,draw,globalStrobe}){
   sectors.hidden=next!=='quarters';
   if(previous==='quarters'||next==='quarters')draw();
   else if(previous==='lens')refresh();
-  if(next)clock=setInterval(()=>{
-   phase^=1;
-   if(mode==='lens')refresh();else draw();
-  },500);
+  if(next==='lens')clock=setInterval(()=>{phase^=1;refresh()},500);
  }
  const stop=()=>{if(mode)set('')};
  lens.onclick=()=>set(mode==='lens'?'':'lens');
  quarters.onclick=()=>set(mode==='quarters'?'':'quarters');
- globalStrobe.autoButton.addEventListener('click',stop,true);
+ globalStrobe.autoButton.addEventListener('click',()=>{if(mode==='lens')stop()},true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  window.addEventListener('pagehide',stop);
  return {stop,get mode(){return mode},get inverted(){return mode==='lens'&&phase===1},
-  get sectors(){return mode==='quarters'?selected&(phase?10:5):0}};
+  get sectors(){return mode==='quarters'?selected&control.pair:0}};
 }

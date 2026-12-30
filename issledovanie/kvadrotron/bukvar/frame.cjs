@@ -124,5 +124,5 @@ function render(scale,mark){
 if(movie){loadImage('mark.png').then(mark=>render(mobile?1:2,mark));return}
 if(!mobile)render(1);
 const normal=render(mobile?1:2);
-const html=fs.readFileSync('preview.tpl','utf8').replaceAll('@WIDTH@',String(W)).replaceAll('@HEIGHT@',String(H)).replaceAll('@FRAME@',String(step)).replace('@SOURCE@',normal.toString('base64')).replace('@TILES@',JSON.stringify(rectangles)).replace('@SECTOR@',Layout.sector.toString()).replace('@LENS@',fs.readFileSync('lens.js','utf8'));
+const html=fs.readFileSync('preview.tpl','utf8').replaceAll('@WIDTH@',String(W)).replaceAll('@HEIGHT@',String(H)).replaceAll('@FRAME@',String(step)).replace('@SOURCE@',normal.toString('base64')).replace('@TILES@',JSON.stringify(rectangles)).replace('@SECTOR@',Layout.sector.toString()).replace('@QUARTERS@',require('../spiral-strobe.js').makeQuarterSwitch.toString()).replace('@LENS@',fs.readFileSync('lens.js','utf8'));
 fs.writeFileSync(mobile?'mobile.html':'index.html',html);

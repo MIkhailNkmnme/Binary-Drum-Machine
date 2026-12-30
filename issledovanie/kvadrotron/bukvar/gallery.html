@@ -42,7 +42,7 @@ figcaption b{font-variant-numeric:tabular-nums}
 </head>
 <body>
 <main>
-<nav><a href="../../Zerkalius-issledovanie.html?v=373#bukvar-bitpolya">← Исследования</a><span>ЗЕРКАЛИУС　/　КАДР 3666</span></nav>
+<nav><a href="../../Zerkalius-issledovanie.html?v=374#bukvar-bitpolya">← Исследования</a><span>ЗЕРКАЛИУС　/　КАДР 3666</span></nav>
 <h1>Букварь Битполя</h1>
 <p>Одна строка битов расходится из центра в две стороны. Проследите, как из неё получаются <b class="cyan">A</b> и <b class="pink">B</b>, где в A+B остаются пустые клетки и почему в <b class="violet">XOR</b> на их месте стоят нули.</p>
 <div class="links"><a href="#build">Построение</a><a href="#frame">Картинки и лупа</a><a href="#windows">Четыре окна</a><a href="#phases">Фазы до 2048</a></div>
@@ -59,8 +59,8 @@ figcaption b{font-variant-numeric:tabular-nums}
 <section id="frame">
 <div class="eyebrow">16　/　512　/　1024 ФАЗЫ</div>
 <h2>Кадр 3666 с лупой</h2>
-<p>Нажмите на картинку, чтобы открыть PNG. В HTML лупа меняет участок каждые 5 секунд. Клавиша 1 включает стробоскоп в лупе, клавиша 2 чередует треугольники внутри каждой фазы. На телефоне коснитесь экрана, чтобы увидеть кнопки.</p>
-<div class="links"><a href="./?v=266">HTML с лупой · 4К</a><a href="mobile.html?v=266">HTML с лупой · Телефон</a><a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024#spiral/triangle/512/131769/both/3666">Запустить в Спирали</a></div>
+<p>Нажмите на картинку, чтобы открыть PNG. В HTML лупа меняет участок каждые 5 секунд. Клавиша 1 включает стробоскоп в лупе, клавиша 2 открывает четверти. «Вручную» меняет пару треугольников один раз. «Авто» запускает чередование и по второму нажатию останавливает его. На телефоне коснитесь экрана, чтобы увидеть кнопки.</p>
+<div class="links"><a href="./?v=268">HTML с лупой · 4К</a><a href="mobile.html?v=268">HTML с лупой · Телефон</a><a href="../?v=268&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024#spiral/triangle/512/131769/both/3666">Запустить в Спирали</a></div>
 <div class="gallery">
 <figure><a href="frame-3666-2x.png"><img alt="Кадр 3666 с ромбовидной лупой в центре" width="3840" height="2160" src="frame-3666-2x.png" loading="lazy"></a><figcaption><b>4К</b> <a href="frame-3666-2x.png">2 × 2 пикселя на клетку</a> <a href="frame-3666-1x.png">1 × 1</a></figcaption></figure>
 <figure><a href="frame-3666-1x-mobile.png"><img alt="Вертикальная компоновка с большой лупой" width="1080" height="1920" src="frame-3666-1x-mobile.png" loading="lazy"></a><figcaption><a href="frame-3666-1x-mobile.png">Телефон · 1080 × 1920</a></figcaption></figure>
@@ -82,13 +82,13 @@ figcaption b{font-variant-numeric:tabular-nums}
 <h2>От 16 до 2048 фаз</h2>
 <p>На уровне 2048 в одну фазу попадает каждая 32-я клетка по горизонтали и каждая 64-я по вертикали. Получаются участки шириной 11 или 12 и высотой 5 или 6 клеток. Вместе они восстанавливают все 131 769 клеток каждого окна.</p>
 <div class="grid">
-<figure id="phase-16"><a href="phase-16.png"><img loading="lazy" alt="16 фаз" width="1504" height="1504" src="phase-16.png"></a><figcaption><b>16 · 4 × 4</b><a href="phase-16.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
-<figure id="phase-512"><a href="phase-512.png"><img loading="lazy" alt="512 фаз" width="1624" height="1624" src="phase-512.png"></a><figcaption><b>512 · 16 × 32</b><a href="phase-512.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=512#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
-<figure id="phase-1024"><a href="phase-1024.png"><img loading="lazy" alt="1024 фаз" width="1624" height="1624" src="phase-1024.png"></a><figcaption><b>1024 · 32 × 32</b><a href="phase-1024.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=1024#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
-<figure id="phase-2048"><a href="phase-2048.png"><img loading="lazy" alt="2048 фаз" width="1752" height="1752" src="phase-2048.png"></a><figcaption><b>2048 · 32 × 64</b><a href="phase-2048.png">PNG</a> <a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=2048#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-16"><a href="phase-16.png"><img loading="lazy" alt="16 фаз" width="1504" height="1504" src="phase-16.png"></a><figcaption><b>16 · 4 × 4</b><a href="phase-16.png">PNG</a> <a href="../?v=268&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-512"><a href="phase-512.png"><img loading="lazy" alt="512 фаз" width="1624" height="1624" src="phase-512.png"></a><figcaption><b>512 · 16 × 32</b><a href="phase-512.png">PNG</a> <a href="../?v=268&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=512#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-1024"><a href="phase-1024.png"><img loading="lazy" alt="1024 фаз" width="1624" height="1624" src="phase-1024.png"></a><figcaption><b>1024 · 32 × 32</b><a href="phase-1024.png">PNG</a> <a href="../?v=268&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=1024#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
+<figure id="phase-2048"><a href="phase-2048.png"><img loading="lazy" alt="2048 фаз" width="1752" height="1752" src="phase-2048.png"></a><figcaption><b>2048 · 32 × 64</b><a href="phase-2048.png">PNG</a> <a href="../?v=268&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=2048#spiral/triangle/512/131769/both/3666">В Спирали</a></figcaption></figure>
 </div>
 <p style="margin-top:24px">Уровень 2048 можно включить отдельно или вместе с тремя уровнями из видео.</p>
-<div class="links"><a href="phase-all.png">Все четыре уровня · PNG</a><a href="../?v=267&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024,2048#spiral/triangle/512/131769/both/3666">Сравнить в Спирали</a></div>
+<div class="links"><a href="phase-all.png">Все четыре уровня · PNG</a><a href="../?v=268&amp;empty=3&amp;overview=1&amp;sourceHidden=1&amp;grid=0&amp;square=1&amp;levels=16,512,1024,2048#spiral/triangle/512/131769/both/3666">Сравнить в Спирали</a></div>
 </section>
 </main>
 <script>
