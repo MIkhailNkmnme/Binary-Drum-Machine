@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {sierpinski}=require('../spiral-sources.js');
+const {sierpinski,fibonacci,fibonacciWords}=require('../spiral-sources.js');
 
 test('Ромб вниз · общий средний ряд и продолжение без отражения',()=>{
  assert.deepEqual(sierpinski('serp-down',1),['1']);
@@ -38,4 +38,29 @@ test('Ромб вниз · независимый расчёт на общей �
   assert.equal(offset,stream.length);
   if((n&(n-1))===0)assert.equal(stream.slice(n*n),'0'.repeat(mid*mid));
  }
+});
+
+test('Фибоначчи · двоичная запись F0…F511 без потери старших разрядов',()=>{
+ const rows=fibonacci(512);
+ assert.deepEqual(rows.slice(0,9),['0','1','1','10','11','101','1000','1101','10101']);
+ assert.deepEqual(fibonacci(256),rows.slice(0,256));
+ assert.equal(rows.length,512);
+ // F(2k) and F(2k+1) from the pair F(k), F(k+1).
+ function pair(i){
+  if(!i)return [0n,1n];
+  const [a,b]=pair(i>>1),even=a*(2n*b-a),odd=a*a+b*b;
+  return i%2?[odd,even+odd]:[even,odd];
+ }
+ rows.forEach((row,i)=>assert.equal(row,pair(i)[0].toString(2)));
+});
+
+test('Слово Фибоначчи · полные подстановки до предела поиска',()=>{
+ const next=row=>row.replace(/[01]/g,bit=>bit==='0'?'01':'0');
+ let expected='0';
+ for(const row of fibonacciWords){
+  assert.equal(row,expected);
+  assert.ok(row.length<=4096);
+  expected=next(row);
+ }
+ assert.ok(expected.length>4096);
 });

@@ -9,6 +9,20 @@ const KvSearchSource=(()=>{
   }
   return result;
  }
+ // F0 = 0, F1 = 1. Keep both ones and the exact bits beyond 2^53.
+ function fibonacci(n){
+  let a=0n,b=1n;
+  return Array.from({length:n},()=>{
+   const row=a.toString(2);
+   [a,b]=[b,a+b];
+   return row;
+  });
+ }
+ // Whole words only. The next substitution would exceed the search row limit.
+ const fibonacciWords=['0','01'];
+ while(fibonacciWords.at(-1).length+fibonacciWords.at(-2).length<=4096){
+  fibonacciWords.push(fibonacciWords.at(-1)+fibonacciWords.at(-2));
+ }
  function sierpinski(kind,n){
   if(kind==='serp-carpet'){
    let grid=['1'];
@@ -53,6 +67,6 @@ const KvSearchSource=(()=>{
   }
   return positions;
  }
- return {extend,sierpinski,squarePath};
+ return {extend,sierpinski,squarePath,fibonacci,fibonacciWords};
 })();
 if(typeof module!=='undefined')module.exports=KvSearchSource;

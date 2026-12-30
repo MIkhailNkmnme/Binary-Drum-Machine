@@ -307,6 +307,8 @@ function createSpiralSearch(dialog,host){
   ['30',automaton(30)],
   ['60',automaton(60)],
   ['Начальная',ZZ_INITIAL_ROWS,true],
+  ['Фибоначчи',KvSearchSource.fibonacci(256)],
+  ['Слово Фибоначчи',KvSearchSource.fibonacciWords],
   ['Серп · Сжатый',host.sierpinski('serp',256)],
   ['Серп · Перевёрнутый',host.sierpinski('serp-up',256)],
   ['Серп · Инверсия',host.sierpinski('serp-not',256)],

@@ -19,7 +19,7 @@ const kvSpiral=(()=>{
  strideInput.maxLength=7;strideInput.setAttribute('aria-label','Битов за шаг');
  const editor=get('sequence'),edit=dialog.querySelector('#sp-edit');
  const choices=[...dialog.querySelectorAll('[data-source]')];
- const kinds=new Map(choices.map(b=>[b.dataset.source,b.textContent]));
+ const kinds=new Map(choices.map(b=>[b.dataset.source,b.getAttribute('aria-label')||b.textContent]));
  kinds.set('initial','Начальная'); // Existing links and saved frames only.
  const tableKinds=new Map([['table-rows','Таблица · горизонтали →'],['table-diagonal','Таблица · диагонали ↗']]);
  let tableLine='',tableCode='';
@@ -66,7 +66,7 @@ const kvSpiral=(()=>{
    return line;
   });
  }
- const {extend,sierpinski}=KvSearchSource;
+ const {extend,sierpinski,fibonacci,fibonacciWords}=KvSearchSource;
  function parseRows(text){
   if(text.length>2100000)throw Error('Слишком длинная запись.');
   const lines=text.split(/\r?\n/),out=[];
@@ -92,8 +92,9 @@ const kvSpiral=(()=>{
   pendulum.show(isPend);sourceGap=1;
   let generated;
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
-  size.max=carpet?5:512;
-  const dim=number(n,1,+size.max,carpet?3:serpi?32:source==='initial'?8:39);
+  size.max=carpet?5:source==='fib-word'?fibonacciWords.length:512;
+  const defaults={initial:8,fib:256,'fib-word':fibonacciWords.length,'serp-carpet':3};
+  const dim=number(n,1,+size.max,defaults[source]??(serpi?32:39));
   size.value=dim;
   get('dimension').hidden=source==='custom'||fromTable;
   get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||source==='serp-down'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
@@ -101,6 +102,8 @@ const kvSpiral=(()=>{
    generated=pendulum.read(dim);rows=generated.rows;sourceGap=generated.gap;
   }else if(source==='triangle')rows=unfold(dim);
   else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
+  else if(source==='fib')rows=fibonacci(dim);
+  else if(source==='fib-word')rows=fibonacciWords.slice(0,dim);
   else if(serpi)rows=sierpinski(source,dim);
   else{
    // Длинную строку переносим только в левом окне. В ссылке и редакторе
@@ -1926,8 +1929,9 @@ const kvSpiral=(()=>{
    pendulum.expand();return;
   }
   if(kind===source)return;
-  // Для сравнения −1 и сжатого Серпинского оставляем столько же строк.
-  const n=kind.startsWith('serp')&&kind!=='serp-carpet'&&source!=='serp-carpet'&&source!=='custom'&&!tableKinds.has(source)
+  // Для сравнения источников сохраняем число рядов в пределах нового режима.
+  const byRows=kind==='fib'||kind==='fib-word'||kind.startsWith('serp')&&kind!=='serp-carpet';
+  const n=byRows&&source!=='serp-carpet'&&source!=='custom'&&!tableKinds.has(source)
    ?(source==='triangle'?rows.length:+size.value):undefined;
   readSource(kind,n);save();
  };
