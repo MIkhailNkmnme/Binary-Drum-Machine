@@ -1925,7 +1925,34 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #sq-py-count{color:#99d5ff;margin-right:6px}
 #scale-squares-25 #sq-py-bar #sq-py-pause{font-size:10px;white-space:nowrap}
 @media(max-width:720px),(max-height:540px){
- #scale-squares-25 .sq-field-title:has(#sq-py-bar:not([hidden])) :is(#sq-hub,h1,.kv-band:not(.kv-count),#spiral-open,#sq-table-rhomb,#sq-path-toggle,#sq-abcdef-count,#sq-path-bar),
- #scale-squares-25:has(#sq-py-bar:not([hidden])) .sq-panel:is([data-panel=levels],[data-panel=rotation],[data-panel=player],[data-panel=views]){display:none!important}
+ #scale-squares-25 .sq-field-title:has(:is(#sq-py-bar,#sq-py-boards):not([hidden])) :is(#sq-hub,h1,.kv-band:not(.kv-count),#spiral-open,#sq-table-rhomb,#sq-path-toggle,#sq-abcdef-count,#sq-path-bar),
+ #scale-squares-25:has(:is(#sq-py-bar,#sq-py-boards):not([hidden])) .sq-panel:is([data-panel=levels],[data-panel=rotation],[data-panel=player],[data-panel=views]){display:none!important}
  #scale-squares-25 #sq-py-bar:not([hidden]){max-height:30dvh;overflow:auto}
+}
+
+/* Стыки на нижних гранях A. Цвет кнопок соответствует кубикам и меткам. */
+#scale-squares-25 #sq-abcdef-pieces :is(#sq-py-four,#sq-py-sixteen){
+ width:auto;padding:0 7px;--c:#b9afff
+}
+#sq-py-boards:not([hidden]){
+ display:flex;flex-wrap:wrap;align-items:center;gap:4px;order:5;flex:1 0 100%;min-width:0;
+ font:600 12px/1.35 system-ui;color:#bee1ff;--c:#bee1ff;text-transform:none
+}
+#sq-py-corners{display:grid;grid-template-columns:repeat(4,auto);gap:2px}
+#sq-py-corners:has(:nth-child(5)){grid-template-columns:repeat(16,auto)}
+#scale-squares-25 #sq-py-boards button{
+ width:auto;min-width:34px;height:28px;padding:0 5px;font:650 11px/1 system-ui;
+ color:var(--c);border:1px solid var(--c);background:#0e1929
+}
+#scale-squares-25 #sq-py-boards [data-board=common]{--c:#ffcd65}
+#scale-squares-25 #sq-py-boards button[aria-pressed=true]{background:var(--c);color:#09141e}
+#scale-squares-25 #sq-py-boards button:hover{border-color:white}
+#sq-py-summary{margin-inline:4px;font-variant-numeric:tabular-nums}
+@media(max-width:1080px){
+ #sq-py-corners:has(:nth-child(5)){grid-template-columns:repeat(8,auto)}
+}
+@media(max-width:620px){
+ #sq-py-corners:has(:nth-child(5)){order:1;flex-basis:100%}
+ #scale-squares-25 #sq-py-boards button{min-width:28px;padding-inline:2px}
+ #sq-py-summary{font-size:11px;margin:0}
 }

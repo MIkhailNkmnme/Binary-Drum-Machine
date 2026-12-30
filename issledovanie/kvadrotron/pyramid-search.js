@@ -57,13 +57,28 @@ const PyramidSearch=(()=>{
  function inside(vertex,x,y,z){
   return Math.max(Math.abs(x-vertex.X),Math.abs(z-vertex.Z))<=y-vertex.Y;
  }
- function prepare(grid,{scope,phase,dir}){
-  const {n,members,slots}=grid,groups=[];
+ // One bit per corner. A cell shared by several regions is still one cube.
+ function boardMask(roots,x,y,z){
+  let bits=0;
+  for(let i=0;i<roots.length;i++)if(inside(roots[i],x,y,z))bits|=1<<i;
+  return bits;
+ }
+ function prepare(grid,{scope,phase,dir,board=''}){
+  const {n,slots}=grid,groups=[];
+  let members=grid.members;
   const roots=corners(scope),r=(n-1)/2;
-  const regions=roots.length?roots.map(vertex=>({part:'',vertex})):(groupNames[scope]||[scope]).map(part=>({part}));
+  const active=roots.filter(v=>members[(v.y*n+v.z+r)*n+v.x+r]&1);
+  if(board==='common'&&active.length){
+   // Filter the whole route, including intermediate cells. Keep anchors above it.
+   members=members.slice();
+   for(let k=0;k<members.length;k++)if(members[k]){
+    const bits=boardMask(active,k%n-r,Math.floor(k/(n*n)),Math.floor(k/n)%n-r);
+    if(!(bits&(bits-1)))members[k]=0;
+   }
+  }
+  const regions=roots.length?active.filter(v=>!board||board==='common'||board===v.name).map(vertex=>({part:'',vertex})):(groupNames[scope]||[scope]).map(part=>({part}));
   for(const {part,vertex} of regions)for(const f of phase==='each'?[1,2,3,4]:[Number(phase)]){
    const required=mask(part),starts=[];
-   if(vertex&&!(members[(vertex.y*n+vertex.z+r)*n+vertex.x+r]&1))continue;
    for(let k=0;k<members.length;k++){
     if(!members[k]||(members[k]&required)!==required)continue;
     if(f&&1+(k%n%2)+2*(Math.floor(k/n)%n%2)!==f)continue;
@@ -114,7 +129,7 @@ const PyramidSearch=(()=>{
   }
   return null;
  }
- return {geometry,prepare,find,offsets,vectors,corners};
+ return {geometry,prepare,find,offsets,vectors,corners,boardMask};
 })();
 if(typeof module!=='undefined')module.exports=PyramidSearch;
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){

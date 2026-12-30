@@ -55,7 +55,7 @@ const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
 }):null;
 let abcMask=63,abcCache=null;
 const pyramidSearch=host.querySelector('#sq-py-bar')?kvCatalog.mountPyramidSearch(host,
- ()=>({height:rowLimit,cubes:abcLayers()[0]?.cubes||[],include:shownPoint}),scheduleSpace):null;
+ ()=>({height:rowLimit,cubes:abcLayers()[0]?.cubes||[],include:shownPoint}),scheduleSpace,()=>{clearFace();scheduleSpace();save()}):null;
 function syncPyramidSearch(){
  pyramidSearch?.sync(abcActive()&&shape==='pyramid6'&&rowLimit<=64,rowLimit,
   [shape,rowLimit,abcMask,...(rowFilter||[])].join('/'));
@@ -73,7 +73,7 @@ if(abcBar){
    abcMask^=1<<i;
    clearFace();syncABC();scheduleSpace();save();
   };
-  abcCount.before(button);abcButtons.push(button);
+  (host.querySelector('#sq-py-four')||abcCount).before(button);abcButtons.push(button);
  }
 }
 function syncABC(){
@@ -2458,7 +2458,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,...numberPath?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -5861,7 +5861,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  if(!opaque||!solidRenderer?.(c,visible,axes,ox,oy,scale,ratio,palette,bg,labelUnits,rhomb))
   paintDepth(c,visible,axes,ox,oy,scale,ratio,cube);
  if(numbered)paintMoveNumbers(c,visible,axes);
- if(searchOn)pyramidSearch.paint(c,visible,cube,axes);
+ if(searchOn)pyramidSearch.paint(c,visible,cube,axes,ox,oy,scale);
  if(pathOn)numberPath.paint(c,visible,axes,cube,p=>{
   if(!rowSelected(p.y+1)||!keptCube(p,2))return null;
   const u=p.x*X[0]+p.y*Y[0]+p.z*Z[0],v=p.x*X[1]+p.y*Y[1]+p.z*Z[1];
@@ -6096,7 +6096,8 @@ function paintSpace(state=cameraState()){
  const inRows=d=>d.band&&d.band.last>=1&&d.band.last<=limit&&shownPoint(d)&&
   (!fiveRow||d.band.first<=fiveRow&&fiveRow<=d.band.last);
  const subset=layers=>layers.map(layer=>({...layer,cubes:layer.cubes.filter(inRows)})).filter(layer=>layer.cubes.length);
- const displayed=single?source:model.map(layer=>displayLayer(layer,cross));
+ const boards=abc&&!preview&&pyramidSearch?.boards;
+ const displayed=single?source:model.map(layer=>displayLayer(boards?pyramidSearch.boardView(layer):layer,cross));
  const list=limit?subset(displayed):displayed,gap=layerGap,n=list.length;
  if(limit){
   fiveScene=null;
@@ -6157,6 +6158,7 @@ function paintSpace(state=cameraState()){
  const count=cross?list.reduce((sum,l)=>sum+cubeCount(l),0):0;
  if(abc){
   const info=rowLimit>64?'ABCDEF · от 1 до 64 рядов':'Кубиков '+count+' · Общих '+abcShared;
+  if(boards)pyramidSearch.summary(count,abcShared);
   if(abcCount.textContent!==info)abcCount.textContent=info;
   if(numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
  }
@@ -6168,8 +6170,11 @@ function paintSpace(state=cameraState()){
  volume.setAttribute('aria-label',viewTitle+'. '+summary);
  }
  c.textAlign='center';c.textBaseline='middle';c.font=kvFonts.canvas(13,500);
- if(!n){
+ if(!n||boards&&!count){
   if(!preview){pendingSnap=null;clearFace();refreshZone(w,h,()=>{})}
+  if(boards){
+   c.fillStyle=fg;c.fillText(pyramidSearch.empty(),w/2,h/2,w-16);return;
+  }
   if(limit){
    c.fillStyle=fg;c.fillText('Нет видимых битов в выбранных рядах',w/2,h/2,w-16);return;
   }
@@ -7895,6 +7900,7 @@ function restore(state,useQuery=true){
  tallRows=abcShape(shape)&&Number.isInteger(m.tallRows)&&m.tallRows>64&&m.tallRows<=512?m.tallRows:0;
  tallFilter=tallRows&&Array.isArray(m.tallFilter)?m.tallFilter.filter(r=>Number.isInteger(r)&&r>0&&r<=tallRows):null;
  numberPath?.restore(m);
+ pyramidSearch?.restoreBoards(m);
  abcMask=Number.isInteger(m.abcMask)&&m.abcMask>=0&&m.abcMask<=63?m.abcMask:63;
  yaw=Number.isFinite(m?.yaw)?m.yaw:-.73;
  pitch=Number.isFinite(m?.pitch)?m.pitch:.47;

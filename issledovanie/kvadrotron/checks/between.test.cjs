@@ -97,3 +97,27 @@ test('Кватроскоп · центры нижних углов A совпа�
   }
  }
 });
+test('В пирамиде выбор шахматки и общих кубиков ограничивает весь маршрут',()=>{
+ const grid=[];
+ for(let y=0;y<3;y++)for(let z=-y;z<=y;z++)for(let x=-y;x<=y;x++)grid.push({x,y,z,members:members(x,y,z)});
+ const g=Pyramid.geometry(3,grid,squarePath);
+ for(const [scope,total,shared,solo] of [['between',34,26,20],['between16',25,21,4]]){
+  const roots=Pyramid.corners(scope);
+  const prepare=board=>Pyramid.prepare(g,{scope,board,phase:'0',dir:'all'});
+  const cells=plan=>new Set(plan.groups.flatMap(group=>[...group.starts]));
+  assert.equal(cells(prepare('')).size,total);
+  const common=prepare('common');
+  assert.equal(cells(common).size,shared);
+  for(const v of roots){
+   const plan=prepare(v.name);
+   assert.equal(plan.groups.length,1);
+   assert.equal(cells(plan).size,solo);
+   assert.equal(Pyramid.find(plan,'0','00').vertex.name,v.name);
+  }
+  for(const [k,member] of common.members.entries())if(member){
+   const bits=Pyramid.boardMask(roots,k%5-2,Math.floor(k/25),Math.floor(k/5)%5-2);
+   assert.ok(bits&(bits-1));
+  }
+  assert.equal(g.members.filter(Boolean).length,35);
+ }
+});

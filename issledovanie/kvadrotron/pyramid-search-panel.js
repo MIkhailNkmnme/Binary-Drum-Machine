@@ -1,4 +1,4 @@
-kvCatalog.mountPyramidSearch=function(host,model,redraw){
+kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
  'use strict';
  const get=id=>host.querySelector('#sq-py-'+id);
  const toggle=get('toggle'),bar=get('bar'),words=get('words'),run=get('run'),status=get('status');
@@ -42,11 +42,90 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   pressed(pause,saved.pause!==false);
  }
  restore();
+ // Быстрый просмотр в самой пирамиде. A–F остаются фильтром исходных кубиков.
+ const boards=get('boards'),buttons=get('corners'),four=get('four'),sixteen=get('sixteen');
+ const originalCount=host.querySelector('#sq-abcdef-count'),pathToggle=host.querySelector('#sq-path-toggle');
+ const colors=['#58dcff','#ff92ac','#80edbc','#c9a3ff'],gold='#ffcd65';
+ let boardScope='',choice='',roots=[],cached=null,previousScope=scope.value;
+ function syncBoards(){
+  four.hidden=sixteen.hidden=toggle.hidden;
+  boards.hidden=toggle.hidden||!boardScope;
+  originalCount.hidden=pathToggle.hidden=!boards.hidden;
+  const label=boards.hidden?'Все фазы':'Любая чётность';
+  if(phase.options[0].text!==label)phase.options[0].text=label;
+  pressed(four,boardScope==='between');pressed(sixteen,boardScope==='between16');
+  for(const btn of boards.querySelectorAll('[data-board]'))pressed(btn,btn.dataset.board===choice);
+ }
+ function setBoards(kind,pick=''){
+  if(kind!==boardScope){
+   if(!boardScope)previousScope=scope.value;
+   boardScope=kind;
+   roots=PyramidSearch.corners(kind);
+   buttons.replaceChildren();
+   for(const [i,v] of roots.entries()){
+    const b=document.createElement('button');
+    b.type='button';b.textContent=b.dataset.board=v.name;
+    v.color=colors[roots.length===4?i:i>>2];
+    b.style.setProperty('--c',v.color);
+    b.title='Показать только '+v.name+' · Центр ('+[v.X,v.Y,v.Z].join(', ')+')';
+    buttons.append(b);
+   }
+  }
+  choice=pick==='common'||roots.some(v=>v.name===pick)?pick:'';
+  scope.value=kind||previousScope;
+  cached=null;syncBoards();clear();
+ }
+ function choose(kind,pick){
+  setBoards(kind,pick);remember();commit();
+ }
+ four.onclick=()=>choose(boardScope==='between'?'':'between');
+ sixteen.onclick=()=>choose(boardScope==='between16'?'':'between16');
+ get('close').onclick=()=>choose('');
+ boards.onclick=e=>{
+  const b=e.target.closest('[data-board]');
+  if(b)choose(boardScope,b.dataset.board);
+ };
+ function restoreBoards({cornerBoards}){
+  const kind=cornerBoards?.scope;
+  if(kind==='between'||kind==='between16')setBoards(kind,cornerBoards.choice);
+  else if(boardScope)setBoards('');
+ }
+ function snapshot(){
+  return boardScope?{cornerBoards:{scope:boardScope,choice}}:{};
+ }
+ function boardView(layer){
+  if(cached?.layer===layer)return cached.view;
+  const {include}=model(),cubes=[];
+  // В каждом ряду родительские A включаются вместе. Скрытие ряда убирает и его центры.
+  const anchored=layer.cubes.some(d=>d.y===roots[0].y&&d.members==='A'&&include(d));
+  const solo=roots.findIndex(v=>v.name===choice);
+  if(anchored)for(const d of layer.cubes){
+   if(!include(d))continue;
+   const bits=PyramidSearch.boardMask(roots,d.x,d.y,d.z);
+   if(!bits||solo>=0&&!(bits&(1<<solo)))continue;
+   const shared=!!(bits&(bits-1));
+   if(choice==='common'&&!shared)continue;
+   const tint=solo>=0?roots[solo].color:shared?gold:roots[31-Math.clz32(bits)].color;
+   cubes.push({...d,shared,tint});
+  }
+  const view={...layer,cubes};
+  cached={layer,view,anchored};
+  return view;
+ }
+ function empty(){
+  if(currentHeight<roots[0].y+2)return 'Нужно рядов от '+(roots[0].y+2);
+  if(!cached?.anchored)return 'Включите A и ряд '+(roots[0].y+1);
+  return 'Нет кубиков в выборе · Проверьте A–F и ряды';
+ }
+ function summary(n,shared){
+  const text=(choice==='common'?'Общие':choice||'Все')+' · Кубиков '+n+(choice==='common'?'':' · Из них общих '+shared);
+  if(get('summary').textContent!==text)get('summary').textContent=text;
+ }
  function info(text){status.textContent=text}
  function halt(){
   clearTimeout(timer);timer=0;
   worker?.terminate();worker=null;pressed(run,false);
-  run.textContent=job&&!job.done?'Продолжить':'АктвПоиск';run.title=job&&!job.done?'Продолжить с текущей строки':'Начать с 010';
+  run.textContent=job&&!job.done?'Продолжить':'АктивПоиск';run.title=job&&!job.done?'Продолжить с текущей строки':'Начать с 010';
  }
  function countBits(){
   const rows=words.value.split(/\r?\n/).map(s=>s.replace(/\s/g,'')).filter(Boolean),n=rows.join('').length;
@@ -58,16 +137,17 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   detail.textContent='';period.value='010';run.title='Начать поиск с цикла 010';
   if(refresh)redraw();
   const roots=corners();
+  const target=choice==='common'?'Только общие кубики':choice?'Только '+choice:'Центров между битами · '+roots.length;
   info(!roots.length?'Спираль от A по поверхности · Затем от B внутри':
    currentHeight<roots[0].y+2?'Для поиска нужно рядов от '+(roots[0].y+2):
-   'Центров между битами · '+roots.length+' · Первый квадрат под точкой 2 × 2');
+   target+' · Первый квадрат под точкой 2 × 2');
  }
  function sync(visible,height,identity){
   currentHeight=height;
   toggle.hidden=!visible;bar.hidden=!visible||!enabled;
-  pressed(toggle,!bar.hidden);
+  pressed(toggle,!bar.hidden);syncBoards();
   if(identity!==modelKey){
-   modelKey=identity;clear();
+   modelKey=identity;cached=null;clear();
    if(preset)words.value=defaults();
    countBits();
   }else if(bar.hidden&&worker){halt();info('Пауза')}
@@ -77,7 +157,11 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   if(!enabled&&worker){halt();info('Пауза')}
   redraw();
  };
- for(const el of [scope,phase,dir])el.onchange=()=>{clear();remember();redraw()};
+ scope.onchange=()=>{
+  if(boardScope){previousScope=scope.value;choose('')}
+  else{clear();remember();redraw()}
+ };
+ for(const el of [phase,dir])el.onchange=()=>{clear();remember();redraw()};
  function edit(kind){
   preset=kind;
   if(preset)words.value=defaults();
@@ -117,7 +201,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   if(!worker){
    const {height,cubes,include}=model();
    message.grid=PyramidSearch.geometry(height,cubes,KvSearchSource.squarePath,include);
-   message.config={scope:scope.value,phase:phase.value,dir:dir.value};
+   message.config={scope:scope.value,board:choice,phase:phase.value,dir:dir.value};
    const task=worker=new Worker(workerURL);
    task.onerror=()=>{if(task===worker){halt();info('Ошибка потока поиска. Обновите страницу.')}};
    task.onmessage=({data})=>{if(task===worker)receive(data)};
@@ -160,21 +244,30 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   }catch(e){halt();info(e.message)}
  };
  // Draw the exact selected centres after the depth pass, even inside a solid.
- function paint(ctx,visible,cube,axes){
-  if(bar.hidden)return;
+ function paint(ctx,visible,cube,axes,ox,oy,scale){
+  if(bar.hidden&&boards.hidden)return;
   paintHit(ctx,visible,cube);
-  const roots=corners();
-  if(!roots.length)return;
+  const points=boards.hidden?corners():roots;
+  if(!points.length)return;
   const active=job?.hits[+log.value]?.vertex;
   ctx.save();
-  const anchors=new Map(visible.filter(v=>v.d.y===roots[0].y&&v.d.members==='A')
-   .map(v=>[code(v.d.x,v.d.y,v.d.z),v]));
-  for(const t of roots){
-   const anchor=anchors.get(code(t.x,t.y,t.z));
-   if(!anchor)continue;
-   const project=i=>anchor.edge*((t.X-t.x)*axes[0][i]+.5*axes[1][i]+(t.Z-t.z)*axes[2][i]);
-   const x=anchor.x+project(0),y=anchor.y+project(1),lit=active?.name===t.name;
-   const radius=Math.min(6,Math.max(2,anchor.edge*.14));
+  const anchors=boards.hidden?new Set(visible.filter(v=>v.d.y===points[0].y&&v.d.members==='A')
+   .map(v=>code(v.d.x,v.d.y,v.d.z))):null;
+  const solo=choice&&choice!=='common';
+  for(const t of points){
+   if(anchors&&!anchors.has(code(t.x,t.y,t.z)))continue;
+   if(solo&&choice!==t.name)continue;
+   const project=i=>scale*(t.X*axes[0][i]+t.Y*axes[1][i]+t.Z*axes[2][i]);
+   const x=ox+project(0),y=oy+project(1),lit=!bar.hidden&&active?.name===t.name;
+   const radius=Math.min(6,Math.max(2,scale*.14));
+   if(!anchors&&(bar.hidden||!selection)&&(solo||scale>=(points.length===4?38:46))){
+    const compact=!solo&&points.length===16&&scale<66;
+    const w=points.length===4?22:compact?25:34;
+    ctx.fillStyle='#071523';ctx.fillRect(x-w/2-1,y-9,w+2,18);
+    ctx.fillStyle=t.color;ctx.fillRect(x-w/2,y-8,w,16);
+    ctx.fillStyle='#071523';ctx.font=compact?'bold 9px monospace':'bold 11px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(t.name,x,y);continue;
+   }
    ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
    ctx.fillStyle=lit?'#ffff83':'#ff5047';ctx.fill();
    ctx.lineWidth=lit?2:1.25;ctx.strokeStyle=lit?'#fff':'#451725';ctx.stroke();
@@ -207,5 +300,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw){
   }
   ctx.restore();
  }
- return {sync,paint,get selected(){return !bar.hidden&&(!!selection||scope.value.startsWith('between'))}};
+ return {sync,paint,restoreBoards,snapshot,boardView,summary,empty,
+  get boards(){return !boards.hidden},
+  get selected(){return !boards.hidden||!bar.hidden&&(!!selection||scope.value.startsWith('between'))}};
 };
