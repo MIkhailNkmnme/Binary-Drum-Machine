@@ -63,6 +63,18 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
           </div>
         </div>
         <div class="sp-find-row">
+          <b>Фазы</b>
+          <div class="sp-controls">
+            <select id="sp-phase-scope" aria-label="Где искать">
+              <option value="field">Поле</option><option value="plus">Поле + фазы</option><option value="only">Только фазы</option>
+            </select>
+            <select id="sp-phase-kind" aria-label="Фазы для поиска">
+              <option value="abcd">ABCD · 4</option><option value="abcd16">A1–D4 · 16</option><option value="root">Ц · Все ветви</option>
+            </select>
+            <button type="button" id="sp-phase-show" title="Показать фазы и выбрать шаг">До края</button>
+          </div>
+        </div>
+        <div class="sp-find-row">
           <b>Строка</b>
           <div class="sp-controls">
             <button type="button" title="Пропустить первый бит каждой строки запроса" data-flag="skipFirstBit" aria-pressed="false">Без 1-го бита</button>
@@ -130,6 +142,38 @@ function createSpiralSearch(dialog,host){
  const setPressed=(button,on)=>button.setAttribute('aria-pressed',String(!!on));
  const flags=[...panel.querySelectorAll('[data-flag]')];
  const emptySource=el('empty-source'),emptyAB=el('empty-ab');
+ const scope=el('phase-scope'),kind=el('phase-kind'),showPhases=el('phase-show');
+ const inspector=host.inspector;
+ if(!inspector)scope.closest('.sp-find-row').remove();
+ else{
+  for(const n of [4,16,64,128,256,512,1024,2048])kind.add(new Option('Обычные · '+n,n));
+  inspector.onshow=()=>{if(!detached()&&innerWidth<1100&&!panel.hidden)expand(false);else place()};
+  inspector.search=()=>{
+   expand(true);
+   if(scope.value==='field'){scope.value='only';updateOptions(scope)}
+   if(!detached())scope.focus({preventScroll:true});
+  };
+  scope.onchange=()=>updateOptions(scope);
+  kind.onchange=()=>{
+   if(scope.value==='field')scope.value='only';
+   inspector.set(kind.value,0,false);syncStep();updateOptions(kind);
+  };
+  showPhases.onclick=()=>inspector.show(true);
+  inspector.onchange=()=>{
+   kind.value=inspector.kind;syncStep();
+   if(scope.value!=='field')updateOptions(kind);else{syncFieldUrl();remember()}
+  };
+ }
+ function syncStep(){
+  const label=+kind.value?'Показать':inspector.step?'Шаг '+inspector.step:'До края';
+  showPhases.textContent=label+(inspector.filter==='shared'?' · Общ.':inspector.filter==='single'?' · Од.':'');
+ }
+ function loadPhases(p){
+  if(!inspector)return;
+  scope.value=['only','plus'].includes(p.phaseSearch)?p.phaseSearch:'field';
+  kind.value=[...kind.options].some(o=>o.value===p.phaseKind)?p.phaseKind:'abcd';
+  inspector.set(kind.value,Number(p.phaseStep)||0,false,p.phaseCells||'all');syncStep();
+ }
  const viewSource=el('view-source'),viewAB=el('view-ab');
  if(custom){
   el('cycle').hidden=true;
@@ -194,7 +238,13 @@ function createSpiralSearch(dialog,host){
  function place(){
   if(detached()||panel.hidden||!active())return;
   const {left,top,w,h}=limits();
-  panel.style.left=left+w*pos[0]+'px';panel.style.top=top+h*pos[1]+'px';
+  const diagram=inspector&&document.getElementById('sp-abcd-panel');
+  let x=left+w*pos[0];
+  if(diagram?.offsetWidth&&innerWidth>=1100&&!drag&&!sizing&&pos[0]===.5){
+   const room=diagram.getBoundingClientRect().left-panel.offsetWidth-6;
+   if(room>=left)x=Math.min(x,room);
+  }
+  panel.style.left=x+'px';panel.style.top=top+h*pos[1]+'px';
  }
  function savePosition(){
   try{localStorage.setItem(positionKey,JSON.stringify(pos))}catch{}
@@ -442,11 +492,12 @@ function createSpiralSearch(dialog,host){
   const kind=hit.reading||(hit.field===3?settings.pairMode:null);
   field.textContent=hit.field===0?(settings.emptySource?'Исх1':'Исх'):
    hit.field===3?({or:'A∨B',and:'A∧B',empty:'A≠B'}[kind]||'A+B'):labels[hit.field];
+  if(hit.phaseName)field.textContent=hit.phaseName.split('/')[0].replace(/.* · /,'№');
   xy.textContent=hit.c/hit.scale+','+hit.r+(hit.layers?.[0]||'');
   const pend=typeof step==='string';
   frame.textContent=pend?frameLabel(step):'к'+step;
   badge.append(field,xy,frame,method(hit));
-  badge.title=(pend?'Маятник '+step.replace('/',' · Спираль '):'Кадр '+step)+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
+  badge.title=(hit.phaseName?'Фаза '+hit.phaseName+' · ':'')+(pend?'Маятник '+step.replace('/',' · Спираль '):'Кадр '+step)+' · '+labels[hit.field]+(kind?' · '+readings[kind]:'')+
    ' · X '+hit.c/hit.scale+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'')+
    ' · '+arrows[hit.dir]+' '+hit.variantLabel+(settings.rowReverseMask?' · маска реверса':'')+
    (settings.skipFirstBit?' · без 1-го бита':'');
@@ -537,10 +588,11 @@ function createSpiralSearch(dialog,host){
  }
 
  function prefs(){
-  return {text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pressed(pause),
+  return {...(inspector?{phaseSearch:scope.value,phaseKind:kind.value,phaseStep:inspector.step,phaseCells:inspector.filter}:{}),text:words.value,target:target.value,pairMode:hasPair(target.value)?pairMode.value:undefined,mode:direction.value,pause:pressed(pause),
    ...Object.fromEntries(flags.map(node=>[node.dataset.flag,pressed(node)]))};
  }
  function apply(p){
+  loadPhases(p);
   pairMode.value=p.pairMode||'pair';pairMode.hidden=!hasPair(p.target);
   words.value=p.text;presets();target.value=p.target;direction.value=p.mode;setPressed(pause,p.pause);
   for(const node of flags)setPressed(node,p[node.dataset.flag]);
@@ -558,12 +610,13 @@ function createSpiralSearch(dialog,host){
  function expand(show){
   if(detached()){if(show)toolWindow.focus();return}
   if(!show){resizeList(false);hideMenu();windowNote.hidden=true}
-  panel.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
+  panel.hidden=!show;if(inspector)host.draw();toggle.setAttribute('aria-expanded',String(show));
   if(show){place();page(0)}
   remember();
  }
  function options(){
   const p=prefs(),rows=p.text.split(/\r?\n/).map(line=>line.replace(/\s/g,'')).filter(Boolean);
+  if(p.phaseSearch==='only'&&p.target==='0')throw Error('Для фаз выберите спираль A, B, A+B или XOR.');
   if(!rows.length||rows.length>4096||rows.some(row=>!/^[01]{1,4096}$/.test(row))||
      rows.reduce((n,row)=>n+row.length,0)>1000000){
    words.setAttribute('aria-invalid','true');
@@ -612,7 +665,7 @@ function createSpiralSearch(dialog,host){
  function describe(hit){
   const x=hit.c/hit.scale;
   const kind=hit.reading||((hit.field===3&&settings?.pairMode!=='all')?settings?.pairMode:null);
-  return labels[hit.field]+(kind?' · '+readings[kind]:'')+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
+  return (hit.phaseName?'Фаза '+hit.phaseName+' · ':'')+labels[hit.field]+(kind?' · '+readings[kind]:'')+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
    ' · '+hit.variantLabel+' · X '+x+', Y '+hit.r+(hit.layers?' · начало '+hit.layers[0]:'');
  }
  // Coordinates in the source can have a half-cell X. Only the integer
@@ -856,14 +909,14 @@ function createSpiralSearch(dialog,host){
    // Journal geometry belongs to the pre-append square.
    saveFrame(state,'АктвПоиск · №'+(index+1)+' · '+sequenceName,step,[hit]);
    const {field,reading,dir,variantFlags,variantLabel,c,r,scale,layers}=hit;
-   cycle.log.push({step,hit:{i:index,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
+   cycle.log.push({step,hit:{i:index,phaseName:hit.phaseName,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
    showCycleHit(hit,step);
    cycle.index++;cycle.step=0;
    if(cycle.index<config.rows.length)markOrigin(cycle.index);
    pointToRow(Math.min(cycle.index,config.rows.length-1));
    writeCycle(true);
    if(cycle.index===config.rows.length){pauseCycle('Все строки найдены · '+config.rows.length);return}
-   if(pressed(pause)){pauseCycle('Найдена №'+(index+1)+' · Пауза перед №'+(index+2));return}
+   if(pressed(pause)){pauseCycle('Найдена №'+(index+1)+(hit.phaseName?' · Фаза '+hit.phaseName:'')+' · Пауза перед №'+(index+2));return}
   }else{
    // A static source, or stationary A, cannot change on later shifts.
    if(step+1===plan.side**2||config.target==='0'||config.target==='1'&&state[3]!=='both'){
@@ -874,6 +927,7 @@ function createSpiralSearch(dialog,host){
   }
   queued=setTimeout(scan,0);
  }
+ let phasePlan;
  function scan(){
   queued=0;
   if(!active()||!settings)return;
@@ -890,8 +944,28 @@ function createSpiralSearch(dialog,host){
     const saved=pass.frames.get(step);
     if(saved||emptyFrames.has(step)||pass.seen.size===pass.total){display(saved||[],step,true);return}
    }
-   const excluded=new Set(cycle?[]:pass.seen),found=[],rounds=searchRounds();
-   const label=(settings.target==='every'?' · Все поля':'')+
+   const excluded=new Set(cycle?[]:pass.seen),found=[];
+   let rounds=searchRounds();
+   if(inspector&&['only','plus'].includes(settings.phaseSearch)&&settings.target!=='0'){
+    const key=[host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells].join('/');
+    if(phasePlan?.key!==key)phasePlan={key,tiles:SpiralPhases.tiles(host.side(),settings.phaseKind,settings.phaseStep,settings.phaseCells)};
+    const tiles=phasePlan.tiles;
+    if(!tiles.length&&settings.phaseSearch==='only')throw Error('Для этих фаз не хватает клеток. Увеличьте квадрат или выберите «До края».');
+    const extra=[];
+    // Bound the temporary route buffers for large fields. Identical
+    // subtrees share a single scan and keep all their phase names.
+    for(const batch of rounds)for(const task of batch){
+     if(!task.field)continue;
+     let group=[],size=0;
+     for(const tile of tiles){
+      if(size&&size+tile.w*tile.h>300000){extra.push([{...task,tiles:group}]);group=[];size=0}
+      size+=tile.w*tile.h;group.push(tile);
+     }
+     if(group.length)extra.push([{...task,tiles:group}]);
+    }
+    rounds=settings.phaseSearch==='only'?extra:rounds.concat(extra);
+   }
+   const label=(settings.phaseSearch&&settings.phaseSearch!=='field'?' · Фазы '+settings.phaseKind:'')+(settings.target==='every'?' · Все поля':'')+
     (hasPair(settings.target)?' · A+B '+readings[settings.emptyAB?'empty':settings.pairMode]:'')+
     (settings.emptySource?' · Источник без 0':'')+(settings.mode==='combined'||spiralModes[settings.mode]?' · '+direction.selectedOptions[0].text:'');
    while(workers.length>rounds[0].length)workers.pop().terminate();
@@ -913,20 +987,20 @@ function createSpiralSearch(dialog,host){
     const tasks=rounds.shift(),results=[],skip=[...excluded];
     let remaining=tasks.length;
     const where=settings.target==='every'?'Все поля':'Все чтения A+B';
-    message((cycle?'№'+(cycle.index+1)+' · ':'')+frameLabel(step)+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
-    tasks.forEach(({field,reading,dir,mode},lane)=>{
+    message((tasks[0].tiles?'Фазы · ':'')+(cycle?'№'+(cycle.index+1)+' · ':'')+frameLabel(step)+' · Поиск · '+(remaining>1?where:labels[tasks[0].field])+'…');
+    tasks.forEach(({field,reading,dir,mode,tiles},lane)=>{
      const engine=workers[lane]??=new Worker(workerURL);
      if(field===3&&reading!=='empty')sources??=[host.plane(1),host.plane(2)];
      // Never transfer a shared buffer needed for decoding paired positions.
      const route=spiralModes[mode],paired=reading==='pair';
      const grid=paired?sources[0]:field===3&&reading!=='empty'?logic(...sources,reading):host.plane(field);
-     const {width,height,values,scale,decode}=route?spiralLines(field,grid,paired?sources[1]:null,route):
+     const {width,height,values,scale,decode}=tiles?SpiralPhases.lines(tiles,grid,paired?sources[1]:null,mode,dir):route?spiralLines(field,grid,paired?sources[1]:null,route):
       paired?pairLines(...sources,dir):grid;
      engine.onmessage=({data})=>{
       if(workers[lane]!==engine||data.progress)return;
       if(data.error){fail(Error(data.error));return}
       try{
-       results[lane]=data.result.found.map(hit=>decode?{...decode(hit),reading}:{...hit,field,width,scale,reading});
+       results[lane]=data.result.found.map(hit=>decode?{...decode(hit),field,reading}:{...hit,field,width,scale,reading});
        if(--remaining)return;
        // Resolve simultaneous matches in a stable order, never by worker speed.
        for(const batch of results)for(const hit of batch){
@@ -1004,10 +1078,10 @@ function createSpiralSearch(dialog,host){
  // Store only the properties needed for exact replay. Masked paths retain
  // every actual coordinate instead of assuming a fixed stride over holes.
  function pack(h){
-  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers,h.reading,h.variantFlags];
+  return [h.field,h.i,h.dir,h.text,h.variantLabel,h.start,h.step,h.cells,h.width,h.scale,h.layers,h.reading,h.variantFlags,h.phaseName];
  }
- function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags]){
-  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags,n:text.length,c:start%width,r:Math.floor(start/width)};
+ function unpack([field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags,phaseName]){
+  return {field,i,dir,text,variantLabel,start,step,cells,width,scale,layers,reading,variantFlags,phaseName,n:text.length,c:start%width,r:Math.floor(start/width)};
  }
  async function saveFrame(state,title,step,found){
   const signature=JSON.stringify([state,{...settings,pause:pressed(pause),once:true,first:cycle?step:pass.first}]);
@@ -1137,7 +1211,10 @@ function createSpiralSearch(dialog,host){
  list.onchange=select;
  locate.onclick=()=>{
   select();
-  const hit=hits[chosen];if(hit)host.reveal(hit.field,points(hit));
+  const hit=hits[chosen];if(hit){
+   if(hit.phaseName)inspector?.show(true);
+   host.reveal(hit.field,points(hit));
+  }
  };
  function paint(fields,exporting=false){
   function draw(hit,selected){
@@ -1180,6 +1257,7 @@ function createSpiralSearch(dialog,host){
     }
    }
   }
+  if(inspector&&!exporting)inspector.mark(hits[chosen]||hits[0]);
   hits.forEach((hit,i)=>{if(i!==chosen)draw(hit,false)});
   if(chosen>=0)draw(hits[chosen],true);
  }
@@ -1209,6 +1287,12 @@ function createSpiralSearch(dialog,host){
  function syncFieldUrl(){
   if(custom)return;
   const url=new URL(location.href);
+  if(inspector){
+   url.searchParams.set('phaseSearch',scope.value);
+   url.searchParams.set('phaseKind',kind.value);
+   url.searchParams.set('phaseStep',inspector.step);
+   url.searchParams.set('phaseCells',inspector.filter);
+  }
   url.searchParams.set('direction',direction.value);
   url.searchParams.set('empty',String(Number(pressed(emptySource))+2*Number(pressed(emptyAB))));
   url.searchParams.set('field',target.value==='3'?'ab':target.value);
@@ -1225,7 +1309,7 @@ function createSpiralSearch(dialog,host){
  function updateOptions(control){
   syncEmpties();
   if(control===target&&target.value==='every')pairMode.value='all';
-  if(control===target||control===pairMode||control===direction||control===emptySource||control===emptyAB)syncFieldUrl();
+  if(control===scope||control===kind||control===target||control===pairMode||control===direction||control===emptySource||control===emptyAB)syncFieldUrl();
   if(cycle){
    if(cycle.running)pauseCycle('Настройки изменены · Пауза');
    try{cycle.config=options();cycle.retry=true;saveCycle();remember()}catch(error){disable();message(error.message,true)}
@@ -1241,6 +1325,10 @@ function createSpiralSearch(dialog,host){
    if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
    if(saved)apply(saved);
    const params=new URLSearchParams(custom?'':location.search);
+   if(inspector){
+    if(params.has('phaseSearch')||params.has('phaseKind')||params.has('phaseStep')||params.has('phaseCells'))loadPhases(Object.fromEntries(params));
+    inspector.show(params.get('abcd')==='1',false);
+   }
    const field=params.get('field'),reading=params.get('pair'),mode=params.get('direction');
    if([...direction.options].some(opt=>opt.value===mode))direction.value=mode;
    const id=field==='ab'?'3':field;

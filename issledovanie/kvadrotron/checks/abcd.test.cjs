@@ -1,0 +1,91 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {tiles,lines}=require('../spiral-abcd.js');
+const {squarePath}=require('../spiral-sources.js');
+const corners=[[-1,-1],[1,-1],[-1,1],[1,1]];
+function unpack(t){
+ const ids=[];
+ for(let j=0;j<t.h;j++)for(let i=0;i<t.w;i++){
+  const p=t.at(i,j);if(p===-1)continue;
+  assert.deepEqual(t.local(p),[i,j]);ids.push(p);
+ }
+ assert.equal(new Set(ids).size,ids.length);
+ return ids;
+}
+test('ABCD · 4 центра, 16 путей и 9 адресов на фрагменте 5 × 5',()=>{
+ const s='0110010010100111001001110',src=new Int8Array(25);
+ squarePath(5).forEach((p,i)=>src[p]=+s[i]);
+ assert.equal(src.join(''),'00100'+'11111'+'10001'+'10101'+'00100');
+ const groups=tiles(5,'abcd',0);
+ assert.deepEqual(groups.map(t=>src[t.root]),[1,1,0,0]);
+ assert.equal(src[12],0);
+ assert.ok(groups.every(t=>unpack(t).includes(12)));
+ const second=tiles(5,'abcd',2).flatMap(unpack);
+ assert.equal(second.length,16);assert.equal(new Set(second).size,9);
+ assert.deepEqual(tiles(5,'abcd16',2).map(t=>t.id),['A1','A2/B1','A3/C1','A4/B3/C2/D1','B2','B4/D2','C3','C4/D3','D4']);
+});
+test('ABCD · независимый обход всех ветвей диагональными шагами от центра до края',()=>{
+ for(let side=1;side<=21;side+=2){
+  const r=(side-1)/2;
+  for(const [depth,kind] of ['root','abcd','abcd16'].entries()){
+   if(depth>r){assert.equal(tiles(side,kind,0).length,0);continue}
+   for(const t of tiles(side,kind,0)){
+    const all=new Set();
+    let ends=new Set([t.root]);
+    for(let k=depth;k<=r;k++){
+     for(const p of ends)all.add(p);
+     if(k>0)assert.deepEqual(new Set(unpack(tiles(side,kind,k).find(q=>q.id===t.id))),ends);
+     ends=new Set([...ends].flatMap(p=>corners.map(([x,y])=>p+x+y*side)));
+    }
+    assert.deepEqual(new Set(unpack(t)),all);
+   }
+  }
+ }
+});
+test('Фазы · раздельные маршруты, маски, пропуски, декодирование слоёв A и B',()=>{
+ const width=9,a={width,values:Int8Array.from({length:81},(_,i)=>i%3?i%2:-1)},b={width,values:Int8Array.from({length:81},(_,i)=>1-i%2)};
+ for(const kind of ['abcd','abcd16','root',4,16,128,2048])for(const mode of ['all','spiral']){
+  const groups=tiles(width,kind,0);
+  const g=lines(groups,a,b,mode);
+  const seen=new Map();
+  for(let y=0;y<g.height;y++){
+   const cells=[];
+   for(let x=0;x<g.width;x++)if(g.values[y*g.width+x]>=0)cells.push(y*g.width+x);
+   if(!cells.length)continue;
+   const text=cells.map(k=>g.values[k]).join('');
+   const h=g.decode({cells,text,n:text.length});
+   const tile=groups.find(t=>t.id===h.phaseName);
+   for(let j=0;j<h.n;j++){
+    const p=h.cells[j];assert.ok(tile.local(p));
+    const key=[tile.id,h.dir,h.layers[j],p].join('/');
+    assert.ok(!seen.has(key));seen.set(key,true);
+   }
+  }
+  const total=groups.flatMap(unpack).reduce((n,p)=>n+1+Number(a.values[p]>=0),0);
+  assert.equal(seen.size,total*(mode==='all'?4:2));
+ }
+});
+test('Фазы · обычные уровни, обратная сборка нечётного квадрата',()=>{
+ for(const side of [5,17,257,363])for(const level of [4,16,64,128,256,512,1024,2048]){
+  const seen=new Uint8Array(side**2);
+  for(const tile of tiles(side,level))for(let y=0;y<tile.h;y++)for(let x=0;x<tile.w;x++){
+   const p=tile.at(x,y);seen[p]++;
+   const ij=tile.local(p);
+   if(!ij||ij[0]!==x||ij[1]!==y)assert.fail('Не совпала обратная сборка');
+  }
+  assert.ok(seen.every(n=>n===1));
+ }
+});
+test('ABCD · общие и одиночные, с повторами имён и без потери позиций',()=>{
+ for(const n of [5,9,19])for(const k of ['abcd','abcd16'])for(const step of [0,2,(n-1)/2]){
+  const all=tiles(n,k,step),shared=tiles(n,k,step,'shared'),single=tiles(n,k,step,'single');
+  for(let i=0;i<all.length;i++)for(const p of unpack(all[i])){
+   const occurs=all.filter(t=>t.local(p)).flatMap(t=>t.id.split('/')).length;
+   assert.equal(!!single[i].local(p),occurs===1);
+   assert.equal(!!shared[i].local(p),occurs>1);
+  }
+ }
+ const distinct=mode=>new Set(tiles(5,'abcd16',2,mode).flatMap(unpack)).size;
+ assert.equal(distinct('shared'),5);assert.equal(distinct('single'),4);
+});

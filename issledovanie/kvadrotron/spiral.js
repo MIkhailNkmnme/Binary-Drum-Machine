@@ -690,7 +690,7 @@ const kvSpiral=(()=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
  // Wait for a possible double click (play/pause) before restoring the controls.
- const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,#sp-abcd-panel,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -1803,11 +1803,12 @@ const kvSpiral=(()=>{
   for(const field of fields)flush(field);
   enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
   center.render(fields,slots,step,motion,side);
-  search.paint(fields);
+  search.paint(fields);inspector.draw(step);
   for(const f of visible)if(f.u>=6){
    if(!f.noBase)drawCentre(f,side,side);
    if(f.corners)for(const tile of f.corners)drawCentre(tile,tile.cols,tile.rows);
   }
+  inspector.outline(fields);
   highlight();
   if(optics.lensVisible)optics.refresh();
  }
@@ -1911,7 +1912,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','269');params.set('grid',cellGrid?'1':'0');
+  params.set('v','271');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2415,7 +2416,8 @@ const kvSpiral=(()=>{
  overlayObserver.observe(header);
  overlayObserver.observe(nav);
  overlayObserver.observe(assembly.tools);
- const search=createSpiralSearch(dialog,{plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
+ const inspector=mountSpiralPhases(view,{side:()=>side,plane,draw:schedule,empty:()=>emptyAB});
+ const search=createSpiralSearch(dialog,{inspector,side:()=>side,plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
   sierpinski,
   stop:pausePlayers,
   setCycle(period,edge){
