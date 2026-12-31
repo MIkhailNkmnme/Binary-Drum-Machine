@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const revision=document.currentScript && new URL(document.currentScript.src).searchParams.get('v');
-  const turnsPage=new URL('spiral-turns.html',document.currentScript?.src||location.href);
+
   const sizes=[1,4,16,64,256];
   const maximum=65536;
   // Projection addresses use 5 bits per digit. Scale addresses have their
@@ -647,38 +647,6 @@
       }
       q.set('widths',weights.map(w=>Number(w.toFixed(6))).join(','));
       q.delete('powers');
-      const excelMode=team.excelDepth?.mode();
-      if(excelMode)q.set('excelMode',excelMode);
-      const layer=team.excelDepth?.spiralLayer();
-      if(layer!=null)q.set('excelLayer',layer);
-      else q.delete('excelLayer');
-      if(team.excelDepth?.showSpiralOnes())q.set('excelOnes','1');
-      else if(mirroredSnake(excelMode))q.set('excelOnes','0');
-      else q.delete('excelOnes');
-      if(excelMode==='split'||excelMode==='right'||excelMode==='down')q.set('excelPhase',team.excelDepth.phase());
-      else q.delete('excelPhase');
-      if(excelMode==='twist') q.set('twist','1');
-      else q.delete('twist');
-      const turn=team.excelDepth?.turn();
-      if(turn){
-        q.set('excelTurn',turn.index);
-        q.set('excelTurns',turn.limit);
-      }else{
-        q.delete('excelTurn');
-        q.delete('excelTurns');
-      }
-      if(team.excelDepth?.motionEnabled()===false)q.set('excelMoves','0');
-      else q.delete('excelMoves');
-      const folds=team.excelDepth?.folds();
-      if(folds)q.set('excelFold',folds);
-      else q.delete('excelFold');
-      const winding=team.excelDepth?.winding();
-      if(winding)q.set('excelWinding',winding);
-      else q.delete('excelWinding');
-      team.excelDepth?.saveRows(q);
-      const camera=team.excelDepth?.snapshot();
-      if(camera){q.set('excel3d','1');q.set('excelCamera',camera);}
-      else {q.delete('excel3d');q.delete('excelCamera');}
       if(b.topMode==='volume') q.set('topCamera',b.topCamera);
       else q.delete('topCamera');
       for(const [k,v] of Object.entries({display:s.display,stage:s.stage,trail:+s.trail,swing:+state.swing,cycle:+state.cycle,unitTrace:+s.unitTrace,unitStep:state.unitStep,topRow:b.topRow,topMode:b.topMode,bitParity:+s.bitParity,parityMode:state.parityMode,accumulate:+s.accumulate,binary:+binary,
@@ -692,7 +660,18 @@
     sync();
     panels.forEach(p=>p.layout());
     bits.updateHighlights();
-    team.excelDepth=mountExcelDepth(root,scale,query,()=>save(scale.board),bits.searchBox);
+    const pattern=bits.searchBox.querySelector('[data-pattern]');
+    if(editor){
+      mountExcelDepth(root,scale,query,()=>save(scale.board),pattern);
+    }else{
+      scale.board.querySelector('[data-excel-depth]').onclick=()=>{
+        scale.enableExcel();
+        save(scale.board);
+        const url=depthPageUrl('excel-3d.html');
+        try{sessionStorage.setItem(key+'.depthSearch',pattern.value);}catch{}
+        location.assign(url);
+      };
+    }
   }
 
   const defaultSearchRows=256;
@@ -822,9 +801,70 @@
     return faces;
   }
 
+  // Мелкие кубики одного кадра отличаются только окраской. Повторно используем
+  // грани и один контур для попадания мышью, сохраняя порядок по глубине.
+  function smallCubes(ctx,faces,unit,ratio,points,pick,flat){
+    const outline=new Path2D();
+    const shapes=faces.map(({points,light})=>{
+      const face=new Path2D();
+      for(const [x,y] of points)face.lineTo(x,y);
+      face.closePath();outline.addPath(face);
+      return {face,light};
+    });
+    const size=2*Math.ceil((unit+1)*ratio);
+    const w=ctx.canvas.width,h=ctx.canvas.height;
+    const frame=flat?ctx.getImageData(0,0,w,h):ctx.createImageData(w,h),dst=frame.data;
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=size;
+    const g=tile.getContext('2d',{willReadFrequently:true});
+    g.lineJoin='round';
+    const images=new Map();
+    pick.cellAt=(x,y)=>{
+      for(let j=points.length-1;j>=0;j--){
+        const p=points[j],dx=x-p.px,dy=y-p.py;
+        if(Math.abs(dx)<=unit&&Math.abs(dy)<=unit&&ctx.isPointInPath(outline,dx*ratio,dy*ratio))return p;
+      }
+    };
+    function stamp(px,py,fill,stroke,width,alpha){
+      // Полупиксельный шаг сохраняет плавность при наклоне.
+      const x=Math.round(px*ratio*2),y=Math.round(py*ratio*2);
+      const left=(x>>1)-size/2,top=(y>>1)-size/2;
+      const key=fill+stroke+width+':'+alpha+':'+(x&1)+(y&1);
+      let src=images.get(key);
+      if(!src){
+        g.resetTransform();g.clearRect(0,0,size,size);
+        g.setTransform(ratio,0,0,ratio,(size+(x&1))/2,(size+(y&1))/2);
+        g.lineWidth=width;g.strokeStyle=stroke;g.globalAlpha=alpha;
+        for(const {face,light} of shapes){
+          g.fillStyle=fill;g.fill(face);
+          if(light<1){g.fillStyle='rgba(0,8,18,'+(1-light)+')';g.fill(face)}
+          g.stroke(face);
+        }
+        src=g.getImageData(0,0,size,size).data;
+        images.set(key,src);
+      }
+      // Композиция source-over в одном буфере вместо тысяч вызовов drawImage.
+      const start=Math.max(0,-left),end=Math.min(size,w-left),bottom=Math.min(size,h-top);
+      for(let j=Math.max(0,-top);j<bottom;j++){
+        let a=4*(j*size+start),b=4*((j+top)*w+left+start);
+        for(let k=start;k<end;k++,a+=4,b+=4){
+          const opacity=src[a+3];
+          if(!opacity)continue;
+          const behind=dst[b+3]*(1-opacity/255),total=opacity+behind;
+          for(let c=0;c<3;c++)dst[b+c]=(src[a+c]*opacity+dst[b+c]*behind)/total;
+          dst[b+3]=total;
+        }
+      }
+    }
+    stamp.finish=()=>ctx.putImageData(frame,0,0);
+    return stamp;
+  }
+
   // При наклоне один куб закрывает части нескольких других. Каждый пиксель
   // задаёт луч. Пересекаем его с силуэтом куба один раз, а не с каждой гранью.
-  function drawXorProjection(ctx,points,faces,unit,ratio,pick,highlight){
+  // Простой вид использует тот же контур. Для него нужен только ближний
+  // куб, поэтому не накапливаем биты и не рисуем отдельные грани.
+  function drawProjection(ctx,points,faces,unit,ratio,pick,highlight,solid=false){
     if(!points.length)return;
     const edges=[];
     let tx=0,ty=0,halfWidth=0,halfHeight=0;
@@ -848,7 +888,7 @@
     const w=Math.min(ctx.canvas.width,right)-left,h=Math.min(ctx.canvas.height,bottom)-top;
     if(w<=0||h<=0)return;
     const image=ctx.createImageData(w,h),data=image.data;
-    const front=new Uint32Array(w*h),changes=new Uint8Array(w*h+1);
+    const front=new Uint32Array(w*h),changes=solid?null:new Uint8Array(w*h+1);
     const dy=halfHeight*ratio;
     for(let id=0;id<points.length;id++){
       const p=points[id],cx=p.px*ratio-left,cy=p.py*ratio-top;
@@ -866,18 +906,18 @@
         const a=row*w+Math.max(0,Math.ceil(lo-.5)),b=row*w+Math.min(w,Math.ceil(hi-.5));
         if(a>=b)continue;
         front.fill(id+1,a,b);
-        if(p.bit){changes[a]^=1;changes[b]^=1}
+        if(changes&&p.bit){changes[a]^=1;changes[b]^=1}
       }
     }
     let bit=0;
     for(let k=0;k<front.length;k++){
-      bit^=changes[k];
-      changes[k]=bit;
+      if(changes){bit^=changes[k];changes[k]=bit;}
       const id=front[k];
       if(!id)continue;
       const edge=unit>=5&&(k%w===0||front[k-1]!==id||front[k-w]!==id||
         k%w===w-1||!front[k+1]||!front[k+w]);
-      const rgb=points[id-1].i===highlight?(edge?0x66e2ff:0x156986):bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
+      const point=points[id-1];
+      const rgb=solid?(edge?point.edge:point.rgb):point.i===highlight?(edge?0x66e2ff:0x156986):bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
       data[4*k]=rgb>>16;data[4*k+1]=(rgb>>8)&255;data[4*k+2]=rgb&255;data[4*k+3]=255;
     }
     ctx.putImageData(image,left,top);
@@ -887,24 +927,27 @@
     }
     pick.ray=(x,y)=>{
       const k=pixel(x,y);
-      return front[k]?{i:points[front[k]-1].i,bit:changes[k]}:null;
+      if(!front[k])return null;
+      const p=points[front[k]-1];
+      return solid?p:{i:p.i,bit:changes[k]};
     };
     if(unit<10)return;
     // Подпись ставим внутри однородной области. У границ доступна подсказка под указателем.
     const radius=Math.min(10,unit*.22)*ratio;
-    const anchors=[[tx,ty],[0,0],...faces.filter(f=>!f.label).map(f=>
-      f.points.reduce(([a,b],[x,y])=>[a+x/4,b+y/4],[0,0]))];
+    const anchors=solid?[[0,0],[tx,ty]]:[[tx,ty],[0,0]];
+    anchors.push(...faces.filter(f=>!f.label).map(f=>
+      f.points.reduce(([a,b],[x,y])=>[a+x/4,b+y/4],[0,0])));
     for(let j=0;j<points.length;j++){
       for(const [ox,oy] of anchors){
         const x=points[j].px+ox,y=points[j].py+oy,k=pixel(x*ratio,y*ratio);
         if(front[k]!==j+1)continue;
         const inside=(a,b)=>{
           const p=pixel(x*ratio+a,y*ratio+b);
-          return front[p]===j+1&&changes[p]===changes[k];
+          return front[p]===j+1&&(solid||changes[p]===changes[k]);
         };
         if(!inside(radius,0)||!inside(-radius,0)||!inside(0,radius)||!inside(0,-radius))continue;
-        ctx.fillStyle=changes[k]?'#d0ffe0':'#bfd4e2';
-        ctx.fillText(String(changes[k]),x,y,unit*.8);
+        ctx.fillStyle=solid?points[j].ink:changes[k]?'#d0ffe0':'#bfd4e2';
+        ctx.fillText(solid?points[j].digit:String(changes[k]),x,y,unit*.8);
         break;
       }
     }
@@ -962,21 +1005,86 @@
     }
     return {x,z};
   }
-  function mountExcelDepth(root,scale,query,save,searchBox) {
-    const trigger=scale.board.querySelector('[data-excel-depth]');
-    const panel=document.createElement('dialog');
+  function depthPageUrl(name){
+    const url=new URL(name,location.href);
+    url.search=location.search;
+    url.hash=location.hash;
+    if(revision)url.searchParams.set('v',revision);
+    url.searchParams.delete('excel3d');
+    url.searchParams.set('display','excel');
+    return url;
+  }
+  function saveDepthParams(q,depth){
+    const excelMode=depth.mode();
+    if(excelMode)q.set('excelMode',excelMode);
+    const layer=depth.spiralLayer();
+    if(layer!=null)q.set('excelLayer',layer);
+    else q.delete('excelLayer');
+    if(depth.showSpiralOnes())q.set('excelOnes','1');
+    else if(mirroredSnake(excelMode))q.set('excelOnes','0');
+    else q.delete('excelOnes');
+    if(excelMode==='split'||excelMode==='right'||excelMode==='down')q.set('excelPhase',depth.phase());
+    else q.delete('excelPhase');
+    if(excelMode==='twist') q.set('twist','1');
+    else q.delete('twist');
+    const turn=depth.turn();
+    if(turn){
+      q.set('excelTurn',turn.index);
+      q.set('excelTurns',turn.limit);
+    }else{
+      q.delete('excelTurn');
+      q.delete('excelTurns');
+    }
+    if(depth.motionEnabled()===false)q.set('excelMoves','0');
+    else q.delete('excelMoves');
+    const folds=depth.folds();
+    if(folds)q.set('excelFold',folds);
+    else q.delete('excelFold');
+    const winding=depth.winding();
+    if(winding)q.set('excelWinding',winding);
+    else q.delete('excelWinding');
+    depth.saveRows(q);
+    const camera=depth.snapshot();
+    if(camera)q.set('excelCamera',camera);
+  }
+  // У отдельной страницы свои число рядов и шаг. Строить семь панелей шкалы здесь не нужно.
+  function mountDepthPage(root){
+    const query=new URLSearchParams(location.search);
+    if(!query.has('excelMode')&&!query.has('twist'))query.set('excelMode','snakes');
+    const count=Number(query.get('n'));
+    let n=Number.isInteger(count)&&count>=1&&count<=maximum?count:8;
+    const maxStage=()=>31-Math.clz32(n+1);
+    let stage=clamp(Math.trunc(Number(query.get('stage'))||0),0,maxStage());
+    const scale={
+      settings:()=>({n,stage}),maxStage,
+      setStage(k){stage=clamp(k,0,maxStage())},
+      setDepthCount(count){n=count;stage=Math.min(stage,maxStage())},
+      excelRow:i=>clamp(branch(i),-stage,stage)
+    };
+    const pattern={value:query.get('search')||''};
+    if(!pattern.value)try{pattern.value=sessionStorage.getItem(key+'.depthSearch')||'';}catch{}
+    const save=()=>{
+      const url=new URL(location.href),q=url.searchParams;
+      q.set('n',n);q.set('stage',stage);
+      saveDepthParams(q,depth);
+      history.replaceState(history.state,'',url);
+    };
+    const depth=mountExcelDepth(root,scale,query,save,pattern,true);
+  }
+  function mountExcelDepth(root,scale,query,save,matchInput,standalone=false) {
+    const panel=document.createElement(standalone?'section':'dialog');
+    const isOpen=()=>standalone||panel.open;
     panel.className='ls-depth';
     panel.setAttribute('aria-label','Excel · чередование шагов по X и Z');
     panel.innerHTML=`
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1312</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1335</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
-        <div class="ls-direction ls-window-buttons" role="group" aria-label="Окна"></div>
-        <div class="ls-direction"><button type="button" data-table>← К столбцам</button></div>
+        <div class="ls-window-buttons" role="group" aria-label="Окна"></div>
         <div class="ls-direction ls-count">
           <span data-count-label>Чисел</span>
           <span class="ls-count-stepper">
@@ -1009,12 +1117,14 @@
         </div>
         <div class="ls-direction">
           <button type="button" data-motion title="Показать или скрыть строки движения в −1">Ходы −1</button>
-          <button type="button" data-trace>След 0</button>
-          <button type="button" data-spiral-ones hidden aria-label="Единицы спирали">1</button>
+          <button type="button" data-trace aria-label="Скрывать следы в освобождённых клетках">След 0</button>
+          <button type="button" data-spiral-ones hidden aria-label="Скрывать единицы спирали">1</button>
+          <button type="button" data-snake-chess hidden title="Две змеи · шахматки и ходы по виткам">Шахм.</button>
           <button type="button" data-xor-glasses title="Показать XOR битов в 3D. У движущегося числа берётся бит чётности.">XOR</button>
           <button type="button" data-xor-mode>Луч</button>
-          <button type="button" data-fit-depth aria-label="Вписать">⛶</button></div>
+          <button type="button" data-simple-depth aria-label="Простой вид 3D" title="Простой вид 3D · сплошной цвет без теней и прозрачности">Простой</button></div>
       </div>
+      <button type="button" data-fit-depth hidden aria-label="Вписать">⛶</button>
       <div class="ls-depth-body"></div>
       <div class="depth-line ls-depth-player" role="group" aria-label="Плеер">
         <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
@@ -1036,8 +1146,17 @@
     const body=get('.ls-depth-body'),player=get('.ls-depth-player');
     const countSteps=[8,16,32,64,128,256,512,1024];
     const less=get('[data-count-less]'),more=get('[data-count-more]');
-    function countTarget(up){
-      return up?countSteps.find(n=>n>input.valueAsNumber):countSteps.findLast(n=>n<input.valueAsNumber);
+    // Боковые кнопки меняют число на один. В поле ↑ и ↓ оставляют переход по ступеням.
+    function countTarget(up,byPreset=false){
+      const count=input.valueAsNumber;
+      if(!byPreset){
+        const next=count+(up?1:-1);
+        return Number.isInteger(next)&&next>=Number(input.min)&&next<=Number(input.max)?next:undefined;
+      }
+      const target=up?countSteps.find(n=>n>count):countSteps.findLast(n=>n<count);
+      if(!fromBits())return target;
+      if(up)return count<sourceRows.length?Math.min(target??sourceRows.length,sourceRows.length):undefined;
+      return target??(count>1?1:undefined);
     }
     function syncCount(){
       for(const button of [less,more]){
@@ -1046,8 +1165,8 @@
         button.title=button.disabled?'':get('[data-count-label]').textContent+' · '+target;
       }
     }
-    function stepCount(up){
-      const target=countTarget(up);
+    function stepCount(up,byPreset=false){
+      const target=countTarget(up,byPreset);
       if(input.disabled||target===undefined)return;
       input.value=target;
       input.dispatchEvent(new Event('change'));
@@ -1057,7 +1176,7 @@
     input.oninput=syncCount;
     input.onkeydown=e=>{
       if(!['ArrowUp','ArrowDown'].includes(e.key))return;
-      e.preventDefault();stepCount(e.key==='ArrowUp');
+      e.preventDefault();stepCount(e.key==='ArrowUp',true);
     };
     let playerX=query?.has('excelPlayerX')?clamp(+query.get('excelPlayerX')||0,0,1):null,playerDrag=null;
     const grip=document.createElement('span');
@@ -1121,8 +1240,6 @@
     const switches=modeButtons[0].parentElement;
     switches.className='ls-column-switches';
     body.before(switches);
-    const backToTable=get('[data-table]');
-    backToTable.onclick=()=>selectMode('all');
     function toggleColumn(key){
       if(folded.has(key))folded.delete(key);
       else folded.add(key);
@@ -1159,7 +1276,7 @@
     let tickKey='';
     function syncTurnScale(){
       if(slider.parentElement.inert)return;
-      const max=Number(slider.max),width=slider.getBoundingClientRect().width;
+      const max=Number(slider.max)-Number(slider.min),width=slider.getBoundingClientRect().width;
       const key=width+'/'+max;
       if(tickKey===key||!width)return;
       tickKey=key;
@@ -1174,6 +1291,13 @@
     const maxTurns=Number(input.max);
     const onesButton=get('[data-spiral-ones]');
     const glasses=get('[data-xor-glasses]'),xorMode=get('[data-xor-mode]');
+    const simpleButton=get('[data-simple-depth]');
+    let simple=query?.get('excelSimple')==='1';
+    simpleButton.onclick=()=>{
+      simple=!simple;
+      simpleButton.setAttribute('aria-pressed',String(simple));
+      schedule();save();
+    };
     const xorTip=document.createElement('output');
     xorTip.className='ls-xor-tip';xorTip.hidden=true;panel.append(xorTip);
     let xorOn=['ray','cell'].includes(query?.get('excelXor')),xorRay=query?.get('excelXor')!=='cell';
@@ -1185,7 +1309,8 @@
       if(showSpiralOnes&&isSpiral(mode))showTrace=true;
       hover=null;refresh();save();
     };
-    let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,maxTurns);
+    const savedBits=query?.has('excelBits')||query?.get('excelBuilder')==='1';
+    let turn=clamp(Math.trunc(Number(query?.get('excelTurn')??scale.settings().stage)||0),0,savedBits?2*maxTurns+1:maxTurns);
     let turns=clamp(Math.trunc(Number(query?.get('excelTurns'))||scale.settings().n),Math.max(1,turn),maxTurns);
     const isSnake=kind=>kind==='snakes'||kind==='snakesBack'||kind==='manual';
     // Две тройки: направление выхода, обход, смена выхода через два ряда.
@@ -1251,33 +1376,7 @@
     for(const {kind} of variants)if(isSpiral(kind))folded.delete(kind+'0');
     // В «Змеях» ряды начинаются с 1. В URL сохраняем прежние идентификаторы слоёв.
     const rowNumber=(i,kind)=>mirroredSnake(kind)?i:i+1;
-    const rowTools=document.createElement('div');
-    rowTools.className='ls-row-turn';
-    rowTools.innerHTML=`
-      <select data-row-kind aria-label="Построение для поворота ряда"></select>
-      <div class="ls-direction">
-        <button type="button" data-row-step="-1" title="Ряд выше">↑</button>
-        <label>Ряд <input data-row-index type="number" min="1" placeholder="№"></label>
-        <button type="button" data-row-step="1" title="Ряд ниже">↓</button>
-      </div>
-      <div class="ls-direction">
-        <button type="button" data-row-turn="-1" title="Против часовой стрелки при виде сверху">↺ 90°</button>
-        <button type="button" data-row-turn="1" title="По часовой стрелке при виде сверху">↻ 90°</button>
-        <button type="button" data-row-turn="0" title="Сбросить поворот ряда">↺ 0°</button>
-      </div>
-      <div class="ls-direction" data-bend-tools hidden>
-        <span>Конец</span>
-        <button type="button" data-bend="-1" aria-label="Последний шаг против часовой стрелки">↺ 90°</button>
-        <button type="button" data-bend="1" aria-label="Последний шаг по часовой стрелке">↻ 90°</button>
-      </div>
-      <div class="ls-direction">
-        <button type="button" data-row-only title="Показать только выбранный ряд">Только ряд</button>
-        <button type="button" data-row-clear title="Снять выделение, сохранив повороты">×</button>
-      </div>
-      <output data-row-info></output>
-      <a data-turns-page title="Витки в новом окне" target="_blank" rel="noopener">Витки ↗</a>`;
-    body.before(rowTools);
-    const rowMenu=get('[data-row-kind]'),rowInput=get('[data-row-index]');
+    let hasRows=false;
     const rotatable=columns.filter(col=>isSpiral(col.kind));
     const rowAngles=new Map(rotatable.map(col=>[col.kind,new Map()]));
     const bends=new Map(['snakes','snakesBack'].map(kind=>[kind,new Map()]));
@@ -1291,7 +1390,6 @@
       if(bends.has(kind)&&Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&Math.abs(+q)===1)
         setBend(kind,+row-1,+q);
     }
-    for(const col of rotatable)rowMenu.add(new Option(short[col.kind],col.kind));
     for(const item of (query?.get('excelRots')||'').split(',')){
       const [kind,row,q]=item.split('.');
       if(Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&(!snakeAxis(+row-1,kind)||query?.has('excelBits'))&&/^[123]$/.test(q))rowAngles.get(kind)?.set(+row-1,+q);
@@ -1341,7 +1439,6 @@
     const layerToggle=document.createElement('button');
     layerToggle.type='button';layerToggle.textContent='Слой';layerToggle.dataset.layerToggle='';
     layerToggle.title='Вид выбранного ряда 3D сверху или снизу';
-    windowButtons.append(layerToggle);
     let layerOpen=query?.get('excelLayerOpen')!=='0',stripOpen=query?.get('excelStripOpen')!=='0';
     const layerPos=(query?.get('excelLayerPos')||'0,1').split(',').map(Number);
     let layerX=clamp(layerPos[0]||0,0,1),layerY=clamp(Number.isFinite(layerPos[1])?layerPos[1]:1,0,1);
@@ -1370,7 +1467,11 @@
       };
     };
     layerHead.onlostpointercapture=()=>{layerHead.onpointermove=null;save()};
-    layerHead.lastElementChild.onclick=layerToggle.onclick=()=>{layerOpen=!layerOpen;refresh();save()};
+    layerHead.lastElementChild.onclick=layerToggle.onclick=()=>{
+      layerOpen=slicePanel.hidden;
+      if(layerOpen)folded.delete(mode+'1');
+      refresh();save();
+    };
     // Пользовательские ряды не меняют числа и поиск основной шкалы.
     const sources=document.createElement('div');
     sources.className='ls-flat-sources';
@@ -1380,17 +1481,14 @@
         </svg>
       </button>
       <button type="button" data-seq-reset aria-label="Числряд" title="Основная последовательность 1, 2, 3…">Числ<br>ряд</button>
-      <button type="button" data-seq-edit title="Своя последовательность, генератор или строки из поиска">Своя</button>`;
+      <button type="button" data-seq-edit title="Своя последовательность, генератор или строки из поиска">Своя</button>
+      <button type="button" data-seq-build title="Построение строк" aria-label="Построение строк">Постр.</button>`;
     const showStrip=sources.querySelector('[data-show-strip]');
     showStrip.onclick=()=>{stripOpen=!stripOpen;refresh();save()};
     const flatHead=document.createElement('div');
     flatHead.className='ls-flat-heading';
     columns[0].heading.before(flatHead);
     flatHead.append(columns[0].heading,sources);
-    const volumeHead=document.createElement('div'),volumeLabel=document.createElement('span');
-    volumeHead.className='ls-volume-head';
-    columns[1].heading.before(volumeHead);
-    volumeHead.append(columns[1].heading,volumeLabel);
     const brand=get('.ls-depth-brand'),toolbar=get('.ls-depth-tools');
     get('[data-depth-reload]').onclick=()=>location.reload();
     const editor=document.createElement('dialog');
@@ -1403,7 +1501,6 @@
       <button type="button" data-seq-cancel>Отмена</button></div>`;
     panel.append(editor);
     const draft=editor.querySelector('textarea'),warning=editor.querySelector('output');
-    const matchInput=searchBox.querySelector('[data-pattern]');
     mountSequencePicker(draft,()=>{warning.textContent=''},null,matchInput);
     const picker=editor.querySelector('.ls-sequences');
     picker.querySelector('button').title='Вставить последовательность в поле ниже';
@@ -1419,20 +1516,70 @@
       if(rows.length>maxTurns||rows.some(s=>s.length>2*maxTurns+1))throw Error('До '+maxTurns+' рядов и '+(2*maxTurns+1)+' бит в строке.');
       return rows;
     }
+    // Число видимых строк меняется независимо от сохранённого текста.
+    let sourceCount=0;
+    // Плеер задаёт ширину в битах. Переносятся только отображаемые строки.
+    let lines=[],owners=[],ends=[],lineWidth=0;
+    function wrapBits(){
+      if(!fromBits()||lineWidth===turn)return;
+      const rows=[],ids=[],last=[];
+      for(let i=0;i<sourceCount;i++){
+        const bits=sourceRows[i];
+        const head=bits.length%turn||turn;
+        rows.push(bits.slice(0,head));ids.push(i);
+        for(let start=head;start<bits.length;start+=turn){
+          rows.push(bits.slice(start,start+turn));ids.push(i);
+        }
+        last.push(rows.length);
+      }
+      // Сохраняем последний выбранный бит при изменении ширины, считая от конца.
+      function remap(row){
+        if(!lineWidth||row==null)return row;
+        const id=owners[row-1];
+        if(id==null||id>=sourceCount)return null;
+        return last[id]-Math.floor((ends[id]-row)*lineWidth/turn);
+      }
+      rowIndex=remap(rowIndex);
+      cutEnd=remap(cutEnd);
+      lines=rows;owners=ids;ends=last;lineWidth=turn;
+      stripCache='';
+    }
+    function setSourceCount(count){
+      sourceCount=sourceRows?clamp(count,1,sourceRows.length):0;
+      sourceLimit=0;
+      for(let i=0;i<sourceCount;i++)sourceLimit=Math.max(sourceLimit,sourceRows[i].length);
+      lineWidth=0;lines=[];owners=[];ends=[];
+    }
     function setSource(rows,key){
       sourceRows=rows;sourceKey=key;
       stripCache='';
-      sourceLimit=rows?.reduce((r,s)=>Math.max(r,Math.floor(s.length/2)),0)||0;
+      setSourceCount(rows?.length||0);
+    }
+    function bitsKey(rows,previous){
+      const key=rows.join('.');
+      if(key.length<=1800)return key;
+      const id=previous?.startsWith('@build-')?previous:(previous===undefined?'@':'@build-')+Date.now().toString(36);
+      try{sessionStorage.setItem('ls.bits.'+id,rows.join('\n'));return id}catch{return ''}
+    }
+    function readBits(key){
+      return key.startsWith('@')?sessionStorage.getItem('ls.bits.'+key):key.replaceAll('.','\n');
     }
     const savedSource=query?.get('excelBits');
     if(savedSource)try{
-      const text=savedSource.startsWith('@')?sessionStorage.getItem('ls.bits.'+savedSource):savedSource.replaceAll('.','\n');
-      if(text){setSource(parseSource(text),savedSource);draft.value=text;}
+      const text=readBits(savedSource);
+      if(text){
+        setSource(parseSource(text),savedSource);draft.value=text;
+        const count=Number(query.get('excelSourceCount'));
+        if(Number.isInteger(count)&&count>0)setSourceCount(count);
+      }
     }catch{}
     const fromBits=()=>!!sourceRows&&mirroredSnake(mode);
-    const depthSettings=()=>fromBits()?{...scale.settings(),n:sourceRows.length}:scale.settings();
-    const rowEnd=(i,kind)=>fromBits()?Math.floor((sourceRows[i-1]?.length||0)/2):moveCount(i,kind);
-    const maxEnd=(n,kind)=>fromBits()?sourceLimit:moveCount(n,kind);
+    const depthSettings=()=>fromBits()?{...scale.settings(),n:lines.length}:scale.settings();
+    const rowEnd=(i,kind)=>fromBits()?Math.floor((lines[i-1]?.length||0)/2):
+      rulesActive()?ruleEnd(i):numberCross()?crossEnd(i):moveCount(i,kind);
+    // Все нечётные части раскрываются одновременно. Предыдущий ряд может быть длиннее.
+    const maxEnd=(n,kind)=>fromBits()?Math.floor(turn/2):
+      rulesActive()?ruleLimit(n):crossEven(n)?Math.max(rowEnd(n,kind),moveCount(n-1,kind)):moveCount(n,kind);
     get('[data-seq-edit]').onclick=()=>{
       stop();warning.textContent='';
       picker.querySelector('small').hidden=true;
@@ -1448,31 +1595,139 @@
     editor.oncancel=e=>e.stopPropagation();
     get('[data-seq-use]').onclick=()=>{
       try{
-        const rows=parseSource(draft.value),text=rows.join('\n');
-        let key=rows.join('.');
-        if(key.length>1800){
-          key='@'+Date.now().toString(36);
-          try{sessionStorage.setItem('ls.bits.'+key,text)}catch{key=''}
-        }
+        const rows=parseSource(draft.value);
+        leaveBuilder();
         if(!fromBits())previousStep=turn;
-        setSource(rows,key);
-        if(!mirroredSnake(mode))mode='snakes';
-        folded.delete(mode+'1');
-        rowKind=mode;rowIndex=1;onlyRow=false;hover=null;
-        zoom=flatZoom=sliceZoom=1;focus=.5;flatPan=slicePanX=slicePanY=0;tools3d.reset();tools3d.clearCut();
-        turn=sharedStep=sourceLimit;showSpiralOnes=showTrace=true;
+        startBits(rows,bitsKey(rows));
         editor.close();refresh();save();
       }catch(e){warning.textContent=e.message}
     };
+    function startBits(rows,key){
+      setSource(rows,key);
+      if(!mirroredSnake(mode))mode='snakes';
+      folded.delete(mode+'1');
+      rowKind=mode;rowIndex=1;onlyRow=false;cutEnd=null;hover=null;
+      zoom=flatZoom=sliceZoom=1;focus=.5;flatPan=slicePanX=slicePanY=0;tools3d.reset();tools3d.clearCut();
+      turn=sharedStep=sourceLimit;showSpiralOnes=showTrace=true;
+    }
     get('[data-seq-reset]').onclick=()=>{
       if(!fromBits())return;
+      leaveBuilder();
       stop();setSource(null,'');turn=sharedStep=previousStep??moveCount(scale.settings().n,mode);
-      previousStep=null;onlyRow=false;rowIndex=null;tools3d.clearCut();refresh();save();
+      previousStep=null;onlyRow=false;rowIndex=null;cutEnd=null;tools3d.clearCut();refresh();save();
     };
     const flatColumn=columns[0].section;
     const counter=input.closest('.ls-count'),countSlot=document.createComment('Чисел');
     counter.before(countSlot);
-    flatColumn.append(slices);
+    // В построении изменяется только заготовка. В развёртку попадают подтверждённые ряды.
+    const buildToggle=get('[data-seq-build]'),builder=document.createElement('div');
+    builder.className='ls-builder';
+    builder.hidden=true;
+    builder.innerHTML=`<label><span></span><input type="text" inputmode="numeric" autocomplete="off" aria-label="Следующий ряд" title="Введите 0 и 1. Enter добавит ряд" placeholder="01…" spellcheck="false"></label>
+      <div>
+        <button type="button" data-invert title="Инвертировать биты">Инв.</button>
+        <button type="button" data-build-reverse title="Развернуть порядок битов">Рев.</button>
+        <button type="button" data-build-left title="Циклический сдвиг на бит влево" aria-label="Сдвиг влево">←</button>
+        <button type="button" data-build-right title="Циклический сдвиг на бит вправо" aria-label="Сдвиг вправо">→</button>
+        <button type="button" data-append title="Добавить заготовку справа к предыдущему ряду">К<br>пред.</button>
+        <button type="button" data-restart title="Вернуть в заготовку последний ряд">↺</button>
+        <button type="button" data-delete-row aria-label="Удалить выбранный ряд">−</button>
+        <button type="button" data-commit title="Добавить следующий ряд" aria-label="Добавить следующий ряд">+</button>
+      </div>
+      <output hidden role="alert">Нет места для сохранения. При обновлении построение потеряется.</output>`;
+    flatColumn.append(builder,slices);
+    const preview=builder.querySelector('input'),appendBits=builder.querySelector('[data-append]');
+    const commitBits=builder.querySelector('[data-commit]'),deleteRow=builder.querySelector('[data-delete-row]');
+    const invertBits=builder.querySelector('[data-invert]'),reverseBits=builder.querySelector('[data-build-reverse]');
+    const shiftLeft=builder.querySelector('[data-build-left]'),shiftRight=builder.querySelector('[data-build-right]');
+    preview.maxLength=2*maxTurns+1;
+    let built=['0'],buildKey=query?.get('excelBuild')||'',priorSource=null;
+    if(buildKey)try{
+      const values=readBits(buildKey).split('\n');
+      const pending=values.pop();
+      if(!/^[01]*$/.test(pending)||pending.length>preview.maxLength)throw Error();
+      built=parseSource(values.join('\n'));
+      preview.value=pending;
+    }catch{buildKey=''}
+    function updatePreview(bits){
+      if(preview.value!==bits)preview.value=bits;
+      builder.querySelector('span').textContent='№'+(built.length+1);
+      const tooLong=built.at(-1).length+bits.length>preview.maxLength;
+      invertBits.disabled=reverseBits.disabled=!bits;
+      shiftLeft.disabled=shiftRight.disabled=bits.length<2;
+      appendBits.disabled=!bits||tooLong;
+      commitBits.disabled=!bits||built.length>=maxTurns;
+      appendBits.title=tooLong?'Предел длины — '+preview.maxLength+' бит':'Добавить заготовку справа к предыдущему ряду';
+    }
+    updatePreview(buildKey?preview.value:'0');
+    preview.oninput=()=>{
+      const raw=preview.value,caret=preview.selectionStart;
+      const bits=raw.replace(/[^01]/g,'');
+      if(raw!==bits){
+        const pos=raw.slice(0,caret).replace(/[^01]/g,'').length;
+        preview.value=bits;
+        preview.setSelectionRange(pos,pos);
+      }
+      editPreview(bits);
+    };
+    preview.onkeydown=e=>{
+      if(e.key!=='Enter'||e.isComposing)return;
+      e.preventDefault();
+      if(!e.repeat&&!commitBits.disabled){commitBits.click();preview.select()}
+    };
+    function editPreview(bits){
+      updatePreview(bits);
+      buildKey=bitsKey([...built,bits],buildKey);
+      builder.querySelector('output').hidden=!!buildKey;
+      save();
+    }
+    function rememberSource(){
+      priorSource={rows:sourceRows,key:sourceKey,count:sourceCount,turn,row:rowIndex,mode};
+    }
+    function leaveBuilder(){
+      if(!priorSource)return;
+      const prev=priorSource;
+      priorSource=null;
+      setSource(prev.rows,prev.key);
+      setSourceCount(prev.count);
+      turn=sharedStep=prev.turn;rowIndex=prev.row;rowKind=mode=prev.mode;
+      cutEnd=null;onlyRow=false;hover=null;tools3d.clearCut();
+    }
+    buildToggle.onclick=()=>{
+      stop();
+      if(priorSource)leaveBuilder();
+      else{
+        rememberSource();
+        startBits(built,'');
+        chessOpen=false;rowIndex=built.length;
+      }
+      refresh();save();
+    };
+    invertBits.onclick=()=>editPreview(preview.value.replace(/[01]/g,b=>b==='0'?'1':'0'));
+    reverseBits.onclick=()=>editPreview([...preview.value].reverse().join(''));
+    shiftLeft.onclick=()=>editPreview(preview.value.slice(1)+preview.value[0]);
+    shiftRight.onclick=()=>editPreview(preview.value.at(-1)+preview.value.slice(0,-1));
+    appendBits.onclick=()=>editPreview(built.at(-1)+preview.value);
+    builder.querySelector('[data-restart]').onclick=()=>editPreview(built.at(-1));
+    function applyBuiltRows(selected,bits){
+      setSource(built,'');
+      rowKind=mode;rowIndex=selected;turn=sharedStep=sourceLimit;
+      cutEnd=null;onlyRow=false;hover=null;tools3d.clearCut();
+      refresh();editPreview(bits);
+    }
+    commitBits.onclick=()=>{
+      stop();
+      built.push(preview.value);
+      applyBuiltRows(built.length,preview.value);
+    };
+    deleteRow.onclick=()=>{
+      stop();
+      const selected=owners[currentSliceRow(1,lines.length)-1]+1;
+      const wasLastCopy=preview.value===built.at(-1);
+      built.splice(selected-1,1);
+      if(!built.length)built.push('0');
+      applyBuiltRows(Math.min(selected,built.length),wasLastCopy?built.at(-1):preview.value);
+    };
     const divider=slices.firstElementChild,flipSlice=slicePanel.querySelector('[data-slice-side]');
     const upSlice=slicePanel.querySelector('[data-slice-prev]'),downSlice=slicePanel.querySelector('[data-slice-next]');
     const sliceCanvas=slicePanel.querySelector('canvas'),sliceLabel=slicePanel.querySelector('.ls-slice-label');
@@ -1557,10 +1812,108 @@
       if(!['ArrowUp','ArrowDown'].includes(e.key))return;
       e.preventDefault();e.stopPropagation();sizeSlices(sliceShare+(e.key==='ArrowUp'?5:-5));save();
     };
-    flipSlice.onclick=()=>{sliceDirection*=-1;schedule();save()};
+    // Границы включают оба указанных ряда. Первая определяет направление взгляда.
+    let cutEnd=query?.has('excelCutEnd')?Number(query.get('excelCutEnd')):null;
+    if(!Number.isInteger(cutEnd)||onlyRow)cutEnd=null;
+    const rulerButtons=['start','end','close'].map(name=>{
+      const b=document.createElement('button');
+      b.type='button';b.className='ls-ruler-handle';b.dataset.rulerHandle=name;b.hidden=true;
+      flatColumn.append(b);
+      return b;
+    });
+    const [firstArrow,lastArrow,closeArrow]=rulerButtons;
+    closeArrow.textContent='×';
+    closeArrow.title='Убрать вторую границу выреза';
+    closeArrow.setAttribute('aria-label',closeArrow.title);
+    const rangeActive=()=>cutEnd!==null&&isSpiral(mode);
+    function flipRuler(){
+      if(rangeActive()){
+        const start=currentSliceRow(Number(mirroredSnake(mode)),depthSettings().n);
+        rowIndex=cutEnd;cutEnd=start;rowKind=mode;
+      }
+      sliceDirection*=-1;
+      refresh();save();
+    }
+    flipSlice.onclick=flipRuler;
+    function removeEnd(){
+      cutEnd=null;refresh();save();
+    }
+    closeArrow.onclick=removeEnd;
+    function startRange(){
+      if(rangeActive())return;
+      const first=Number(mirroredSnake(mode)),n=depthSettings().n;
+      rowIndex=currentSliceRow(first,n);rowKind=mode;
+      if(rowIndex+sliceDirection>n||rowIndex+sliceDirection<first)sliceDirection*=-1;
+      cutEnd=clamp(rowIndex+sliceDirection,first,n);
+      onlyRow=false;tools3d.clearCut();
+      refresh();save();
+    }
+    function setBoundary(isEnd,i){
+      const first=Number(mirroredSnake(mode)),n=depthSettings().n;
+      i=clamp(i,first,n);
+      if(!isEnd){
+        rowIndex=i;rowKind=mode;
+      }else cutEnd=i;
+      if(rangeActive()&&rowIndex!==cutEnd)sliceDirection=Math.sign(cutEnd-rowIndex);
+      refresh();
+    }
+    let arrowUnit=1;
+    for(const b of [firstArrow,lastArrow]){
+      let press=null;
+      function cancelPress(){
+        if(!press)return;
+        clearTimeout(press.timer);press=null;
+      }
+      b.oncontextmenu=e=>e.preventDefault();
+      b.onpointerdown=e=>{
+        if(!e.isPrimary||e.button!==0||press)return;
+        e.preventDefault();e.stopPropagation();
+        const first=Number(mirroredSnake(mode)),n=depthSettings().n;
+        const p=press={id:e.pointerId,y:e.clientY,end:b===lastArrow,unit:arrowUnit,
+          row:b===lastArrow?cutEnd:currentSliceRow(first,n)};
+        b.focus({preventScroll:true});b.setPointerCapture(e.pointerId);
+        if(!p.end&&!rangeActive())p.timer=setTimeout(()=>{
+          if(press!==p)return;
+          p.held=true;p.end=true;
+          startRange();
+        },450);
+      };
+      b.onpointermove=e=>{
+        const p=press;
+        if(!p||p.id!==e.pointerId)return;
+        const dy=e.clientY-p.y;
+        if(!p.moved&&Math.abs(dy)<5)return;
+        clearTimeout(p.timer);p.moved=true;
+        let delta=Math.round(dy/p.unit);
+        if(p.held&&!delta)delta=Math.sign(dy)||sliceDirection;
+        setBoundary(p.end,p.row+delta);
+      };
+      b.onpointerup=e=>{
+        const p=press;
+        if(!p||e.pointerId!==p.id)return;
+        cancelPress();
+        if(!p.moved&&!p.held)flipRuler();
+        else save();
+      };
+      b.onlostpointercapture=b.onpointercancel=()=>{if(press){cancelPress();save()}};
+      b.onclick=e=>{if(e.detail===0)flipRuler()};
+      b.onkeydown=e=>{
+        if(e.key==='Insert'||e.shiftKey&&e.key==='Enter'){
+          e.preventDefault();startRange();
+        }else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+          e.preventDefault();e.stopPropagation();
+          const i=b===lastArrow?cutEnd:currentSliceRow(Number(mirroredSnake(mode)),depthSettings().n);
+          setBoundary(b===lastArrow,i+(e.key==='ArrowUp'?-1:1));save();
+        }
+      };
+    }
+    function rowCut(){
+      if(!rangeActive())return null;
+      return {axis:1,lo:Math.min(rowIndex,cutEnd),hi:Math.max(rowIndex,cutEnd)};
+    }
     function sliceStep(delta){
       const first=Number(mirroredSnake(mode)),n=depthSettings().n;
-      selectRow(mode,clamp((rowIndex??first)+delta,first,n),false);
+      selectRow(mode,clamp((rowIndex??first)+delta,first,n));
     }
     upSlice.onclick=()=>sliceStep(-1);
     downSlice.onclick=()=>sliceStep(1);
@@ -1574,11 +1927,197 @@
       const cell=sliceHit(e);
       if(cell)selectRow(mode,cell.row);
     };
-    const spiralLayer=()=>onlyRow&&!rowTools.hidden?rowIndex:null;
+    const spiralLayer=()=>onlyRow&&hasRows?rowIndex:null;
+    // В одной горизонтальной плоскости A и B — разные концы одной пары.
+    // Центр не принадлежит ни одной из ветвей, его показываем один раз.
+    const chessToggle=get('[data-snake-chess]');
+    const chessPanel=document.createElement('aside');
+    chessPanel.className='ls-snake-chess';
+    chessPanel.hidden=true;
+    chessPanel.setAttribute('aria-label','Шахматки двух змей');
+    chessPanel.innerHTML=`
+      <div class="ls-chess-head"><strong>✥ Две змеи · шахматки</strong><button type="button" aria-label="Закрыть шахматки" data-chess-close>×</button></div>
+      <div class="ls-chess-filter">
+        <button data-mask="1" title="Ветвь A · нечётные ряды">A₁</button>
+        <button data-mask="2" title="Ветвь A · чётные ряды">A₂</button>
+        <button data-mask="4" title="Ветвь B · нечётные ряды">B₁</button>
+        <button data-mask="8" title="Ветвь B · чётные ряды">B₂</button>
+        <button data-mask="16" title="Центр ряда">Ось</button>
+      </div>
+      <div class="ls-chess-filter">
+        <button data-mask="32" title="Чётная сумма X + Z">X+Z 0</button>
+        <button data-mask="64" title="Нечётная сумма X + Z">X+Z 1</button>
+        <button data-chess-reset title="Включить все группы">Все</button>
+      </div>
+      <small>₁ нечётный ряд · ₂ чётный ряд</small>
+      <div class="ls-chess-plan"><canvas width="320" height="320" role="img"></canvas><div>
+        <strong data-chess-row></strong>
+        <output data-chess-step></output>
+        <output data-chess-size></output>
+        <button data-chess-solo></button>
+        <button data-chess-demo title="Показать переход на второй виток в ряду 10">3×3 → 5×5</button>
+      </div></div>
+      <small>Вид сверху · цифра на ветви — ход</small>
+      <div class="ls-chess-steps"></div>`;
+    panel.append(chessPanel);
+    const part=k=>chessPanel.querySelector(k);
+    const maskButtons=[...chessPanel.querySelectorAll('[data-mask]')];
+    const chessCanvas=part('canvas'),planCtx=chessCanvas.getContext('2d');
+    const chessColors=['#63dcff','#65e6ae','#ffb45f','#ff8c9e'];
+    const branchIndex=(i,k)=>(k<0?2:0)+(i%2?0:1);
+    const chessColor=(i,k)=>k?chessColors[branchIndex(i,k)]:'#ffe48c';
+    let chessOpen=query?.has('excelChess')||false;
+    let chessMask=chessOpen?clamp(parseInt(query.get('excelChess'),10),0,127):127;
+    if(!Number.isInteger(chessMask))chessMask=127;
+    const chessActive=()=>chessOpen&&mirroredSnake(mode);
+    function chessVisible(i,k,p){
+      if(!chessActive())return true;
+      if(!(chessMask&(k?1<<branchIndex(i,k):16)))return false;
+      if((chessMask&96)===96)return true;
+      const {x,z}=p||decrementPoint(i,k,false,mode);
+      return !!(chessMask&(((x+z)&1)?64:32));
+    }
+    function changeChess(){
+      stripCache='';refresh();save();
+    }
+    chessToggle.onclick=part('[data-chess-close]').onclick=()=>{
+      chessOpen=!chessOpen;
+      if(chessOpen)showTrace=showSpiralOnes=true;
+      changeChess();
+    };
+    for(const b of maskButtons){
+      const bit=Number(b.dataset.mask);
+      if(bit<16)b.style.setProperty('--tone',chessColors[Math.log2(bit)]);
+      b.onclick=()=>{chessMask^=bit;changeChess()};
+    }
+    part('[data-chess-reset]').onclick=()=>{chessMask=127;showTrace=showSpiralOnes=true;changeChess()};
+    const demo=part('[data-chess-demo]');
+    const solo=part('[data-chess-solo]');
+    solo.onclick=()=>{
+      if(rowIndex===null||rowKind!==mode){rowKind=mode;rowIndex=currentSliceRow(1,depthSettings().n)}
+      onlyRow=!onlyRow;
+      if(onlyRow){cutEnd=null;tools3d.clearCut()}
+      refresh();save();
+    };
+    demo.onclick=()=>{
+      stop();
+      if(depthSettings().n<10)scale.setDepthCount(10);
+      cutEnd=null;chessMask=127;showTrace=showSpiralOnes=true;onlyRow=true;rowIndex=10;rowKind=mode;
+      folded.delete(mode+'1');tools3d.clearCut();tools3d.refit();stripCache='';
+      step(4);
+    };
+    const pairSteps=Array.from({length:6},(_,k)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=k;
+      b.title=k?'Показать ход '+k:'До первого хода';
+      b.onclick=()=>{stop();step(k)};
+      part('.ls-chess-steps').append(b);return b;
+    });
+    const handle=part('.ls-chess-head');
+    handle.onpointerdown=e=>{
+      if(e.button||e.target.closest('button'))return;
+      const r=chessPanel.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+      handle.setPointerCapture(e.pointerId);
+      handle.onpointermove=ev=>{
+        chessPanel.style.setProperty('--chess-left',clamp(ev.clientX-dx,0,Math.max(0,innerWidth-r.width))+'px');
+        chessPanel.style.setProperty('--chess-top',clamp(ev.clientY-dy,0,Math.max(0,innerHeight-r.height))+'px');
+      };
+      handle.onlostpointercapture=()=>{handle.onpointermove=null};
+    };
+    function syncChess(n){
+      chessToggle.hidden=!mirroredSnake(mode);
+      chessPanel.hidden=!chessActive();
+      chessToggle.setAttribute('aria-pressed',String(chessActive()));
+      if(chessPanel.hidden)return;
+      for(const b of maskButtons)b.setAttribute('aria-pressed',String(!!(chessMask&Number(b.dataset.mask))));
+      demo.hidden=fromBits();
+      solo.textContent=onlyRow?'Все ряды':'Только ряд';
+      solo.setAttribute('aria-pressed',String(onlyRow));
+      const i=currentSliceRow(1,n),end=rowEnd(i,mode),k=Math.min(turn,end);
+      for(const [j,b] of pairSteps.entries()){
+        b.disabled=fromBits()?j===0||j>sourceLimit:j>maxEnd(n,mode);
+        b.title=fromBits()?'Ширина в битах · '+j:j?'Показать ход '+j:'До первого хода';
+        b.setAttribute('aria-pressed',String(turn===j));
+      }
+      const zeros=[];
+      const endDistance=pairDistance(i,k);
+      const layout=numberCross()&&!rulesActive()?crossStep(i,k):null;
+      let r=layout?Math.max(layout.parts-1,layout.pairs*2):spiralRadius(mode,k);
+      if(rulesActive()){
+        const shape=ruleShape(i,k);
+        r=Math.max(shape.x,shape.z);
+      }
+      if(crossZerosActive())crossZeros(i,n,(_,j,p)=>{zeros.push(p);r=Math.max(r,Math.abs(p.x),Math.abs(p.z))});
+      const size=2*r+1;
+      part('[data-chess-row]').textContent='Ряд '+i;
+      part('[data-chess-step]').textContent=fromBits()?'Битов '+lines[i-1].length+' / '+turn:(numberCross()?'Ход ':'Пар ')+k+' / '+end;
+      part('[data-chess-size]').textContent=rulesActive()?
+        (ruleShape(i,k).steps.map(s=>s.axis).join(' → ')||'Центр'):crossActive()?'Крест · '+(layout?.pairs&&layout.parts>1?'Z → X':i%2?'X':'Z'):'Виток '+r+' · '+size+'×'+size;
+      const ctx=planCtx,half=Math.max(2,r),unit=320/(half*2+1);
+      ctx.clearRect(0,0,320,320);
+      if(unit>=2)for(let y=-half;y<=half;y++)for(let x=-half;x<=half;x++){
+        ctx.fillStyle=(x+y)&1?'#183244':'#102331';
+        ctx.fillRect((x+half)*unit,(y+half)*unit,unit-1,unit-1);
+      }
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.max(1,Math.floor(unit*.46))+'px monospace';
+      const labels=[];
+      if(zeros.length){
+        ctx.fillStyle='#31576c';
+        for(const {x,z} of zeros){
+          const u=(x+half)*unit,v=(z+half)*unit;
+          ctx.fillRect(u,v,Math.max(1,unit-1),Math.max(1,unit-1));
+          if(unit>15){
+            ctx.fillStyle='#d4edff';ctx.fillText('0',u+unit/2,v+unit/2);ctx.fillStyle='#31576c';
+          }
+        }
+        labels.push('Нулей по Y '+zeros.length);
+      }
+      const isTip=j=>rulesActive()?Math.abs(j)%2===1:layout&&layout.parts>1?
+        Math.abs(Math.abs(j)%(2*layout.half)-layout.half)===2*layout.pairs:Math.abs(j)===endDistance;
+      pairedCells(mode,i,k,showTrace?1:Math.max(1,k),(id,j,trail,value)=>{
+        if(!showSpiralOnes&&(trail?value%2===1:value===1))return;
+        const p=decrementPoint(id,j,false,mode);
+        if(!chessVisible(id,j,p))return;
+        const x=(p.x+half)*unit,y=(p.z+half)*unit;
+        ctx.fillStyle=chessColor(id,j);
+        ctx.globalAlpha=trail ? .76 : 1;
+        const gap=unit>=4?1:0;
+        ctx.fillRect(x+gap,y+gap,Math.max(1,unit-2*gap),Math.max(1,unit-2*gap));ctx.globalAlpha=1;
+        if(unit>=6&&j&&isTip(j)){
+          ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(x+2,y+2,unit-4,unit-4);
+        }
+        const mark=numberCross()?value:j?Math.abs(j):'·';
+        if(unit>15) {ctx.fillStyle='#071722';ctx.fillText(mark,x+unit/2,y+unit/2,unit*.9)}
+        if(!j||isTip(j))labels.push((j?j>0?'A':'B':'Ось')+' ('+p.x+', '+p.z+')');
+      });
+      chessCanvas.setAttribute('aria-label','Ряд '+i+' · ход '+k+' · '+labels.join(' · '));
+    }
     function saveRows(q){
+      if(cross)q.set('excelCross','1');else q.delete('excelCross');
+      const rememberRules=customRules||ruleOpen||ruleCode()!=='1Z1X';
+      if(rememberRules)q.set('excelRules',ruleCode());else q.delete('excelRules');
+      if(rememberRules&&!customRules)q.set('excelRulesOff','1');else q.delete('excelRulesOff');
+      if(ruleOpen)q.set('excelRulesOpen','1');else q.delete('excelRulesOpen');
+      if(fillCrossY)q.set('excelCrossZeros','1');else q.delete('excelCrossZeros');
+      if(crossSigns[0]<0)q.set('excelOddX','-1');else q.delete('excelOddX');
+      if(crossSigns[1]<0)q.set('excelEvenZ','-1');else q.delete('excelEvenZ');
+      if(simple)q.set('excelSimple','1');else q.delete('excelSimple');
+      if(rangeActive())q.set('excelCutEnd',cutEnd);else q.delete('excelCutEnd');
+      if(chessActive())q.set('excelChess',chessMask);else q.delete('excelChess');
       if(docks.size)q.set('excelDock',Array.from(docks,([id,d])=>id+'.'+d.side+Math.round(d.ratio*1000)).join(','));
       else q.delete('excelDock');
-      if(sourceKey)q.set('excelBits',sourceKey);else q.delete('excelBits');
+      const original=priorSource||{key:sourceKey,rows:sourceRows,count:sourceCount};
+      if(original.key)q.set('excelBits',original.key);else q.delete('excelBits');
+      if(original.key&&original.count<original.rows.length)q.set('excelSourceCount',original.count);
+      else q.delete('excelSourceCount');
+      if(buildKey)q.set('excelBuild',buildKey);else q.delete('excelBuild');
+      if(priorSource){
+        q.set('excelBuilder','1');
+        q.set('excelBeforeTurn',priorSource.turn);
+      }else{
+        q.delete('excelBuilder');q.delete('excelBeforeTurn');
+      }
+      if(priorSource&&sourceCount<built.length)q.set('excelBuildCount',sourceCount);
+      else q.delete('excelBuildCount');
       if(!isSpiral(mode))q.set('excelUnfold',unfoldKind);else q.delete('excelUnfold');
       q.delete('excelFlatX');
       if(playerX!==null)q.set('excelPlayerX',+playerX.toFixed(6));else q.delete('excelPlayerX');
@@ -1609,93 +2148,29 @@
       for(const [kind,rows] of bends)for(const [i,b] of rows)ends.push(kind+'.'+(i+1)+'.'+b.turn);
       if(ends.length)q.set('excelBends',ends.join(','));
       else q.delete('excelBends');
-      if(rowIndex!==null&&!rowTools.hidden)q.set('excelRow',rowKind+'.'+(rowIndex+1));
+      if(rowIndex!==null&&hasRows)q.set('excelRow',rowKind+'.'+(rowIndex+1));
       else q.delete('excelRow');
     }
-    function selectRow(kind,i,openTools=true){
+    function selectRow(kind,i){
       rowKind=kind;rowIndex=i;
       if(isSpiral(kind))unfoldKind=kind;
       if(i===null)onlyRow=false;
       hover=null;refresh();save();
-      if(i!==null&&openTools)tools3d.openRow();
       if(i!==null)revealMotionRow(i);
     }
-    rowMenu.onchange=()=>selectRow(rowMenu.value,rowIndex);
-    rowInput.onchange=()=>{
-      if(!rowInput.validity.valid){rowInput.value=rowIndex===null?'':rowNumber(rowIndex,rowKind);return;}
-      selectRow(rowKind,rowInput.value===''?null:rowInput.valueAsNumber-rowNumber(0,rowKind));
-    };
-    rowTools.onclick=e=>{
-      const b=e.target.closest('button');
-      if(!b)return;
-      if(b.hasAttribute('data-row-clear'))return selectRow(rowKind,null);
-      if(b.hasAttribute('data-row-step'))return selectRow(rowKind,rowIndex===null?1:rowIndex+Number(b.dataset.rowStep));
-      if(rowIndex===null)return;
-      if(b.hasAttribute('data-row-only')){
-        onlyRow=!onlyRow;
-        if(onlyRow)tools3d.clearCut();
-      }
-      if(b.hasAttribute('data-bend')){
-        const rows=bends.get(rowKind),side=Number(b.dataset.bend);
-        if(rows.get(rowIndex)?.turn===side)rows.delete(rowIndex);
-        else setBend(rowKind,rowIndex,side);
-        motionKey='';
-      }
-      if(b.hasAttribute('data-row-turn')){
-        const angles=rowAngles.get(rowKind),delta=Number(b.dataset.rowTurn);
-        if(!delta)bends.get(rowKind)?.delete(rowIndex);
-        const q=delta?((angles.get(rowIndex)||0)+delta+4)%4:0;
-        if(q)angles.set(rowIndex,q);
-        else angles.delete(rowIndex);
-        motionKey='';
-      }
-      refresh();save();
-    };
-    function refreshRowTools(n){
+    function syncRowSelection(n){
       const active=rotatable.filter(col=>mode==='all'?!col.section.hidden:col.kind===mode);
-      rowTools.hidden=!active.length;
-      if(!active.length)return;
-      for(const option of rowMenu.options)option.hidden=!active.some(col=>col.kind===option.value);
+      hasRows=!!active.length;
+      if(!hasRows)return;
       if(!active.some(col=>col.kind===rowKind))rowKind=active.find(col=>col.kind==='manual')?.kind||active[0].kind;
-      rowMenu.value=rowKind;
-      rowMenu.disabled=active.length===1;
+      const first=Number(mirroredSnake(rowKind));
       if(rowIndex>n){rowIndex=null;onlyRow=false;}
-      if(rowIndex===0&&mirroredSnake(rowKind))rowIndex=1;
-      rowInput.max=rowNumber(n,rowKind);
-      if(document.activeElement!==rowInput)rowInput.value=rowIndex===null?'':rowNumber(rowIndex,rowKind);
-      get('[data-row-step="-1"]').disabled=rowIndex===Number(mirroredSnake(rowKind));
-      get('[data-row-step="1"]').disabled=rowIndex===n;
-      const q=rowAngles.get(rowKind).get(rowIndex)||0;
-      const bend=bends.get(rowKind)?.get(rowIndex);
-      const end=rowEnd(rowIndex,rowKind),fixed=fromBits()?!end:snakeAxis(rowIndex,rowKind);
-      for(const b of rowTools.querySelectorAll('[data-row-turn]'))b.disabled=!rowIndex||fixed||(!q&&!bend&&b.dataset.rowTurn==='0');
-      const tools=get('[data-bend-tools]');
-      tools.hidden=fromBits()||!bends.has(rowKind);
-      if(!tools.hidden)for(const b of tools.querySelectorAll('button')){
-        const side=Number(b.dataset.bend),on=bend?.turn===side;
-        b.setAttribute('aria-pressed',String(on));
-        if(tools.dataset.source!==rowKind+rowIndex){
-          const target=rowIndex?snakeBend(rowIndex,rowKind,side):null;
-          b.disabled=!target;
-          b.title=fixed?'Первая единица остаётся на оси':!rowIndex?'Выберите ряд с ходами':!target?'Клетка уже занята':'Повернуть последнюю пару на 90°. Повторное нажатие отменяет поворот';
-        }
+      if(rowIndex!==null)rowIndex=clamp(rowIndex,first,n);
+      if(rangeActive()){
+        rowIndex=clamp(rowIndex??first,first,n);
+        cutEnd=clamp(cutEnd,first,n);
+        if(cutEnd!==rowIndex)sliceDirection=Math.sign(cutEnd-rowIndex);
       }
-      if(!tools.hidden)tools.dataset.source=rowKind+rowIndex;
-      get('[data-row-clear]').disabled=get('[data-row-only]').disabled=rowIndex===null;
-      get('[data-row-only]').setAttribute('aria-pressed',String(spiralLayer()!==null));
-      const info=get('[data-row-info]');
-      const example=Math.max(1,Math.min(65536,n));
-      get('[data-turns-page]').href=turnsPage.href+'?n='+example+(rowKind==='snakesBack'?'&mirror=1':'');
-      if(rowIndex===null){info.textContent='Выберите кубик или введите номер ряда';return;}
-      if(fromBits()){
-        info.textContent='Ряд '+rowIndex+' · '+sourceRows[rowIndex-1].length+' бит · '+q*90+'°';return;
-      }
-      if(fixed){info.textContent='Число 1 · ось · X 0 · Z 0 · без хода и следа';return;}
-      const k=Math.min(turn,end),p=decrementPoint(rowIndex,k,false,rowKind);
-      const tail=bend?' · конец '+(bend.turn>0?'↻':'↺')+'90°':'';
-      const place=mirroredSnake(rowKind)?' · центр '+centerValue(rowIndex,k,rowKind)+' · пар '+k+
-        (k?' · (X, Z) ('+p.x+', '+p.z+') и ('+(-p.x)+', '+(-p.z)+')':''):' · X '+p.x+' · Z '+p.z;
-      info.textContent='Число '+rowIndex+' · '+q*90+'°'+tail+place;
     }
     const subtracts=kind=>kind==='decrement'||isSpiral(kind);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||subtracts(mode);
@@ -1741,7 +2216,8 @@
       });
     }
     const currentStep=()=>pairMode(mode)?splitPhase:useTurns()?turn:scale.settings().stage;
-    const lastStep=()=>pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?maxEnd(scale.settings().n,mode):scale.maxStage();
+    const firstStep=()=>fromBits()?1:0;
+    const lastStep=()=>fromBits()?sourceLimit:pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?maxEnd(scale.settings().n,mode):scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
     // Четыре входа на широкую спираль. Пятый шаг всех длинных путей — (2,1).
@@ -1777,8 +2253,156 @@
         case 3:return {x:side,z:-x};
       }
     }
-    const spiralRadius=(kind,k)=>kind==='sides'?Math.ceil(Math.sqrt(k/2)):spiralRing(mirroredSnake(kind)?2*k:k);
+    // В кресте номер ряда выбирает ось, знак шага — сторону центра.
+    let cross=query?.get('excelCross')==='1';
+    let fillCrossY=query?.get('excelCrossZeros')==='1';
+    const crossSigns=[query?.get('excelOddX')==='-1'?-1:1,query?.get('excelEvenZ')==='-1'?-1:1];
+    const crossActive=()=>cross&&mirroredSnake(mode);
+    const crossZerosActive=()=>crossActive()&&fillCrossY;
+    const numberCross=()=>crossActive()&&!fromBits();
+    const crossEven=i=>numberCross()&&i>0&&i%2===0;
+    // На одном уровне все концы равны. Значения 0 и 1 больше не делятся.
+    // Два равных конца и один бит дают единственное решение n = 2q + b.
+    const savedRules=/^([01])([XYZ])([01])([XYZ])$/.exec(query?.get('excelRules')||'');
+    let customRules=!!savedRules&&query?.get('excelRulesOff')!=='1',ruleOpen=query?.get('excelRulesOpen')==='1';
+    const ruleAxes=[savedRules?.[2]||'Z',savedRules?.[4]||'X'];
+    const ruleOn=[savedRules?.[1]!=='0',savedRules?.[3]!=='0'];
+    const rulesActive=()=>numberCross()&&customRules;
+    const ruleCode=()=>Number(ruleOn[0])+ruleAxes[0]+Number(ruleOn[1])+ruleAxes[1];
+    const ruleTitle=()=>ruleOn.map((on,p)=>on?(p?'Неч. 1 · ':'Чёт. 0 · ')+ruleAxes[p]:'').filter(Boolean).join(' / ')||'Деление выключено';
+    function ruleEnd(i){
+      let k=0;
+      while(i>1&&ruleOn[i%2]){i=Math.floor(i/2);k++}
+      return k;
+    }
+    // Для d ходов минимальное число начинается с 1 и содержит d разрешённых битов.
+    function ruleLimit(n){
+      let k=0;
+      if(ruleOn.some(Boolean))for(let i=1;(i=i*2+Number(!ruleOn[0]))<=n;)k++;
+      return k;
+    }
+    // Нечётные позиции — концы ветвей. Между ними остались биты предыдущих делений.
+    function ruleDigit(i,d,j){
+      if(!d||j%2)return i>>d;
+      const level=j?d-splitCount(Math.abs(j)):0;
+      return (i>>level)&1;
+    }
+    // Оставляем место под оба поддерева только на оси данного деления.
+    // При повторе оси шаг удваивается, при смене оси другие координаты сохраняются.
+    const shapes=new Map();
+    function ruleShape(i,d){
+      const code=(1<<d)|(i&((1<<d)-1));
+      if(shapes.has(code))return shapes.get(code);
+      const sizes={X:1,Y:1,Z:1},steps=[];
+      for(let level=d-1;level>=0;level--){
+        const parity=(i>>level)&1,axis=ruleAxes[parity];
+        steps[level]={axis,delta:sizes[axis]*crossSigns[1-parity]};
+        sizes[axis]*=2;
+      }
+      const shape={steps,radius:(1<<d)-1,x:sizes.X-1,y:sizes.Y-1,z:sizes.Z-1};
+      shapes.set(code,shape);
+      return shape;
+    }
+    function rulePoint(i,j){
+      const d=Math.min(turn,ruleEnd(i)),{steps}=ruleShape(i,d);
+      const p={x:0,y:0,z:0};
+      for(let level=0;j&&level<d;level++){
+        const sign=Math.sign(j),{axis,delta}=steps[level];
+        p[axis.toLowerCase()]+=sign*delta;
+        j-=sign*(1<<(d-1-level));
+      }
+      return p;
+    }
+    // Каждому исходному ряду выделяем собственный диапазон Y без наложений.
+    let lastStack=null;
+    function ruleStack(n,k){
+      if(lastStack?.n===n&&lastStack.k===k)return lastStack;
+      const centers=new Int32Array(n+1),heights=new Int32Array(n+1);
+      let height=0,flat=0,reach=0;
+      for(let i=1;i<=n;i++){
+        const shape=ruleShape(i,Math.min(k,ruleEnd(i)));
+        centers[i]=height+shape.y+1;
+        heights[i]=shape.y;
+        height+=2*shape.y+1;
+        flat=Math.max(flat,shape.radius);
+        reach=Math.max(reach,shape.x,shape.z);
+      }
+      return lastStack={n,k,centers,heights,height,flat,reach};
+    }
+    function ruleCells(i,d,emit,ones=true){
+      const r=(1<<d)-1;
+      for(let j=-r;j<=r;j++){
+        const trail=j!==0&&!(j&1),value=ruleDigit(i,d,j);
+        if(trail&&!showTrace||!ones&&value===1)continue;
+        emit(i,j,trail,value);
+      }
+    }
+    function ruleText(i,d,mark){
+      const r=(1<<d)-1,out=[];
+      for(let j=-r;j<=r;j++){
+        const value=ruleDigit(i,d,j);
+        if(value>1)out.push('<strong>'+value+'</strong>');
+        else if(j===0&&value===0&&mark)out.push('<strong data-common-zero>0</strong>');
+        else out.push(value);
+      }
+      return out.join('');
+    }
+
+    // Для дополнительных нулей учитываем и внутренние уровни Y, и соседние ряды.
+    function ruleZeros(i,n,emit){
+      const {centers,heights}=ruleStack(n,turn);
+      const center=i===0?0:i>n?centers[n]+heights[n]+1:centers[i],half=heights[i]||0;
+      const used=new Set(),extra=new Map();
+      for(let id=Math.max(1,i-1);id<=Math.min(n,i+1);id++){
+        ruleCells(id,Math.min(turn,ruleEnd(id)),(_,j,trail,value)=>{
+          const p=rulePoint(id,j),y=centers[id]+p.y-center;
+          if(id===i)used.add([p.x,y,p.z].join());
+          if(value!==1||!chessVisible(id,j,p))return;
+          for(const dest of [y-1,y+1])if(Math.abs(dest)<=half){
+            extra.set([p.x,dest,p.z].join(),{x:p.x,y:dest,z:p.z});
+          }
+        });
+      }
+      for(const [key,p] of extra)if(!used.has(key))emit(i,0,p);
+    }
+    // Каждый ход делит все чётные части по Z, затем нечётные выпускают пары по X.
+    // Число делений равно количеству конечных нулей в двоичной записи.
+    const splitCount=i=>i?31-Math.clz32(i&-i):0;
+    const crossEnd=i=>splitCount(i)+Math.floor(i/(i&-i||1)/2);
+    function crossStep(i,k){
+      const splits=Math.min(k,splitCount(i)),parts=2**splits,pairs=k-splits;
+      const value=i/parts-2*pairs;
+      // Плоская ветвь занимает 4*pairs+1 клеток. Между ветвями ровно один 0.
+      const half=2*pairs+1;
+      return {splits,parts,pairs,value,half,radius:parts*half-1};
+    }
+    const pairDistance=(i,k)=>rulesActive()?(1<<k)-1:numberCross()?crossStep(i,k).radius:k;
+    // Для каждого возможного числа ветвей достаточно самого большого ряда этого типа.
+    function crossReach(n,k,flat=false){
+      if(rulesActive()){
+        const stack=ruleStack(n,k);
+        return flat?stack.flat:stack.reach;
+      }
+      let reach=0;
+      for(let p=1;p<=n;p*=2){
+        const q=Math.floor(n/p),i=p*(q-(q%2===0?1:0));
+        const {parts,pairs,radius}=crossStep(i,Math.min(k,crossEnd(i)));
+        reach=Math.max(reach,flat?radius:Math.max(parts-1,2*pairs));
+      }
+      return reach;
+    }
+    const spiralRadius=(kind,k)=>crossActive()?(numberCross()?2*k:k):kind==='sides'?Math.ceil(Math.sqrt(k/2)):spiralRing(mirroredSnake(kind)?2*k:k);
     function decrementPoint(i,k,flat,kind){
+      if(!flat&&rulesActive())return rulePoint(i,k);
+      // Кратные half чётные позиции — разделители на Z. Остальные лежат
+      // на ветви с нечётной координатой Z и симметричны относительно X=0.
+      if(!flat&&k&&crossEven(i)){
+        const pairs=Math.min(Math.floor(i/(i&-i)/2),Math.max(0,turn-splitCount(i)));
+        const half=2*pairs+1,offset=Math.abs(k)%(2*half);
+        const z=Math.sign(k)*(2*Math.floor(Math.abs(k)/(2*half))+Number(offset!==0));
+        return {x:(k-z*half)*crossSigns[0],z:z*crossSigns[1]};
+      }
+      if(!flat&&crossActive())return i%2?{x:k*crossSigns[0],z:0}:{x:0,z:k*crossSigns[1]};
       if(k<0){
         const p=decrementPoint(i,-k,flat,kind);
         return {x:-p.x,z:-p.z};
@@ -1794,7 +2418,7 @@
     }
     function basePoint(i,k,flat,kind){
       const side=i%2?-1:1;
-      if(flat&&fromBits())return {x:k-(sourceRows[i-1].length%2?0:.5),z:0};
+      if(flat&&fromBits())return {x:k-(lines[i-1].length%2?0:.5),z:0};
       if(flat)return {x:side*k,z:0};
       if(isSpiral(kind)&&k){
         if(kind==='sides')return widePoint(i,k);
@@ -1819,27 +2443,27 @@
       sources.hidden=!unfolded;
       if(unfolded&&counter.parentElement!==flatColumn)flatColumn.append(counter);
       if(!unfolded&&counter.parentElement!==toolbar)countSlot.after(counter);
-      columns[0].heading.hidden=unfolded;
+      windowButtons.classList.toggle("many",all);
       flatHead.classList.toggle('with-sources',!sources.hidden);
-      const volume=!all&&!split&&mode!=='flat';
-      volumeHead.classList.toggle('inside',volume);
-      volumeLabel.textContent=volume?'3D · '+short[mode]:'';
       if(isSpiral(mode))unfoldKind=mode;
       unfoldView.hidden=isSpiral(mode);
       unfoldView.title='Открыть развёртку и 3D · '+short[unfoldKind];
       get('[data-seq-reset]').setAttribute('aria-pressed',String(!fromBits()));
-      get('[data-seq-edit]').setAttribute('aria-pressed',String(fromBits()));
+      get('[data-seq-edit]').setAttribute('aria-pressed',String(fromBits()&&!priorSource));
+      builder.hidden=!priorSource||!fromBits();
+      buildToggle.setAttribute('aria-pressed',String(!builder.hidden));
       slices.hidden=!unfolded;
+      if(!unfolded)for(const b of rulerButtons)b.hidden=true;
       slices.classList.toggle('ls-strip-closed',!stripOpen);
       showStrip.setAttribute('aria-expanded',String(stripOpen));
       showStrip.title=stripOpen?'Свернуть выбранный ряд':'Развернуть выбранный ряд';
       showStrip.setAttribute('aria-label',showStrip.title);
-      layerToggle.hidden=!isSpiral(mode)||folded.has(mode+'1');
-      slicePanel.hidden=layerToggle.hidden||!layerOpen;
+      syncCross();
+      layerToggle.hidden=!isSpiral(mode);
+      slicePanel.hidden=layerToggle.hidden||!layerOpen||folded.has(mode+'1');
       layerToggle.setAttribute('aria-expanded',String(!slicePanel.hidden));
       layerToggle.setAttribute('aria-pressed',String(!slicePanel.hidden));
       switches.hidden=!all;
-      backToTable.parentElement.hidden=all;
       body.classList.toggle('ls-depth-all',all);
       body.classList.toggle('ls-depth-flat',mode==='flat');
       body.classList.toggle('ls-depth-split',split);
@@ -1855,25 +2479,24 @@
         const present=all||index<(split?3:mode==='flat'?1:2);
         col.section.hidden=!present||!open;
         col.canvas.hidden=col.section.hidden;
-        col.restore.hidden=!present||open;
+        col.heading.hidden=!all;
+        col.restore.hidden=!present||(unfolded&&index===0);
         col.section.classList.toggle('ls-phase-current',split&&index===(paths[mode]?1:splitPhase));
         if(!present)continue;
         const kind=kindAt(index);
-        const title=all?col.title:variants.find(item=>item.kind===kind).title;
+        const title=crossActive()?'Крест':all?col.title:variants.find(item=>item.kind===kind).title;
         const label=paths[mode]?['Старт','Ход','Итог'][index]:split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
         col.section.dataset.window=key;
         const tint=windowColors[index];
         col.section.style.setProperty('--window-color',tint);
         col.toggle.style.setProperty('--window-color',tint);
-        if(!open){
-          const name=all?short[kind]:split?label:index?'3D':'Исх. X';
-          col.restore.dataset.reopen=key;
-          col.restore.textContent=name;
-          col.restore.style.setProperty('--window-color',tint);
-          col.restore.title='Развернуть · '+(all?title:split?label:name);
-          col.restore.setAttribute('aria-label',col.restore.title);
-          continue;
-        }
+        const name=crossActive()&&index?'3D · Крест':all?short[kind]:split?label:index?'3D · '+(short[kind]||title):'Исх. X';
+        col.restore.dataset.reopen=key;
+        if(col.restore.textContent!==name)col.restore.textContent=name;
+        col.restore.style.setProperty('--window-color',tint);
+        col.restore.setAttribute('aria-pressed',String(open));
+        titleState(col.restore,name,open);
+        if(!open)continue;
         const share=isSpiral(mode)?flatShare:40;
         const weight=all||split||mode==='flat'?1:index===0?share/20:(100-share)/20;
         tracks.push(fieldTrack(weight,index));
@@ -1882,13 +2505,6 @@
           col.heading.removeAttribute('aria-expanded');
           col.heading.title='Открыть отдельно · '+title;
           col.heading.setAttribute('aria-label',col.heading.title);
-        }else if(!col.heading.hidden){
-          titleState(col.heading,label,open);
-          if(index===1&&volume){
-            col.heading.textContent='';
-            col.heading.removeAttribute('title');
-            col.heading.setAttribute('aria-label','Свернуть 3D');
-          }
         }
         col.canvas.setAttribute('aria-label',index===0&&unfolded?'Развёртка':label);
         col.note.hidden=!open||(!all&&!split);
@@ -1924,8 +2540,11 @@
     const motionButton=get('[data-motion]');
     const motion=document.createElement('aside');
     motion.className='ls-motion';
-    motion.innerHTML='<div class="ls-motion-title"><button type="button" class="ls-window-title">Ходы −1</button>'+
-      '<span>Направление · след · результат</span></div>'+
+    motion.innerHTML='<div class="ls-motion-title">'+
+      '<span>Направление · след · результат</span>'+
+      '<div class="ls-m-jump" hidden><button type="button" data-m-start title="К началу таблицы">↖</button>'+
+      '<label>К числу <input type="number" min="1" step="1" aria-label="Число в таблице ходов"></label>'+
+      '<button type="button" data-m-go title="Перейти к последнему ходу числа">↵</button></div></div>'+
       '<div class="ls-motion-scroll" tabindex="0" aria-label="Ходы каждого числа">'+
       '<div class="ls-motion-grid" role="table" aria-label="Движение чисел до нуля"></div></div>';
     const vacant=document.createElement('div');
@@ -1933,12 +2552,25 @@
     vacant.dataset.window='empty';
     vacant.hidden=true;
     body.append(motion,vacant);
-    const motionTitle=motion.querySelector('.ls-window-title');
     motionButton.textContent='Ходы';
     motionButton.setAttribute('aria-label','Ходы −1');
     const viewport=motion.querySelector('.ls-motion-scroll'),grid=viewport.firstElementChild;
     let motionEnabled=query?.get('excelMoves')!=='0';
     let motionKey='',motionCount=0,followTurn=false;
+    const jump=motion.querySelector('.ls-m-jump'),jumpNumber=jump.querySelector('input');
+    jump.querySelector('[data-m-start]').onclick=()=>{
+      viewport.scrollTo(0,0);
+      selectRow(motionMode(),1);
+    };
+    function jumpToMove(){
+      if(!jumpNumber.value||!jumpNumber.validity.valid){jumpNumber.focus();return}
+      const i=jumpNumber.valueAsNumber,kind=motionMode();
+      stop();selectRow(kind,i);step(rowEnd(i,kind));
+      const {height,start}=motionLayout();
+      viewport.scrollTop=Math.max(0,(i-start)*height-viewport.clientHeight/2);
+    }
+    jump.querySelector('[data-m-go]').onclick=jumpToMove;
+    jumpNumber.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();jumpToMove()}};
     const headerHeight=26;
     function motionLayout(){
       const digits=String(motionCount).length;
@@ -1947,25 +2579,31 @@
         start,rows,
         height:clamp(Math.floor((viewport.clientHeight-headerHeight)/rows),19,28),
         width:(mirroredSnake(motionMode())?76:58)+digits*8,
-        pinned:isSpiral(motionMode())?90+digits*24:48+digits*16
+        pinned:numberCross()?72:isSpiral(motionMode())?90+digits*24:48+digits*16
       };
     }
-    const motionMode=()=>rowTools.hidden?mode:rowKind;
+    const motionMode=()=>hasRows?rowKind:mode;
     function refreshMotion(n){
       const pairs=mirroredSnake(motionMode());
-      motion.querySelector('.ls-motion-title span').textContent=pairs?'Две единицы · остаток в центре':'Направление · след · результат';
+      motion.querySelector('.ls-motion-title span').textContent=rulesActive()?ruleTitle():numberCross()?'Деление пополам по Z · нечётные по X':pairs?'Две единицы · остаток в центре':'Направление · след · результат';
       grid.setAttribute('aria-label',pairs?'Выход единиц парами':'Движение чисел до нуля');
       const available=!fromBits()&&(mode==='all'||subtracts(mode));
-      const caption=isSpiral(motionMode())?'Ходы · '+short[motionMode()]:'Ходы −1';
-      motionTitle.textContent=caption;
+      const caption=crossActive()?'Ходы · Крест':isSpiral(motionMode())?'Ходы · '+short[motionMode()]:'Ходы −1';
       motionButton.title=caption;
       motionButton.setAttribute('aria-label',caption);
       motionButton.hidden=motionButton.disabled=!available;
       motion.hidden=!available||!motionEnabled;
       motionButton.setAttribute('aria-expanded',String(!motion.hidden));
       motionButton.setAttribute('aria-pressed',String(available&&motionEnabled));
-      titleState(motionTitle,caption,motionEnabled);
+      titleState(motionButton,caption,motionEnabled);
       body.classList.toggle('ls-with-motion',!motion.hidden);
+      const full=numberCross();
+      jump.hidden=!full;
+      grid.classList.toggle('ls-cross-grid',full);
+      if(full&&jumpNumber.max!==String(n)){
+        jumpNumber.max=n;
+        jumpNumber.value=n;
+      }
       motionCount=n;
     }
     function motionDirection(i,k){
@@ -1974,42 +2612,113 @@
       if(from.x!==to.x)return to.x>from.x?'+X':'−X';
       return to.z>from.z?'+Z':'−Z';
     }
+    // До 256 показываем каждую цифру. Для больших рядов длинные повторы
+    // сворачиваем только в таблице. Ширина столбца зависит от всех его рядов.
+    let crossWidths=null;
+    function crossEdges(n){
+      if(crossWidths?.n===n)return crossWidths.edges;
+      const edges=[0],sizes=[];
+      if(rulesActive()){
+        const end=ruleLimit(n);
+        for(let k=1;k<=end;k++){
+          const digits=(1<<k)*(String(n>>k).length+1)-1;
+          edges.push(edges[k-1]+Math.max(80,24+8*digits));
+        }
+        crossWidths={n,edges};
+        return edges;
+      }
+      for(let i=1;i<=Math.min(n,256);i++){
+        const end=crossEnd(i);
+        for(let k=1;k<=end;k++){
+          const {parts,value,radius}=crossStep(i,k);
+          const digits=2*radius+1+parts*(String(value).length-1);
+          sizes[k]=Math.max(sizes[k]||0,digits);
+        }
+      }
+      for(let k=1;k<sizes.length;k++){
+        edges.push(edges[k-1]+Math.max(80,24+8*sizes[k],n>256?432:0));
+      }
+      crossWidths={n,edges};
+      return edges;
+    }
+    function crossMotionCell(i,k){
+      if(rulesActive()){
+        const q=i>>(k-1),bit=q%2;
+        return {tip:'Число '+i+' · ход '+k+' · '+ruleAxes[bit]+' · '+q+' → '+(q>>1)+' | '+bit+' | '+(q>>1),
+          body:ruleText(i,k,k<=turn)};
+      }
+      const {parts,pairs,value}=crossStep(i,k);
+      const compact=i>256&&(parts>2||pairs>3);
+      const v=value>1?'<strong>'+value+'</strong>':'1';
+      const len=compact?Math.min(3,pairs):pairs,skip=len<pairs?'…':'';
+      const wing='10'.repeat(len)+skip+v+skip+'01'.repeat(len);
+      const tip='Число '+i+' · ход '+k+' · '+(parts===1?'±X · остаток '+value:
+        'по Z '+parts+' × '+i/parts+(pairs?' · по X '+pairs+' пар · остаток '+value:''));
+      if(parts===1)return {tip,body:wing};
+      const mark=k<=turn?' data-common-zero':'';
+      const gap='<strong'+mark+'>0</strong>';
+      const side=compact&&parts>2?wing+'…':(wing+'0').repeat(parts/2-1)+wing;
+      return {tip,body:side+gap+(compact&&parts>2?'…'+wing:side)};
+    }
     function drawMotion(){
-      if(motion.hidden||!motionEnabled||!panel.open||!viewport.clientWidth)return;
+      if(motion.hidden||!motionEnabled||!isOpen()||!viewport.clientWidth)return;
       const {height,width,pinned,start,rows}=motionLayout(),n=motionCount;
-      const total=moveCount(n,motionMode());
-      grid.style.width=(pinned+total*width)+'px';
+      const total=maxEnd(n,motionMode()),full=numberCross();
+      const edges=full?crossEdges(n):null;
+      function edge(k){
+        if(!full)return k*width;
+        const m=Math.min(k,edges.length-1);
+        return edges[m]+(k-m)*432;
+      }
+      function columnAt(x){
+        if(!full)return Math.floor(x/width)+1;
+        let lo=1,hi=total;
+        while(lo<hi){
+          const mid=Math.floor((lo+hi)/2);
+          if(edge(mid)<=x)lo=mid+1;else hi=mid;
+        }
+        return lo;
+      }
+      grid.style.width=(pinned+edge(total))+'px';
       grid.style.height=(headerHeight+rows*height)+'px';
       grid.style.setProperty('--row-h',height+'px');
       grid.style.setProperty('--move-w',width+'px');
       grid.style.setProperty('--pin-w',pinned+'px');
       if(followTurn){
-        const right=turn*width,visible=viewport.clientWidth-pinned;
-        if(!turn||right-width<viewport.scrollLeft)viewport.scrollLeft=Math.max(0,right-width);
+        const right=edge(turn),left=edge(Math.max(0,turn-1)),visible=Math.max(1,viewport.clientWidth-pinned);
+        if(right-left>visible)viewport.scrollLeft=(left+right-visible)/2;
+        else if(!turn||left<viewport.scrollLeft)viewport.scrollLeft=left;
         else if(right>viewport.scrollLeft+visible)viewport.scrollLeft=right-visible;
         followTurn=false;
       }
       // Only mount visible cells. N can be 65536, so a full table is quadratic.
-      const first=Math.max(1,Math.floor(viewport.scrollLeft/width));
-      const last=Math.min(total,first+Math.ceil(viewport.clientWidth/width)+1);
+      const first=Math.max(1,columnAt(viewport.scrollLeft)-1);
+      const last=Math.min(total,columnAt(viewport.scrollLeft+viewport.clientWidth)+1);
       const top=Math.max(start,start+Math.floor(viewport.scrollTop/height)-1);
       const bottom=Math.min(n,top+Math.ceil(viewport.clientHeight/height)+1);
       const kind=motionMode();
-      const key=[kind,n,turn,height,first,last,top,bottom].join('/');
+      const key=[kind,numberCross(),n,turn,height,first,last,top,bottom].join('/');
       if(motionKey!==key){
         motionKey=key;
-        const gap='<i aria-hidden="true" style="flex:0 0 '+(first-1)*width+'px"></i>';
-        const attrs=k=>' data-k="'+k+'" class="'+(k===turn?'now':k>turn?'future':'')+'"';
+        const gap='<i aria-hidden="true" style="flex:0 0 '+edge(first-1)+'px"></i>';
+        const attrs=k=>' data-k="'+k+'" class="'+(k===turn?'now':k>turn?'future':'')+'"'+
+          (full?' style="--move-w:'+(edge(k)-edge(k-1))+'px"':'');
         const numbered=isSpiral(motionMode());
-        const heading=mirroredSnake(kind)?'Число → центр':numbered?'Ряд · № → сейчас':'№ → сейчас';
+        const heading=full?'Число':mirroredSnake(kind)?'Число → центр':numbered?'Ряд · № → сейчас':'№ → сейчас';
         let html='<div role="row" class="ls-m-head"><b role="columnheader">'+heading+'</b>'+gap;
         for(let k=first;k<=last;k++)html+='<button type="button"'+attrs(k)+'>Ход '+k+'</button>';
         html+='</div>';
         for(let i=top;i<=bottom;i++){
-          const moves=moveCount(i,kind);
+          const moves=rowEnd(i,kind);
+          const rowLabel=full?String(i):(numbered&&!mirroredSnake(kind)?rowNumber(i,kind)+' · ':'')+i+' → '+centerValue(i,Math.min(moves,turn),kind);
           html+='<div role="row" data-source="'+i+'" style="top:'+(headerHeight+(i-start)*height)+'px">'+
-            '<b role="rowheader">'+(numbered&&!mirroredSnake(kind)?rowNumber(i,kind)+' · ':'')+i+' → '+centerValue(i,Math.min(moves,turn),kind)+'</b>'+gap;
+            '<b role="rowheader">'+rowLabel+'</b>'+gap;
           for(let k=first;k<=Math.min(moves,last);k++){
+            if(full){
+              const {tip,body}=crossMotionCell(i,k);
+              html+='<span role="cell"'+attrs(k)+' title="'+tip+'"><span>'+body+'</span></span>';
+              continue;
+            }
             const value=centerValue(i,k,kind),direction=motionDirection(i,k);
             if(mirroredSnake(kind)){
               const axis='±'+direction.slice(1);
@@ -2057,7 +2766,7 @@
       const cell=e.target.closest('[data-k]');
       if(cell){stop();step(Number(cell.dataset.k));}
     };
-    motionTitle.onclick=motionButton.onclick=()=>{
+    motionButton.onclick=()=>{
       motionEnabled=!motionEnabled;
       refresh();save();
     };
@@ -2065,22 +2774,26 @@
     // Keep the shared step when expanding and collapsing that column.
     let sharedStep=turn;
     const picks=columns.map(()=>[]);
+    let flatFrame='';
     let hoverIndex=0;
-    const snapshot=()=>panel.open?[yaw,pitch,zoom,+showTrace,focus].join(','):'';
+    const snapshot=()=>isOpen()?[yaw,pitch,zoom,+showTrace,focus].join(','):'';
     function stop(){
       clearInterval(timer);timer=0;
       play.textContent='▶';play.setAttribute('aria-label','Пуск по шагам');
     }
     function refresh(){
-      lastSlice='';
-      const {n,stage}=depthSettings(),limit=scale.maxStage();
+      flatFrame=lastSlice='';
       const progress=useTurns(),extend=mode==='chain',split=pairMode(mode),phases=phaseNames();
-      input.disabled=split||fromBits();trace.disabled=split;
+      if(progress&&!extend)turn=clamp(turn,firstStep(),lastStep());
+      wrapBits();
+      const {n,stage}=depthSettings(),limit=scale.maxStage();
+      input.disabled=split;trace.disabled=split;
+      input.max=fromBits()?sourceRows.length:maxTurns;
+      input.title=fromBits()?'Первые строки из списка · всего '+sourceRows.length:'';
       for(const button of panel.querySelectorAll('[data-view]'))button.disabled=mode==='flat';
-      if(progress&&!extend)turn=Math.min(turn,lastStep());
-      play.disabled=progress&&!extend&&lastStep()===0;
+      play.disabled=progress&&!extend&&lastStep()===firstStep();
       get('[data-count-label]').textContent=fromBits()?'Рядов':mode==='chain'?'Ходов':'Чисел';
-      input.value=mode==='chain'?turns:n;
+      input.value=mode==='chain'?turns:fromBits()?sourceCount:n;
       input.setAttribute('aria-label',get('[data-count-label]').textContent);
       syncCount();
       steps.inert=progress;
@@ -2092,7 +2805,13 @@
       const keepWidth=closing?flatColumn.getBoundingClientRect().width:0;
       describeColumns(n,Math.min(turn,limit),limit);
       refreshWinding();
-      refreshRowTools(n);
+      syncRowSelection(n);
+      if(!builder.hidden){
+        deleteRow.disabled=built.length===1&&built[0]==='0';
+        const original=owners[currentSliceRow(1,n)-1];
+        deleteRow.title=deleteRow.disabled?'Начальный ряд 0':(built[original].length>turn?'Удалить исходный ряд №':'Удалить ряд №')+(original+1);
+      }
+      syncChess(n);
       refreshMotion(n);
       vacant.hidden=slices.hidden||!canvases[1].hidden||!motion.hidden;
       if(keepWidth>0&&keepWidth<body.clientWidth-1){
@@ -2103,17 +2822,20 @@
       for(const [i,col] of columns.entries()){
         if(col.section.hidden||col.canvas.hidden||!i)continue;
         const kind=kindAt(i);
-        extent=Math.max(extent,isSpiral(kind)?spiralRadius(kind,maxEnd(n,kind)):Math.max(1,limit));
+        extent=Math.max(extent,numberCross()?crossReach(n,maxEnd(n,kind)):isSpiral(kind)?spiralRadius(kind,maxEnd(n,kind)):Math.max(1,limit));
       }
       const onlySnakes=mode==='all'?columns.filter(c=>!c.section.hidden&&!c.canvas.hidden).every(c=>mirroredSnake(c.kind)):mirroredSnake(mode);
-      tools3d.refresh([[mode==='chain'?0:-extent,mode==='chain'?turns:extent],[Number(onlySnakes),n],[-extent,extent]]);
+      tools3d.refresh([[mode==='chain'?0:-extent,mode==='chain'?turns:extent],crossZerosActive()?[0,n+1]:[Number(onlySnakes),n],[-extent,extent]]);
       if(progress){
+        slider.min=turnInput.min=firstStep();
         slider.max=lastStep();turnInput.max=extend?maxTurns:lastStep();
+        slider.title=turnInput.title=fromBits()?'Ширина переноса в битах · строк на поле '+n:'Текущий ход';
+        turnInput.setAttribute('aria-label',fromBits()?'Ширина переноса в битах':'Текущий ход');
         slider.value=turnInput.value=turn;
-        slider.style.setProperty('--played',(100*turn/Math.max(1,Number(slider.max)))+'%');
+        slider.style.setProperty('--played',(100*(turn-firstStep())/Math.max(1,Number(slider.max)-firstStep()))+'%');
         get('.ls-round output').textContent=lastStep();
       }
-      prev.disabled=currentStep()===0;next.disabled=currentStep()>=(extend?maxTurns:lastStep());
+      prev.disabled=currentStep()===firstStep();next.disabled=currentStep()>=(extend?maxTurns:lastStep());
       const count=split?phases.length:limit+1;
       const labels=split?mode:mode==='flat'?'flat':'xz';
       if(steps.childElementCount!==count||steps.dataset.labels!==labels){
@@ -2129,9 +2851,10 @@
         }
       }
       for(const [k,button] of [...steps.children].entries())button.setAttribute('aria-pressed',String(k===currentStep()));
-      trace.setAttribute('aria-pressed',String(showTrace));
+      trace.setAttribute('aria-pressed',String(!showTrace));
       xorTip.hidden=true;
-      glasses.hidden=xorMode.hidden=mode==='flat';
+      simpleButton.hidden=glasses.hidden=xorMode.hidden=mode==='flat';
+      simpleButton.setAttribute('aria-pressed',String(simple));
       glasses.setAttribute('aria-pressed',String(xorOn));
       xorMode.textContent=xorRay?'Луч':'Яч.';
       xorMode.title=xorRay?'XOR всей цепочки вдоль взгляда. Нажмите для XOR внутри каждой ячейки.':
@@ -2140,9 +2863,9 @@
       trace.textContent=isSpiral(mode)&&!showSpiralOnes?'След 0':
         mode==='parity'||subtracts(mode)||mode==='all'?'След 0/1':'След 0';
       onesButton.hidden=!isSpiral(mode)&&mode!=='all';
-      onesButton.setAttribute('aria-pressed',String(showSpiralOnes));
+      onesButton.setAttribute('aria-pressed',String(!showSpiralOnes));
       onesButton.title=(showSpiralOnes?'Скрыть':'Показать')+' единицы в спирали · след и текущее число 1';
-      trace.title='Показать или скрыть следы в освобождённых клетках';
+      trace.title=(showTrace?'Скрыть':'Показать')+' следы в освобождённых клетках';
       hover=null;schedule();
     }
     function step(k){
@@ -2157,7 +2880,7 @@
         refresh();save();return;
       }
       if(useTurns()){
-        turn=clamp(k,0,mode==='chain'?maxTurns:lastStep());
+        turn=clamp(k,firstStep(),mode==='chain'?maxTurns:lastStep());
         turns=Math.max(turns,turn);
       }else scale.setStage(k);
       sharedStep=currentStep();
@@ -2190,9 +2913,9 @@
     }
     // У шкал и поля «Ряд» одна нумерация. Координаты в CSS-пикселях.
     // Одна и та же пара симметричных клеток для 3D, развёртки и срезов.
-    function pairedCells(kind,i,moved,first,emit){
+    function pairedCells(kind,i,moved,first,emit,includeOnes=showSpiralOnes){
       if(fromBits()){
-        const bits=sourceRows[i-1],mid=Math.floor(bits.length/2),odd=bits.length%2;
+        const bits=lines[i-1],mid=Math.floor(bits.length/2),odd=bits.length%2;
         if(odd)emit(i,0,false,+bits[mid]);
         for(let k=first;k<=moved;k++){
           emit(i,-k,k<moved,+bits[mid-k]);
@@ -2200,11 +2923,51 @@
         }
         return;
       }
+      if(rulesActive())return ruleCells(i,moved,emit,includeOnes);
+      if(numberCross()){
+        const {splits,parts,pairs,value,half}=crossStep(i,moved);
+        for(let z=1-parts;z<parts;z+=2){
+          const c=z*half;
+          if(z>1-parts&&(showTrace||z===1))emit(i,c-half,z!==1,0);
+          if(includeOnes||value!==1||!c)emit(i,c,false,value);
+          for(let j=Math.max(1,first-splits);j<=pairs;j++){
+            const d=2*j;
+            if(showTrace){
+              emit(i,c-d+1,true,0);
+              emit(i,c+d-1,true,0);
+            }
+            if(includeOnes){
+              emit(i,c-d,j<pairs,1);
+              emit(i,c+d,j<pairs,1);
+            }
+          }
+        }
+        return;
+      }
       emit(i,0,false,centerValue(i,moved,kind));
-      if(!showSpiralOnes)return;
+      if(!includeOnes)return;
       for(let k=first;k<=moved;k++){
         emit(i,k,k<moved,1);
         emit(i,-k,k<moved,1);
+      }
+    }
+    // В кресте соседние ряды перпендикулярны и пересекаются только на оси.
+    // Соседние ряды могут предлагать нули в одной точке с разными номерами клеток.
+    function crossZeros(y,n,emit){
+      if(rulesActive())return ruleZeros(y,n,emit);
+      const centerTaken=y>=1&&y<=n&&(!fromBits()||lines[y-1].length%2);
+      const used=new Set();
+      function visit(id,k,trail,value){
+        if(value!==1||(!k&&centerTaken))return;
+        const point=decrementPoint(id,k,false,mode),key=point.x+','+point.z;
+        if(used.has(key)||!chessVisible(id,k,point))return;
+        used.add(key);
+        emit(id,k,point);
+      }
+      for(const id of [y-1,y+1]){
+        if(id<1||id>n)continue;
+        const moved=Math.min(turn,rowEnd(id,mode));
+        pairedCells(mode,id,moved,showTrace?1:Math.max(1,moved),visit,true);
       }
     }
     // Первый куб определяет яркость и ряд для щелчка. Для XOR и суммы
@@ -2212,14 +2975,17 @@
     function projectSlice(current,first,n){
       const cells=new Map(),seen=new Map(),skipped=new Map();
       let radius=0;
-      function emit(id,k,trail,value,count=1){
+      function emit(id,k,trail,value,count=1,zeroY=null){
         if(!showSpiralOnes&&(trail?value%2===1:value===1))return;
-        const {x,z}=decrementPoint(id,k,false,mode);
+        const {x,z}=zeroY||decrementPoint(id,k,false,mode);
+        if(!zeroY&&!chessVisible(id,k,{x,z}))return;
         const key=x+','+z;
         const bit=value&1,front=cells.get(key);
         if(front){
           if(sliceDepth)front.ones+=bit*count;
-          return;
+          if(!rulesActive()||front.row!==id)return;
+          const y=(zeroY||rulePoint(id,k)).y;
+          if((y-front.y)*sliceDirection>=0)return;
         }
         const digit=trail||xorOn?bit:value;
         const onAxis=mirroredSnake(mode)&&!fromBits()&&k===0&&value===0;
@@ -2227,15 +2993,17 @@
           onAxis?'#e99aff':isSnake(mode)&&id?(id%2?'#74dfff':'#ffad72'):
           value?levelColors[Math.abs(branch(id))-1]:'#91a6b2';
         radius=Math.max(radius,Math.abs(x),Math.abs(z));
-        cells.set(key,{x,z,digit,color,light:trail||xorOn,row:id,ones:bit*count});
+        const paint=!zeroY&&chessActive()&&!xorOn;
+        cells.set(key,{x,z,digit,color:paint&&!onAxis?chessColor(id,k):color,light:!paint&&(trail||xorOn),row:id,ones:front?.ones??bit*count,y:rulesActive()?(zeroY||rulePoint(id,k)).y:0});
       }
-      for(let i=current;i>=first&&i<=n;i+=sliceDirection){
+      const last=rangeActive()?cutEnd:sliceDirection>0?n:first;
+      for(let i=current;i>=first&&i<=n&&(i-last)*sliceDirection<=0;i+=sliceDirection){
         const moved=Math.min(turn,rowEnd(i,mode));
         let start=showTrace?1:Math.max(1,moved);
         // В одинаково повёрнутых рядах уже пройденная часть пути закрыта.
         // Конец может быть загнут вручную, проверяем его отдельно.
-        if(showTrace&&!fromBits()){
-          const key=mode==='sides'&&i<=4?-i-1:(rowAngles.get(mode)?.get(i)||0)*8+i%8;
+        if(showTrace&&!fromBits()&&!rulesActive()){
+          const key=numberCross()?splitCount(i):mode==='sides'&&i<=4?-i-1:(rowAngles.get(mode)?.get(i)||0)*8+i%8;
           const done=seen.get(key)||0;
           start=Math.max(1,Math.min(done+1,moved));
           seen.set(key,Math.max(done,moved-1));
@@ -2249,7 +3017,9 @@
             group.ends[end]=(group.ends[end]||0)+1;
           }
         }
-        if(mirroredSnake(mode))pairedCells(mode,i,moved,start,emit);
+        if(crossZerosActive())crossZeros(i,n,(_,k,p)=>emit(i,k,true,0,1,p));
+        if(rulesActive())ruleCells(i,moved,emit,showSpiralOnes);
+        else if(mirroredSnake(mode))pairedCells(mode,i,moved,start,emit);
         else{
           if(showTrace&&moved)emit(i,0,true,i);
           for(let k=start;k<moved;k++)emit(i,k,true,i-k);
@@ -2262,9 +3032,19 @@
         let count=0;
         for(let k=ends.length-1;k>0;k--){
           count+=ends[k]||0;
-          if(mirroredSnake(mode)){
-            emit(id,k,true,1,count);
-            emit(id,-k,true,1,count);
+          if(numberCross()){
+            // Центры и разделители уже учтены. Возвращаем только пропущенные пары на X.
+            const {parts,splits,half}=crossStep(id,Math.min(turn,crossEnd(id)));
+            if(k<=splits)continue;
+            const d=2*(k-splits);
+            for(let z=1-parts;z<parts;z+=2){
+              emit(id,z*half-d,true,1,count);
+              emit(id,z*half+d,true,1,count);
+            }
+          }else if(mirroredSnake(mode)){
+            const d=pairDistance(id,k);
+            emit(id,d,true,1,count);
+            emit(id,-d,true,1,count);
           }else emit(id,k,true,id-k,count);
         }
       }
@@ -2282,19 +3062,39 @@
       ctx.lineCap='round';ctx.lineJoin='round';
       for(const side of branches){
         const path=new Path2D();
-        let a={x:0,z:0};
-        for(let k=1;k<=moved;k++){
-          const b=decrementPoint(i,k*side,false,mode);
+        function arrow(from,to){
+          const a=decrementPoint(i,from,false,mode),b=decrementPoint(i,to,false,mode);
           const x=cx+(a.x+b.x)*unit/2,y=cy+(a.z+b.z)*unit*sliceDirection/2;
           const dx=b.x-a.x,dy=(b.z-a.z)*sliceDirection;
-          a=b;
+          if(!chessVisible(i,to,b))return;
           const norm=Math.hypot(dx,dy);
-          if(!norm)continue;
+          if(!norm)return;
           const u=dx*length/norm,v=dy*length/norm;
           path.moveTo(x-u*.5,y-v*.5);path.lineTo(x+u*.5,y+v*.5);
           path.moveTo(x+u*.05-v*.34,y+v*.05+u*.34);
           path.lineTo(x+u*.5,y+v*.5);
           path.lineTo(x+u*.05+v*.34,y+v*.05-u*.34);
+        }
+        if(rulesActive()){
+          for(let depth=0;depth<moved;depth++){
+            const stride=1<<(moved-depth);
+            for(let parent=stride-(1<<moved);parent<(1<<moved);parent+=2*stride){
+              arrow(parent,parent+side*stride/2);
+            }
+          }
+        }else if(crossEven(i)&&moved){
+          const {parts,pairs,half}=crossStep(i,moved);
+          for(let z=1;z<parts;z++){
+            const c=side*z*half;
+            arrow(c-side*half,c);
+            if(z%2)for(let d=1;d<=2*pairs;d++){
+              arrow(c+d-1,c+d);
+              arrow(c-d+1,c-d);
+            }
+          }
+        }else{
+          const lengthInCells=pairDistance(i,moved);
+          for(let k=1;k<=lengthInCells;k++)arrow((k-1)*side,k*side);
         }
         ctx.strokeStyle='#04121e';ctx.lineWidth=weight+Math.min(2.5,unit*(countMode ? .07 : .11));ctx.stroke(path);
         ctx.strokeStyle=side>0?'#ffe164':'#77f2ff';ctx.lineWidth=weight;ctx.stroke(path);
@@ -2305,12 +3105,12 @@
     function currentSliceRow(first,n){
       return clamp(rowIndex??first,first,n);
     }
-    function drawSliceDirection(ctx,x,y,length,width,accent){
+    function drawSliceDirection(ctx,x,y,length,width,accent,direction){
       const wing=Math.min(width*.41,length*.58),shaft=wing*.46;
       const neck=-Math.min(wing,length*.5);
       ctx.save();
       ctx.translate(x,y);
-      ctx.scale(1,sliceDirection);
+      ctx.scale(1,direction);
       ctx.beginPath();
       ctx.moveTo(-shaft,-length);ctx.lineTo(shaft,-length);
       ctx.lineTo(shaft,neck);ctx.lineTo(wing,neck);ctx.lineTo(0,0);
@@ -2330,16 +3130,17 @@
       const w=stripScroll.clientWidth;
       if(!stripOpen||!w)return;
       const number=rowNumber(i,mode),moved=Math.min(turn,rowEnd(i,mode));
-      const key=[mode,i,moved,showTrace,showSpiralOnes].join('/');
+      const key=[mode,i,moved,showTrace,showSpiralOnes,chessActive()?chessMask:-1,bends.get(mode)?.get(i)?.turn].join('/');
       const changed=stripCache!==key;
       if(changed){
         stripCache=key;
         stripCells=[];
         const emit=(id,k,trail,value)=>{
           if(!showSpiralOnes&&(trail?value%2===1:value===1))return;
+          if(!chessVisible(id,k))return;
           const x=decrementPoint(id,k,true,mode).x;
           const zero=mirroredSnake(mode)&&!fromBits()&&!trail&&id>0&&value===0;
-          stripCells.push({x,digit:trail?value%2:value,fill:selectedFill(zero)});
+          stripCells.push({x,digit:trail?value%2:value,fill:chessActive()&&!zero?chessColor(id,k):selectedFill(zero)});
         };
         if(mirroredSnake(mode))pairedCells(mode,i,moved,showTrace?1:Math.max(1,moved),emit);
         else{
@@ -2386,7 +3187,7 @@
       const map=sliceCanvas,w=map.clientWidth,h=map.clientHeight;
       if(!w||!h)return;
       const ratio=Math.min(2,window.devicePixelRatio||1);
-      const key=[current,sliceDirection,sliceDepth,sliceArrows,sliceZoom,slicePanX,slicePanY,w,h,ratio].join('/');
+      const key=[current,cutEnd,sliceDirection,sliceDepth,sliceArrows,sliceZoom,slicePanX,slicePanY,w,h,ratio].join('/');
       if(key===lastSlice)return;
       lastSlice=key;
       sliceFit.textContent=Math.round(sliceZoom*100)+'%';
@@ -2395,13 +3196,13 @@
       flipSlice.dataset.direction=top?'↓':'↑';
       flipSlice.title=top?'Смотреть снизу к верхним рядам':'Смотреть сверху к нижним рядам';
       const {cells,radius}=projectSlice(current,first,n);
-      const label='Ряд '+rowNumber(current,mode)+(sliceDepth?'→'+rowNumber(top?n:first,mode):'');
+      const label='Ряд '+rowNumber(current,mode)+(rangeActive()||sliceDepth?'→'+rowNumber(rangeActive()?cutEnd:top?n:first,mode):'');
       flipSlice.setAttribute('aria-label',label+(top?' · вид сверху. ':' · вид снизу. ')+flipSlice.title);
       sliceLabel.textContent=rowNumber(current,mode);
       flipSlice.classList.toggle('long-row',sliceLabel.textContent.length>3);
-      layerTitle.textContent='✥ Слой '+rowNumber(current,mode)+(top?' · сверху':' · снизу');
+      layerTitle.textContent='✥ Слой '+rowNumber(current,mode)+(rangeActive()?'→'+rowNumber(cutEnd,mode):'')+(top?' · сверху':' · снизу');
       map.setAttribute('aria-label',label+(top?' · вид сверху':' · вид снизу')+' · дальние кубики затемнены');
-      const span=spiralRadius(mode,Math.min(turn,maxEnd(n,mode)));
+      const span=numberCross()?crossReach(n,turn):spiralRadius(mode,Math.min(turn,maxEnd(n,mode)));
       const side=2*Math.max(radius,span)+1;
       const inset=Math.min(w*.22,flipSlice.offsetWidth+6);
       const unit=Math.max(.01,Math.min(84,(w-2*inset)/side,(h-10)/side)*sliceZoom);
@@ -2547,15 +3348,44 @@
       const end=Math.floor(offset+(h-cy)/unit);
       const live=highlight!==null&&highlight>=first&&highlight<=n;
       const current=slices.hidden?(live?highlight:null):currentSliceRow(first,n);
-      const topEdge=panel.classList.contains('ls-full-left')&&w-gutter<brand.offsetWidth
-        ?Math.min(brand.offsetHeight,Math.max(0,h-18)):0;
+      const topEdge=panel.classList.contains('ls-full-left')&&w-gutter<windowButtons.getBoundingClientRect().right
+        ?Math.min(windowButtons.getBoundingClientRect().bottom,Math.max(0,h-18)):0;
       const bottomEdge=Math.max(topEdge+18,Math.min(h,showStrip.offsetTop));
       const y=current===null?null:clamp(yAt(current),topEdge+9,bottomEdge-9);
       const accent=live?'#66e2ff':'#ffcb54';
       // Наконечник, линия шкалы и пунктир лежат на одной границе ряда.
       const lineY=current===null?null:clamp(Math.round(yAt(current-sliceDirection*.5)),topEdge,bottomEdge-1);
-      const room=sliceDirection>0?lineY-topEdge:bottomEdge-lineY;
-      const arrowLength=slices.hidden||room<11?0:Math.min(36,room-1);
+      const handles=[];
+      const canvas=canvases[0];
+      arrowUnit=unit;
+      function marker(i,dir,color,button){
+        const edgeY=clamp(Math.round(yAt(i-dir*.5)),topEdge,bottomEdge-1);
+        const room=dir>0?edgeY-topEdge:bottomEdge-edgeY;
+        const length=room<17?26:Math.min(36,room-1);
+        // У края переносим стрелку рядом со шкалой, чтобы её можно было нажать.
+        const tip=dir>0?Math.max(edgeY+.5,topEdge+length):Math.min(edgeY+.5,bottomEdge-length);
+        let x=room<17?right-gutter:right;
+        const mid=tip-dir*length/2;
+        if(handles.some(a=>a.x===x&&Math.abs(a.mid-mid)<length))x-=gutter;
+        const left=canvas.offsetLeft+x-gutter/2,top=canvas.offsetTop+mid-length/2;
+        const label=(button===lastArrow?'Конец':'Начало')+' · ряд '+rowNumber(i,kind)+' · '+(dir>0?'↓':'↑');
+        button.hidden=false;
+        button.setAttribute('aria-label',label);
+        button.title=label+' · щелчок меняет направление, тяните для перемещения'+(rangeActive()?'':' · удерживайте для выреза');
+        Object.assign(button.style,{left:left+'px',top:top+'px',width:gutter+'px',height:length+'px'});
+        if(button===lastArrow){
+          closeArrow.hidden=false;
+          closeArrow.style.left=(left-27)+'px';
+          closeArrow.style.top=(canvas.offsetTop+clamp(mid-12,topEdge,bottomEdge-24))+'px';
+        }
+        handles.push({i,dir,color,x,mid,length,edgeY});
+      }
+      if(!slices.hidden){
+        marker(current,sliceDirection,accent,firstArrow);
+        if(rangeActive())marker(cutEnd,-sliceDirection,'#79eadc',lastArrow);
+      }
+      lastArrow.hidden=closeArrow.hidden=slices.hidden||!rangeActive();
+      firstArrow.hidden=slices.hidden;
       ctx.save();
       const ticks=[];
       ctx.fillStyle='#102434';
@@ -2570,14 +3400,20 @@
       ctx.font='600 '+size+'px monospace';
       // Сохраняем равный шаг и у выбранной строки. Стрелка лежит под подписями.
       const anchor=current!==null&&current>=start&&current<=end?current:first;
-      if(arrowLength)drawSliceDirection(ctx,right,lineY+.5,arrowLength,gutter,accent);
+      if(handles.length===2){
+        ctx.fillStyle='rgba(104,227,207,.12)';
+        const [a,b]=handles;
+        ctx.fillRect(w-gutter,Math.min(a.edgeY,b.edgeY),gutter,Math.abs(a.edgeY-b.edgeY));
+      }
+      for(const m of handles)drawSliceDirection(ctx,m.x,m.mid+m.dir*m.length/2,m.length,gutter,m.color,m.dir);
+      const last=handles[1];
+      const lastY=last?clamp(yAt(last.i),topEdge+9,bottomEdge-9):null;
       for(let i=anchor+Math.ceil((start-anchor)/step)*step;i<=end;i+=step){
-        if(i===current)continue;
+        if(i===current||i===last?.i)continue;
         const pos=yAt(i);
         if(pos<topEdge+size/2||pos>bottomEdge-size/2)continue;
-        if(y!==null&&Math.abs(y-pos)<size+1)continue;
-        const distance=(lineY-pos)*sliceDirection;
-        const underArrow=arrowLength&&distance>-size/2&&distance<arrowLength+size/2;
+        if(y!==null&&Math.abs(y-pos)<size+1||last&&Math.abs(lastY-pos)<size+1)continue;
+        const underArrow=handles.some(m=>m.x===right&&Math.abs(m.mid-pos)<(m.length+size)/2);
         const marked=rowKind===kind&&rowIndex===i;
         if(underArrow){
           ctx.strokeStyle='#07121a';ctx.lineWidth=2.5;
@@ -2588,29 +3424,31 @@
         ctx.fillText(rowNumber(i,kind),right,pos,gutter-3);
         if(real)ticks.push({i,pos});
       }
-      if(y!==null){
-        const arrow=arrowLength||slices.hidden?'':sliceDirection>0?'↓':'↑';
-        const label=arrow+rowNumber(current,kind);
+      function boundary(i,pos,line,color){
         ctx.save();
         ctx.font='bold '+(size+1)+'px monospace';
-        ctx.fillStyle=accent;
-        ctx.fillRect(w-gutter,lineY,gutter,1);
-        const rowY=yAt(current);
+        ctx.fillStyle=color;ctx.fillRect(w-gutter,line,gutter,1);
+        const rowY=yAt(i);
         if(rowY>=topEdge&&rowY<=bottomEdge){
           let edge=0;
-          for(const p of points)if(p.i===current)edge=Math.max(edge,p.px+unit/2);
+          for(const p of points)if(p.i===i)edge=Math.max(edge,p.px+unit/2);
           if(edge>0&&edge<w-gutter){
-            ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.setLineDash([4,3]);
-            ctx.beginPath();ctx.moveTo(w-gutter,lineY+.5);
-            ctx.lineTo(edge,lineY+.5);ctx.stroke();
+            ctx.strokeStyle=color;ctx.lineWidth=1;ctx.setLineDash([4,3]);
+            ctx.beginPath();ctx.moveTo(w-gutter,line+.5);
+            ctx.lineTo(edge,line+.5);ctx.stroke();
           }
         }
-        if(Math.abs(lineY-y)<size/2+1){
-          ctx.strokeStyle='#07121a';ctx.lineWidth=2.5;ctx.setLineDash([]);
-          ctx.strokeText(label,right,y,gutter-2);
-        }
-        ctx.fillText(label,right,y,gutter-2);
+        const label=rowNumber(i,kind);
+        ctx.strokeStyle='#07121a';ctx.lineWidth=2.5;ctx.setLineDash([]);
+        ctx.strokeText(label,right,pos,gutter-2);
+        ctx.fillText(label,right,pos,gutter-2);
         ctx.restore();
+      }
+      if(y!==null)boundary(current,y,lineY,accent);
+      if(last&&last.i!==current){
+        const pos=Math.abs(y-lastY)<size+1?y+sliceDirection*(size+2):lastY;
+        boundary(last.i,clamp(pos,topEdge+8,bottomEdge-8),last.edgeY,last.color);
+        ticks.unshift({i:last.i,pos:lastY});
       }
       ctx.restore();
       if(y!==null)ticks.unshift({i:current,pos:y});
@@ -2625,7 +3463,7 @@
     }
     function draw(){
       frame=0;
-      if(!panel.open)return;
+      if(!isOpen())return;
       // Слева поле начинается у верхней кромки окна. Высота панели справа
       // меняется при открытии групп и переносе кнопок на новую строку.
       const fields=visibleFields();
@@ -2638,13 +3476,13 @@
       const inField=fullLeft&&(!vacant.hidden||canvases[1].clientWidth>=180);
       panel.classList.toggle('ls-empty-field',!vacant.hidden);
       panel.classList.toggle('ls-in-field',inField);
-      const pinMotion=inField&&vacant.hidden&&!motionButton.disabled;
-      panel.classList.toggle('ls-pin-motion',pinMotion);
-      if(pinMotion&&motionButton.parentElement!==columns[1].section)columns[1].section.append(motionButton);
-      if(!pinMotion&&motionButton.parentElement!==windowButtons)windowButtons.append(motionButton);
+      const header=windowButtons.getBoundingClientRect();
+      const headerRight=header.right;
+      panel.classList.toggle('ls-header-wrap',panel.clientWidth-headerRight<460);
+      panel.style.setProperty('--header-right',Math.ceil(headerRight)+'px');
       if(inField){
         const rect=primaryField().getBoundingClientRect();
-        panel.style.setProperty('--field-top',(rect.left<brand.offsetWidth?brand.offsetHeight:0)+'px');
+        panel.style.setProperty('--field-top',(rect.left<headerRight?header.bottom+2:0)+'px');
         panel.style.setProperty('--field-left',rect.left+'px');
         panel.style.setProperty('--field-width',rect.width+'px');
       }else if(fullLeft){
@@ -2653,7 +3491,6 @@
         const lift=(body.getBoundingClientRect().top-panel.getBoundingClientRect().top)+'px';
         if(panel.style.getPropertyValue('--flat-lift')!==lift)panel.style.setProperty('--flat-lift',lift);
       }
-      volumeHead.style.setProperty('--volume-head-top',(inField?fieldTools.offsetTop+fieldTools.offsetHeight+4:4)+'px');
       placePlayer();
       syncTurnScale();
       placeDividers(fields.nodes);
@@ -2673,18 +3510,30 @@
         const xor=xorOn&&!flat,through=xor&&xorRay;
         const kind=kindAt(index),chain=kind==='chain',queue=kind==='queue',twist=twisted(kind);
         const decrement=subtracts(kind),spiral=isSpiral(kind),split=pairMode(kind);
-        const cut=flat||split?null:tools3d.cut;
+        const cut=flat||split?null:rowCut()||tools3d.cut;
         const roll=flat?0:tools3d.state.roll;
         const shift=flat?[0,0,0]:tools3d.state.shift;
         const layer=spiral&&kind===rowKind&&!flat?spiralLayer():null;
         const crop=cut?.axis===1&&tools3d.state.crop&&!chain&&layer===null;
-        const firstY=Number(mirroredSnake(kind));
-        const rows=crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:n+1-firstY;
+        const verticalZeros=!flat&&crossZerosActive();
+        const firstY=verticalZeros?0:Number(mirroredSnake(kind)),lastY=verticalZeros?n+1:n;
+        const stack=!flat&&rulesActive()?ruleStack(n,turn):null;
+        const yCenter=i=>!stack?i:i<1?0:i>n?stack.height+1:stack.centers[i];
+        const stackLo=layer??(crop?cut.lo:firstY),stackHi=layer??(crop?cut.hi:lastY);
+        const yStart=stack?yCenter(stackLo)-(stack.heights[stackLo]||0):0;
+        const rows=stack?yCenter(stackHi)+(stack.heights[stackHi]||0)-yStart+1:crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:lastY+1-firstY;
         const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
         const highlight=slices.hidden&&hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
+        // Поворот башни не меняет отдельную развёртку. Её холст и карта
+        // попаданий остаются действительны до смены данных, размеров или масштаба.
+        if(flat&&!slices.hidden){
+          const key=[w,h,ratio,flatZoom,flatPan,headerRight,header.bottom,canvas.offsetTop,showStrip.offsetTop].join('/');
+          if(flatFrame===key)continue;
+          flatFrame=key;
+        }
         if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
           canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
         }
@@ -2698,13 +3547,14 @@
         const cells=paths[kind]?pairAt(kind,phase):null;
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
-        const lastVisible=layer??(cut?.axis===1?cut.hi:n);
+        const lastVisible=Math.min(n,(layer??(cut?.axis===1?cut.hi:n))+Number(verticalZeros));
         let reach=spiral?spiralRadius(kind,Math.min(turn,maxEnd(lastVisible,kind)))+.5:1.5;
         if(!flat&&!fromBits()&&bends.has(kind))for(const [i,{point}] of bends.get(kind)){
           if(i>n||(layer!==null&&layer!==i)||turn<moveCount(i,kind))continue;
           reach=Math.max(reach,Math.abs(point.x)+.5,Math.abs(point.z)+.5);
         }
-        const rx=split?1:decrement?(flat?Math.min(turn,maxEnd(n,kind))+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
+        if(numberCross())reach=crossReach(lastVisible,turn,flat)+.5;
+        const rx=split?1:decrement?(flat&&!numberCross()?Math.min(turn,maxEnd(n,kind))+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
         const rz=flat?0:decrement?reach:chain||queue||split ? .5:Math.floor(half/2)+.5;
         // Размер ребра зависит от ракурса при вписывании, а не от поворота камеры.
         const [fitYaw,fitPitch,fitRoll]=flat?[0,0,0]:tools3d.fitView;
@@ -2718,7 +3568,7 @@
         const independent=flat&&!slices.hidden;
         const sliceRow=independent?currentSliceRow(firstY,n):null;
         const unit=Math.min(split?120:70,Math.max(.001,(w-20-gutter)/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)))*(independent?flatZoom:zoom);
-        const offset=layer??(split?(rows-1)/2:(crop?cut.lo:firstY)+(independent?.5:focus)*(rows-1));
+        const offset=stack?yStart+(rows-1)*(layer===null?focus:.5):layer??(split?(rows-1)/2:(crop?cut.lo:firstY)+(independent?.5:focus)*(rows-1));
         const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot,focus);
         const basis=scene?.vectors||axes;
         let [cx,cy]=scene?.center||[(w-gutter)/2,mainH/2];
@@ -2737,26 +3587,29 @@
         // On an axial view a trail and a number may share the entire face.
         // Keep the nearest number, or a bit if only trails occupy this ray.
         const alongY=Math.abs(cp)<1e-8;
-        const seenTrails=!xor&&spiral&&layer===null&&alongY&&showTrace?new Map():null;
+        const seenTrails=!rulesActive()&&!verticalZeros&&!xor&&spiral&&layer===null&&alongY&&showTrace?new Map():null;
         const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
         const panMargin=Math.abs(roll%2?cx-w/2:flat?cy-mainH/2:scene.screenY);
-        const radius=cp<.001?n:Math.ceil((((roll%2?w:h)+2*panMargin)/(2*unit)+2*(spiral?reach:half)+2+Math.abs(shift[0])+Math.abs(shift[2]))/cp);
-        function add(i,row,trail,value=i,y=i){
+        const radius=cp<.001?lastY:Math.ceil((((roll%2?w:h)+2*panMargin)/(2*unit)+2*(spiral?reach:half)+2+Math.abs(shift[0])+Math.abs(shift[2]))/cp);
+        function add(i,row,trail,value=i,y=i,zeroY=null){
           // Фильтруем до выбора ближайшего кубика, не сдвигая путь и не закрывая дальние нули.
           if(spiral&&!showSpiralOnes&&(trail?value%2===1:value===1))return;
-          const {x,z}=decrement?decrementPoint(i,row,flat,kind):
+          const {x,z,y:dy=0}=zeroY?zeroY:decrement?decrementPoint(i,row,flat,kind):
             chain?{x:i,z:0}:queue||split?{x:row,z:0}:excelPoint(row,flat,twist);
           if(cut){
             const coord=cut.axis===0?x:cut.axis===1?(chain?0:y):z;
             if(coord<cut.lo||coord>cut.hi)return;
           }
+          if(paired&&!zeroY&&!chessVisible(i,row,flat?null:{x,z}))return;
+          if(stack)y=yCenter(y)+dy;
           const u=x-origin,v=chain?0:y-offset;
           const px=cx+(basis[0][0]*u+basis[1][0]*v+basis[2][0]*z)*unit;
           const py=cy+(basis[0][1]*u+basis[1][1]*v+basis[2][1]*z)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
+          if(paired&&!zeroY&&chessActive()&&!xor)point.chess=chessColor(i,row);
           if(xor)point.bit=chain?+chainBit(i):trail&&kind!=='parity'&&!decrement?0:value&1;
           if(!rays){points.push(point);return;}
           const key=alongY?x+','+z:(chain?0:y)+','+(alongZ?x:z);
@@ -2767,7 +3620,7 @@
             rays.set(key,front);
             return;
           }
-          if(!old||(old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
+          if(!old||(!stack&&!verticalZeros&&old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
         if(cells){
           for(const [id,x,y,value] of cells)add(id,x,false,value,y);
@@ -2781,9 +3634,14 @@
           const start=turn&&!showTrace?1:0;
           if(alongX&&!cut)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
-        }else for(let yIndex=layer??Math.max(n>=2||spiral?firstY:1,Math.floor(offset-shift[1]-radius));yIndex<=(layer??Math.min(n,offset-shift[1]+radius));yIndex++){
-          const i=seenTrails&&sp<0?n+firstY-yIndex:yIndex;
+        }else for(let yIndex=layer??(stack?firstY:Math.max(n>=2||spiral?firstY:1,Math.floor(offset-shift[1]-radius)));yIndex<=(layer??(stack?lastY:Math.min(lastY,offset-shift[1]+radius)));yIndex++){
+          if(stack&&cp>=.001&&Math.abs(yCenter(yIndex)-offset+shift[1])>radius+(stack.heights[yIndex]||0))continue;
+          const i=seenTrails&&sp<0?lastY+firstY-yIndex:yIndex;
           if(cut?.axis===1&&(i<cut.lo||i>cut.hi))continue;
+          if(verticalZeros){
+            crossZeros(i,n,(_,k,p)=>add(clamp(i,1,n),k,true,0,i,p));
+            if(i<1||i>n)continue;
+          }
           if(decrement){
             const end=rowEnd(i,kind),moved=Math.min(turn,end);
             if(paired){
@@ -2793,7 +3651,7 @@
               // В развёртке ±k, в объёме противоположные точки одного витка.
               let start=showTrace?1:moved;
               if(seenTrails){
-                const key=(rowAngles.get(kind).get(i)||0)*4+i%4;
+                const key=numberCross()?splitCount(i):(rowAngles.get(kind).get(i)||0)*4+i%4;
                 start=Math.min(moved,1+(seenTrails.get(key)||0));
                 seenTrails.set(key,Math.max(moved-1,seenTrails.get(key)||0));
               }else if(unit<3&&layer===null&&n>512&&!xor)start=moved;
@@ -2846,13 +3704,21 @@
           ctx.lineTo(x,edge.py);ctx.stroke();ctx.restore();
         }
         if(through&&!rays){
-          drawXorProjection(ctx,points,faces,unit,ratio,pick,spiral?highlight:null);
+          drawProjection(ctx,points,faces,unit,ratio,pick,spiral?highlight:null);
           if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
           connectRow();scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
           continue;
         }
         if(gutter)drawRowBands(ctx,unit,w-gutter,h,offset,cy);
-        if(unit<3)pick.tiny=points;
+        const solid=simple&&!flat;
+        const palette=solid?new Map():null;
+        function rgb(color){
+          if(!palette.has(color))palette.set(color,parseInt(color.slice(1),16));
+          return palette.get(color);
+        }
+        if(!solid&&unit<3)pick.tiny=points;
+        const stamp=!solid&&unit>=3&&unit<10&&points.length>1000&&!frontInset
+          ?smallCubes(ctx,faces,unit,ratio,points,pick,flat):null;
         for(const point of points){
           const {px,py,i,value}=point;
           const trail=xor||point.trail;
@@ -2864,16 +3730,28 @@
           const active=selected||i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
           const base=chain?chainBit(i)==='0':!value;
           const snake=isSnake(kind)&&i>0;
-          // В парных ветвях ноль появляется только на оси после выхода последней двойки.
+          // Центральный ноль выделяем отдельно от нулей между единицами.
           const commonZero=paired&&!fromBits()&&!trail&&i>0&&value===0;
           const color=active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
-          const fill=inSlice&&!over?selectedFill(commonZero):commonZero?'#e99aff':over?'#66e2ff':one?'#155746':trail?'#193042':color;
-          if(unit<3){
+          const fill=point.chess&&!commonZero&&!over?point.chess:inSlice&&!over?selectedFill(commonZero):commonZero?'#e99aff':over?'#66e2ff':one?'#155746':trail?'#193042':color;
+          if(!solid&&unit<3){
             ctx.fillStyle=fill;
             ctx.fillRect(px-unit/2,py-unit/2,Math.max(1,unit),Math.max(1,unit));continue;
           }
+          const stroke=inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
+          if(unit>=10){
+            point.ink=point.chess||inSlice||over?'#081824':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
+            point.digit=xor?String(point.bit):chain?chainBit(i):trail?String(+one):String(value);
+          }
+          if(solid){
+            point.rgb=rgb(fill);
+            point.edge=rgb(stroke);
+            continue;
+          }
+          const alpha=!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
+          if(stamp){stamp(px,py,fill,stroke,active?1.6:.75,alpha);continue}
           const path=new Path2D();
-          ctx.globalAlpha=!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
+          ctx.globalAlpha=alpha;
           let tx=0,ty=0;
           for(const face of faces){
             const poly=new Path2D();
@@ -2884,18 +3762,19 @@
             poly.closePath();path.addPath(poly);
             ctx.fillStyle=fill;ctx.fill(poly);
             ctx.fillStyle='rgba(0,8,18,'+(flat?0:1-face.light)+')';ctx.fill(poly);
-            ctx.strokeStyle=inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
+            ctx.strokeStyle=stroke;
             ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
           }
           if(unit>=10){
-            ctx.fillStyle=inSlice||over?'#081824':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
-            const digit=xor?String(point.bit):chain?chainBit(i):trail?String(+one):String(value);
-            ctx.fillText(digit,px+tx,py+ty,unit*.83);
+            ctx.fillStyle=point.ink;
+            ctx.fillText(point.digit,px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path,bit:point.bit});
         }
+        if(solid)drawProjection(ctx,points,faces,unit,ratio,pick,highlight,true);
         if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
+        stamp?.finish();
         if(gutter)guideY=drawRowScale(ctx,pick,kind,n,firstY,unit,offset,cy,gutter,w,h,highlight,points);
         else connectRow();
         scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
@@ -2905,15 +3784,19 @@
       drawMotion();
       placeEdgeButtons();
     }
-    function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
+    function schedule(){if(!frame&&isOpen())frame=requestAnimationFrame(draw);}
     function open(){
       if(panel.open)return;
       scale.enableExcel();
       if(!useTurns()&&!pairMode(mode))sharedStep=currentStep();
       panel.showModal();refresh();
     }
-    trigger.onclick=()=>{open();save();};
-    get('[data-return]').onclick=()=>panel.close();
+    if(standalone){
+      get('[data-return]').onclick=()=>{save();location.assign(depthPageUrl('level-scale.html'));};
+    }else{
+      scale.board.querySelector('[data-excel-depth]').onclick=()=>{open();save();};
+      get('[data-return]').onclick=()=>panel.close();
+    }
     function restorePan(){
       if(drag.flat){
         flatZoom=drag.zoom;flatPan=drag.pan;cancelSizing(drag.resize);
@@ -2924,12 +3807,19 @@
       }
     }
     panel.onclose=()=>{stop();tools3d.stop();drag=null;save();};
-    panel.onkeydown=e=>{
+    panel.oncancel=e=>{
+      if(e.target!==panel)return;
+      e.preventDefault();
+      if(rangeActive())removeEnd();
+    };
+    (standalone?document:panel).addEventListener('keydown',e=>{
+      if(editor.open||e.defaultPrevented)return;
       if(e.key==='Escape'&&drag?.tower){
         e.preventDefault();e.stopPropagation();
         restorePan();
         drag.canvas.releasePointerCapture(drag.id);drag=null;schedule();save();return;
       }
+      if(e.key==='Escape'&&rangeActive()){e.preventDefault();e.stopPropagation();removeEnd();return;}
       if(e.key==='Escape'&&tools3d.escape()){e.preventDefault();e.stopPropagation();return;}
       if(e.target.matches('input,select,textarea'))return;
       if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!tools3d.state.locked){
@@ -2943,14 +3833,20 @@
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
         e.preventDefault();e.stopPropagation();stop();moveStep(e.key==='ArrowRight'?1:-1);
       }
-    };
+    });
     input.onchange=()=>{
       if(!input.value||!input.validity.valid){refresh();return;}
       stop();
       const count=input.valueAsNumber;
-      if(mode!=='chain')scale.setDepthCount(count);
-      turns=count;
-      turn=Math.min(turn,turns);
+      if(fromBits()){
+        const complete=turn===sourceLimit;
+        setSourceCount(count);
+        turn=complete?sourceLimit:Math.min(turn,sourceLimit);
+      }else{
+        if(mode!=='chain')scale.setDepthCount(count);
+        turns=count;
+        turn=Math.min(turn,turns);
+      }
       sharedStep=currentStep();
       focus=.5;zoom=1;tools3d.refit();refresh();save();
     };
@@ -2963,7 +3859,7 @@
     play.onclick=()=>{
       if(timer){stop();return;}
       if(currentStep()===lastStep()){
-        step(0);
+        step(firstStep());
         transition=null;
       }
       play.textContent='Ⅱ';play.setAttribute('aria-label','Пауза');
@@ -2987,6 +3883,7 @@
       transition=null;
       if(pairMode(nextMode))splitPhase=nextMode==='split'?2:0;
       if((nextMode==='stairs')!==(mode==='stairs'))[showTrace,otherTrace]=[otherTrace,showTrace];
+      if(mode!==nextMode)cutEnd=null;
       mode=nextMode;
       if(useTurns()){
         turn=fromBits()?(keepTurn?Math.min(sharedStep,sourceLimit):sourceLimit):mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
@@ -3012,8 +3909,121 @@
         yaw=p.yaw??yaw;pitch=p.pitch??pitch;zoom=p.zoom??zoom;
         focus=clamp(p.focus??focus,.5/zoom,1-.5/zoom);schedule();
       },
-      clearLayer:()=>{onlyRow=false;refreshRowTools(depthSettings().n);}
+      clearLayer:()=>{cutEnd=null;onlyRow=false;syncRowSelection(depthSettings().n);lastSlice='';}
     });
+    brand.after(windowButtons);
+    windowButtons.append(motionButton,chessToggle);
+    // Управление в начале панели 3D, вне списка перемещаемых кнопок.
+    const layerTools=document.createElement('div');
+    layerTools.className='ls-layer-tools';
+    layerTools.setAttribute('role','group');
+    layerTools.setAttribute('aria-label','Слой, срез и крест');
+    const crossTools=document.createElement('div');
+    crossTools.className='ls-cross-tools';
+    crossTools.innerHTML=`<button type="button" data-cross-rows title="Крест · нечётные ряды по X, чётные по Z. В числряде каждую чётную часть снова делим пополам по Z через 0. Нечётные части раскрываются по X каждая из своего центра. При переносе короткая часть сверху, полные ряды ниже. Оси чередуются по номеру ряда на поле.">Крест</button>
+      <div><button type="button" data-rule-open aria-label="Настройки креста">⚙</button><button type="button" data-cross-odd></button><button type="button" data-cross-even></button>
+        <button type="button" data-cross-zeros aria-label="Нули над и под единицами по оси Y">0↕</button></div>`;
+    const crossToggle=crossTools.querySelector('[data-cross-rows]');
+    const crossAxes=crossTools.querySelectorAll('[data-cross-odd],[data-cross-even]');
+    const crossZeroButton=crossTools.querySelector('[data-cross-zeros]');
+    const settingsButton=crossTools.querySelector('[data-rule-open]');
+    const rulesPanel=document.createElement('aside');
+    rulesPanel.className='ls-cross-settings';
+    rulesPanel.hidden=true;
+    rulesPanel.setAttribute('aria-label','Правила креста');
+    rulesPanel.innerHTML='<header><strong>✥ Правила креста</strong>'+
+      '<button type="button" data-rule-close aria-label="Закрыть настройки" title="Закрыть и оставить правила">×</button></header>'+
+      '<div class="ls-rule-head"><span>На каждом ходу</span><span>Центр</span><span>Ось раскрытия</span></div>'+
+      ['Чётные','Нечётные'].map((label,p)=>
+        '<div class="ls-rule-line" data-parity="'+p+'">'+
+        '<label><input type="checkbox" data-enabled>'+label+'</label>'+
+        '<button type="button" data-mid title="Центр '+p+' · включить или выключить группу" aria-label="'+label+' · центр '+p+'">'+p+'</button>'+
+        ['X','Y','Z'].map(axis=>'<button type="button" data-axis="'+axis+'" aria-label="'+label+' по '+axis+'">'+axis+'</button>').join('')+'</div>'
+      ).join('')+
+      '<small>Остаток делится поровну. Каждый конец проверяется заново. Без галочки число остаётся на месте.</small>'+
+      '<output></output><footer><button type="button" data-rules-default title="Вернуть обычный крест">Обыч.</button>'+
+      '<button type="button" data-rules-apply title="Делить остатки по выбранным правилам">Свои</button>'+
+      '<small>Сравнить с обычным крестом. × скрывает настройки.</small></footer>';
+    panel.append(rulesPanel);
+    const ruleLines=[...rulesPanel.querySelectorAll('[data-parity]')];
+    const previewRules=rulesPanel.querySelector('output');
+    const defaultButton=rulesPanel.querySelector('[data-rules-default]');
+    const applyButton=rulesPanel.querySelector('[data-rules-apply]');
+    function useRuleSettings(enabled){
+      stop();customRules=enabled;
+      changeCross();
+    }
+    function toggleRuleWindow(){
+      ruleOpen=!ruleOpen;
+      if(ruleOpen&&!customRules)useRuleSettings(true);
+      else {syncCross();save()}
+    }
+    settingsButton.onclick=rulesPanel.querySelector('[data-rule-close]').onclick=toggleRuleWindow;
+    defaultButton.onclick=()=>useRuleSettings(false);
+    applyButton.onclick=()=>useRuleSettings(true);
+    ruleLines.forEach((line,p)=>{
+      const box=line.querySelector('input');
+      box.onchange=()=>{ruleOn[p]=box.checked;useRuleSettings(true)};
+      line.querySelector('[data-mid]').onclick=()=>box.click();
+      for(const b of line.querySelectorAll('[data-axis]'))b.onclick=()=>{
+        ruleAxes[p]=b.dataset.axis;useRuleSettings(true);
+      };
+    });
+    const ruleHandle=rulesPanel.querySelector('header');
+    ruleHandle.onpointerdown=e=>{
+      if(e.button||e.target.closest('button'))return;
+      const r=rulesPanel.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+      ruleHandle.setPointerCapture(e.pointerId);
+      ruleHandle.onpointermove=ev=>{
+        rulesPanel.style.setProperty('--rules-x',clamp(ev.clientX-dx,0,Math.max(0,innerWidth-r.width))+'px');
+        rulesPanel.style.setProperty('--rules-y',clamp(ev.clientY-dy,0,Math.max(0,innerHeight-r.height))+'px');
+      };
+      ruleHandle.onlostpointercapture=()=>{ruleHandle.onpointermove=null};
+    };
+    function syncRulePanel(){
+      settingsButton.hidden=!numberCross();
+      rulesPanel.hidden=!numberCross()||!ruleOpen;
+      settingsButton.setAttribute('aria-expanded',String(!rulesPanel.hidden));
+      settingsButton.setAttribute('aria-pressed',String(rulesActive()));
+      settingsButton.title='Настройки креста'+(rulesActive()?' · '+ruleTitle():'');
+      if(rulesPanel.hidden)return;
+      defaultButton.setAttribute('aria-pressed',String(!customRules));
+      applyButton.setAttribute('aria-pressed',String(customRules));
+      ruleLines.forEach((line,p)=>{
+        line.querySelector('input').checked=ruleOn[p];
+        line.querySelector('[data-mid]').setAttribute('aria-pressed',String(ruleOn[p]));
+        for(const b of line.querySelectorAll('[data-axis]'))b.setAttribute('aria-pressed',String(ruleAxes[p]===b.dataset.axis));
+      });
+      const i=currentSliceRow(1,scale.settings().n),k=Math.min(ruleEnd(i),turn),v=i>>k;
+      const text=v<=1?'готово':!ruleOn[v%2]?'остаток '+v+' остановлен':
+        'по '+ruleAxes[v%2]+'   '+v+' → '+(v>>1)+' | '+(v%2)+' | '+(v>>1);
+      previewRules.textContent=customRules?'Ряд '+i+' · '+(v>1&&ruleOn[v%2]?'далее ':'')+text:'Обычный крест · настройки на паузе';
+    }
+    function syncCross(){
+      syncRulePanel();
+      crossTools.hidden=!mirroredSnake(mode);
+      crossToggle.setAttribute('aria-pressed',String(crossActive()));
+      crossTools.lastElementChild.hidden=!crossActive();
+      crossZeroButton.setAttribute('aria-pressed',String(fillCrossY));
+      crossZeroButton.title=fillCrossY?'Убрать дополнительные нули по Y':'Заполнить нулями свободные клетки над и под каждой 1 по Y';
+      crossAxes.forEach((button,index)=>{
+        const axis=rulesActive()?ruleAxes[1-index]:index?'Z':'X',direction=(crossSigns[index]>0?'+':'−')+axis;
+        button.hidden=rulesActive()&&!ruleOn[1-index];
+        button.textContent=(index?'Чёт.':'Неч.')+'\n'+direction;
+        button.title=(index?'Чётные':'Нечётные')+' ряды · '+direction+' · развернуть порядок битов';
+        button.setAttribute('aria-label',button.title);
+      });
+    }
+    function changeCross(){
+      motionKey=stripCache='';
+      shapes.clear();lastStack=crossWidths=null;followTurn=true;
+      refresh();save();
+    }
+    crossToggle.onclick=()=>{cross=!cross;changeCross()};
+    crossZeroButton.onclick=()=>{fillCrossY=!fillCrossY;changeCross()};
+    crossAxes.forEach((b,index)=>b.onclick=()=>{crossSigns[index]*=-1;changeCross()});
+    layerTools.append(layerToggle,get('[data-pane-key="cut"]'),crossTools);
+    toolbar.prepend(layerTools);
     const fieldTools=document.createElement('div');
     fieldTools.className='ls-field-tools';
     toolbar.before(fieldTools);
@@ -3022,7 +4032,7 @@
     const edgeItems=new Map(),docks=new Map();
     for(const token of (query?.get('excelDock')||'').split(',')){
       const m=/^([a-z0-9]+)\.([tblr])(\d{1,4})$/i.exec(token);
-      if(m&&m[1]!=='strip'&&+m[3]<=1000)docks.set(m[1],{side:m[2],ratio:+m[3]/1000});
+      if(m&&!/^(?:strip|moves|volume|view\d+|col\d+)$/.test(m[1])&&+m[3]<=1000)docks.set(m[1],{side:m[2],ratio:+m[3]/1000});
     }
     const primaryField=()=>!vacant.hidden?vacant:columns[1].section.hidden?body:columns[1].section;
     const flatField=()=>canvases[0];
@@ -3043,12 +4053,12 @@
       return base(y-top<bottom-y?'t':'b',(x-left)/Math.max(1,right-left));
     }
     function placeEdgeButtons(){
-      const occupied=[brand,player].map(el=>el.getBoundingClientRect());
+      const occupied=[brand,windowButtons,player,get(".depth-view-stack"),get("[data-fit-depth]")].map(el=>el.getBoundingClientRect());
       const pinned=[];
       for(const item of edgeItems.values()){
         const {el,id}=item;
         const dock=item===movingEdge?.item?movingEdge.dock:docks.get(id)??item.initial;
-        const enabled=dock&&(el!==counter||!sources.hidden)&&(el!==volumeHead||volumeHead.classList.contains('inside'));
+        const enabled=dock&&(el!==counter||!sources.hidden);
         el.classList.toggle('ls-docked',!!enabled);
         if(!el.offsetWidth||!el.offsetHeight)continue;
         if(enabled)pinned.push({item,dock});
@@ -3123,19 +4133,14 @@
     }
     edgeButton(get('[data-seq-reset]'),'num',flatField,base('b',0));
     edgeButton(get('[data-seq-edit]'),'own',flatField,base('b',0));
+    edgeButton(buildToggle,'build',flatField,base('b',.16));
     edgeButton(counter,'count',flatField,base('b',.5));
-    edgeButton(motionTitle,'moves',()=>motion);
-    edgeButton(volumeHead,'volume',primaryField);
     function edgeGroup(selector,prefix,area){
       panel.querySelectorAll(selector).forEach((el,i)=>edgeButton(el,prefix+i,area));
     }
     edgeGroup('.ls-slice-pad button','slice',()=>sliceCanvas);
-    edgeGroup('.depth-view-box button,.depth-view-toggle button,.depth-speed','view',primaryField);
     edgeGroup('.depth-cut-box .depth-line button','cut',()=>get('.depth-cut-box'));
-    edgeGroup('.ls-depth-tools button:not(.ls-count button,[data-reopen],[data-unfold-view]),.ls-row-turn button,.depth-tray [data-shift]','tool',primaryField);
-    for(const [i,col] of columns.entries()){
-      if(i!==1)edgeButton(col.heading,'col'+i,()=>col.section);
-    }
+    edgeGroup('.ls-depth-tools button:not(.ls-count button,.ls-layer-tools button,[data-reopen],[data-unfold-view])','tool',primaryField);
     panel.addEventListener('pointermove',e=>{
       if(e.buttons&&docks.size&&e.target.closest('.ls-layer-head,.depth-cut-head'))schedule();
     });
@@ -3153,7 +4158,8 @@
               const d=(t.px-u)**2+(t.py-v)**2;
               if(d<=distance){distance=d;hit=t;}
             }
-          }else hit=pick.ray?pick.ray(x,y):pick.findLast(t=>ctx.isPointInPath(t.path,x,y));
+          }else if(pick.cellAt)hit=pick.cellAt(u,v);
+          else hit=pick.findLast(t=>ctx.isPointInPath(t.path,x,y))??pick.ray?.(x,y);
         }
         xorTip.hidden=!tip||hit?.bit==null;
         if(!xorTip.hidden){
@@ -3167,7 +4173,7 @@
         if(tools3d.up(e))return;
         if(drag?.id!==e.pointerId||drag.moved||!isSpiral(kindAt(index)))return;
         const hit=hitAt(e);
-        if(hit!==null)selectRow(kindAt(index),hit,!drag.ruler);
+        if(hit!==null)selectRow(kindAt(index),hit);
       };
       canvas.onpointerdown=e=>{
         xorTip.hidden=true;
@@ -3284,8 +4290,23 @@
     observer.observe(slices);
     observer.observe(sliceCanvas);
     observer.observe(stripScroll);
+    if(fromBits()&&!query?.has('excelTurn'))turn=sharedStep=sourceLimit;
+    if(query?.get('excelBuilder')==='1'){
+      rememberSource();
+      priorSource.turn=clamp(Math.trunc(Number(query.get('excelBeforeTurn')??(sourceRows?sourceLimit:turn)))||0,0,maxTurns);
+      priorSource.row=null;
+      if(!mirroredSnake(mode))rowKind=mode='snakes';
+      setSource(built,'');
+      const count=Number(query.get('excelBuildCount'));
+      if(Number.isInteger(count)&&count>0)setSourceCount(count);
+      if(!query.has('excelTurn'))turn=sharedStep=sourceLimit;
+      if(rowIndex===null&&turn===sourceLimit)rowIndex=sourceCount;
+    }
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
-    if(query?.get('excel3d')==='1')open();
+    if(standalone){
+      if(!useTurns()&&!pairMode(mode))sharedStep=currentStep();
+      refresh();
+    }
     return {snapshot,spiralLayer,winding,saveRows,showSpiralOnes:()=>showSpiralOnes,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
   }
 
@@ -8080,5 +9101,14 @@
     }
   };
   const page=document.getElementById('level-scale-page');
-  if(page) mount(page);
+  const depthPage=document.getElementById('excel-3d-page');
+  if(depthPage)mountDepthPage(depthPage);
+  else if(page){
+    const query=new URLSearchParams(location.search);
+    if(query.get('excel3d')==='1'){
+      const url=depthPageUrl('excel-3d.html');
+      if(!query.has('excelMode'))url.searchParams.set('excelMode',query.has('excelTurn')?'chain':query.get('twist')==='1'?'twist':'xz');
+      location.replace(url);
+    }else mount(page);
+  }
 })();

@@ -11,18 +11,6 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
   const button=(attr,text,hint)=>'<button type="button" '+attr+' title="'+hint+'" aria-label="'+hint+'">'+text+'</button>';
   const pressed=(node,value)=>node.setAttribute('aria-pressed',String(!!value));
   const menu=group('','ls-direction depth-menu');
-  const fold=group(button('data-fold-tools','⌃','Свернуть пульт'));
-  fold.classList.add('depth-fold');
-  bar.append(fold);
-  fold.onclick=()=>{
-    const closed=panel.classList.toggle('depth-compact');
-    const b=fold.firstElementChild;
-    b.textContent=closed?'☰':'⌃';
-    b.title=closed?'Открыть пульт':'Свернуть пульт';
-    b.setAttribute('aria-label',b.title);
-    b.setAttribute('aria-expanded',String(!closed));
-    schedule();
-  };
   const view=group('','depth-line');
   const views=$('[data-view]').parentElement;
   const names={front:'Спереди / сзади',side:'Справа / слева',top:'Сверху / снизу'};
@@ -38,16 +26,6 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     button('data-lock','Замок','Закрепить ракурс, положение и масштаб'));
   const size=group(button('data-zoom="-1"','−','Уменьшить')+button('data-home','100%','Исходный объёмный вид')+button('data-zoom="1"','+','Увеличить'));
   view.append(views,extra,rotation,size);
-  const shifts=group('','depth-line');
-  for(let i=0;i<3;i++){
-    const offset=group('<b style="color:'+colors[i]+'">'+axes[i]+'</b>'+
-      button('data-shift="'+i+'" data-by="-0.5"','−','Сдвиг по '+axes[i]+' на −½')+
-      '<input type="number" step="0.5" min="-65536" max="65536" value="0" data-offset="'+i+'" aria-label="Сдвиг по '+axes[i]+'">'+
-      button('data-shift="'+i+'" data-by="0.5"','+','Сдвиг по '+axes[i]+' на +½'));
-    shifts.append(offset);
-  }
-  shifts.prepend(group(button('data-axes','Оси','Показать оси и куб ракурсов')));
-  shifts.append(group(button('data-zero','Сброс','Обнулить сдвиг')),Object.assign(document.createElement('small'),{textContent:'Тяните фон или нажимайте ↑ ↓ · биты вращают вид · метки X, Y, Z сдвигают на ½.'}));
   const cut=group('','depth-line depth-section');
   const selector=group([...axes].map((a,i)=>button('data-normal="'+i+'"',a,'Сечение поперёк '+a)).join(''));
   const bounds=group('','cut-bounds'),slider=group('','cut-slider');
@@ -67,14 +45,17 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     button('data-planes','Грани','Показать плоскости и метки для перетаскивания')+
     button('data-entire','Все','Весь диапазон')));
   const stats=document.createElement('output');cut.append(stats);
-  const panes={columns:$('.ls-column-switches'),row:$('.ls-row-turn'),winding:$('.ls-winding'),view,axes:shifts,cut};
-  const labels={columns:'Столбцы',row:'Ряд',winding:'Ручн.',view:'Вид',axes:'Оси',cut:'Срез'};
+  const panes={columns:$('.ls-column-switches'),winding:$('.ls-winding'),view,cut};
+  const labels={columns:'Столбцы',winding:'Ручн.',view:'Вид',cut:'Срез'};
   const trays={},tabs={};
   let viewOpen=query?.get('excelViewOpen')==='1',cutOpen=false,cutDrag=null;
   const cutHead=group('<span>✥ Срез</span>'+button('data-hide-cut','−','Свернуть окно и отключить срез'),'depth-cut-head');
   const cutTitle=cutHead.firstElementChild;
   const viewToggle=group(button('data-gizmo-view','Вид','Ракурсы, вращение и масштаб'),'depth-view-toggle');
-  panel.append(viewToggle);
+  const viewStack=group('','depth-view-stack');
+  viewStack.hidden=true;
+  viewStack.append(viewToggle);
+  panel.append(viewStack);
   viewToggle.hidden=true;
   viewToggle.onclick=()=>tabs.view.click();
   let active='',drag=null,anim=0,axisCanvas=null,axisIndex=null;
@@ -127,7 +108,7 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     const tray=group('','depth-tray');trays[key]=tray;
     tray.append(node);
     if(key==='view'){
-      tray.className='depth-view-box';panel.append(tray);
+      tray.className='depth-view-box';viewStack.append(tray);
     }else if(key==='cut'){
       tray.className='depth-cut-box';
       tray.setAttribute('role','region');tray.setAttribute('aria-label','Срез');
@@ -144,13 +125,13 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
       sync();schedule();save();
     };
   }
-  $('[data-return]').textContent='← Шкала';$('[data-table]').textContent='← Все';
+  $('[data-return]').textContent='← Шкала';
   $('[data-return]').title='Вернуться к шкале';
-  $('[data-table]').title='Сравнение построений в столбцах';
-  $('[data-fit-depth]').title='Вписать и обнулить сдвиг';
+  const fit=$('[data-fit-depth]');
+  fit.title='Вписать и обнулить сдвиг';
   function sync(){
     for(const [key,node] of Object.entries(panes)){
-      tabs[key].hidden=node.hidden;
+      tabs[key].hidden=key==='view'||node.hidden;
       trays[key].hidden=node.hidden||(key==='view'?!viewOpen:key==='cut'?!cutOpen:active!==key);
       tabs[key].setAttribute('aria-expanded',String(!trays[key].hidden));
       pressed(tabs[key],!trays[key].hidden);
@@ -171,11 +152,9 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     $('[data-crop]').hidden=normal!==1;
     $('[data-crop]').disabled=state.locked;
     pressed($('[data-crop]'),state.crop);
-    pressed($('[data-lock]'),state.locked);pressed($('[data-axes]'),state.axes);
+    pressed($('[data-lock]'),state.locked);
     for(const b of view.querySelectorAll('button:not([data-lock])'))b.disabled=state.locked||read().flat;
-    $('[data-fit-depth]').disabled=state.locked;
-    for(const b of shifts.querySelectorAll('button:not([data-axes]),input'))b.disabled=state.locked;
-    shifts.querySelectorAll('input').forEach((input,i)=>input.value=state.shift[i]);
+    fit.disabled=state.locked;
     if(!range)return;
     const [low,high]=limits[normal];
     selector.querySelectorAll('button').forEach((b,i)=>pressed(b,i===normal));
@@ -280,17 +259,6 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     if('home' in d){stop();reset();state.roll=0;update({yaw:-.82,pitch:.22,zoom:1,focus:.5});refit();}
     sync();schedule();save();
   });
-  shifts.onclick=e=>{
-    const d=e.target.closest('button')?.dataset;if(!d)return;
-    if('axes' in d)state.axes=!state.axes;
-    if('zero' in d)reset();
-    if('shift' in d)shift(+d.shift,state.shift[d.shift]+Number(d.by));
-    sync();schedule();save();
-  };
-  shifts.onchange=e=>{
-    if(Number.isFinite(e.target.valueAsNumber))shift(+e.target.dataset.offset,e.target.valueAsNumber);
-    sync();save();
-  };
   cut.onclick=e=>{
     const d=e.target.closest('button')?.dataset;if(!d||!range)return;
     if('crop' in d){state.crop=!state.crop;reset();update({zoom:1,focus:.5});refit();}
@@ -422,7 +390,7 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
       ctx.save();ctx.font='bold 11px monospace';ctx.lineWidth=1;
       if(cutOpen&&range&&state.planes){
         const bounds=[[-rx,rx],[-.5,rows-.5],[-rz,rz]];
-        if(normal!==1)bounds[1]=[limits[1][0]-.5,read().n+.5];
+        if(normal!==1)bounds[1]=[limits[1][0]-.5,limits[1][1]+.5];
         const u=(normal+1)%3,v=(normal+2)%3;
         for(let i=0;i<2;i++){
           const color=i?'#ffcf70':'#71e3da',value=range[i]+(i?.5:-.5);
@@ -446,9 +414,11 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
         const head=floating?$('.ls-field-tools').offsetHeight:0;
         const tail=floating?$('.ls-depth-player').offsetHeight:0;
         const [u,v]=gizmos.get(key)||[1,0],width=Math.max(1,w-130-48);
-        const top=Math.min(head,h+foot-131),height=Math.max(1,h+foot-130-top-tail);
+        const room=h+foot-head-tail;
+        const fitAbove=room>=176;
+        const top=Math.min(head+(fitAbove?46:0),h+foot-131),height=Math.max(1,h+foot-130-top-tail);
         const cx=65+Math.round(width*u),cy=top+65+Math.round(height*v);
-        map.gizmo={key,x:cx,y:cy,width,height,top};
+        map.gizmo={key,x:cx,y:cy,width,height,top,fitAbove};
         const over=canvas===axisCanvas;
         const moving=drag?.kind==='gizmo'&&drag.canvas===canvas;
         if(over&&!moving&&axisIndex!=='gizmo')fieldAxes(axisIndex,row);
@@ -538,20 +508,22 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     const tray=trays.view;
     const canvas=Array.from(body.querySelectorAll('section > canvas')).findLast(
       c=>c.clientWidth&&c.clientHeight&&maps.has(c));
-    viewToggle.hidden=!canvas;
+    viewStack.hidden=viewToggle.hidden=!canvas;
     tray.hidden=!canvas||!viewOpen;
+    fit.hidden=!canvas;
     if(canvas){
       const r=canvas.getBoundingClientRect();
-      const left=Math.round(r.right-viewToggle.offsetWidth-5)+'px';
-      const top=Math.round(r.top)+5;
-      viewToggle.style.left=left;
-      viewToggle.style.top=top+'px';
-      if(viewOpen){
-        const start=top+viewToggle.offsetHeight+2;
-        tray.style.left=left;
-        tray.style.top=start+'px';
-        tray.style.maxHeight=Math.max(0,Math.floor(r.bottom)-start-5)+'px';
-      }
+      const top=Math.max(Math.round(r.top)+5,r.right-50<$('.ls-window-buttons').getBoundingClientRect().right?40:0);
+      const g=maps.get(canvas).gizmo;
+      const size=fit.offsetWidth;
+      // Кнопка движется вместе с кубиком. На низком поле оставляем её у края рядом с видами.
+      const x=g?.fitAbove?r.left+g.x-size/2:r.right-viewStack.offsetWidth-size-7;
+      const y=g?.fitAbove?r.top+g.y-65-size-2:top;
+      fit.style.left=Math.round(Math.max(r.left,x))+'px';
+      fit.style.top=Math.round(y)+'px';
+      viewStack.style.left=Math.round(r.right-viewStack.offsetWidth-5)+'px';
+      viewStack.style.top=top+'px';
+      viewStack.style.maxHeight=Math.max(0,Math.floor(r.bottom)-top-5)+'px';
     }
     if(cutOpen)placeCut();
   }
@@ -618,7 +590,7 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
       const box=d.canvas.getBoundingClientRect();
       const [u,v]=gizmos.get(d.g.key)||[1,0];
       const inside=!cancel&&e&&Math.abs(e.clientX-box.left-65-u*d.g.width)<=65&&
-        Math.abs(e.clientY-box.top-65-v*d.g.height)<=65;
+        Math.abs(e.clientY-box.top-d.g.top-65-v*d.g.height)<=65;
       preview(inside?d.canvas:null,inside?'gizmo':null);
       d.canvas.style.cursor='grab';schedule();save();return true;
     }
@@ -634,7 +606,6 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
   return {state,project,down,move,up,stop,refresh,serialize,reset,setView,panY,placeView,refit,
     get fitView(){return fitView;},
     leave(canvas){if(axisCanvas===canvas)preview(null);},
-    openRow(){active='row';sync();schedule();},
     closePanes(){active='';viewOpen=false;cutOpen=false;sync();},
     clearCut(){range=null;state.crop=false;cutOpen=false;},
     paint(){ $('[data-home]').textContent=Math.round(read().zoom*100)+'%'; },
