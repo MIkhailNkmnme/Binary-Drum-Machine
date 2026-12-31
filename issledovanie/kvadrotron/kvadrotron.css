@@ -2017,3 +2017,16 @@ html:not([data-edition=quarters]) #scale-squares-25 {
   & .sq-board-tools>button{flex:none}
  }
 }
+#scale-squares-25 #sq-abcdef-pieces #sq-attach,
+#scale-squares-25 #sq-abcdef-pieces #sq-faces button{
+ width:auto;padding-inline:5px;white-space:nowrap;flex:none
+}
+#sq-attach{--c:#86edaa}
+#sq-faces:not([hidden]){display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+#sq-abcdef-pieces[data-joining] .sq-abc-keys{display:flex;gap:3px;align-items:flex-start;flex-wrap:wrap}
+#sq-abcdef-pieces[data-joining] .sq-abc-info{display:flex;align-items:center}
+#sq-abcdef-pieces[data-joining] #sq-path-toggle{display:none}
+#sq-faces button[data-more]{--c:#ffdc73}
+@media(max-width:720px){
+ #scale-squares-25 #sq-abcdef-pieces :is(#sq-attach,#sq-faces button){height:28px;font-size:10px;padding-inline:3px}
+}

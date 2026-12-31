@@ -53,11 +53,30 @@ const abcButtons=[];
 const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
  scheduleSpace();if(persist)save();
 }):null;
-let abcMask=63,abcCache=null;
+let abcMask=63,abcCache=null,faceMask=null,faceOutline=true;
+const attach=host.querySelector('#sq-attach'),faceBar=host.querySelector('#sq-faces');
+const attaching=()=>shape==='pyramid6'&&faceMask!==null;
+if(attach){
+ const change=mask=>{
+  if((mask===null)!==(faceMask===null)&&!viewLocked){viewScale=lastFitScale=0;magnify=1;pan3.x=pan3.y=0}
+  faceMask=mask;clearFace();syncABC();scheduleSpace();save();
+ };
+ attach.onclick=()=>change(attaching()?null:1);
+ for(const [i,[label,axis,color]] of FaceBoards.faces.entries()){
+  const b=document.createElement('button');b.type='button';b.textContent=label;
+  b.dataset.facet=i;b.title='Шахматка B · '+label+' · '+axis;
+  b.style.setProperty('--c',color);b.onclick=()=>change(faceMask^(1<<i));
+  faceBar.querySelector('[data-less]').before(b);
+ }
+ faceBar.querySelector('[data-more]').onclick=()=>change(FaceBoards.advance(faceMask,true));
+ faceBar.querySelector('[data-less]').onclick=()=>change(FaceBoards.advance(faceMask,false));
+ faceBar.querySelector('[data-four]').onclick=()=>change(faceMask|30);
+ faceBar.querySelector('[data-outline]').onclick=()=>{faceOutline=!faceOutline;change(faceMask)};
+}
 const pyramidSearch=host.querySelector('#sq-py-bar')?kvCatalog.mountPyramidSearch(host,
  ()=>({height:rowLimit,cubes:abcLayers()[0]?.cubes||[],include:shownPoint}),scheduleSpace,()=>{clearFace();scheduleSpace();save()}):null;
 function syncPyramidSearch(){
- pyramidSearch?.sync(abcActive()&&shape==='pyramid6'&&rowLimit<=64,rowLimit,
+ pyramidSearch?.sync(abcActive()&&shape==='pyramid6'&&!attaching()&&rowLimit<=64,rowLimit,
   [shape,rowLimit,abcMask,...(rowFilter||[])].join('/'));
 }
 // После просмотра ABCDEF вернуть высокую таблицу и её выбранные ряды.
@@ -73,30 +92,47 @@ if(abcBar){
    abcMask^=1<<i;
    clearFace();syncABC();scheduleSpace();save();
   };
-  (host.querySelector('#sq-py-four')||abcCount).before(button);abcButtons.push(button);
+  (attach||host.querySelector('#sq-py-four')||abcCount).before(button);abcButtons.push(button);
  }
 }
 function syncABC(){
  if(!abcBar)return;
  abcBar.hidden=!abcActive();
- numberPath.setActive(!abcBar.hidden);syncPyramidSearch();
+ const join=attaching();
+ numberPath.setActive(!abcBar.hidden&&!join);syncPyramidSearch();
+ if(attach){
+  attach.hidden=shape!=='pyramid6';attach.setAttribute('aria-pressed',String(join));
+  faceBar.hidden=!join;
+  abcBar.toggleAttribute('data-joining',join);
+  if(join){
+   for(const b of faceBar.querySelectorAll('button')){
+    b.disabled=rowLimit<2||rowLimit>64;
+    if(b.hasAttribute('data-facet'))b.setAttribute('aria-pressed',String(!!(faceMask&(1<<b.dataset.facet))));
+    if(b.hasAttribute('data-outline')){b.disabled=false;b.setAttribute('aria-pressed',String(faceOutline))}
+    if(b.hasAttribute('data-less'))b.disabled||=!(faceMask&30);
+    if(b.hasAttribute('data-more')||b.hasAttribute('data-four'))b.disabled||=(faceMask&30)===30;
+   }
+  }
+ }
  if(abcBar.hidden)return;
  abcButtons.forEach((button,i)=>{
-  button.disabled=i>0&&rowLimit===1;
+  button.hidden=join;button.disabled=i>0&&rowLimit===1;
   button.setAttribute('aria-pressed',String(!button.disabled&&!!(abcMask&(1<<i))));
  });
 }
 function abcLayers(){
- const key=shape+':'+rowLimit+':'+abcMask;
+ const key=shape+':'+rowLimit+':'+abcMask+':'+faceMask;
  if(abcCache?.key!==key){
-  const cubes=rowLimit<=64?kvCatalog.abcdef.fieldCubes(rowLimit,shape==='six',abcMask):[];
+  const join=attaching();
+  const base=rowLimit<=64?kvCatalog.abcdef.fieldCubes(rowLimit,shape==='six',join?3:abcMask):[];
+  const cubes=join?FaceBoards.build(base,faceMask):base;
   // Уровень 2 даёт ребро 1. Координаты уже относятся к центрам готовых кубиков.
   const route=cubes.filter(d=>{
    if(d.y<1||d.y>=rowLimit||d.x<0||d.x>1||Math.abs(d.z)>1)return false;
    const p=numberPath.target(d.y);
    return d.x===p.x&&d.z===p.z;
   });
-  abcCache={key,route,list:cubes.length?[{size:2,cubes,dots:[],single:true,abcdef:true}]:[]};
+  abcCache={key,route,bounds:join?[{size:2,cubes:FaceBoards.corners(rowLimit-1)}]:null,list:cubes.length?[{size:2,cubes,dots:[],single:true,abcdef:true}]:[]};
  }
  return abcCache.list;
 }
@@ -2458,7 +2494,7 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -5633,6 +5669,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
   const scene=faceScene;
   refreshZone(w,h,()=>cubeContours(list,axes,scene.ox,scene.oy,scale));
  }
+ if(!preview&&list[0].abcdef&&attaching()&&faceOutline)FaceBoards.outline(c,rowLimit-1,axes,ox,oy,scale);
  const measure=measureAxes(preview,axes,ox,oy,scale,w,h);
  const centers=()=>markCenters(c,centerLayers,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
  if(marksOnly||list[0].centersOnly){
@@ -5672,7 +5709,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  }
  drawUnitBlocks(c,list,axes,scale,ox,oy,w,h);
  const searchOn=!preview&&list[0].abcdef&&pyramidSearch?.selected;
- const pathOn=!searchOn&&!preview&&list[0].abcdef&&numberPath?.enabled;
+ const pathOn=!attaching()&&!searchOn&&!preview&&list[0].abcdef&&numberPath?.enabled;
  if(mode!=='space'&&!section&&!pathOn&&!searchOn&&!numbered){
   const diamond=mode==='diamond';
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
@@ -6157,12 +6194,15 @@ function paintSpace(state=cameraState()){
  if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
  const count=cross?list.reduce((sum,l)=>sum+cubeCount(l),0):0;
  if(abc){
-  const info=rowLimit>64?'ABCDEF · от 1 до 64 рядов':'Кубиков '+count+' · Общих '+abcShared;
+  const edge=2*rowLimit-1,total=source[0]?.cubes.length||0;
+  const info=rowLimit>64?'ABCDEF · от 1 до 64 рядов':attaching()?
+   'Куб '+edge+'³ · Занято '+total+' · Пусто '+(edge**3-total)+(count===total?'':' · Видно '+count):
+   'Кубиков '+count+' · Общих '+abcShared;
   if(boards)pyramidSearch.summary(count,abcShared);
   if(abcCount.textContent!==info)abcCount.textContent=info;
-  if(numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
+  if(!attaching()&&numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
  }
- const modelName=abc?(shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?(tableRhomb?'Ромб в 3D':'3D из таблицы'):legacy103()?'Квадротрон 0.103':'Крест';
+ const modelName=abc?(attaching()?'Шахматки B вокруг A1':shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?(tableRhomb?'Ромб в 3D':'3D из таблицы'):legacy103()?'Квадротрон 0.103':'Крест';
  const summary=cross?modelName+' · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly||justCenters?' · Центров ':' · Кубиков ')+count.toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  if(!pinch?.spatial)updateRail();
@@ -6189,7 +6229,8 @@ function paintSpace(state=cameraState()){
  }
  if(cross){
   const centers=table?(limit?subset(table.centers):table.centers):list;
-  paintCubes(c,list,w,h,palette,bg,ratio,state,limit?list:source,centers,black);
+  const bounds=abc&&attaching()?abcCache.bounds:source;
+  paintCubes(c,list,w,h,palette,bg,ratio,state,limit?list:bounds,centers,black);
   return;
  }
  const {ca,sa,ce,se}=camera(state);
@@ -7899,6 +7940,8 @@ function restore(state,useQuery=true){
  showAxes=m.showAxes!==false;
  tallRows=abcShape(shape)&&Number.isInteger(m.tallRows)&&m.tallRows>64&&m.tallRows<=512?m.tallRows:0;
  tallFilter=tallRows&&Array.isArray(m.tallFilter)?m.tallFilter.filter(r=>Number.isInteger(r)&&r>0&&r<=tallRows):null;
+ faceMask=attach&&Number.isInteger(m.faceMask)&&m.faceMask>=0&&m.faceMask<=63?m.faceMask:null;
+ faceOutline=m.faceOutline!==false;
  numberPath?.restore(m);
  pyramidSearch?.restoreBoards(m);
  abcMask=Number.isInteger(m.abcMask)&&m.abcMask>=0&&m.abcMask<=63?m.abcMask:63;

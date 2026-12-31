@@ -193,9 +193,12 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
    countBits();
   }else if(bar.hidden&&worker){halt();info('Пауза')}
  }
- get('live').onclick=()=>{
+ function openBits(find){
   const {height,cubes,include}=model();
-  const visible=boardScope?boardView({cubes}).cubes:cubes.filter(include);
+  const regions=boardScope?selected:find?corners():[];
+  const anchored=!regions.length||cubes.some(d=>d.y===regions[0].y&&d.members==='A'&&include(d));
+  const visible=boardScope?boardView({cubes}).cubes:cubes.filter(d=>include(d)&&
+   (!regions.length||anchored&&PyramidSearch.boardMask(regions,d.x,d.y,d.z)));
   if(!visible.length){info(boardScope?empty():'Включите шахматку и ряд');return}
   if(worker){halt();info('Пауза для 3D')}
   const side=2*height-1,r=height-1;
@@ -205,8 +208,13 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
   for(const {x,y,z,members} of visible)mask[y*side*side+(z+r)*side+x+r]=parts.indexOf(members);
   const label=boardScope?targetName():'ABCDEF';
   document.getElementById('spiral').dispatchEvent(new CustomEvent('spiralvolume',
-   {detail:{side,mask,parts,label,count:visible.length}}));
- };
+   {detail:{side,mask,parts,label,count:visible.length,roots:regions,
+    text:words.value,phase:phase.value,dir:dir.value,find,
+    separate:!boardScope&&scope.value==='parts'&&find,
+    region:!boardScope&&find?scope.value:''}}));
+ }
+ get('live').onclick=()=>openBits(false);
+ get('frames').onclick=()=>openBits(true);
  toggle.onclick=()=>{
   enabled=!enabled;bar.hidden=!enabled;pressed(toggle,enabled);
   if(!enabled&&worker){halt();info('Пауза')}

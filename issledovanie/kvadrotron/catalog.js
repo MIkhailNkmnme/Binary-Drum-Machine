@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=283':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=284':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -143,6 +143,10 @@ const kvCatalog=(()=>{
     numberPath:params.get('path')==='1',pathBits:params.get('bits')||'',
     rowLimit:Number.isInteger(rows)&&rows>0&&rows<=64?rows:7};
    const boards=params.get('boards');
+   if(!six&&/^[0-4]$/.test(params.get('bSides'))){
+    initial.build.modelContent.faceMask=(2<<Number(params.get('bSides')))-1|(params.get('bTop')==='1'?32:0);
+    Object.assign(initial.build.modelContent,{direction:'',yaw:-.57,pitch:.37});
+   }
    if(!six&&['4','16'].includes(boards))
     initial.build.modelContent.cornerBoards={scope:boards==='4'?'between':'between16',choice:params.get('board'),common:params.get('common')};
    if(!six&&(initial.build.modelContent.cornerBoards||['between','between16'].includes(params.get('active3d'))))

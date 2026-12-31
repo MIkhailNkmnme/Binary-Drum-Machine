@@ -2480,7 +2480,7 @@ const kvSpiral=(()=>{
   return output;
  }
  function canAdvance(){
-  return dialog.open&&!document.hidden&&!search.waiting()&&!center.waiting();
+  return dialog.open&&!document.hidden&&!pyramid.waiting()&&!search.waiting()&&!center.waiting();
  }
  function transportTick(){
   if(pendulum.linked())pendulum.advance(stride());
@@ -2538,11 +2538,13 @@ const kvSpiral=(()=>{
   prepare(){search.pauseFor3D()},
   capture(){
    const hit=inspector.selected;
-   return {step,side,bits,slots,count,reflect,motion,axis:bAxis.sign,hit:hit?.field?hit:null,
+   return {step,side,bits,slots,count,reflect,motion,axis:bAxis.sign,axisId:bAxis.id,hit:hit?.field?hit:null,
     source:fields[0].canvas.getAttribute('aria-label').replace('Источник · ',''),
     playing:!!timer,speed:speed.valueAsNumber,delay:speedText.textContent,stride:stride(),
     plane:hit?.field||(!view.querySelector('#sp-abcd-panel').hidden?inspector.layer:focused>=1&&focused<=4?focused:1)};
   },
+  pause(){pausePlayers();schedule()},
+  play(){if(!timer&&count>1)setPlaying(true);schedule()},
   toggle(){play.click();schedule()},
   seek(n){pausePlayers();jump(n)},
   setMotion(value){setMotion(value);move(step);save()},
@@ -2560,7 +2562,8 @@ const kvSpiral=(()=>{
   const n=detail.side;
   let saved;
   try{saved=JSON.parse(localStorage.getItem(key))}catch{}
-  const reuse=Array.isArray(saved)&&Number.isSafeInteger(saved[2])&&saved[2]>0&&
+  const demo=new URLSearchParams(location.search).has('find3d');
+  const reuse=!demo&&Array.isArray(saved)&&Number.isSafeInteger(saved[2])&&saved[2]>0&&
    SpiralLayout.plan(saved[2],saved.includes('square=1')).side===n;
   temporaryVolume=!reuse;
   open(reuse?saved:['serp90',n,n*n,'both',0]);
@@ -2594,6 +2597,10 @@ const kvSpiral=(()=>{
  }
  window.addEventListener('resize',schedule);
  if(direct())open();
+ else if(location.hash==='#abcdef'&&new URLSearchParams(location.search).has('find3d')){
+  const live=document.getElementById('sq-py-live');
+  if(live&&!live.hidden)live.click();
+ }
  // Передаём весь поток напрямую. Ранее записанная «Своя» остаётся отдельной.
  return (text,diagonal)=>{
   if(!text||/[^01]/.test(text))return 'Для Спирали нужны только 0 и 1. Проверьте значения ячеек.';

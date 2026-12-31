@@ -116,6 +116,7 @@ function mountSpiralPyramid(view,host){
    <label><span></span><input data-py-level type="range" min="0" step="1" aria-label="Нижний слой"></label>
    <div class="py-row py-letters"></div>
    <div class="py-row"><button data-filter="all">Все</button><button data-filter="pair">Общие 3D</button><button data-filter="branch">Общие 2D</button></div>
+   <div class="py-find"></div>
    <div class="py-description"></div>
    <section><h3>Общие ячейки всей пирамиды</h3><div class="py-table"></div>
     <p>3D — основание пирамиды. 2D — ветви C–F из обоих стартов до края. «Обе» — адрес общий в каждой модели.</p>
@@ -136,6 +137,20 @@ function mountSpiralPyramid(view,host){
  const tint=m=>m==='CD'?'#ffa887':m==='EF'?'#e8ceff':colors[letters.indexOf(m)];
  let side,r,stats,mode='shell',plane=1,filter='all',level,selected=null;
  let yaw=.66,tilt=.41,zoom=1,drag,ticket=0,points=[],active=new Set(letters),matches;
+ const live=mountVolumeSearch(box,{
+  capture:host.capture,play:host.play,pause:host.pause,seek:host.seek,plane:()=>plane,
+  options:()=>({active:[...active].join(''),filter,selection,separate:!!selection?.separate,
+   degree:filter==='branch'?stats.degree:null}),
+  redraw:schedule,
+  mark(hit){
+   level=Math.min(...hit.cells.map(p=>p.y));slide.value=level;
+   selected=null;
+   const [x,y,z]=hit.vector;
+   const depth=(x*Math.sin(yaw)+z*Math.cos(yaw))*Math.cos(tilt)-y*Math.sin(tilt);
+   if(depth*depth>.7*(x*x+y*y+z*z)){yaw+=Math.PI/2;tilt=.45}
+   change();
+  }
+ });
  for(const ch of letters){
   const el=document.createElement('button');el.dataset.letter=ch;el.title=ch+' · '+labels[ch];el.textContent=ch;
   el.style.setProperty('--tone',tint(ch));q('.py-letters').append(el);
@@ -152,6 +167,7 @@ function mountSpiralPyramid(view,host){
   state=host.capture();
   flow=SpiralPyramid.stream(state,PyramidSearch.offsets);
   const changed=side!==state.side;
+  if(changed)live.reset();
   if(changed){
    side=state.side;r=(side-1)/2;selection=null;selected=null;
    stats=compare(side,SpiralPhases);table();
@@ -181,7 +197,7 @@ function mountSpiralPyramid(view,host){
  function refresh(){
   if(!box.open)return;
   if(ticket)cancelAnimationFrame(ticket);
-  sync();draw();
+  sync();live.update(state);draw();
  }
  function inset(){
   const n=side;
@@ -202,6 +218,7 @@ function mountSpiralPyramid(view,host){
  const print=v=>v===-1?'·':String(v);
  function change(){
   updateSource();
+  q('.py-find').hidden=mode!=='volume';
   for(const key of ['mode','filter','plane','letter'])for(const el of box.querySelectorAll('[data-'+key+']')){
    const v=el.dataset[key];
    el.setAttribute('aria-pressed',String(key==='letter'?active.has(v):v===String({mode,plane,filter}[key])));
@@ -211,7 +228,7 @@ function mountSpiralPyramid(view,host){
   if(mode==='volume'){
    const accept=(x,y,z,p)=>{
     const m=membership(x,y,z,p);
-    return (active.has(m[0])||active.has(m[1]))&&(filter!=='pair'||m.length>1);
+    return filter==='pair'?m.length===2&&active.has(m[0])&&active.has(m[1]):active.has(m[0])||active.has(m[1]);
    };
    top=SpiralPyramid.cut(side,level,selection?.mask,active.size===6&&filter!=='pair'?null:accept);
   }
@@ -389,6 +406,7 @@ function mountSpiralPyramid(view,host){
    const [x,y]=project(0,0,0);ctx.fillStyle=colors[0];ctx.font='bold 14px system-ui';ctx.fillText('A',x,y-(volume?scale*.85+14:22));
   }
   projection.faceShift=faceShift;
+  if(volume)live.paint(ctx,project,scale,faceShift);
   const item=selected==null?null:points.find(v=>v.p===selected);
   if(item){
    const {u,v,p,m,y}=item;
@@ -438,21 +456,22 @@ function mountSpiralPyramid(view,host){
  };
  canvas.onlostpointercapture=()=>{drag=null};
  slide.oninput=()=>{level=slide.valueAsNumber;change()};
- const skip=dir=>host.seek(state.step+state.stride*dir);
- const toggle=()=>{if(state.count>1)host.toggle()};
+ const jump=n=>{live.reset();host.seek(n)};
+ const skip=dir=>jump(state.step+state.stride*dir);
+ const toggle=()=>{if(live.running())live.start();else if(state.count>1)host.toggle()};
  canvas.ondblclick=toggle;
- seek.oninput=()=>host.seek(seek.valueAsNumber);
+ seek.oninput=()=>jump(seek.valueAsNumber);
  speed.oninput=()=>host.setSpeed(speed.valueAsNumber);
- frameInput.onfocus=()=>{if(state.playing)host.toggle()};
+ frameInput.onfocus=()=>{if(live.running())live.start();else if(state.playing)host.toggle()};
  frameInput.onchange=()=>{
   const n=frameInput.valueAsNumber;
   frameInput.value=Number.isSafeInteger(n)?Math.min(state.count-1,Math.max(0,n)):state.step;
-  host.seek(+frameInput.value);
+  jump(+frameInput.value);
  };
  stride.onchange=()=>{
   const n=stride.valueAsNumber;
   stride.value=Number.isSafeInteger(n)?Math.min(+stride.max,Math.max(1,n)):state.stride;
-  host.setStride(+stride.value);
+  live.reset();host.setStride(+stride.value);
  };
  box.onkeydown=e=>{
   e.stopPropagation();
@@ -465,25 +484,27 @@ function mountSpiralPyramid(view,host){
  };
  box.oncancel=e=>{e.preventDefault();close()};
  function close(toField=false){
+  live.stop();
   const toModel=!!selection&&!toField;
   if(ticket)cancelAnimationFrame(ticket);
   ticket=0;drag=null;
   box.close();points=[];flow=state=top=selection=stats=addresses=projection=null;
   const url=new URL(location.href);
-  for(const key of ['pyramid','play3d','cut'])url.searchParams.delete(key);
+  for(const key of ['pyramid','play3d','cut','find3d'])url.searchParams.delete(key);
   history.replaceState(history.state,'',url);
   host.leave(toModel);
  }
  box.onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
+  const b=e.target.closest('button');if(!b||b.closest('.py-find'))return;
   const d=b.dataset;
   if('close' in d||'field' in d){close('field' in d);return}
   if('pyPlay' in d){toggle();return}
   if('pyBack' in d||'pyNext' in d){skip('pyBack' in d?-1:1);return}
-  if(d.pyMotion){host.setMotion(d.pyMotion);return}
+  if(d.pyMotion){live.reset();host.setMotion(d.pyMotion);return}
   if('home' in d){home();return}
   if('minus' in d){magnify(1/1.2);return}
   if('plus' in d){magnify(1.2);return}
+
   if(d.mode&&d.mode!==mode){
    mode=d.mode;
    if(mode==='shell'&&filter==='pair')filter='all';
@@ -498,7 +519,7 @@ function mountSpiralPyramid(view,host){
    if(filter==='all')active=new Set(letters);
    if(filter==='pair'&&mode==='shell'){mode='slice';home()}
   }
-  change();
+  live.reset();change();
  };
  new ResizeObserver(schedule).observe(canvas);
  function defaultCut(){
@@ -510,13 +531,21 @@ function mountSpiralPyramid(view,host){
   if(box.open)return;
   host.prepare();selection=subset;
   state=host.capture();side=state.side;r=(side-1)/2;plane=state.plane;
-  if(selection&&plane===1&&state.motion==='mirror')plane=2;
+  if(selection)plane=state.motion==='mirror'?2:1;
   stats=compare(side,SpiralPhases);mode=['frame','slice','volume'].includes(initial)?initial:'shell';
   level=mode==='volume'?defaultCut():r;
   active=new Set(letters);filter='all';slide.max=r;slide.value=level;
+  if(selection?.region==='shared')filter='pair';
+  if(selection?.region&&/^(A|B|C|D|E|F|CD|EF)$/.test(selection.region)){
+   active=new Set(selection.region);
+   if(selection.region.length===2)filter='pair';
+  }
   q('[data-close]').title=selection?'Вернуться к кубикам Кватроскопа':'Вернуться к полю Спирали';
   table();box.showModal();sync();home();change();
-  if(autoplay&&!state.playing)toggle();
+  const query=new URLSearchParams(location.search).get('find3d');
+  live.open(selection,query);
+  if((query||selection?.find)&&mode==='volume')live.start();
+  else if(autoplay&&!state.playing)toggle();
  }
- return {open,close,refresh,visible:()=>box.open};
+ return {open,close,refresh,waiting:live.waiting,visible:()=>box.open};
 }

@@ -68,3 +68,14 @@
 @media(max-height:540px) and (orientation:landscape){
  #sp-pyramid .py-content{grid-template-columns:minmax(0,1fr) min(300px,46vw);grid-template-rows:minmax(0,1fr)}
 }
+#sp-pyramid .py-find{border-block:1px solid #31495b;margin:9px 0;padding:8px 0;color:#a9d7f0}
+#sp-pyramid .py-find .py-row{margin-bottom:4px}
+#sp-pyramid .py-find [data-live-run]{flex:2;color:#87f4c6;border-color:#59bc9c}
+#sp-pyramid .py-find [data-live-run][aria-pressed=true]{color:#091622}
+#sp-pyramid .py-find textarea,#sp-pyramid .py-options select{
+ box-sizing:border-box;background:#081522;color:#def3ff;border:1px solid #42617b;padding:4px;
+ font:600 12px/1.4 monospace;min-width:0;width:100%
+}
+#sp-pyramid .py-find textarea{display:block;max-height:170px;resize:vertical;margin-bottom:4px}
+#sp-pyramid .py-options{display:grid;grid-template-columns:1.1fr 1fr;gap:4px}
+#sp-pyramid .py-find [role=status]{font-size:12px;overflow-wrap:anywhere;margin-top:5px;color:#98f7cb}

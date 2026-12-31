@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101820">
   <meta name="description" content="Пирамида от 1 до 512 рядов и ромб в 2D и 3D. Две шахматки, 3D по таблице и отдельный режим «Крест». Уровни от 1×1 до 256×256.">
-  <title>Кватроскоп I · Исследования Зеркалиуса · v0.283</title>
+  <title>Кватроскоп I · Исследования Зеркалиуса · v0.284</title>
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://1001100.online/issledovanie/kvadrotron/">
   <link rel="stylesheet" href="../../_js/grozd.css">
-  <link rel="stylesheet" href="kvadrotron.css?v=283">
-  <script defer src="catalog.js?v=283"></script>
+  <link rel="stylesheet" href="kvadrotron.css?v=284">
+  <script defer src="catalog.js?v=284"></script>
   <script defer src="pyramid-examples.js?v=167"></script>
   <script defer src="palette.js?v=167"></script>
   <script defer src="fonts.js?v=167"></script>
@@ -40,8 +40,9 @@
   <script defer src="spiral-window.js?v=270"></script>
   <script defer src="spiral-sources.js?v=263"></script>
   <script defer src="spiral-abcd.js?v=281"></script>
-  <script defer src="spiral-pyramid.js?v=283"></script>
-  <link rel="stylesheet" href="spiral-pyramid.css?v=283">
+  <script defer src="volume-search-panel.js?v=284"></script>
+  <script defer src="spiral-pyramid.js?v=284"></script>
+  <link rel="stylesheet" href="spiral-pyramid.css?v=284">
   <script defer src="spiral-search.js?v=281"></script>
   <script defer src="four-find.js?v=270"></script>
   <script defer src="four-signs.js?v=249"></script>
@@ -51,8 +52,9 @@
   <script defer src="four-rectangle.js?v=258"></script>
   <script defer src="four-workspace.js?v=270"></script>
   <script defer id="sq-py-engine" src="pyramid-search.js?v=279"></script>
-  <script defer src="pyramid-search-panel.js?v=283"></script>
-  <script defer src="kvadrotron.js?v=278"></script>
+  <script defer src="pyramid-search-panel.js?v=284"></script>
+  <script defer src="face-boards.js?v=284"></script>
+  <script defer src="kvadrotron.js?v=284"></script>
   <script defer src="panels.js?v=227"></script>
   <link rel="stylesheet" href="../../_js/group-header.css?v=2">
   <link rel="stylesheet" href="spiral.css?v=281">
@@ -75,14 +77,14 @@
   <script defer src="spiral-layout.js?v=276"></script>
   <script defer src="spiral-axis.js?v=249"></script>
   <script defer src="spiral-arrivals.js?v=250"></script>
-  <script defer src="spiral.js?v=283"></script>
+  <script defer src="spiral.js?v=284"></script>
 </head>
 <body>
 <main id="scale-squares-25">
   <header class="sq-field-title">
     <div class="sq-main-tools">
     <a id="sq-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
-    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.283</span></button></h1>
+    <h1><button id="sq-reload" type="button" aria-label="Обновить страницу">Кватроскоп I <span>· v0.284</span></button></h1>
     <div id="sq-shapes-panel" class="sq-view-pair" role="group" aria-label="Форма и таблица">
       <div class="kv-band kv-forms" role="group" aria-label="Таблица и пространственные виды">
         <button type="button" class="btn gz-hx" data-shape="layers" aria-pressed="false" aria-label="Полосы сверху, разнесённые слои в 3D">Полосы</button>
@@ -145,6 +147,13 @@
     </div>
     <div id="sq-abcdef-pieces" role="group" aria-label="Видимые шахматки ABCDEF" hidden>
       <div class="sq-abc-keys">
+        <button type="button" id="sq-attach" hidden aria-pressed="false" aria-controls="sq-faces" title="Пристыковать шахматки B к граням кубика A1">B к A1</button>
+        <div id="sq-faces" role="group" aria-label="Грани A1" hidden>
+          <button type="button" data-less title="Убрать последнюю боковую шахматку">− бок</button>
+          <button type="button" data-more title="Добавить следующую боковую шахматку">+ бок</button>
+          <button type="button" data-four title="Включить четыре боковые шахматки">Все 4</button>
+          <button type="button" data-outline aria-pressed="true" title="Границы описанного куба">Контур</button>
+        </div>
         <button type="button" id="sq-py-four" aria-controls="sq-py-boards" aria-pressed="false" title="Четыре шахматки от нижних углов вершины A" hidden>4 центра</button>
         <button type="button" id="sq-py-sixteen" aria-controls="sq-py-boards" aria-pressed="false" title="По четыре стыка под каждым из четырёх угловых кубиков A" hidden>16 фаз</button>
         <button type="button" id="sq-py-live" hidden aria-haspopup="dialog" aria-controls="sp-pyramid" title="Движение битов Спирали в выбранной части пирамиды">▶ Биты</button>
@@ -172,6 +181,7 @@
       <textarea id="sq-py-words" rows="3" spellcheck="false" aria-label="Строки для поиска в объёме по порядку" placeholder="0 и 1 по строкам"></textarea>
       <div>
         <button type="button" id="sq-py-run" aria-pressed="false">АктивПоиск</button>
+        <button type="button" id="sq-py-frames" title="Проверять эти строки на кадрах движущейся Спирали">По кадрам ▶</button>
         <button type="button" id="sq-py-pause" aria-pressed="true" title="Остановиться перед следующей строкой">Пауза при находке</button>
         <button type="button" id="sq-py-reset" title="Убрать находки и начать с 010">Сброс</button>
         <button type="button" id="sq-py-preset" title="Серпинский, правило 90, по числу слоёв">Серп · 90</button>
@@ -998,8 +1008,8 @@
   <header>
     <div id="sp-heading">
       <a id="sp-hub" href="../../" title="Вернуться в Хаб Зеркалиуса">Хаб</a>
-      <a data-close href="./?v=283" title="Вернуться в Кватроскоп I">Кватро</a>
-      <h2>Спираль <small>v0.283</small></h2>
+      <a data-close href="./?v=284" title="Вернуться в Кватроскоп I">Кватро</a>
+      <h2>Спираль <small>v0.284</small></h2>
     </div>
     <button type="button" id="sp-hints" aria-pressed="false"><span>Подсказки · выкл</span></button>
     <div role="group" aria-label="Источник">
