@@ -171,7 +171,7 @@
           close();report("Не удалось открыть поле 3D. Обновите страницу.");
         }
       };
-      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=1295";
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=1296";
       panel.append(frame);
       stage.append(panel);
       const rect=stage.getBoundingClientRect();

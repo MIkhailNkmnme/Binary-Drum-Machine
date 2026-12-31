@@ -866,7 +866,9 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button type="button" id="opacity-step" hidden title="Прозрачность · шаг 20%"></button><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button><button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
+<div class="group"><button type="button" id="opacity-step" hidden title="Прозрачность · шаг 20%"></button><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button>
+<button type="button" id="single-color" data-user-label hidden aria-pressed="false" title="Цвет грани I для всего построения"><span>Один цвет</span></button>
+<button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
 <a id="film" href="https://1001100.online/issledovanie/pendulum-812/#fold-film">К фильму ↗</a>
@@ -2401,6 +2403,7 @@ function mountViewIcons(){
    sierpinski:'M12 2L23 21H1Z M6.5 11.5H17.5L12 21Z M9.25 6.75H14.75L12 11.5Z M3.75 16.25H9.25L6.5 21Z M14.75 16.25H20.25L17.5 21Z',
    'edit-toggle':'M3 21L5 15 17 3 21 7 9 19Z M5 15L9 19 M14 6L18 10',
    'mirror-toggle':'M12 1V23 M8 5L2 18H8Z M16 5L22 18H16Z',
+   'single-color':'M12 2C10 6 5 10 5 14a7 7 0 0 0 14 0C19 10 14 6 12 2Z M8 14a4 4 0 0 0 4 4',
    'face-bg':'M2 10L12 4 22 10 12 16Z M2 15L12 21 22 15 M8 13L18 7 M5 11L15 5'
  };
  function icon(button,name,text){
@@ -2437,6 +2440,8 @@ function mountViewIcons(){
  icon(get('edit-toggle'),'Разметка');
  icon(get('mirror-toggle'),'Оси зеркал');
  icon(get('face-bg'),'Фон граней');
+ icon(get('single-color'),'Один цвет');
+ get('single-color').hidden=false;
  icon(get('zero'),'Нули','0');
  const opacity=get('opacity-step');
  icon(opacity,'Прозрачность','');
@@ -2493,6 +2498,7 @@ if(!live&&source!=='original'){
  if(!qs.has('layer'))layer=source==='rows'?'centres':'all';
 }
 let faceBackground=prefs.faceBg!=='0';
+let singleColor=inline&&prefs.singleColor==='1';
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,inline?40:35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
@@ -2673,6 +2679,7 @@ function store(){
  if(mirrors.some(a=>a.on||a.angle||a.x||a.y))v.mirrors=JSON.stringify(mirrors.map(a=>[+a.x.toFixed(6),+a.y.toFixed(6),a.angle,+a.on]));
  if(inline||source==='rows')v.transparency=transparency;
  if(inline){
+   v.singleColor=singleColor?'1':'0';
    v.flatCubes=flatCubes?'1':'0';
    v.cubeTransparency=cubeTransparency;
    v.zeroTransparency=zeroTransparency;
@@ -2914,9 +2921,12 @@ function pack(from){
    if(place(i,12*used)===false)continue;
    sites[used++]=i;
    values[j+3]=direction===2&&!b?-t:t;
-   const paint=scene.color?.(i);
+   const paint=!singleColor&&scene.color?.(i);
    const mask=flashMask(),bit=paint?b:(b^(mask&1));
-   if(paint){
+   if(singleColor){
+     const light=(bit?1:.35)/255;
+     for(let k=0;k<3;k++)values[j+k]=singleRGB[k]*light;
+   }else if(paint){
      values[j]=(paint&255)/255;values[j+1]=((paint>>8)&255)/255;values[j+2]=((paint>>16)&255)/255;
    }else if(bit||live?.colors?.[t]){
      const color=colorAt(bit===b?t:1);values[j]=color[0];values[j+1]=color[1];values[j+2]=color[2];
@@ -3234,6 +3244,14 @@ function describe(i,face){
  h.style.top=clamp(pendingPick.top-55,5,canvas.clientHeight-h.offsetHeight-6)+'px';
 }
 const facetNodes=all('#facets g');
+const faceColors=facetNodes.map(g=>g.getAttribute('color'));
+const singleRGB=[1,3,5].map(i=>parseInt(faceColors[0].slice(i,i+2),16));
+function syncFaceColors(){
+ facetNodes.forEach((g,i)=>g.setAttribute('color',faceColors[singleColor?0:i]));
+ pressed('single-color',singleColor);
+ $('single-color').title=singleColor?'Вернуть исходные цвета':'Один цвет · цвет грани I для всего построения';
+}
+if(inline)syncFaceColors();
 const patterns=facetNodes.map(g=>['zeros','ones'].map(bit=>{
  const use=document.createElementNS('http://www.w3.org/2000/svg','use');
  use.setAttribute('href','#'+bit+'-path');
@@ -3503,10 +3521,10 @@ const editor=(()=>{
      const bit=val[j];if(bit<0||!bit&&!zero)continue;
      const col=j%W,row=Math.floor(j/W);
      if(!pattern()&&(live?scene.phase(col,row):Math.floor(row/H))!==face)continue;
-     const paint=scene.color?.(j),level=scene.ink?.[j]??bit;
+     const paint=!singleColor&&scene.color?.(j),level=scene.ink?.[j]??bit;
      let rgb;
      if(paint)rgb=[paint&255,paint>>8&255,paint>>16&255];
-     else if(pattern())rgb=[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)*((bit^(mask&1))?1:.35));
+     else if(pattern()||singleColor)rgb=[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)*((bit^(mask&1))?1:.35));
      else rgb=colorAt(level).map(v=>v*255);
      if((mask&2)&&(paint||!(mask&1)))rgb=rgb.map(v=>255-v);
      c.fillStyle=pattern()&&!inline&&!bit?'#8094a3':'rgb('+rgb.join(',')+')';
@@ -3799,7 +3817,7 @@ function drawLiveFaces(project,z,w,h,cw,ch){
        const idx=sampleMirror(mirror,l,r,size),j=4*(v*w+u);
        // Without a fill, an empty cell leaves the rear face visible even at 0% transparency.
        if(idx<0&&!faceBackground)continue;
-       const ink=idx>=0&&scene.color?.(idx);
+       const ink=!singleColor&&idx>=0&&scene.color?.(idx);
        const light=idx<0?.21:(scene.val[idx]^(mask&1))?1:.35;
        let R=ink?ink&255:red*light,G=ink?(ink>>8)&255:green*light,B=ink?(ink>>16)&255:blue*light;
        if(idx>=0&&(mask&2)&&(ink||!(mask&1))){R=255-R;G=255-G;B=255-B}
@@ -4067,7 +4085,10 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    faces.push({path,light:normal[1]-.64*normal[0]-.83*normal[2]});
  }
  faces.sort((a,b)=>b.light-a.light);
- const palettes=[
+ // Keep the lighting and bit contrast, but use one hue for all rows.
+ const palettes=singleColor?[1,1,.35,1,.35].map(light=>
+   [1,.72,.5].map(shade=>'#'+singleRGB.map(v=>Math.round(v*light*shade).toString(16).padStart(2,'0')).join(''))
+ ):[
    ['#fff2ac','#f7c45d','#ca832b'], // seed
    ['#96f6e6','#43b8b1','#237784'], // one
    ['#678198','#43596f','#2b4054'], // zero
@@ -4214,10 +4235,14 @@ function drawFaces(camera,cw,ch,above,below){
    g.firstElementChild.setAttribute('points',points.map(p=>project(p).join(',')).join(' '));
  });
 }
+let drawnDensity;
 function draw(){
  const cw=canvas.clientWidth,ch=canvas.clientHeight;if(!cw||!ch)return;
- const pixelLimit=inline&&pattern()?1600000:gl?3300000:1050000;
- const q=Math.min(devicePixelRatio||1,2,Math.sqrt(pixelLimit/(cw*ch)));
+ // The full-size Romb-2 canvas needs one sample per display pixel.
+ // Keep a memory ceiling for very large surfaces and the standalone viewer's budget.
+ const pixelLimit=inline?4096*4096:gl?3300000:1050000;
+ drawnDensity=devicePixelRatio||1;
+ const q=Math.min(drawnDensity,inline?Infinity:2,Math.sqrt(pixelLimit/(cw*ch)));
  const w=Math.round(cw*q),h=Math.round(ch*q);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const rows=basis(),[r,u,z]=rows;
@@ -4435,6 +4460,14 @@ faceButtons.forEach((button,i)=>button.onclick=()=>{
  const [x,y,z]=growingFaces()?cubeNormal(i):triangleFaces[i].normal;
  lookFrom(button,Math.atan2(x,z),Math.asin(y));
 });
+$('single-color').onclick=()=>{
+ singleColor=!singleColor;
+ syncFaceColors();
+ // Column colours are packed with the geometry. Rebuild them from the same frame.
+ if(!pattern())scene=null;
+ pendingPick=null;
+ store();cameraChange();
+};
 $('face-bg').onclick=()=>{
  faceBackground=!faceBackground;
  pendingPick=null;
@@ -4608,7 +4641,14 @@ canvas.onpointercancel=canvas.onlostpointercapture=releasePointer;
 canvas.addEventListener('wheel',e=>{e.preventDefault();scaleZoom(Math.exp(-e.deltaY*.0012));cameraChange()},{passive:false});
 const viewResize=new ResizeObserver(cameraChange);
 viewResize.observe(canvas);
-if(inline)viewResize.observe($('space'));
+if(inline){
+ viewResize.observe($('space'));
+ // Some browsers change devicePixelRatio without a resize or media event.
+ // Check the last rendered density even when the scene is paused.
+ setInterval(()=>{
+   if(!document.hidden&&drawnDensity!==(devicePixelRatio||1))cameraChange();
+ },500);
+}
 window.addEventListener('pagehide',store);
 if(location.protocol==='file:')$('download').hidden=true;
 resetCamera();
