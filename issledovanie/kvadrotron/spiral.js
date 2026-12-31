@@ -57,6 +57,8 @@ const kvSpiral=(()=>{
  const isCycle=kind=>kind==='cycle'||kind==='cycle2';
  try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
  let source,rows,bits,starts,rowByBit,width,axis,count,side,slots,positions,arrivals,step,motion,focused=-1;
+ const alternateButtons=[...dialog.querySelectorAll('[data-alternate]')];
+ let alternate=0; // First pane of the active pair, 1 (A/B) or 3 (A+B/XOR).
  let timer=null,pending=false,spiralDue=false,hover=null,returnHash='';
  let sourceGap=1,pendLimit;
 
@@ -183,7 +185,7 @@ const kvSpiral=(()=>{
   for(const b of choices)b.setAttribute('aria-pressed',b.dataset.source===source);
   const used=number(take,1,bits.length,bits.length);
   if(liveStep===undefined)pendLimit=isPend&&used<bits.length?used:undefined;
-  build(used,liveStep??0);
+  build(used,liveStep??0,liveStep===undefined?'seek':liveStep===step?'hold':'turn');
  }
  // Оси экрана: X вправо, Y вниз. Начало (0,0), границы от −r до +r.
  // По умолчанию отражаем относительно диагонали ↘.
@@ -225,7 +227,7 @@ const kvSpiral=(()=>{
   schedule();
  }
  const hasPairBit=(a,b)=>a>=0&&b>=0&&bits[a]!==bits[b];
- function build(n,at){
+ function build(n,at,action=at===undefined?'seek':'hold'){
   if(at===undefined){
    pendulum.stopAll();pendLimit=source==='pend'&&n<bits.length?n:undefined;
   }
@@ -249,14 +251,20 @@ const kvSpiral=(()=>{
   slider.max=frame.max=count-1;
   for(const b of [play,back,next,slider,frame,strideInput,...root.querySelectorAll('.romb-frame-zone')])b.disabled=count===1;
   syncStride();
-  move(at??0);
+  move(at??0,action);
  }
  function setMotion(value){
   motion=value==='both'?'both':'mirror';
   for(const b of dialog.querySelectorAll('[data-motion]'))b.setAttribute('aria-pressed',b.dataset.motion===motion);
  }
- function move(value){
+ function move(value,action='seek'){
   step=mod(value,count);
+  // A player step switches once even with an even stride or an odd period.
+  // An absolute seek instead selects the frame by its index from zero.
+  if(alternate&&action!=='hold'){
+   const target=action==='turn'?(focused===alternate?alternate+1:alternate):alternate+step%2;
+   if(target!==focused)switchPane(target);
+  }
   slider.value=frame.value=step;
   syncTrack();
   outputs.offsets.textContent='A '+(motion==='both'&&step?'−'+step:'0')+' · B +'+step+' бит';
@@ -307,7 +315,7 @@ const kvSpiral=(()=>{
      // Commit a 3D tick and both views in the same animation frame.
      if(pyramid.visible()||pendulum.running()&&!pendulum.linked()){
       spiralDue=true;queuePaint();
-     }else if(!pending||value===117&&!center.active()&&!pendulum.running())transportTick();
+     }else if(!pending||value===117&&!alternate&&!center.active()&&!pendulum.running())transportTick();
     },player.delayAt(value));
    }
   }
@@ -428,7 +436,23 @@ const kvSpiral=(()=>{
  pairBar.onpointerleave=pairBar.onfocusout=releaseFilters;
  for(const b of pairButtons)b.onclick=()=>updatePairs(pairMasks[pairBar.dataset.owner]^(1<<Number(b.dataset.pairCode)));
  pairBar.querySelector('[data-pairs-all]').onclick=()=>updatePairs(15);
- function focus(i,update=true,grid=''){
+ function switchPane(target){
+  const previous=fields[focused],next=fields[target];
+  previous.section.hidden=true;next.section.hidden=false;
+  wideButtons.find(b=>b.dataset.wide===viewNames[focused]).setAttribute('aria-pressed','false');
+  wideButtons.find(b=>b.dataset.wide===viewNames[target]).setAttribute('aria-pressed','true');
+  focused=target;hover=null;syncSingle();showFilters();
+ }
+ function writePlayback(params){
+  if(stride()>1)params.set('stride',String(stride()));else params.delete('stride');
+  if(alternate){
+   params.set('pane',viewNames[focused]);
+   params.set('alternate','1');
+  }else params.delete('alternate');
+ }
+ function focus(i,update=true,grid='',cycle=false){
+  alternate=cycle&&i>=1&&i<=4?(i<=2?1:3):0;
+  for(const button of alternateButtons)button.setAttribute('aria-pressed',String(viewNames[alternate]===button.dataset.alternate));
   gridMode=i===-1?(isExpandedGrid(wide)?wide:grid):'';
   if(i===-1)homeGrid=gridMode;
   else if(i===deltaIndex&&!homeGrid)homeGrid='five';
@@ -436,6 +460,7 @@ const kvSpiral=(()=>{
   for(const mode of ['five','six'])panes.classList.toggle(mode,gridMode===mode);
   if(update&&!wide&&dialog.open){
    const url=new URL(location.href);
+   if(cycle)url.searchParams.set('alternate','1');else url.searchParams.delete('alternate');
    if(i>=0||gridMode)url.searchParams.set('pane',gridMode||viewNames[i]);else url.searchParams.delete('pane');
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   }
@@ -671,6 +696,7 @@ const kvSpiral=(()=>{
   if(!wide&&!screenMode&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   if(update){
    const url=new URL(location.href);
+   if(wide)url.searchParams.delete('alternate');
    if(wide)url.searchParams.set('wide',wide);else url.searchParams.delete('wide');
    if(zen)url.searchParams.set('zen','1');else url.searchParams.delete('zen');
    history.replaceState(history.state,'',url);save();
@@ -688,6 +714,14 @@ const kvSpiral=(()=>{
   setPitch(0,true);
   setWide(name,true,zen);
  }
+ for(const button of alternateButtons)button.onclick=()=>{
+  const first=viewNames.indexOf(button.dataset.alternate);
+  const enable=alternate!==first;
+  if(assembly.active())assembly.toggle();
+  if(wide)setWide('');
+  focus(enable?first:focused,true,'',enable);
+  view.focus({preventScroll:true});save();
+ };
  function selectWindow(name){
   if(name==='four'){foldSource(true);return}
   if(isExpandedGrid(name)){foldSource(false,name);return}
@@ -2027,7 +2061,8 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','287');params.set('grid',cellGrid?'1':'0');
+  writePlayback(params);
+  params.set('v','288');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2051,7 +2086,12 @@ const kvSpiral=(()=>{
  function save(){
   const state=currentState();
   if(!temporaryVolume)try{localStorage.setItem(key,JSON.stringify(withAxis(state)))}catch{}
-  if(direct()||dialog.open)history.replaceState(history.state,'','#spiral/'+state.join('/'));
+  if(direct()||dialog.open){
+   const url=new URL(location.href);
+   writePlayback(url.searchParams);
+   url.hash='spiral/'+state.join('/');
+   history.replaceState(history.state,'',url);
+  }
  }
  function open(transfer,restoring=false){
   let state=[];
@@ -2099,6 +2139,8 @@ const kvSpiral=(()=>{
    dialog.dispatchEvent(new Event('spiralopen'));
   }
   const params=new URLSearchParams(location.search);
+  strideInput.value=number(params.get('stride')??'',1,maxStride(),1);
+  syncStride();
   readPairFilters(params);
   let grid=params.get('grid');
   if(grid===null)try{grid=localStorage.getItem(key+':grid')}catch{}
@@ -2117,7 +2159,7 @@ const kvSpiral=(()=>{
   setPhases(!levels.length&&params.get('phases')==='1',false);
   setWide(params.get('wide')||(params.get('zen')==='1'?'four':''),false,params.get('zen')==='1');
   const selected=viewNames.indexOf(params.get('pane'));
-  if(!wide&&selected>=0)focus(selected,false);
+  if(!wide&&selected>=0)focus(selected,false,'',params.get('alternate')==='1');
   else if(!wide&&isExpandedGrid(params.get('pane')))focus(-1,false,params.get('pane'));
   assembly.load(params,side);
   const initialPitch=Number(params.get('pitch'));
@@ -2205,7 +2247,7 @@ const kvSpiral=(()=>{
   readSource(kind,n);save();
  };
  for(const b of dialog.querySelectorAll('[data-motion]'))b.onclick=()=>{
-  stop();setMotion(b.dataset.motion);move(step);save();
+  stop();setMotion(b.dataset.motion);move(step,'hold');save();
  };
  size.onchange=()=>{
   if(wordPage&&!positive(size.value)){
@@ -2232,10 +2274,10 @@ const kvSpiral=(()=>{
  frame.onfocus=()=>{if(timer){stop();save()}};
  frame.onchange=()=>{stop();move(number(frame.value,0,count-1,step));save()};
  slider.oninput=()=>{stop();move(+slider.value)};slider.onchange=save;
- function jump(to){stop();move(to);save()}
+ function jump(to,action){stop();move(to,action);save()}
  byId('romb-reset').onclick=()=>jump(0);
- back.onclick=()=>jump(step-stride());
- next.onclick=()=>jump(step+stride());
+ back.onclick=()=>jump(step-stride(),'turn');
+ next.onclick=()=>jump(step+stride(),'turn');
  play.onclick=()=>{if(timer){stop();save()}else setPlaying(true)};
  function changeSpeed(){
   syncSpeed();
@@ -2320,7 +2362,7 @@ const kvSpiral=(()=>{
   if(target.matches('input,textarea,select'))return;
   if(e.key==='Home'){e.preventDefault();toTop();return}
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-   e.preventDefault();jump(step+(e.key==='ArrowRight'?stride():-stride()));
+   e.preventDefault();jump(step+(e.key==='ArrowRight'?stride():-stride()),'turn');
   }
  };
  document.getElementById('spiral-open').onclick=()=>{
@@ -2550,7 +2592,7 @@ const kvSpiral=(()=>{
  function transportTick(){
   if(pyramid.visible()&&pyramid.tick()){schedule();return}
   if(pendulum.linked())pendulum.advance(stride());
-  else move(step+stride());
+  else move(step+stride(),'turn');
  }
  function updatePendulum(n,delta){
   const next=step+delta;
@@ -2613,7 +2655,7 @@ const kvSpiral=(()=>{
   play(){if(!timer)setPlaying(true);schedule()},
   toggle(){play.click();schedule()},
   seek(n){pausePlayers();jump(n)},
-  setMotion(value){setMotion(value);move(step);save()},
+  setMotion(value){setMotion(value);move(step,'hold');save()},
   setSpeed(n){speed.value=n;changeSpeed();schedule()},
   setStride(n){strideInput.value=n;syncStride();schedule()},
   leave(toModel){
@@ -2638,7 +2680,7 @@ const kvSpiral=(()=>{
  view.querySelector('#sp-phase-3d').onclick=view.querySelector('[data-pyramid]').onclick=()=>pyramid.open();
  const center=mountSpiralCenter(dialog,byId('sp-center-open'),{
   showDigits:()=>cellDigits,
-  plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
+  plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta,'turn'),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
   input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:sourceText().join('\n')+'\n'}),
   stop:pausePlayers,

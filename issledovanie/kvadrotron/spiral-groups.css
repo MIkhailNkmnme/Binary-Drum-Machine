@@ -69,6 +69,7 @@
 }
 #spiral #sp-groups .sp-group-list input[type=number]{height:24px;padding:0 3px;font:600 12px/1 monospace}
 #spiral #sp-groups .sp-group-list input[type=range]{height:24px;width:100%;margin:0;flex:none}
+#spiral #sp-groups #sp-list-move button[data-alternate],
 #spiral #sp-groups #sp-list-screen button.gz-hx{text-transform:none}
 #spiral #sp-groups #sp-hints.gz-hx{font-size:11px}
 #spiral :is(#sp-find,#sp-edit){order:4}
