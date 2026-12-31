@@ -226,6 +226,10 @@
 #sp-compare [hidden]{display:none!important}
 #sp-change-key{margin-inline:8px;color:#d0dce5}
 #sp-change-key span{white-space:nowrap}
+:host([data-alternating]) #sp-mini-pane{width:3em;text-align:center}
+:host([data-alternating]) #sp-change-key{flex-basis:100%}
+:host([data-alternating]) #sp-change-key strong{font-variant-numeric:tabular-nums;min-width:17ch;text-align:center}
+:host([data-alternating]) #sp-change-key span{width:10em}
 #sp-change-key span::before{
  content:"";display:inline-block;width:10px;height:10px;background:var(--swatch);vertical-align:-1px;margin:0 3px
 }

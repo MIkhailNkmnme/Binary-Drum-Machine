@@ -338,7 +338,7 @@ function mountSpiralGroups(dialog,enclosures){
  function placeFilters(left,right){
   const keys=strips[0].node;
   if(filters.hidden||!keys.offsetWidth)return;
-  const button=keys.querySelector('[data-wide="'+filters.dataset.owner+'"]');
+  const button=keys.querySelector('[data-wide="'+filters.dataset.anchor+'"]');
   const edge=keys.dataset.edge,r=button.getBoundingClientRect(),home=single.getBoundingClientRect();
   const vertical=edge==='left'||edge==='right';
   const w=filters.offsetWidth,h=filters.offsetHeight;
@@ -402,8 +402,8 @@ function mountSpiralGroups(dialog,enclosures){
  }
  const observer=new ResizeObserver(layout);
  observer.observe(view);observer.observe(nav);observer.observe(heading);observer.observe(single);
- new MutationObserver(layout).observe(filters,{attributeFilter:['data-owner','hidden']});
- new MutationObserver(layout).observe(single,{attributeFilter:['data-field','hidden']});
+ new MutationObserver(layout).observe(filters,{attributeFilter:['data-anchor','hidden']});
+ new MutationObserver(layout).observe(single,{attributeFilter:['data-pane-name','hidden']});
  for(const s of strips)observer.observe(s.node);
  window.addEventListener('resize',layout);
  return {wide,focusMain:()=>q('[data-close]').focus({preventScroll:true}),focusSource:()=>sourceGroup.ui.head.focus({preventScroll:true}),

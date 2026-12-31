@@ -409,6 +409,10 @@
 #spiral #sp-pair-filters [data-result]::before{
  content:attr(data-result);order:1;font-size:10px;line-height:1
 }
+/* Reserve the result line even in A+B, which only shows the input. */
+#spiral #sp-pair-filters[data-alternating] [data-pair-code]:not([data-result])::before{
+ content:"";order:1;height:10px
+}
 #spiral #sp-pair-filters [aria-pressed=false]{color:#adbdc9}
 #spiral #sp-pair-filters button:disabled{opacity:.55;cursor:default}
 #spiral #sp-pair-filters [aria-pressed=false]::after{
@@ -432,6 +436,13 @@
 #spiral .sp-view:has([data-pane=triple]:hover) #sp-window-keys [data-wide=triple],
 #spiral .sp-view:has(:is([data-pane=xor],[data-pane=xor2]):hover) #sp-window-keys [data-wide=xor]{
  border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 14px #ffffff40
+}
+/* The pair stays selected as a unit while its caption marks the active pane. */
+#spiral .sp-view #sp-window-keys button[data-wide][data-in-pair]{
+ border:2px solid var(--ink);background:#102637;color:var(--ink);box-shadow:none
+}
+#spiral .sp-view #sp-window-keys button[data-wide][data-in-pair]:is(:hover,:focus-visible){
+ background:#21455a
 }
 #spiral .sp-view:has(#sp-fold-source:is(:hover,:focus-visible)) [data-pane=source],
 #spiral .sp-view:has([data-wide=a]:is(:hover,:focus-visible)) [data-pane=a],

@@ -1,3 +1,9 @@
+## Спираль · Неподвижные панели · v0.289
+
+[Спираль · A+B ↔ XOR](https://1001100.online/issledovanie/kvadrotron/?v=289&square=1&pitch=3&alternate=1&pane=ab#spiral/fib-word/17/6763/both/939)
+
+При чередовании кнопка «Домой» остаётся у первого поля пары. В плеере и рядом с «Домой» подчёркнуто текущее поле. Фильтры A+B и XOR остаются на одном месте, каждое поле сохраняет свой набор выбранных пар.
+
 ## Спираль · Чередование полей · v0.288
 
 [A ↔ B](https://1001100.online/issledovanie/kvadrotron/?v=288&square=1&pitch=3&alternate=1&pane=a#spiral/fib-word/17/6763/both/939) · [A+B ↔ XOR](https://1001100.online/issledovanie/kvadrotron/?v=288&square=1&pitch=3&alternate=1&pane=ab#spiral/fib-word/17/6763/both/939) · [Шаг 89](https://1001100.online/issledovanie/kvadrotron/?v=288&square=1&pitch=3&alternate=1&pane=a&stride=89#spiral/fib-word/17/6763/both/939)

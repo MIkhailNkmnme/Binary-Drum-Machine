@@ -341,6 +341,23 @@ const kvSpiral=(()=>{
  sourceFold.onclick=e=>e.shiftKey?selectWindow('source'):foldSource(!fields[0].section.hidden,homeGrid);
  const singleBar=dialog.querySelector('#sp-single');
  const currentPane=byId('sp-current-pane'),miniPane=byId('sp-mini-pane');
+ const shortNames=['Исх','A','B','A+B','XOR','+⊕','+Δ'];
+ // Keep both names in place. Only change the emphasis on a player tick.
+ function pairCaption(node){
+  if(node.dataset.pair!==viewNames[alternate]){
+   node.dataset.pair=viewNames[alternate];
+   const names=[alternate,alternate+1].map(i=>{
+    const span=document.createElement('span');span.textContent=shortNames[i];
+    return span;
+   });
+   node.replaceChildren(names[0],' ↔ ',names[1]);
+  }
+  for(const [i,span] of Array.from(node.children).entries()){
+   span.style.color=alternate+i===focused?fields[focused].tint:'#93a9b9';
+   span.style.textDecoration=alternate+i===focused?'underline':'none';
+  }
+  node.setAttribute('aria-label',fields[focused].title);
+ }
  function syncSingle(){
   const selected=fields[focused];
   syncKeys();
@@ -348,15 +365,23 @@ const kvSpiral=(()=>{
    (gridMode==='six'?'6 · +Δ XOR ×2':gridMode?'5 · +Δ ×2':wide==='four'||sourceHidden?'4 окна':'5 окон');
   const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.title||many;
   const tint=!assembly.active()&&selected?selected.tint:'#a0e6ff';
-  currentPane.textContent=focused===deltaIndex?'+Δ · A+B':caption;
-  miniPane.textContent=!assembly.active()&&selected?['Исх','A','B','A+B','XOR','+⊕','+Δ'][focused]:caption;
-  currentPane.style.color=miniPane.style.color=tint;
+  const cycling=alternate&&!assembly.active(),title=singleBar.querySelector('b');
+  if(cycling){
+   pairCaption(currentPane);pairCaption(title);
+  }else{
+   delete currentPane.dataset.pair;delete title.dataset.pair;
+   currentPane.setAttribute('aria-label','Текущее окно');title.removeAttribute('aria-label');
+   currentPane.textContent=focused===deltaIndex?'+Δ · A+B':caption;
+   title.textContent=selected?.title||'';
+  }
+  miniPane.textContent=!assembly.active()&&selected?shortNames[focused]:caption;
+  miniPane.style.color=tint;
+  currentPane.style.color=cycling?'#b5cada':tint;
   if(singleBar.hidden!==(focused<0))singleBar.hidden=focused<0;
   if(focused<0)return;
-  singleBar.dataset.paneName=viewNames[focused];
-  if(+singleBar.dataset.field!==focused)singleBar.dataset.field=focused;
-  singleBar.querySelector('b').textContent=selected.title;
-  singleBar.style.setProperty('--tint',selected.tint);
+  const anchor=viewNames[alternate||focused];
+  if(singleBar.dataset.paneName!==anchor)singleBar.dataset.paneName=anchor;
+  singleBar.style.setProperty('--tint',cycling?'#b5cada':selected.tint);
  }
  // Each bit of the visibility mask is indexed by the original A,B pair.
  // Change only the projection. Both clocks and searches keep their data.
@@ -411,6 +436,9 @@ const kvSpiral=(()=>{
  function showFilters(name=viewNames[focused]){
   clearTimeout(hidePairs);
   if(Object.hasOwn(pairTabs,name)){
+   // Keep the rail anchor fixed without sharing the two filter masks.
+   const anchor=alternate===3?'ab':name;
+   if(pairBar.dataset.anchor!==anchor)pairBar.dataset.anchor=anchor;
    if(pairBar.dataset.owner!==name)pairBar.dataset.owner=name;
    if(pairBar.hidden)pairBar.hidden=false;
   }else if(!pairBar.hidden)pairBar.hidden=true;
@@ -452,6 +480,10 @@ const kvSpiral=(()=>{
  }
  function focus(i,update=true,grid='',cycle=false){
   alternate=cycle&&i>=1&&i<=4?(i<=2?1:3):0;
+  bar.toggleAttribute('data-alternating',!!alternate);
+  pairBar.toggleAttribute('data-alternating',alternate===3);
+  for(const button of wideButtons)button.toggleAttribute('data-in-pair',!!alternate&&
+   (button.dataset.wide===viewNames[alternate]||button.dataset.wide===viewNames[alternate+1]));
   for(const button of alternateButtons)button.setAttribute('aria-pressed',String(viewNames[alternate]===button.dataset.alternate));
   gridMode=i===-1?(isExpandedGrid(wide)?wide:grid):'';
   if(i===-1)homeGrid=gridMode;
@@ -2062,7 +2094,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','288');params.set('grid',cellGrid?'1':'0');
+  params.set('v','289');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
