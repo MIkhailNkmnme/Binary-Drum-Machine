@@ -1978,7 +1978,7 @@
   let nextPaintAt = 0;
   let dirty = false;
   let fieldError = "";
-  let zen = false, leaveZen, placeDraftControls;
+  let zen = false, leaveZen, placeDraftControls, bindZenInput;
   let delay = 115;
 
   let byPass=false;
@@ -25962,15 +25962,19 @@
     const cycleZen = () => setZen((mode + 1) % 3);
     zenButton.addEventListener("click", cycleZen);
     zenReturn?.addEventListener("click", leaveZen);
-    // Cancel native middle-button autoscroll on press; switch once on release.
-    root.addEventListener("mousedown", event => {
-      if (event.button === 1) event.preventDefault();
-    });
-    root.addEventListener("auxclick", event => {
-      if (event.button !== 1) return;
-      event.preventDefault();
-      cycleZen();
-    });
+    // The embedded 3D document has its own event path. Use the same Zen cycle.
+    bindZenInput = (surface, keys = surface) => {
+      surface.addEventListener("mousedown", event => {
+        if (event.button === 1) event.preventDefault();
+      });
+      surface.addEventListener("auxclick", event => {
+        if (event.button !== 1 || event.target.closest?.("dialog[open]")) return;
+        event.preventDefault();
+        cycleZen();
+      });
+      keys.addEventListener("keydown", onZenKey);
+    };
+    bindZenInput(root, document);
     document.addEventListener("fullscreenchange", () => {
       if (document.fullscreenElement === board) {
         if (zen) nativeZen = true;
@@ -25980,7 +25984,8 @@
         setZen(0);
       }
     });
-    document.addEventListener("keydown", event => {
+    function onZenKey(event) {
+      if (event.target.ownerDocument !== document && event.target.closest?.("dialog[open]")) return;
       if ((draftTwo && event.defaultPrevented) || variantDialog?.open || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
       if (zen && event.key === "Escape") {
         event.preventDefault();
@@ -25990,7 +25995,7 @@
         event.preventDefault();
         setZen(zen ? 0 : 2);
       }
-    });
+    }
   }
 
   // Dedicated same-origin wallpaper player. No editor, URL restore, local preferences or transport.
@@ -30868,6 +30873,7 @@
       triangle3D.addEventListener("click", () => squareWalk?.close(), true);
       liveRelief=window.RhombRelief.mount({
         stage:fieldStage,buttons:[triangle3D],report:showShareStatus,
+        bindZen:doc => bindZenInput?.(doc),
         openViewer:showRelief,growth:last => setConstruction(last),
         transport(key){
           if(key==="ArrowLeft")stepBack();

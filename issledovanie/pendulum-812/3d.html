@@ -409,7 +409,16 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field :is(#phase,#placement){justify-content:center;margin:3px 0 0;max-width:100%}
 .on-field .tools .group{width:auto;flex:none}
 .on-field .tools .height-control,.on-field #opacity-box{flex:0 1 auto}
-.on-field #space{background:transparent}
+/* Keep a flex slot for fitting the camera, but let every drawing layer
+   use the whole frame, including the space behind the controls. */
+.on-field #app{position:relative;padding-bottom:var(--player-space,0px)}
+.on-field #space{position:static;background:transparent}
+.on-field #canvas{position:absolute;inset:0}
+.on-field .info{position:relative}
+.on-field :is(header,footer){pointer-events:none}
+.on-field :is(header,footer) :is(button,input,select,label,a){pointer-events:auto}
+.on-field.field-only #app{padding:0}
+.on-field.field-only :is(header,footer,.info,#orbit,#control-tip,#mirror-overlay){display:none!important}
 .on-field #live-faces{position:absolute;inset:0;pointer-events:none}
 .on-field footer{padding-bottom:7px}
 .on-field #facets use{display:none}
@@ -2169,11 +2178,11 @@ function mountOrbit({basis,orient,stopSpin,blocked}){
  const panel=document.getElementById('orbit'),svg=panel.querySelector('svg');
  const handle=panel.querySelector('button'),tip=panel.querySelector('output');
  const names=['X / YZ','Y / XZ','Z / XY'],colors=['#ff897e','#82e3a8','#7cc6ff'];
- const root=panel.parentElement;
  let drag,active=null,position,painted;
  const short=matchMedia('(max-width:760px), (max-height:520px)');
  const dock=matchMedia('(max-width:740px) and (orientation:portrait)');
  const inline=document.documentElement.classList.contains('on-field');
+ const root=inline?document.getElementById('app'):panel.parentElement;
  const docked=()=>inline&&dock.matches;
  if(inline){
    const open=document.createElement('button');
@@ -2206,7 +2215,9 @@ function mountOrbit({basis,orient,stopSpin,blocked}){
  handle.onclick=()=>{collapsed=!collapsed;fold();save()};
  fold();
  dock.addEventListener("change",fold);
- new ResizeObserver(place).observe(root);
+ const orbitResize=new ResizeObserver(place);
+ orbitResize.observe(root);
+ if(inline)orbitResize.observe(panel);
  // В Кватроскопе Y направлен вниз. В Маятнике Y — высота.
  const views=[
    ['X / YZ','Слева','Справа',[-1,0,0],[1,0,0]],
@@ -4220,7 +4231,9 @@ function draw(){
  const panel=e=>e.offsetTop+e.offsetHeight;
  const above=mobile?Math.max(panel(document.querySelector('.info')),panel(document.querySelector('.meta')))+6:0;
  const legend=document.querySelector('.legend');
- const below=inline?6:mobile?ch-Math.min($('pan').offsetTop,legend.offsetHeight?legend.offsetTop:ch)+5:0;
+ const footer=inline&&document.querySelector('footer');
+ const below=inline ? (footer.offsetHeight?ch-footer.offsetTop:0)+6
+   : mobile ? ch-Math.min($('pan').offsetTop,legend.offsetHeight?legend.offsetTop:ch)+5 : 0;
  const pad=mobile?Math.min(ch-50,above+below):ch<355?10:60;
  if(growingFaces()){
    $('facets').setAttribute('hidden','');
@@ -4522,7 +4535,7 @@ function viewKey(e){
  e.preventDefault();return true;
 }
 window.addEventListener('keydown',e=>{
- if($('rays').open)return;
+ if(e.defaultPrevented||$('rays').open)return;
  if(bridge&&e.key==='Escape'&&!$('manual').open){e.preventDefault();bridge.close();return}
  if(viewKey(e)||$('manual').open||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)||
     e.defaultPrevented||e.target.isContentEditable||e.altKey||e.ctrlKey||e.metaKey||e.code!=='Space')return;
@@ -4593,7 +4606,9 @@ canvas.onpointerup=e=>{
 };
 canvas.onpointercancel=canvas.onlostpointercapture=releasePointer;
 canvas.addEventListener('wheel',e=>{e.preventDefault();scaleZoom(Math.exp(-e.deltaY*.0012));cameraChange()},{passive:false});
-new ResizeObserver(cameraChange).observe(canvas);
+const viewResize=new ResizeObserver(cameraChange);
+viewResize.observe(canvas);
+if(inline)viewResize.observe($('space'));
 window.addEventListener('pagehide',store);
 if(location.protocol==='file:')$('download').hidden=true;
 resetCamera();

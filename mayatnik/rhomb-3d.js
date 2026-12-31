@@ -93,8 +93,18 @@
   }
   // The parent owns the clock and the field. Only the renderer lives in the
   // frame, isolated from the main page's styles and pointer handlers.
-  function mount({stage,buttons,read,transport,openViewer,report,growth}) {
+  function mount({stage,buttons,read,transport,openViewer,report,growth,bindZen}) {
     let panel,viewer,refresh;
+    const root=stage.closest("#rhomb-pendulum"),board=stage.closest("#romb-board");
+    function syncZen(){
+      const page=viewer.contentDocument.documentElement;
+      const controls=root.classList.contains("romb-zen-controls");
+      page.classList.toggle("field-only",root.classList.contains("romb-zen")&&!controls);
+      const bottom=controls&&board.hasAttribute("data-zen-field")
+        ? getComputedStyle(board).getPropertyValue("--romb-bottom-space") : "0px";
+      page.style.setProperty("--player-space",bottom);
+    }
+    const layout=new MutationObserver(syncZen);
     const view=new URLSearchParams(location.search).get("view3d");
     let requested=view==="1"||view==="xor";
     function state(active){
@@ -110,6 +120,7 @@
     }
     function close(){
       if(!panel)return;
+      layout.disconnect();
       refresh=null;
       growth(0);
       panel.remove();
@@ -143,6 +154,10 @@
         ready(render,handleKey,zoom){
           if(frame!==viewer)return;
           Object.assign(frame.rhombView,{handleKey,zoom});
+          bindZen(frame.contentDocument);
+          layout.observe(root,{attributes:true,attributeFilter:["class"]});
+          layout.observe(board,{attributes:true,attributeFilter:["style","data-zen-field"]});
+          syncZen();
           refresh=render;
           state(true);
           update();
@@ -156,7 +171,7 @@
           close();report("Не удалось открыть поле 3D. Обновите страницу.");
         }
       };
-      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=1260";
+      frame.src="../issledovanie/pendulum-812/3d.html?from=romb&inline=1&v=1295";
       panel.append(frame);
       stage.append(panel);
       const rect=stage.getBoundingClientRect();
