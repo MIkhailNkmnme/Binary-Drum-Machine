@@ -93,3 +93,11 @@ test('Движущийся поиск · фазы, оси, отсутствие 
   for(const {x,z} of hit.cells)assert.equal(1+((x+r)&1)+2*((z+r)&1),+phase);
  }
 });
+test('Список на движущихся кадрах · одна маска, смена строки и возврат к первой',()=>{
+ const selection=pick('between',3,'all'),find=scan({selection});
+ for(const [step,word] of [[0,'000111'],[3,'000111'],[4,'00'],[5,'11'],[6,'000111']]){
+  const hit=find(step,word);
+  assert.deepEqual(hit,scan({selection,word})(step));
+  if(step>=3&&step<=5)assert.equal(hit.word,word);
+ }
+});

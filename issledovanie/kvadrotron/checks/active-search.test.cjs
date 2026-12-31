@@ -58,3 +58,19 @@ test('АктивПоиск2 · 01 → 011, полная искомая стро�
  assert.equal(full.total,65538);assert.equal(full.side,257);
  assert.equal(full.prefix(256),'01'+sierpinski('serp90',256).join(''));
 });
+
+test('Оба цикла · реверс, инверсия и совместный вариант меняют следующие префиксы',()=>{
+ const rows=['100','101','001','000'];
+ for(const seed of ['01','010']){
+  const plan=cyclePlan(rows,seed);
+  plan.append(0,'001');plan.append(1,'010');plan.append(2,'011');
+  assert.equal(plan.prefix(0),seed);
+  assert.equal(plan.prefix(1),seed+'001');
+  assert.equal(plan.prefix(2),seed+'001010');
+  assert.equal(plan.prefix(3),seed+'001010011');
+  assert.equal(plan.prefix(4),seed+'001010011000');
+  assert.throws(()=>plan.append(3,'00'));
+  assert.equal(cycleRows(plan.prefix(3),plan.side).join('').slice(0,seed.length+9),seed+'001010011');
+ }
+ assert.deepEqual(rows,['100','101','001','000']);
+});

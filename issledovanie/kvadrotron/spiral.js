@@ -1975,7 +1975,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','283');params.set('grid',cellGrid?'1':'0');
+  params.set('v','285');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2535,7 +2535,7 @@ const kvSpiral=(()=>{
   }
  });
  const pyramid=mountSpiralPyramid(view,{
-  prepare(){search.pauseFor3D()},
+  prepare(){search.pauseFor3D()},schedule,words:search.words,
   capture(){
    const hit=inspector.selected;
    return {step,side,bits,slots,count,reflect,motion,axis:bAxis.sign,axisId:bAxis.id,hit:hit?.field?hit:null,
@@ -2553,7 +2553,7 @@ const kvSpiral=(()=>{
   leave(toModel){
    if(!dialog.open)return;
    if(toModel){pausePlayers();dialog.close();return}
-   temporaryVolume=false;save();schedule();
+   temporaryVolume=false;search.returnFrom3D();save();schedule();
   }
  });
  dialog.addEventListener('spiralvolume',({detail})=>{

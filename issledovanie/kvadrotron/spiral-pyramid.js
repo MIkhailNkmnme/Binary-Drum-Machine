@@ -141,7 +141,7 @@ function mountSpiralPyramid(view,host){
   capture:host.capture,play:host.play,pause:host.pause,seek:host.seek,plane:()=>plane,
   options:()=>({active:[...active].join(''),filter,selection,separate:!!selection?.separate,
    degree:filter==='branch'?stats.degree:null}),
-  redraw:schedule,
+  redraw:schedule,showHit:host.schedule,words:host.words,
   mark(hit){
    level=Math.min(...hit.cells.map(p=>p.y));slide.value=level;
    selected=null;
@@ -490,7 +490,7 @@ function mountSpiralPyramid(view,host){
   ticket=0;drag=null;
   box.close();points=[];flow=state=top=selection=stats=addresses=projection=null;
   const url=new URL(location.href);
-  for(const key of ['pyramid','play3d','cut','find3d'])url.searchParams.delete(key);
+  for(const key of ['pyramid','play3d','cut','find3d','pause3d'])url.searchParams.delete(key);
   history.replaceState(history.state,'',url);
   host.leave(toModel);
  }

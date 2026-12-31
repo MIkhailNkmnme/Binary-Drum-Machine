@@ -104,8 +104,8 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
           </div>
         </div>
         <div class="sp-cycle">
-          <button type="button" id="sp-cycle" aria-pressed="false" title="Начать с 010. Искать строго по порядку и после каждой находки повторять дополненный цикл на всём квадрате. Повторное нажатие — пауза или продолжение.">АктивПоиск</button>
-          <button type="button" id="sp-cycle2" aria-pressed="false" title="Начать с 01. После каждой находки дописать исходную строку справа и заново заполнить квадрат. Повторное нажатие ставит поиск на паузу или продолжает его.">АктивПоиск2</button>
+          <button type="button" id="sp-cycle" aria-pressed="false" title="Начать с 010. Искать строго по порядку и после каждой находки дописывать найденный вариант и повторять цикл на всём квадрате. Повторное нажатие — пауза или продолжение.">АктивПоиск</button>
+          <button type="button" id="sp-cycle2" aria-pressed="false" title="Начать с 01. После каждой находки дописать найденный вариант справа и заново заполнить квадрат. Повторное нажатие ставит поиск на паузу или продолжает его.">АктивПоиск2</button>
           <input id="sp-period" type="text" readonly hidden aria-label="Цикл Спирали с найденными строками">
           <output id="sp-remaining"></output>
         </div>
@@ -132,6 +132,41 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
 const kvSearchSlot=document.getElementById('sp-search-slot');
 if(kvSearchSlot)kvSearchSlot.outerHTML=kvSearchForm;
 const kvSearchWorker=new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
+
+function kvSequenceChoices(sierpinski,limit=Infinity){
+ const full=Math.min(256,Math.ceil(limit/2)),compact=Math.min(256,limit);
+ let carpet=0;
+ while(carpet<5&&3**(carpet+1)<=limit)carpet++;
+ // Expand the full light cone by one cell at each edge. Keep edge zeros.
+ function automaton(rule){
+  const rows=['1'];
+  while(rows.length<full){
+   const prev=rows[rows.length-1];
+   let line='',neighbours=0;
+   for(let i=0;i<prev.length+2;i++){
+    neighbours=((neighbours<<1)&7)|Number(prev[i]||0);
+    line+=(rule>>neighbours)&1;
+   }
+   rows.push(line);
+  }
+  return rows;
+ }
+ const defaultRows=sierpinski('serp90',full);
+ return [
+  ['90',defaultRows],
+  ['30',automaton(30)],
+  ['60',automaton(60)],
+  ['Начальная',ZZ_INITIAL_ROWS,true],
+  ['Фибоначчи',KvSearchSource.fibonacci(256)],
+  ['Слово Фибоначчи',KvSearchSource.fibonacciWords],
+  ['Серп · Сжатый',sierpinski('serp',compact)],
+  ['Серп · Перевёрнутый',sierpinski('serp-up',compact)],
+  ['Серп · Инверсия',sierpinski('serp-not',compact)],
+  ['Серп · Ромб',sierpinski('serp-rhomb',full)],
+  ['Серп · Ромб ↓ 90',sierpinski('serp-down',full)],
+  ['Серп · Ковёр',sierpinski('serp-carpet',carpet)]
+ ];
+}
 
 // Журнал и адаптер к штатному worker поиска Ромба-2.
 function createSpiralSearch(dialog,host){
@@ -400,36 +435,9 @@ function createSpiralSearch(dialog,host){
   toggle.dataset.total=String(pass.seen.size);
  }
 
- // Expand the full light cone by one cell at each edge. Keep edge zeros.
- function automaton(rule){
-  const rows=['1'];
-  while(rows.length<256){
-   const prev=rows[rows.length-1];
-   let line='',neighbours=0;
-   for(let i=0;i<prev.length+2;i++){
-    neighbours=((neighbours<<1)&7)|Number(prev[i]||0);
-    line+=(rule>>neighbours)&1;
-   }
-   rows.push(line);
-  }
-  return rows;
- }
  const sequences=el('sequences'),menu=el('seq-list');
- const defaultRows=host.sierpinski('serp90',256);
- const choices=[
-  ['90',defaultRows],
-  ['30',automaton(30)],
-  ['60',automaton(60)],
-  ['Начальная',ZZ_INITIAL_ROWS,true],
-  ['Фибоначчи',KvSearchSource.fibonacci(256)],
-  ['Слово Фибоначчи',KvSearchSource.fibonacciWords],
-  ['Серп · Сжатый',host.sierpinski('serp',256)],
-  ['Серп · Перевёрнутый',host.sierpinski('serp-up',256)],
-  ['Серп · Инверсия',host.sierpinski('serp-not',256)],
-  ['Серп · Ромб',host.sierpinski('serp-rhomb',256)],
-  ['Серп · Ромб ↓ 90',host.sierpinski('serp-down',256)],
-  ['Серп · Ковёр',host.sierpinski('serp-carpet',5)]
- ].map(([name,rows,omitFirst=false])=>{
+ const sets=kvSequenceChoices(host.sierpinski),defaultRows=sets[0][1];
+ const choices=sets.map(([name,rows,omitFirst=false])=>{
   const button=document.createElement('button'),text=rows.join('\n');
   button.type='button';button.textContent=name;
   const count=document.createElement('small');
@@ -837,11 +845,11 @@ function createSpiralSearch(dialog,host){
   for(const task of [...first,...rest])task.mode=path;
   return mixed?[first,...rest.map(task=>[task])]:[...first,...rest].map(task=>[task]);
  }
- // One row per stage. Matching a transformed word always appends the original.
+ // Both seeds use the variant actually matched by the worker.
  const cycleModes=new Map([['cycle','010'],['cycle2','01']]);
  const period=el('period'),origin=el('origin'),originRow=el('origin-row');
  const cycleKey=prefKey+':cycle';
- let cycle=null,writingCycle=false;
+ let cycle=null,writingCycle=false,inVolume=false;
  function leaveCycle(){
   if(!cycle)return;
   cancel();cycle=null;settings=null;
@@ -904,9 +912,12 @@ function createSpiralSearch(dialog,host){
  function showCycleHit(hit,step){
   const mark=lineMarks[hit.i];
   addMatch(mark,hit,step);mark.classList.add('found');marked.set(hit.i,mark);
+  mark.querySelector('.sp-match').title+=' · Добавлено '+(cycle.log[hit.i].added??cycle.config.rows[hit.i]);
  }
- function planCycle(config,kind){
+ function planCycle(config,kind,log=[]){
   const plan=SpiralLayout.cyclePlan(config.rows,cycleModes.get(kind));
+  // Old saved periods always used the input rows, even on reverse hits.
+  log.forEach(({added},i)=>plan.append(i,added??config.rows[i]));
   if((config.phaseSearch!=='field'&&config.phaseKind?.includes('between'))||
      (config.phaseSearch==='joined'&&config.phaseKind?.includes('abcd'))){
    const reach=(config.phaseKind.endsWith('16')?1:0)+(config.phaseStart==='center'?0:1);
@@ -917,7 +928,7 @@ function createSpiralSearch(dialog,host){
  function setupCycle(config,kind,log=[]){
   cancel();leaveCycle();clearMarks();pass=null;series=null;
   settings=config;clear();
-  const plan=planCycle(config,kind);
+  const plan=planCycle(config,kind,log);
   cycle={kind,label:el(kind).textContent,plan,config,log,step:0,index:log.length,running:false};
   query.removeAttribute('data-pend');query.setAttribute('data-cycle','');
   origin.parentElement.hidden=period.hidden=false;
@@ -939,7 +950,7 @@ function createSpiralSearch(dialog,host){
    const fresh=kind==='cycle2'&&state[5]==='01'&&!(saved?.kind===kind&&saved.text===words.value&&!saved.log.length);
    const data=fresh?{log:[]}:saved;
    if(!fresh&&(!data||(data.kind??'cycle')!==kind||data.text!==words.value))return false;
-   const config=options(true),plan=planCycle(config,kind);
+   const config=options(true),plan=planCycle(config,kind,data.log);
    if(state[1]!==plan.side||state[2]!==plan.side**2||data.log.length>config.rows.length||
       state[5]!==plan.prefix(data.log.length))return false;
    setupCycle(config,kind,data.log);cycle.step=step;cycle.retry=data.retry;settings=null;
@@ -973,7 +984,12 @@ function createSpiralSearch(dialog,host){
    // Journal geometry belongs to the pre-append square.
    saveFrame(state,cycle.label+' · №'+(index+1)+' · '+sequenceName,step,[hit]);
    const {field,reading,dir,variantFlags,variantLabel,c,r,scale,layers}=hit;
-   cycle.log.push({step,hit:{i:index,phaseName:hit.phaseName,joinedLabel:hit.joinedLabel,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
+   // The worker already applied both transforms in the right order.
+   // A bit excluded from the query keeps its original place in the row.
+   const row=config.rows[index],prefix=config.skipFirstBit&&row.length>1?row[0]:'';
+   const added=variantFlags?.inverse||variantFlags?.reverse?prefix+hit.text:row;
+   plan.append(index,added);
+   cycle.log.push({step,added,hit:{i:index,phaseName:hit.phaseName,joinedLabel:hit.joinedLabel,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
    showCycleHit(hit,step);
    cycle.index++;cycle.step=0;
    if(cycle.index<config.rows.length)markOrigin(cycle.index);
@@ -1102,7 +1118,7 @@ function createSpiralSearch(dialog,host){
   }catch(error){fail(error)}
  }
  function changed(delay=0,redraw=true){
-  if(writingCycle)return;
+  if(writingCycle||inVolume)return;
   restoring++;
   if(cycle){
    const {state,step}=host.snapshot();
@@ -1445,8 +1461,14 @@ function createSpiralSearch(dialog,host){
    }
   }else changed();
  }
- return {opened,changed,paint,pauseFor3D(){if(cycle?.running)pauseCycle(cycle.label+' · Пауза для 3D')},waiting:()=>busy||!!queued,
-  close(){if(cycle?.running)pauseCycle(cycle.label+' · Пауза');toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
+ return {opened,changed,paint,words:()=>words.value,waiting:()=>busy||!!queued,
+  pauseFor3D(){
+   if(cycle?.running)pauseCycle(cycle.label+' · Пауза для 3D');
+   // A background 2D match must not stop the independent volume search.
+   inVolume=true;cancel();
+  },
+  returnFrom3D(){inVolume=false;changed()},
+  close(){inVolume=false;if(cycle?.running)pauseCycle(cycle.label+' · Пауза');toolWindow.dock();resizeList(false);hideMenu();restoring++;cancel();stopWorkers()},
   destroy(){
    this.close();tracker.disconnect();marksTracker.disconnect();toolWindow.destroy();
    view.removeEventListener('spiraldock',place);window.removeEventListener('resize',place);

@@ -39,7 +39,7 @@ kvCatalog.mountPyramidSearch=function(host,model,redraw,commit){
   }
   if(saved.preset==='serp')preset='serp';
   if(saved.text!=null){words.value=saved.text;preset=''}
-  pressed(pause,saved.pause!==false);
+  pressed(pause,saved.pause===true);
  }
  restore();
  // Быстрый просмотр в самой пирамиде. A–F остаются фильтром исходных кубиков.

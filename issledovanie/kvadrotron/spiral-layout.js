@@ -28,7 +28,18 @@ const SpiralLayout=(()=>{
   const offsets=[seed.length];
   for(const row of rows)offsets.push(offsets.at(-1)+row.length);
   const stream=seed+rows.join(''),side=plan(stream.length).side;
-  return {side,total:stream.length,prefix:i=>stream.slice(0,offsets[i])};
+  // The square size is fixed, but each match can change the next period.
+  let resolved=seed;
+  function append(i,word){
+   if(offsets[i]!==resolved.length||word.length!==rows[i].length||!/^[01]+$/.test(word))
+    throw RangeError('Неверная строка цикла');
+   resolved+=word;
+  }
+  function prefix(i){
+   const end=offsets[i];
+   return end<=resolved.length?resolved.slice(0,end):resolved+stream.slice(resolved.length,end);
+  }
+  return {side,total:stream.length,prefix,append};
  }
  function cycleRows(period,side){
   const n=side*side;

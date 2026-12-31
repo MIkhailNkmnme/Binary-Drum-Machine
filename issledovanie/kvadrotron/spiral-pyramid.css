@@ -79,3 +79,8 @@
 #sp-pyramid .py-find textarea{display:block;max-height:170px;resize:vertical;margin-bottom:4px}
 #sp-pyramid .py-options{display:grid;grid-template-columns:1.1fr 1fr;gap:4px}
 #sp-pyramid .py-find [role=status]{font-size:12px;overflow-wrap:anywhere;margin-top:5px;color:#98f7cb}
+#sp-pyramid [data-live-sets][hidden]{display:none}
+#sp-pyramid [data-live-sets]{grid-template-columns:1fr 1fr;margin-bottom:5px}
+#sp-pyramid [data-live-sets] button{font-size:11px;white-space:normal;height:auto;min-height:30px;padding:2px}
+#sp-pyramid .py-find [data-live-pause]{margin-top:4px}
+#sp-pyramid .py-find [role=status]{white-space:pre-line;min-height:3em}

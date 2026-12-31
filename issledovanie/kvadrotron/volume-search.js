@@ -2,10 +2,9 @@
 // Volume coordinates and the bit reader are shared with the 3D player.
 function volumeSearchPlan(cfg,geometry,search,axis){
  'use strict';
- const {side:n,selection,active,filter,phase,dir,plane,word,degree}=cfg;
+ const {side:n,selection,active,filter,phase,dir,plane,degree}=cfg;
  const r=(n-1)/2,size=n*n,roots=selection?.roots||[];
- const physical=plane===3?2:1,length=word.length/physical;
- const required=Array.from({length},(_,i)=>word.slice(i*physical,i*physical+physical));
+ const physical=plane===3?2:1;
  const reflect=axis.map(n,cfg.axisId);
  const separate=active.length===1||filter==='pair'||cfg.separate;
  const steps=search.vectors(separate,phase!=='0',dir);
@@ -26,8 +25,10 @@ function volumeSearchPlan(cfg,geometry,search,axis){
   if(phase!=='0'&&phase!=='each'&&1+((x+r)&1)+2*((z+r)&1)!==Number(phase))return 0;
   return separate?allowed[m]:1;
  }
- function scan(step){
+ function scan(step,word=cfg.word){
+  const length=word.length/physical;
   if(!Number.isInteger(length)||!length||length>n)return null;
+  const required=Array.from({length},(_,i)=>word.slice(i*physical,i*physical+physical));
   const flow=geometry.stream({...cfg,step,reflect},search.offsets);
   function matches(x,y,z,p,i){
    const depth=y-Math.max(Math.abs(x),Math.abs(z));
@@ -61,10 +62,10 @@ function volumeSearchPlan(cfg,geometry,search,axis){
 }
 if(typeof module!=='undefined')module.exports=volumeSearchPlan;
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
- importScripts('spiral-axis.js?v=284','pyramid-search.js?v=279','spiral-pyramid.js?v=284');
+ importScripts('spiral-axis.js?v=284','pyramid-search.js?v=279','spiral-pyramid.js?v=285');
  let scan;
- self.onmessage=({data:{config,step}})=>{
+ self.onmessage=({data:{config,step,word}})=>{
   if(config)scan=volumeSearchPlan(config,SpiralPyramid,PyramidSearch,SpiralAxis);
-  self.postMessage({step,hit:scan(step)});
+  self.postMessage({step,hit:scan(step,word)});
  };
 }
