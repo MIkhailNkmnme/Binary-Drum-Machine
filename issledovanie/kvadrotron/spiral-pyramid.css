@@ -78,9 +78,29 @@
 }
 #sp-pyramid .py-find textarea{display:block;max-height:170px;resize:vertical;margin-bottom:4px}
 #sp-pyramid .py-options{display:grid;grid-template-columns:1.1fr 1fr;gap:4px}
-#sp-pyramid .py-find [role=status]{font-size:12px;overflow-wrap:anywhere;margin-top:5px;color:#98f7cb}
+#sp-pyramid .py-find [role=status]{font-size:12px;overflow-wrap:anywhere;margin:5px 0;color:#98f7cb;white-space:pre-line}
 #sp-pyramid [data-live-sets][hidden]{display:none}
 #sp-pyramid [data-live-sets]{grid-template-columns:1fr 1fr;margin-bottom:5px}
 #sp-pyramid [data-live-sets] button{font-size:11px;white-space:normal;height:auto;min-height:30px;padding:2px}
 #sp-pyramid .py-find [data-live-pause]{margin-top:4px}
-#sp-pyramid .py-find [role=status]{white-space:pre-line;min-height:3em}
+#sp-pyramid .py-find :is(textarea,[data-live-edit],[data-live-results])[hidden]{display:none}
+#sp-pyramid [data-live-results]{
+ position:relative;overflow:auto;max-height:149px;margin:0 0 4px;
+ border:1px solid #42617b;background:#081522;color:#e2effa;user-select:text;
+ font:600 12px/21px monospace;overscroll-behavior:contain
+}
+#sp-pyramid [data-live-results]>div{
+ display:grid;grid-template-columns:4ch minmax(0,1fr) auto;gap:8px;padding:0 6px;
+ border-left:3px solid transparent;white-space:nowrap
+}
+#sp-pyramid [data-live-results] span:first-child{opacity:.75;text-align:right}
+#sp-pyramid [data-live-results] span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+#sp-pyramid [data-live-results] .omitted{color:#8297a7}
+#sp-pyramid [data-live-results] .miss{color:#ffad91}
+#sp-pyramid [data-live-results] .found{color:#98ffcb;background:#103c35;border-color:#51dca7}
+#sp-pyramid [data-live-results] .current{color:#ffde7c;background:#45391f;border-color:#ffda68}
+#sp-pyramid [data-live-cycle]:not([hidden]){display:flex;gap:3px;margin-bottom:4px}
+#sp-pyramid [data-live-cycle] button{flex:none;height:30px;font-size:12px;padding:0 6px}
+#sp-pyramid [data-live-cycle] input{flex:1;min-width:0;height:30px;box-sizing:border-box;border:1px solid #42617b;background:#081522;color:#ffda68;font:600 13px monospace;user-select:text}
+#sp-pyramid [data-live-results] .found{cursor:pointer}
+#sp-pyramid [data-live-results] .found:is(:focus-visible,:hover){outline:1px solid #98ffcb;outline-offset:-1px;background:#1b564b}

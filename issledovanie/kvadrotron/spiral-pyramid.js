@@ -164,10 +164,10 @@ function mountSpiralPyramid(view,host){
  const read=(p,depth=0)=>flow.read(p,depth,plane);
  const pathDepth=(p,y)=>mode==='volume'?y-Math.max(Math.abs(p%side-r),Math.abs(Math.floor(p/side)-r)):0;
  function sync(){
-  state=host.capture();
-  flow=SpiralPyramid.stream(state,PyramidSearch.offsets);
-  const changed=side!==state.side;
+  const raw=host.capture(),changed=side!==raw.side;
   if(changed)live.reset();
+  state=live.frame(raw);
+  flow=SpiralPyramid.stream(state,PyramidSearch.offsets);
   if(changed){
    side=state.side;r=(side-1)/2;selection=null;selected=null;
    stats=compare(side,SpiralPhases);table();
@@ -181,6 +181,7 @@ function mountSpiralPyramid(view,host){
   play.textContent=playing?'Ⅱ Пауза':'▶ Пуск';
   play.setAttribute('aria-pressed',String(playing));
   for(const el of [seek,frameInput,play,control('back'),control('next'),stride])el.disabled=count<=1;
+  stride.disabled=count<=1||!!state.cycle;
   frameInput.max=seek.max=count-1;seek.value=step;
   stride.max=Math.max(1,count-1);
   if(document.activeElement!==frameInput)frameInput.value=step;
@@ -456,9 +457,12 @@ function mountSpiralPyramid(view,host){
  };
  canvas.onlostpointercapture=()=>{drag=null};
  slide.oninput=()=>{level=slide.valueAsNumber;change()};
- const jump=n=>{live.reset();host.seek(n)};
+ const jump=n=>{
+  if(state.cycle){live.seek(n);return}
+  live.reset();host.seek(n);
+ };
  const skip=dir=>jump(state.step+state.stride*dir);
- const toggle=()=>{if(live.running())live.start();else if(state.count>1)host.toggle()};
+ const toggle=()=>{if(live.running())live.start();else if(state.cycle){if(state.playing)host.pause();else host.play()}else if(state.count>1)host.toggle()};
  canvas.ondblclick=toggle;
  seek.oninput=()=>jump(seek.valueAsNumber);
  speed.oninput=()=>host.setSpeed(speed.valueAsNumber);
@@ -484,13 +488,14 @@ function mountSpiralPyramid(view,host){
  };
  box.oncancel=e=>{e.preventDefault();close()};
  function close(toField=false){
+  if(state?.cycle)host.pause();
   live.stop();
   const toModel=!!selection&&!toField;
   if(ticket)cancelAnimationFrame(ticket);
   ticket=0;drag=null;
   box.close();points=[];flow=state=top=selection=stats=addresses=projection=null;
   const url=new URL(location.href);
-  for(const key of ['pyramid','play3d','cut','find3d','pause3d'])url.searchParams.delete(key);
+  for(const key of ['pyramid','play3d','cut','find3d','pause3d','cycle3d'])url.searchParams.delete(key);
   history.replaceState(history.state,'',url);
   host.leave(toModel);
  }
@@ -547,5 +552,5 @@ function mountSpiralPyramid(view,host){
   if((query||selection?.find)&&mode==='volume')live.start();
   else if(autoplay&&!state.playing)toggle();
  }
- return {open,close,refresh,waiting:live.waiting,visible:()=>box.open};
+ return {open,close,refresh,tick:live.tick,waiting:live.waiting,visible:()=>box.open};
 }

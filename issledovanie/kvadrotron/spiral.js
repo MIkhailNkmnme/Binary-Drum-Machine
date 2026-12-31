@@ -1975,7 +1975,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','285');params.set('grid',cellGrid?'1':'0');
+  params.set('v','286');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2483,6 +2483,7 @@ const kvSpiral=(()=>{
   return dialog.open&&!document.hidden&&!pyramid.waiting()&&!search.waiting()&&!center.waiting();
  }
  function transportTick(){
+  if(pyramid.visible()&&pyramid.tick()){schedule();return}
   if(pendulum.linked())pendulum.advance(stride());
   else move(step+stride());
  }
@@ -2544,7 +2545,7 @@ const kvSpiral=(()=>{
     plane:hit?.field||(!view.querySelector('#sp-abcd-panel').hidden?inspector.layer:focused>=1&&focused<=4?focused:1)};
   },
   pause(){pausePlayers();schedule()},
-  play(){if(!timer&&count>1)setPlaying(true);schedule()},
+  play(){if(!timer)setPlaying(true);schedule()},
   toggle(){play.click();schedule()},
   seek(n){pausePlayers();jump(n)},
   setMotion(value){setMotion(value);move(step);save()},

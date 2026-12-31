@@ -7,7 +7,11 @@ function volumeSearchPlan(cfg,geometry,search,axis){
  const physical=plane===3?2:1;
  const reflect=axis.map(n,cfg.axisId);
  const separate=active.length===1||filter==='pair'||cfg.separate;
- const steps=search.vectors(separate,phase!=='0',dir);
+ // In a single-bit plane the opposite ray already spells the reverse.
+ // Use the forward ray for both readings so the reported bits are unambiguous.
+ // A+B still needs both rays, since reversing the bits also swaps each pair.
+ const rays=search.vectors(separate,phase!=='0',dir);
+ const steps=cfg.reverse&&physical===1?rays.filter((_,i)=>i%2===0):rays;
  const partCodes=['','A','B','C','D','E','F','CD','EF'];
  const labels=selection?.parts||partCodes;
  // Keep one membership throughout the line. A selection mask already
@@ -25,11 +29,11 @@ function volumeSearchPlan(cfg,geometry,search,axis){
   if(phase!=='0'&&phase!=='each'&&1+((x+r)&1)+2*((z+r)&1)!==Number(phase))return 0;
   return separate?allowed[m]:1;
  }
- function scan(step,word=cfg.word){
+ function scan(step,word=cfg.word,bits=cfg.bits,count=cfg.count){
   const length=word.length/physical;
   if(!Number.isInteger(length)||!length||length>n)return null;
   const required=Array.from({length},(_,i)=>word.slice(i*physical,i*physical+physical));
-  const flow=geometry.stream({...cfg,step,reflect},search.offsets);
+  const flow=geometry.stream({...cfg,bits,count,step,reflect},search.offsets);
   function matches(x,y,z,p,i){
    const depth=y-Math.max(Math.abs(x),Math.abs(z));
    return String(flow.read(p,depth,plane))===required[i];
@@ -58,14 +62,30 @@ function volumeSearchPlan(cfg,geometry,search,axis){
   }
   return null;
  }
- return scan;
+ return (step,word=cfg.word,period='')=>{
+  const read=value=>period?scan(step,value,period,period.length):scan(step,value);
+  const direct=read(word);
+  if(direct||!cfg.inverse&&!cfg.reverse)return direct;
+  const inverse=cfg.inverse?word.replace(/[01]/g,b=>b==='0'?'1':'0'):null;
+  const reverse=s=>[...s].reverse().join('');
+  const variants=[[inverse,'И'],[cfg.reverse&&reverse(word),'Р'],[cfg.reverse&&inverse&&reverse(inverse),'ИР']];
+  const tried=new Set([word]);
+  for(const [value,label] of variants){
+   if(!value||tried.has(value))continue;
+   tried.add(value);
+   const hit=read(value);
+   if(hit)return {...hit,variant:label};
+  }
+  return null;
+ };
 }
 if(typeof module!=='undefined')module.exports=volumeSearchPlan;
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
- importScripts('spiral-axis.js?v=284','pyramid-search.js?v=279','spiral-pyramid.js?v=285');
- let scan;
- self.onmessage=({data:{config,step,word}})=>{
+ importScripts('spiral-axis.js?v=284','pyramid-search.js?v=279','spiral-pyramid.js?v=286');
+ let scan,period;
+ self.onmessage=({data:{config,step,word,cycle}})=>{
   if(config)scan=volumeSearchPlan(config,SpiralPyramid,PyramidSearch,SpiralAxis);
-  self.postMessage({step,hit:scan(step,word)});
+  if(cycle!==undefined)period=cycle;
+  self.postMessage({step,hit:scan(step,word,period)});
  };
 }

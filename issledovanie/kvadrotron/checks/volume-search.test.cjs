@@ -101,3 +101,63 @@ test('Список на движущихся кадрах · одна маска
   if(step>=3&&step<=5)assert.equal(hit.word,word);
  }
 });
+
+const liveRows=require('../volume-search-panel.js');
+test('Один проход 3D · после последней строки не возвращаемся к первой',()=>{
+ const rows=liveRows(['1','11','111','1000','10101','110001','1001100','10100101','000000000',...Array(61).fill('1'.repeat(10))].join('\n'),9,false);
+ assert.equal(rows.total,9);assert.equal(rows.omitted,61);
+ for(let i=1;i<=9;i++){
+  assert.equal(rows.current.number,i);
+  rows.finish(i===8?null:i-1);
+ }
+ assert.equal(rows.current,undefined);assert.equal(rows.left,0);
+ assert.equal(rows.found,8);assert.equal(rows.missed,1);
+ assert.equal(rows.lines[0].step,0);assert.equal(rows.lines[7].reason,'Нет');
+ assert.equal(rows.lines[8].step,8);
+ rows.finish(80);assert.equal(rows.found,8);assert.equal(rows.left,0);
+});
+test('Один проход 3D · сохраняем номера строк A+B при пропусках',()=>{
+ const rows=liveRows('10\n1\n\n00 11\n00000000',3,true);
+ assert.equal(rows.total,2);assert.equal(rows.omitted,2);
+ assert.equal(rows.current.word,'10');rows.finish(null);
+ assert.equal(rows.current.number,4);assert.equal(rows.current.word,'0011');
+ rows.finish(2);assert.equal(rows.found,1);assert.equal(rows.left,0);
+ assert.throws(()=>liveRows('10\n1x',3,true),/№2/);
+});
+
+test('АктивПоиск 3D · оба начала, три шахматки, сохранение периода перед каждой находкой',()=>{
+ const selection=pick('between',3,'all'),find=scan({selection});
+ const text='1\n11\n111\n1000\n10101\n110001\n1001100\n000111\n00';
+ for(const [seed,steps,expected] of [
+  ['010',[0,0,0,0,0,3,13,0,0],'010111111100010101110001100110000011100'],
+  ['01',[0,0,0,3,0,1,null,2,0],'0111111110001010111000100011100']
+ ]){
+  const rows=liveRows(text,side,false,seed);
+  for(const expectedStep of steps){
+   const row=rows.current;
+   rows.load();
+   let hit;
+   for(let k=0;k<rows.stage.bits.length&&!hit;k++)hit=find(k,row.word,rows.stage.bits);
+   assert.equal(hit?.step??null,expectedStep);
+   rows.finish(expectedStep,hit);
+  }
+  assert.equal(rows.left,0);assert.equal(rows.period,expected);
+  for(const row of rows.lines){
+   if(!row.match)continue;
+   rows.load(row.before,row.step);
+   const {bits,step}=rows.stage;
+   assert.deepEqual(find(step,row.word,bits),row.match);
+   const flow=G.stream({...base,bits,step,count:bits.length,reflect:axis.map(side,base.axisId)},search.offsets);
+   const actual=row.match.cells.map(({x,y,z})=>flow.read((z+r)*side+x+r,y-Math.max(Math.abs(x),Math.abs(z)),1)).join('');
+   assert.equal(actual,row.word);
+  }
+ }
+});
+test('Объём · инверсия, реверс и сочетание добавляют найденные биты',()=>{
+ const find=scan({inverse:true,reverse:true});
+ for(const [word,variant,match] of [['1111','И','0000'],['0000001','Р','1000000'],['0001110','ИР','1000111']]){
+  const rows=liveRows(word,9,false,'010'),hit=find(0,word,rows.period);
+  assert.equal(hit.variant,variant);assert.equal(hit.cells.map(c=>c.value).join(''),match);
+  rows.finish(hit.step,hit);assert.equal(rows.period,'010'+match);
+ }
+});
