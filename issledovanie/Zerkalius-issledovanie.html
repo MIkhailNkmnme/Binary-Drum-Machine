@@ -1,3 +1,4 @@
+<!-- v0.381 · 31.12.2026 · Спираль 3 и сравнение со Спиралью 1. -->
 <!-- v0.380 · 31.12.2026 · Букварь Битполя на YouTube · 4К · 37 мин 07 с. -->
 <!-- v0.379 · 30.12.2026 · Шахматки и фазы Спирали и пирамиды, разбор кадра 1296. -->
 <!-- v0.378 · 30.12.2026 · Букварь Битполя на YouTube · Телефон · 37 мин 07 с. -->
@@ -256,7 +257,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.380</title>
+<title>Zerkalius Исследования · v0.381</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -277,7 +278,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 31.12.2026　 /　 v0.380</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 31.12.2026　 /　 v0.381</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -309,6 +310,7 @@ document.addEventListener('error', event => {
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
+    <li><span class="nv-title"><a href="spiral-3/?v=3#spiral/serp/512/131328/both/0">Спираль 3 · Шахматки, встречи и XOR</a> · <a href="#spiral-3">Как работает и чем отличается от Спирали 1</a></span> <time datetime="2026-12-31">31.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/phases/?v=379"><img class="nv-thumb" src="kvadrotron/phases/union.png" width="60" height="39" decoding="async" alt="">Шахматки и фазы · Спираль и пирамида ABCDEF</a> · <a href="kvadrotron/phases/?v=379#frame">Кадр 1296</a> · <a href="kvadrotron/phases/?v=379#centres">Карта центров</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/serp-64/?v=2"><img class="nv-thumb" src="kvadrotron/serp-64/cover.png?v=2" width="60" height="39" decoding="async" alt="">Середины спиралей Серпинского · 2–64 строки</a> · <a href="kvadrotron/serp-64/?v=2#split">Фазы</a> · <a href="kvadrotron/serp-64/?v=2#archive">Повторы XOR</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/bukvar/gallery.html?v=380"><img class="nv-thumb" src="kvadrotron/bukvar/frame-3666-2x.png" width="60" height="39" decoding="async" alt="">Букварь Битполя · Видео и картинки</a> · <a href="kvadrotron/bukvar/gallery.html?v=380#phases">От 16 до 2048 фаз</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
@@ -452,6 +454,15 @@ document.addEventListener('error', event => {
       <p><a href="filmoskop/index.html?v=4">Фильм № 01 · Девять уровней ромба</a> · 36 секунд, 72 хода. Выберите «Смотреть с музыкой» или «Без звука». Во время показа можно вращать ромб, ставить на паузу и выбирать уровни. Ноты синтезируются из движений единиц.</p>
     </li>
     <li id="kv-unfold"><b><a href="kv-unfold/?v=1">Впрямление и углы кубов</a></b> <time datetime="2026-12-27">27.12.2026</time>. Слева оригинал, справа пять способов впрямления. Маятник на 64 рядах, Ромб-2 на 64 + 63, обе ветви. Четыре угла, доля совпадений и узоры 3 × 3.</li>
+    <li id="spiral-3">
+      <b><a href="spiral-3/?v=3#spiral/serp/512/131328/both/0">Спираль 3 · Шахматки рядов и поля</a></b> <time datetime="2026-12-31">31.12.2026</time>
+      <p><b>Сравните один кадр.</b> Откройте <a href="kvadrotron/?v=286&amp;bAxis=diag#spiral/serp/8/36/both/0">Спираль 1</a> и <a href="spiral-3/?v=3&amp;bAxis=diag#spiral/serp/8/36/both/0">Спираль 3</a>. В обеих выбран сжатый «Серп», 8 рядов, 36 битов, ось B ↘ и кадр 0. В первой версии для «+» и XOR можно выбрать пары по значениям битов <code>00</code>, <code>01</code>, <code>10</code>, <code>11</code>. В третьей можно узнать, из каких рядов пришли эти биты и на какой клетке они встретились.</p>
+      <p><b>Как строится поле.</b> В «Исходной» первые четыре строки имеют вид <code>1</code>, <code>11</code>, <code>101</code>, <code>1111</code>. Программа читает строки подряд и запоминает номер ряда каждого бита. Спираль A идёт из центра вверх, затем вправо, вниз и влево. B отражает тот же путь относительно выбранной оси. В режиме «Навстречу» биты циклически сдвигаются по двум путям в противоположных направлениях.</p>
+      <p><b>Ряды.</b> Индекс ₁ означает нечётный исходный ряд, ₂ — чётный. В A+B левая половина клетки показывает A, правая — B. Например, в центре встречаются две единицы из первых рядов, а в соседней клетке слева — две единицы из рядов 4 и 2. В обоих случаях получается <code>1 ⊕ 1 = 0</code>. «Встречи» различают эти две клетки как A₁B₁ и A₂B₂.</p>
+      <p><b>Встречи.</b> В примере выше 25 клеток с парой битов. Ещё 11 заняты только A и 11 только B. У одиночных битов нет пары для XOR. <a href="spiral-3/?v=3&amp;meet=2&amp;bAxis=diag#spiral/serp/8/36/both/0">Оставьте только A₁B₂</a> — нечётный ряд A с чётным рядом B. Откройте «Инфо». Из четырёх встреч в одной биты совпали (XOR 0), в трёх различаются (XOR 1).</p>
+      <p><b>Поле.</b> Кнопки «X+Y 0» и «X+Y 1» оставляют клетки с чётной или нечётной суммой координат. Центр (0, 0) относится к первой группе. Сделайте шаг плеером. Шахматка поля остаётся на месте, а номер исходного ряда перемещается вместе с битом. Кнопка «↺ Все» возвращает все ряды, встречи и обе половины поля.</p>
+      <p><a href="spiral-3/?v=3#spiral/fib/62/1444/both/0">Фибоначчи · 62 строки</a> · <a href="spiral-3/?v=3#spiral/fib/512/91901/both/0">512 строк</a>. Для своей последовательности откройте «Строки» и вставьте по одному двоичному числу на строку. Пользовательские строки сохраняются в браузере на этом сайте. Ссылка передаёт только настройки.</p>
+    </li>
     <li id="kv-phases">
       <b><a href="kvadrotron/phases/?v=379">Шахматки и фазы Спирали и пирамиды ABCDEF</a></b> <time datetime="2026-12-30">30.12.2026</time>
       <p><a href="kvadrotron/phases/?v=379#modes">Таблица со снимками</a> · <a href="kvadrotron/phases/?v=379#centres">Почему у 32 подписей 18 или 20 центров</a> · <a href="kvadrotron/phases/?v=379#volume">Общие кубики в 3D</a> · <a href="kvadrotron/phases/?v=379#search">АктивПоиск</a>.</p>

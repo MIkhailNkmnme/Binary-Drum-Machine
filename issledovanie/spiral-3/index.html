@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Спираль 3 · Шахматки · v0.003</title>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="../../_js/fibonacci-rows.js?v=1"></script>
+<script defer src="../../_js/initial-rows.js?v=2"></script>
+<script defer src="../kvadrotron/spiral-sources.js?v=263"></script>
+<script defer src="../kvadrotron/spiral-layout.js?v=285"></script>
+<script defer src="../kvadrotron/spiral-axis.js?v=249"></script>
+<script defer src="boards.js?v=1"></script>
+<script defer src="../../_js/row-stepper.js?v=1"></script>
+<script defer src="../../mayatnik/rhomb-transport.js?v=1260"></script>
+<script defer src="../kvadrotron/spiral-strobe.js?v=268"></script>
+<script defer src="../kvadrotron/spiral-player.js?v=1"></script>
+<script defer src="app.js?v=3"></script>
+</head>
+<body>
+<div id="controls">
+<header>
+<a href="../Zerkalius-issledovanie.html#spiral-3">← Исследования</a>
+<h1>Спираль 3 <small>v0.003</small></h1>
+<select id="source" aria-label="Последовательность">
+<option value="serp">Серп · Сжатый</option><option value="fib">Фибоначчи</option>
+<option value="initial">Начальная</option><option value="serp90">Правило 90</option>
+<option value="serp-up">Серп · Перевёрнутый</option><option value="serp-not">Серп · Инверсия</option>
+<option value="serp-rhomb">Серп · Ромб</option><option value="serp-down">Ромб ↓ 90</option>
+<option value="serp-carpet">Серп · Ковёр</option><option value="custom">Своя</option>
+</select>
+<div class="group rowSteps"><label id="sizeLabel" for="rows">Рядов</label>
+<button id="rowsLess" aria-label="Уменьшить число рядов">◀</button>
+<input id="rows" type="number" min="1" max="1024">
+<button id="rowsMore" aria-label="Увеличить число рядов">▶</button></div>
+<label>Битов <input id="take" type="number" min="1"></label>
+<button id="edit" title="Посмотреть строки источника или вставить свои">≡ Строки</button>
+<label>Ось B <select id="axis"><option value="diag">↘</option><option value="anti">↗</option><option value="h">↔</option><option value="v">↕</option></select></label>
+
+<nav><a id="v0" href="../spiral-0/">Спираль 0</a><a id="v1" href="../kvadrotron/#spiral">Спирали</a></nav>
+</header>
+<div class="bar">
+<div class="group" id="layers"><b>Ряды</b></div>
+<div class="group" id="pairs"><b>Встречи</b></div>
+<div class="group" id="fields"><b>Поле</b></div>
+<button id="reset" title="Включить обе шахматки на всех полях и все встречи">↺ Все</button>
+</div>
+</div>
+<div id="sp-transport" data-floating role="group" aria-label="Плеер спиралей"></div>
+<div id="workspace">
+<aside id="rail" aria-label="Поля и масштаб">
+<button id="plus" title="Увеличить масштаб">+</button>
+<button id="minus" title="Уменьшить масштаб">−</button>
+<button id="fit" title="Вписать видимые поля целиком">Обзор</button>
+<div id="windows"></div>
+<button id="allWindows" title="Включить все пять полей">Все</button>
+<button id="digits" title="Увеличить до цифр или вписать поле">01</button>
+<button id="togglePlayer" aria-label="Показать или скрыть плеер" title="Плеер">▷</button>
+<button id="info" aria-controls="details" title="Сведения о поле" aria-expanded="false">Инфо</button>
+<button id="wide" title="Оставить только поля. Esc возвращает управление">⛶</button>
+<button id="restore" hidden title="Показать управление">☰</button>
+</aside>
+<main id="views"><button id="empty" hidden>Показать все поля</button></main>
+</div>
+<aside id="details" hidden aria-label="Сведения о поле">
+<div class="infoHead"><strong>Сведения</strong><button id="hideInfo">× Закрыть</button></div>
+<div id="cell"></div>
+<div id="stats"></div>
+<small>₁ нечётные ряды · ₂ чётные · Поле по X + Y от центра (0, 0). В A+B слева A, справа B. Кнопка вида раскрывает поле. Слева включайте поля по отдельности. Колесо меняет масштаб. Исходная показывает строки до закручивания, с собственным масштабом и сдвигом. Плеер перемещается за ↔, ширина меняется за боковые края. «С пред.» и «С 0» показывают XOR с предыдущим или нулевым кадром. Поля A, B, A+B и XOR двигаются вместе.</small>
+</aside>
+<dialog id="editor"><form id="form">
+<label for="words">По одному двоичному числу в строке</label>
+<textarea id="words" rows="16" cols="52" spellcheck="false"></textarea>
+<p id="error" role="alert"></p><div class="group"><button type="button" id="close">× Закрыть</button><button type="submit">✓ Применить</button></div>
+</form></dialog>
+</body></html>
