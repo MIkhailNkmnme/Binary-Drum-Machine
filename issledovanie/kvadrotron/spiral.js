@@ -69,7 +69,37 @@ const kvSpiral=(()=>{
    return line;
   });
  }
- const {extend,sierpinski,fibonacci,fibonacciWords}=KvSearchSource;
+ const {extend,sierpinski,fibonacci,fibonacciWordPage}=KvSearchSource;
+ const wordWindow=get('word-window'),wordRow=get('word-row'),wordBit=get('word-bit');
+ let wordPage=null,wordColorBase=0;
+ const positive=value=>/^0*[1-9]\d*$/.test(value);
+ size.addEventListener('input',()=>size.setCustomValidity(''));
+ function setWordAddress(row,bit){
+  if(source!=='fib-word')return;
+  let page;
+  try{
+   if(!positive(row)||!positive(bit)||String(bit).length>1024)throw RangeError('Введите номер ряда и бита от 1.');
+   page=fibonacciWordPage(wordPage.total,row,bit);
+  }catch(error){
+   wordRow.value=wordPage.first;wordBit.value=wordPage.bit;
+   get('word-range').textContent=error.message;
+   return;
+  }
+  readSource(source,String(page.total),undefined,undefined,page);save();
+ }
+ wordRow.onchange=()=>setWordAddress(wordRow.value,1);
+ wordBit.onchange=()=>setWordAddress(wordRow.value,wordBit.value);
+ get('word-next').onclick=()=>{if(wordPage?.next)setWordAddress(...wordPage.next)};
+ for(const input of [wordRow,wordBit,size])input.addEventListener('keydown',e=>{
+  if(source==='fib-word'&&e.key==='Enter'){e.preventDefault();input.blur()}
+ });
+ // Длинные ряды переносим только в окне источника. Текст и окраска
+ // по номерам рядов сохраняют границы исходных подстановок.
+ function wordDisplay(lines){
+  if(lines.every(line=>line.length<=8192))return lines;
+  return lines.flatMap(line=>Array.from({length:Math.ceil(line.length/2048)},(_,i)=>line.slice(i*2048,(i+1)*2048)));
+ }
+ const sourceText=()=>source==='custom'?custom:tableKinds.has(source)?[tableLine]:wordPage?.lines??rows;
  function parseRows(text){
   if(text.length>2100000)throw Error('Слишком длинная запись.');
   const lines=text.split(/\r?\n/),out=[];
@@ -88,17 +118,23 @@ const kvSpiral=(()=>{
  }
  // A moving source replaces the bit stream without resetting the spiral
  // clock, its zoom or the selected comparison. Advance both in one render.
- function readSource(kind,n,take,liveStep){
+ function readSource(kind,n,take,liveStep,page){
   if(liveStep===undefined){setPitch(0,overview);pendulum.stopAll()}
   source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
   const fromTable=tableKinds.has(source),isPend=source==='pend';
   pendulum.show(isPend);sourceGap=1;
   let generated;
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
-  size.max=isCycle(source)?1001:carpet?5:source==='fib-word'?fibonacciWords.length:512;
-  const defaults={initial:8,fib:256,'fib-word':fibonacciWords.length,'serp-carpet':3};
-  const dim=number(n,1,+size.max,defaults[source]??(serpi?32:39));
-  size.value=dim;
+  const isWord=source==='fib-word';
+  wordPage=null;wordColorBase=0;wordWindow.hidden=true;
+  // Храним большое число рядов десятичной строкой, включая ссылки и F5.
+  size.type=isWord?'text':'number';
+  size.inputMode='numeric';
+  if(isWord)size.removeAttribute('max');
+  else size.max=isCycle(source)?1001:carpet?5:512;
+  const defaults={initial:8,fib:256,'serp-carpet':3};
+  const dim=isWord?(positive(n)?String(BigInt(n)):'17'):number(n,1,+size.max,defaults[source]??(serpi?32:39));
+  size.setCustomValidity('');size.value=dim;
   get('dimension').hidden=source==='custom'||isCycle(source)||fromTable;
   get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||source==='serp-down'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
   if(isPend){
@@ -107,7 +143,17 @@ const kvSpiral=(()=>{
   else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
   else if(isCycle(source))rows=SpiralLayout.cycleRows(cyclePeriod,dim);
   else if(source==='fib')rows=fibonacci(dim);
-  else if(source==='fib-word')rows=fibonacciWords.slice(0,dim);
+  else if(isWord){
+   wordPage=page??fibonacciWordPage(dim);
+   const {lines,first,bit,next}=wordPage;
+   wordColorBase=Number((first-1n)%256n);
+   rows=wordDisplay(lines);
+   wordWindow.hidden=!next&&first===1n&&bit===1n;
+   wordRow.value=first;wordBit.value=bit;
+   get('word-next').disabled=!next;
+   const last=first+BigInt(lines.length-1);
+   get('word-range').textContent=(first===last?'Ряд '+first:'Ряды '+first+'–'+last)+(next?' · часть':' · конец');
+  }
   else if(serpi)rows=sierpinski(source,dim);
   else{
    // Длинную строку переносим только в левом окне. В ссылке и редакторе
@@ -117,7 +163,7 @@ const kvSpiral=(()=>{
    rows=input.flatMap(line=>Array.from({length:Math.ceil(line.length/wrap)},(_,i)=>line.slice(i*wrap,(i+1)*wrap)));
   }
   width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,1+(line.length-1)*sourceGap),0);
-  axis=dim%2?dim:dim-1;
+  if(source==='triangle')axis=dim%2?dim:dim-1;
   get('custom').setAttribute('aria-pressed',source==='custom');
   const title='Источник · '+(source==='custom'?'Своя':generated?.title||tableKinds.get(source)||kinds.get(source));
   fields[0].canvas.setAttribute('aria-label',title);
@@ -127,9 +173,13 @@ const kvSpiral=(()=>{
   bits=rows.join('');
   // The bit keeps its source row through both shifts and the reflection.
   rowByBit=new Uint16Array(bits.length);
-  rows.forEach((row,y)=>rowByBit.fill(y,starts[y],starts[y]+row.length));
+  let offset=0;
+  (wordPage?.lines??rows).forEach((row,y)=>{
+   rowByBit.fill(y,offset,offset+row.length);offset+=row.length;
+  });
   length.max=limit.max=bits.length;
-  get('full').firstElementChild.textContent='Все '+bits.length;
+  get('full').firstElementChild.textContent=(wordWindow.hidden?'Все ':'Часть ')+bits.length;
+  setViewHint(get('full'),wordWindow.hidden?'Взять все биты выбранных строк':'Взять все биты текущего фрагмента');
   for(const b of choices)b.setAttribute('aria-pressed',b.dataset.source===source);
   const used=number(take,1,bits.length,bits.length);
   if(liveStep===undefined)pendLimit=isPend&&used<bits.length?used:undefined;
@@ -1032,7 +1082,7 @@ const kvSpiral=(()=>{
  let palette,negative,normalPixels,negativePixels,darkInk;
  const rowPaint={
   tone(id,bit,flip){
-   return rowStart+2*(rowByBit[id]&255)+Number((bit==='1')!==flip);
+   return rowStart+2*((wordColorBase+rowByBit[id])&255)+Number((bit==='1')!==flip);
   },
   xor(i,j,u,v,flip){
    return u===v?(flip?slot.xor1:slot.xor0):rowPaint.tone(u==='1'?i:j,'1',flip);
@@ -1576,7 +1626,7 @@ const kvSpiral=(()=>{
     if(gridMode||focused===deltaIndex)at(fields[deltaIndex],k);
    }
   }
-  const label=i=>i<0?'пусто':(rowColors?'строка '+(rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
+  const label=i=>i<0?'пусто':(rowColors?'строка '+(wordPage?wordPage.first+BigInt(rowByBit[i]):rowByBit[i]+1)+' · ':'')+'№'+(i+1)+' = '+bits[i];
   const sample=(id,ch)=>[label(id),arrivals.describe(p,ch,motion,step,arrows)].filter(Boolean).join(' ');
   const order=sourceOrder&&a>=0&&b>=0&&[3,4,deltaIndex,largeXorIndex].includes(hover?.field)
    ?(swapInputs(a,b)?'Слева B · Справа A · ':'Слева A · Справа B · '):'';
@@ -1950,7 +2000,9 @@ const kvSpiral=(()=>{
   else location.assign(url.href);
  };
  function stateOfFrame(){
-  const state=[source,+size.value,count,motion,step];
+  const n=wordPage?String(wordPage.total):size.value;
+  const state=[source,Number.isSafeInteger(+n)?+n:n,count,motion,step];
+  if(wordPage&&(wordPage.first!==1n||wordPage.bit!==1n))state.push(wordPage.first+'.'+wordPage.bit);
   if(source==='custom')state.push(custom.join('.'));
   if(isCycle(source))state.push(cyclePeriod);
   if(tableKinds.has(source))state.push(tableCode);
@@ -1975,7 +2027,7 @@ const kvSpiral=(()=>{
   const url=layout.write(SpiralAxis.write(new URL(location.href),bAxis.id));
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
-  params.set('v','286');params.set('grid',cellGrid?'1':'0');
+  params.set('v','287');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2030,7 +2082,13 @@ const kvSpiral=(()=>{
    try{custom=parseRows(text.replaceAll('.','\n'))}catch{error='В ссылке неверная последовательность.'}
   }
   if(src==='pend')pendulum.configure(state);
-  setMotion(mode);readSource(error?'triangle':src,n,take);
+  let page;
+  if(src==='fib-word'&&text){
+   const address=String(text).match(/^([1-9]\d*)\.([1-9]\d{0,1023})$/);
+   if(address&&positive(n))try{page=fibonacciWordPage(n,address[1],address[2])}catch{}
+   if(!page)error='В ссылке неверная позиция в слове Фибоначчи.';
+  }
+  setMotion(mode);readSource(error?'triangle':src,n,take,undefined,page);
   if(restoring||squareTag)history.replaceState(history.state,'',layout.write(new URL(location.href)));
   if(source==='pend'&&state[8]!==undefined&&count===bits.length){
    pendLimit=number(state[8],count,1568771,undefined);
@@ -2116,7 +2174,7 @@ const kvSpiral=(()=>{
  get('cancel').onclick=()=>{showPanel(null);groups.focusSource()};
  editor.oninput=check;
  get('import').onclick=()=>{
-  editor.value=tableKinds.has(source)?tableLine:(source==='custom'?custom:rows).join('\n');check();editor.focus();
+  editor.value=sourceText().join('\n');check();editor.focus();
  };
  for(const b of edit.querySelectorAll('[data-sample]'))b.onclick=()=>{
   editor.value=b.dataset.sample;check();editor.focus();editor.select();
@@ -2139,7 +2197,7 @@ const kvSpiral=(()=>{
    if(fields[0].section.hidden)showAll();
    pendulum.expand();return;
   }
-  if(kind===source)return;
+  if(kind===source)return
   // Для сравнения источников сохраняем число рядов в пределах нового режима.
   const byRows=kind==='fib'||kind==='fib-word'||kind.startsWith('serp')&&kind!=='serp-carpet';
   const n=byRows&&source!=='serp-carpet'&&source!=='custom'&&!tableKinds.has(source)
@@ -2150,6 +2208,13 @@ const kvSpiral=(()=>{
   stop();setMotion(b.dataset.motion);move(step);save();
  };
  size.onchange=()=>{
+  if(wordPage&&!positive(size.value)){
+   size.value=wordPage.total;
+   size.setCustomValidity('Введите целое число рядов от 1.');
+   size.reportValidity();
+   return;
+  }
+  size.setCustomValidity('');
   if(source==='pend')pendulum.resize(size.valueAsNumber);
   else{readSource(source,size.value);save()}
  };
@@ -2575,7 +2640,7 @@ const kvSpiral=(()=>{
   showDigits:()=>cellDigits,
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
-  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:(source==='custom'?custom:tableKinds.has(source)?[tableLine]:rows).join('\n')+'\n'}),
+  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:sourceText().join('\n')+'\n'}),
   stop:pausePlayers,
   restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });

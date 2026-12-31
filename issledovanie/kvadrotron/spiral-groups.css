@@ -75,3 +75,13 @@
 @media(max-width:740px){
  #spiral #sp-groups{flex-basis:100%}
 }
+#spiral #sp-list-size [data-word-window]:not([hidden]){display:grid;gap:1px}
+#spiral #sp-list-size [data-word-window] label{white-space:nowrap}
+#spiral #sp-list-size [data-word-window] input,
+#spiral #sp-list-size input[data-size]:not([max]){
+ width:66px;min-width:0;height:24px;padding:0 3px;border:1px solid #496980;
+ background:#0d1b26;color:var(--a);font:600 12px/1 monospace;text-align:center
+}
+#spiral #sp-list-size [data-word-range]{
+ padding:4px;text-align:center;overflow-wrap:anywhere;font-size:11px;color:#bdaaff
+}

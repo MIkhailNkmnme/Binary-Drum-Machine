@@ -18,10 +18,43 @@ const KvSearchSource=(()=>{
    return row;
   });
  }
- // Whole words only. The next substitution would exceed the search row limit.
+ // Пресет поиска ограничен 4096 битами на строку. У источника свой генератор.
  const fibonacciWords=['0','01'];
  while(fibonacciWords.at(-1).length+fibonacciWords.at(-2).length<=4096){
   fibonacciWords.push(fibonacciWords.at(-1)+fibonacciWords.at(-2));
+ }
+ // Ряды нумеруются с 1. W₁=0, W₂=01, Wₖ=Wₖ₋₁Wₖ₋₂.
+ // Строим только нужное окно. Все более длинные слова начинаются
+ // с того же префикса, поэтому глубина зависит от адреса, а не от N.
+ function fibonacciWordPage(total,first=1n,bit=1n,capacity=1568771){
+  total=BigInt(total);first=BigInt(first);bit=BigInt(bit);
+  if(first<1n||first>total||bit<1n||!Number.isSafeInteger(capacity)||capacity<1||capacity>1568771)
+   throw RangeError('Проверьте номер ряда и бита.');
+  const end=bit-1n+BigInt(capacity),lens=[0n,1n,2n],words=['','0','01'];
+  while(lens.at(-1)<=end&&BigInt(lens.length)<=total){
+   const len=lens.at(-1)+lens.at(-2);
+   lens.push(len);
+   if(len<=capacity)words.push(words.at(-1)+words.at(-2));
+  }
+  // Срез [from,to) без построения или округления пропущенной части.
+  function slice(k,from,to){
+   if(k<words.length)return words[k].slice(Number(from),Number(to));
+   const split=lens[k-1];
+   if(to<=split)return slice(k-1,from,to);
+   if(from>=split)return slice(k-2,from-split,to-split);
+   return slice(k-1,from,split)+slice(k-2,0n,to-split);
+  }
+  let room=BigInt(capacity),offset=bit-1n,row=first;
+  const lines=[];
+  while(row<=total&&room){
+   const k=Number(row>=lens.length?lens.length-1:row);
+   if(offset>=lens[k])throw RangeError('В ряду '+row+' всего '+lens[k]+' бит.');
+   const take=lens[k]-offset<room?lens[k]-offset:room;
+   lines.push(slice(k,offset,offset+take));
+   room-=take;offset+=take;
+   if(offset===lens[k]){row++;offset=0n}
+  }
+  return {total,first,bit,lines,next:row<=total?[row,offset+1n]:null};
  }
  function sierpinski(kind,n){
   if(kind==='serp-carpet'){
@@ -67,6 +100,6 @@ const KvSearchSource=(()=>{
   }
   return positions;
  }
- return {extend,sierpinski,squarePath,fibonacci,fibonacciWords};
+ return {extend,sierpinski,squarePath,fibonacci,fibonacciWords,fibonacciWordPage};
 })();
 if(typeof module!=='undefined')module.exports=KvSearchSource;

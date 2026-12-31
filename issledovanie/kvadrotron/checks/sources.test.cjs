@@ -64,3 +64,46 @@ test('Слово Фибоначчи · полные подстановки до 
  }
  assert.ok(expected.length>4096);
 });
+
+const {fibonacciWordPage}=require('../spiral-sources.js');
+test('Слово Фибоначчи · полные ряды 1–28 и продолжение без пропуска бита',()=>{
+ const expected=['0'];
+ for(let i=1;i<29;i++)expected.push(expected.at(-1).replace(/[01]/g,b=>b==='0'?'01':'0'));
+ for(const n of [1,2,17,18,20,28]){
+  const page=fibonacciWordPage(n);
+  assert.deepEqual(page.lines,expected.slice(0,n));
+  assert.equal(page.next,null);
+ }
+ const a=fibonacciWordPage(29),b=fibonacciWordPage(29,...a.next);
+ assert.equal(a.lines.join('').length,1568771);
+ assert.equal(b.next,null);
+ assert.equal(a.lines.join('')+b.lines.join(''),expected.join(''));
+ assert.deepEqual(fibonacciWordPage(29,29,832040).lines,[expected[28].at(-1)]);
+ assert.throws(()=>fibonacciWordPage(29,29,832041),RangeError);
+});
+
+test('Слово Фибоначчи · малые окна и переходы на границах рядов',()=>{
+ for(const cap of [1,2,3,5,13,31,144]){
+  let address=[1n,1n],stream='';
+  while(address){
+   const page=fibonacciWordPage(12,...address,cap);
+   stream+=page.lines.join('');
+   address=page.next;
+  }
+  assert.equal(stream,fibonacciWords.slice(0,12).join(''));
+ }
+ assert.throws(()=>fibonacciWordPage(12,13),RangeError);
+ assert.throws(()=>fibonacciWordPage(0),RangeError);
+});
+
+test('Слово Фибоначчи · адрес за пределами точных целых Number',()=>{
+ let a=1n,b=2n;
+ for(let i=1;i<100;i++)[a,b]=[b,a+b];
+ // W101 = W100 W99, после W100 начинается точная копия начала W99.
+ const n=10n**30n;
+ for(const row of [101n,n]){
+  const page=fibonacciWordPage(n,row,a+1n,100);
+  assert.equal(page.lines[0],fibonacciWords[10].slice(0,100));
+  assert.deepEqual(page.next,[row,a+101n]);
+ }
+});

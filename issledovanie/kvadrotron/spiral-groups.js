@@ -142,7 +142,7 @@ function mountSpiralGroups(dialog,enclosures){
  const heading=q('#sp-heading');
  nav.prepend(heading);
  const sourceGroup=group('source','источник','#8ce2ff',[q('#sp-build'),q('#sp-sources'),...source.querySelectorAll('[data-source],[data-custom]')]);
- group('size','размер','#bdaaff',[dim,length,q('[data-length-slider]'),q('[data-full]'),q('#sp-square')]);
+ const sizeGroup=group('size','размер','#bdaaff',[dim,q('[data-word-window]'),length,q('[data-length-slider]'),q('[data-full]'),q('#sp-square')]);
  group('move','движение','#ff9fad',[...motion.children]);
  const screenMenu=group('screen','экран','#94c4ff',[
   ...screen.querySelectorAll('[data-wide]'),...wideNav.children,q('#sp-hints'),home
@@ -238,7 +238,13 @@ function mountSpiralGroups(dialog,enclosures){
  },true);
  nav.addEventListener('click',e=>{
   const b=e.target.closest('.sp-group-list button');
-  if(!b||b.closest('#sp-list-zoom'))return;
+  if(!b||b.closest('#sp-list-zoom')||b.hasAttribute('data-word-next'))return;
+  if(b.dataset.source==='fib-word'){
+   choose(sizeGroup,true);
+   const input=q('[data-size]');
+   input.focus({preventScroll:true});input.select();
+   return;
+  }
   closeLoose();
  });
  // Fill the gaps in the top row first, then wrap the remaining titles below.
