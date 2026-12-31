@@ -1,19 +1,19 @@
 (() => {
   'use strict';
-  const {spiralRing,spiralPoint:point,snakeBend,snakeTail,lastInnerSnake,snakeCounts:counts,drawVisits}=window.RhombLevelScale;
+  const {spiralRing,spiralPoint:point,moveCount,centerValue}=window.RhombLevelScale;
   const content=document.querySelector('#content'),dialog=document.querySelector('dialog');
   const params=new URLSearchParams(location.search);
   const limit=65536;
   let n=Math.min(limit,Math.max(1,Math.floor(Number(params.get('n'))||30)));
-  let mirror=params.get('mirror')==='1',firstRing=Math.min(128,Math.max(1,Math.floor(Number(params.get('ring'))||1))),firstNumber=0;
+  let mirror=params.get('mirror')==='1',firstRing=Math.min(128,Math.max(1,Math.floor(Number(params.get('ring'))||1))),firstNumber=1;
   const mode=()=>mirror?'snakesBack':'snakes';
   const gridColor='#395266',ink='#e2f6ff',cyan='#78dcff',mint='#75efc4',gold='#ffda77';
   const pair=p=>'('+p.x+', '+p.z+')';
   const range=(a,b)=>a===b?String(a):a+'–'+b;
-  const link=(i,kind,layer=false)=>'level-scale.html?v=1265&display=excel&excel3d=1&excelMode='+kind+
-    '&n='+Math.max(1,n,i)+'&excelMoves=0&excelOnes=1&excelTurn='+i+'&excelRow='+kind+'.'+(i+1)+
+  const link=(i,kind,layer=false)=>'level-scale.html?v=1269&display=excel&excel3d=1&excelMode='+kind+
+    '&n='+Math.max(1,n,i)+'&excelMoves=0&excelOnes=1&excelTurn='+moveCount(i,kind)+'&excelRow='+kind+'.'+(i+1)+
     (layer?'&excelLayer='+i:'')+'&excelCamera=0,1.5707963267948966,'+
-    (layer&&kind==='snakes'&&i>=169&&i<=lastInnerSnake?1.5:1)+',1,0.5';
+    '1,1,0.5';
   function history(i,end,kind){
     return Array.from({length:end+1},(_,k)=>point(i,k,kind));
   }
@@ -50,40 +50,42 @@
       ctx.beginPath();ctx.moveTo(2,off);ctx.lineTo(size-2,off);
       ctx.moveTo(off,2);ctx.lineTo(off,size-2);ctx.stroke();
     }
-    const last=path.length-1;
-    for(let k=0;k<=last;k++){
-      const [x,y]=xy(path[k]),start=k===Math.max(0,from-1),end=k===last&&last>0,old=k<from-1;
-      if(path[k+8]?.repeatAt===k)continue;
-      const color=end?gold:start?mint:k===focus&&k>0?'#e6b1ff':old?'#718da3':cyan;
-      const h=cell*(small?.48:.455);
-      ctx.fillStyle=end?'#634e21':start?'#124d46':k===focus&&k>0?'#44315a':old?'#13293a':'#17445b';
-      const hit=path[k].repeatAt!=null;
-      if(bits)ctx.fillStyle=(last-k)%2?'#145643':'#243e52';
-      if(hit)ctx.fillStyle='#e92537';
-      ctx.fillRect(x-h,y-h,2*h,2*h);
-      if(!small&&(end||start||k===focus)){
-        ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.strokeRect(x-h,y-h,2*h,2*h);
+    if(bits){
+      // Вторая ветвь — поворот первой на 180° вокруг центра.
+      drawPath(path,1);
+      drawPath(path.map(p=>({x:-p.x,z:-p.z})),-1);
+    }else drawPath(path,1);
+    function drawPath(path,branch){
+      const last=path.length-1;
+      for(let k=0;k<=last;k++){
+        const [x,y]=xy(path[k]),start=k===Math.max(0,from-1),end=k===last&&last>0,old=k<from-1;
+        if(k===0&&branch<0)continue;
+        const color=end?gold:start?mint:k===focus&&k>0?'#e6b1ff':old?'#718da3':cyan;
+        const h=cell*(small?.48:.455);
+        ctx.fillStyle=end?'#634e21':start?'#124d46':k===focus&&k>0?'#44315a':old?'#13293a':'#17445b';
+        if(bits)ctx.fillStyle=k?(branch>0?'#145643':'#174769'):path[0].label?'#00664d':'#243e52';
+        ctx.fillRect(x-h,y-h,2*h,2*h);
+        if(!small&&(end||start||k===focus)){
+          ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.strokeRect(x-h,y-h,2*h,2*h);
+        }
+        const font=Math.min(18,cell*(k<10?.39:k<100?.32:k<1000?.26:.20));
+        if(font>=7){
+          ctx.fillStyle=bits?'#fff':color;ctx.font='bold '+font+'px ui-monospace,Consolas,monospace';
+          ctx.fillText(bits?(k?1:path[0].label):k,x,y+.6,cell*.8);
+        }
       }
-      const font=Math.min(18,cell*(k<10?.39:k<100?.32:k<1000?.26:.20));
-      if(font>=7){
-        ctx.fillStyle=hit||bits?'#fff':color;ctx.font='bold '+font+'px ui-monospace,Consolas,monospace';
-        const bit=(last-k)%2;
-        if(hit)drawVisits(ctx,path[k].visits??2,bit,x,y+.6,cell*.68);
-        else ctx.fillText(bits?bit:k,x,y+.6,cell*.8);
+      // Треугольная головка указывает в сторону движения, в том числе на входе в виток.
+      for(let k=Math.max(1,from);k<=last;k++){
+        const a=path[k-1],b=path[k],[u,v]=xy(a);
+        const dx=b.x-a.x,dz=b.z-a.z;
+        const len=Math.min(21,cell*(small?.85:bits?.29:.45)),tip=len*.39;
+        ctx.save();ctx.translate(u+dx*cell/2,v+dz*cell/2);ctx.rotate(Math.atan2(dz,dx));
+        ctx.fillStyle=k===last?gold:bits?(branch>0?mint:cyan):k===from?mint:ink;
+        ctx.beginPath();ctx.moveTo(-len/2,-tip*.27);ctx.lineTo(len/2-tip,-tip*.27);
+        ctx.lineTo(len/2-tip,-tip*.78);ctx.lineTo(len/2,0);ctx.lineTo(len/2-tip,tip*.78);
+        ctx.lineTo(len/2-tip,tip*.27);ctx.lineTo(-len/2,tip*.27);ctx.closePath();ctx.fill();
+        ctx.restore();
       }
-    }
-    // Треугольная головка указывает в сторону движения, в том числе на входе в виток.
-    for(let k=Math.max(1,from);k<=last;k++){
-      if(k>1&&path[k+8]?.repeatAt===k)continue;
-      const a=path[k-1],b=path[k],[u,v]=xy(a);
-      const dx=b.x-a.x,dz=b.z-a.z;
-      const len=Math.min(21,cell*(small?.85:bits||path[last].repeatAt!=null?.29:.45)),tip=len*.39;
-      ctx.save();ctx.translate(u+dx*cell/2,v+dz*cell/2);ctx.rotate(Math.atan2(dz,dx));
-      ctx.fillStyle=k===last?gold:k===from?mint:ink;
-      ctx.beginPath();ctx.moveTo(-len/2,-tip*.27);ctx.lineTo(len/2-tip,-tip*.27);
-      ctx.lineTo(len/2-tip,-tip*.78);ctx.lineTo(len/2,0);ctx.lineTo(len/2-tip,tip*.78);
-      ctx.lineTo(len/2-tip,tip*.27);ctx.lineTo(-len/2,tip*.27);ctx.closePath();ctx.fill();
-      ctx.restore();
     }
   }
   let diagrams=[];
@@ -103,8 +105,8 @@
     return '<div class="legend"><strong>Вид сверху</strong><b>+X →　+Z ↓</b><span class="start">Начало участка</span><span class="end">Последний ход</span><span>Нажмите на схему для увеличения</span></div>';
   }
   function pages(first,last,max,step,unit){
-    return '<div class="pages"><label>'+unit+' <input type="number" min="'+(unit==='Виток'?1:0)+'" max="'+max+'" value="'+first+'" data-first></label>'+
-      '<div class="picks"><button data-delta="-'+step+'" '+(first<=(unit==='Виток'?1:0)?'disabled':'')+'>← Назад</button>'+
+    return '<div class="pages"><label>'+unit+' <input type="number" min="'+1+'" max="'+max+'" value="'+first+'" data-first></label>'+
+      '<div class="picks"><button data-delta="-'+step+'" '+(first<=1?'disabled':'')+'>← Назад</button>'+
       '<button data-delta="'+step+'" '+(last>=max?'disabled':'')+'>Далее →</button></div></div>';
   }
   function rings(){
@@ -125,69 +127,51 @@
       legend()+'<table><thead><tr><th>Виток и размер</th><th>Путь по клеткам</th><th>Направление и длина</th></tr></thead><tbody>'+rows+'</tbody></table>'+
       pages(firstRing,last,128,4,'Виток')+'<p>Виток <strong>r</strong> содержит <strong>8r</strong> ходов. Его границы — от (2r − 1)² до (2r + 1)² − 1 включительно.</p>';
   }
+  function paired(i,size){
+    const kind=mode(),steps=moveCount(i,kind),path=history(i,steps,kind);
+    path[0].label=centerValue(i,steps,kind);
+    const r=spiralRing(2*steps),p=path[steps];
+    const image=diagram('Число '+i+' · '+countText(steps),path,1,r,size||Math.min(382,(2*r+1)*42+12),0,true);
+    const ends=steps?pair(p)+' и '+pair({x:-p.x,z:-p.z}):'Ось (0, 0)';
+    const formula=steps+' + '+path[0].label+' + '+steps+' = '+i;
+    const open='<a href="'+link(i,kind,true)+'">Открыть ряд в 3D ↗</a>';
+    return {steps,r,image,ends,formula,open,path};
+  }
   function numbers(){
     const last=Math.min(n,firstNumber+9);
-    const tail=i=>!mirror&&i>=9&&i<=lastInnerSnake?snakeTail(i,mode(),-1):null;
     let rows='';
     for(let i=firstNumber;i<=last;i++){
-      const path=history(i,i,mode()),inside=tail(i);
-      if(inside)for(const [step,cell] of inside)path[step]=cell;
-      const p=path[i],r=inside?1:spiralRing(i);
-      const prev=i?(tail(i-1)?.get(i-1)??point(i-1,i-1,mode())):null;
-      const dist=prev?Math.abs(p.x-prev.x)+Math.abs(p.z-prev.z):0;
+      const {steps,r,image,ends,formula,open,path}=paired(i);
       const runs=segments(path,1);
-      rows+='<tr><th scope="row"><div class="name">Число '+i+'</div><div class="metric">Ряд '+(i+1)+'</div><small>'+
-        (inside?'Край 3×3 · '+countText(i):r?'Виток '+r+' · '+countText(i):'Верхний ноль')+'</small></th><td>'+
-        diagram('Число '+i+' · ряд '+(i+1),path,1,r,inside?196:Math.min(382,(2*r+1)*42+12),0,!!inside)+'</td><td>'+
-        (i?'<div class="accent">'+runs.slice(0,10).map(s=>s.arrow+' '+(s.end-s.start+1)).join('　')+(runs.length>10?' …':'')+'</div>':'')+
-        '<p class="result">Конечный ноль <strong class="end">'+pair(p)+'</strong></p>'+
-        (inside?'<strong style="color:#ff8585">'+counts(i)+'</strong>':'')+
-        (prev?'<p>От '+pair(prev)+' по X и Z — <strong class="'+(dist===1?'start':'end')+'">'+countText(dist)+'</strong></p>':'')+
-        '<a href="'+link(i,mode(),true)+'">Открыть ряд в 3D ↗</a></td></tr>';
+      rows+='<tr><th scope="row"><div class="name">Число '+i+'</div><div class="metric">'+countText(steps)+'</div><small>'+
+        (r?'Виток '+r:'Ось')+'</small></th><td>'+image+'</td><td><div class="accent">'+formula+'</div>'+
+        '<p>'+runs.slice(0,10).map(s=>s.arrow+' '+(s.end-s.start+1)).join('　')+(runs.length>10?' …':'')+'</p>'+
+        '<p class="result">Концы ветвей <strong class="end">'+ends+'</strong></p>'+open+'</td></tr>';
     }
-    return '<p class="intro">Каждое число начинает в центре своей плоскости. В «Змеях · 3 −Z» числа 9–'+lastInnerSnake+' продолжают путь внутри 3×3. Для них показаны биты, для остальных — номера ходов. Расстояние между концами соседних рядов считаем по клеткам X и Z.</p>'+
+    return '<p class="intro">За ход из центра выходят две единицы в противоположные стороны. В центре остаётся 0 у чётных и 1 у нечётных. Стрелки в правом столбце описывают зелёную ветвь. Голубая идёт в противоходе.</p>'+
       '<div class="pages"><label>Вариант <select data-mirror><option value="0">Змеи · 3 −Z</option><option value="1" '+(mirror?'selected':'')+'>Змеи · 3 +Z</option></select></label>'+
       '<label>До числа <input type="number" data-count min="1" max="'+limit+'" value="'+n+'"></label><button data-jump>Начать с числа 7</button></div>'+
-      legend()+'<table><thead><tr><th>Число и ряд</th><th>Ходы из центра</th><th>Повороты и конец пути</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      legend()+'<table><thead><tr><th>Число</th><th>Две ветви</th><th>Сумма и движение</th></tr></thead><tbody>'+rows+'</tbody></table>'+
       pages(firstNumber,last,n,10,'Число');
   }
+  function cards(first,last,size){
+    let out='';
+    for(let i=first;i<=last;i++){
+      const {image,formula,steps}=paired(i,size);
+      out+='<article id="snake-'+i+'"><h3><a href="'+link(i,mode(),true)+'">Число '+i+' · '+countText(steps)+' ↗</a></h3>'+
+        image+'<p>'+formula+'</p></article>';
+    }
+    return out;
+  }
   function jump(){
-    const paths=[
-      ['1. Линия конечных нулей',history(0,9,'stairs'),'Если продолжить линию нулей 0–8 по той же спирали, следующий ноль окажется слева от восьмого.'],
-      ['2. Путь числа 8',history(8,9,'snakes'),'Число 8 уже остановилось. Если сделать ещё шаг по его спирали, он пойдёт вниз.'],
-      ['3. Путь числа 9',[...history(9,8,'snakes'),snakeBend(9,'snakes',-1)],'С шага 8 ноль возвращается вниз в клетку первого шага. Красным отмечены два нуля в одной клетке.']
-    ];
-    return '<p class="intro">Вариант «Змеи · 3 −Z». На первых двух схемах ход 9 показан для сравнения. Третья схема показывает реальное построение числа 9.</p>'+
-      legend()+'<div class="compare">'+paths.map(([title,path,text])=>'<article><h3>'+title+'</h3>'+
-      diagram(title,path,1,2,314,8)+'<strong class="end">'+pair(path[8])+' '+direction(path[8],path[9])+' '+pair(path[9])+'</strong><p>'+text+'</p></article>').join('')+
-      '</div><p class="note">У числа 8 конечный ноль в <strong>(−1, 1)</strong>. У числа 9 он в <strong>(−1, 0)</strong>. Сверху эти клетки соседние. В 3D они находятся в разных слоях.</p>'+
-      '<a href="#numbers" data-jump>Сравнить ряды 8–11 →</a>　<a href="#bend">Повернуть шаг 9 →</a>';
+    return '<p class="intro">Для 8 и 9 четыре пары занимают весь край 3×3. В центре у восьмёрки 0, у девятки 1. Для 10 пятая пара выходит на край 5×5.</p>'+
+      legend()+'<div class="compare">'+cards(8,10,260)+'</div><a href="#numbers" data-jump>Сравнить соседние ряды →</a>';
   }
   function bend(){
-    const original=history(9,9,'snakes'),turned=original.slice();
-    turned[9]=snakeBend(9,'snakes',1);
-    let cards='';
-    for(let i=9;i<=lastInnerSnake;i++){
-      const path=history(i,8,'snakes').concat([...snakeTail(i,'snakes',-1).values()]);
-      const title='Число '+i+' · ряд '+(i+1);
-      cards+='<article id="snake-'+i+'"><h3><a href="'+link(i,'snakes',true)+'">'+title+' ↗</a></h3>'+
-        diagram(title,path,1,1,174,0,true)+'<p>'+counts(i)+'</p></article>';
-    }
-    const url=link(9,'snakes',true);
-    const card=(title,path,href,description)=>'<article><h3>'+title+'</h3>'+
-      diagram(title,path,1,2,314,8)+'<strong class="end">'+pair(path[8])+' '+direction(path[8],path[9])+' '+pair(path[9])+'</strong>'+
-      '<p>'+description+'</p><a href="'+href+'">Открыть в 3D ↗</a></article>';
-    const grid='<div class="compare" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">';
-    const jumps=Array.from({length:(lastInnerSnake-8)/8},(_,j)=>'<button data-go="'+(j*8+9)+'">'+(j*8+9)+'–'+(j*8+16)+'</button>').join('');
-    return '<p class="intro">«Змеи · 3 −Z». После восьмого шага путь продолжается по краю 3×3. Красным выделены повторные попадания. Жёлтая стрелка показывает последний шаг. Нажмите на схему для увеличения или на заголовок для перехода в 3D.</p>'+
-      '<div class="legend"><a href="'+link(256,'snakes',true)+'">Число 256 в 3D · 8 × 32 + 1 ↗</a>'+
-      '<a href="'+link(lastInnerSnake,'snakes',true)+'">Число '+lastInnerSnake+' в 3D · 8 × 36 + 1 ↗</a></div>'+
-      '<div class="pages"><div class="picks">'+jumps+'</div></div>'+
-      '<div class="compare inner-snakes">'+cards+
-      '</div><h2 style="margin:20px 0 10px">Число 9 · варианты выхода за границу</h2>'+grid+
-      card('Исходный путь',original,url+'&excelBends=off','После восьмого шага ноль уходит влево.')+
-      card('Конец ↻ 90°',turned,url+'&excelBends=snakes.10.1','Ноль уходит вверх в свободную клетку.')+
-      '</div>';
+    const jumps=Array.from({length:35},(_,j)=>'<button data-go="'+(j*8+10)+'">'+(j*8+10)+'–'+Math.min(288,j*8+17)+'</button>').join('');
+    return '<p class="intro">Обе ветви расширяются без повторов. Жёлтым отмечен последний шаг каждой ветви. Нажмите на схему для увеличения или на заголовок для перехода в 3D.</p>'+
+      '<div class="legend"><a href="'+link(256,mode(),true)+'">256 · 128 пар ↗</a><a href="'+link(288,mode(),true)+'">288 · 144 пары ↗</a></div>'+
+      '<div class="pages"><div class="picks">'+jumps+'</div></div><div class="compare inner-snakes">'+cards(10,288,174)+'</div>';
   }
   function render(){
     const section=location.hash.slice(1),view=['numbers','jump','bend'].includes(section)?section:'rings';
@@ -209,10 +193,10 @@
     if(b.hasAttribute('data-diagram'))return showDiagram(+b.dataset.diagram);
     if(b.hasAttribute('data-jump')){
       e.preventDefault();firstNumber=7;n=Math.max(n,10);
-      if(location.hash!=='#numbers'){mirror=false;location.hash='numbers';return;}
+      if(location.hash!=='#numbers'){location.hash='numbers';return;}
     }else if(b.hasAttribute('data-delta')){
       const step=+b.dataset.delta;
-      if(location.hash==='#numbers')firstNumber=Math.max(0,firstNumber+step);
+      if(location.hash==='#numbers')firstNumber=Math.max(1,firstNumber+step);
       else firstRing=Math.max(1,firstRing+step);
     }else return;
     render();

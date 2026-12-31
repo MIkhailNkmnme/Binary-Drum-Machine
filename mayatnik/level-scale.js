@@ -653,6 +653,7 @@
       if(layer!=null)q.set('excelLayer',layer);
       else q.delete('excelLayer');
       if(team.excelDepth?.showSpiralOnes())q.set('excelOnes','1');
+      else if(mirroredSnake(excelMode))q.set('excelOnes','0');
       else q.delete('excelOnes');
       if(excelMode==='split'||excelMode==='right'||excelMode==='down')q.set('excelPhase',team.excelDepth.phase());
       else q.delete('excelPhase');
@@ -691,7 +692,7 @@
     sync();
     panels.forEach(p=>p.layout());
     bits.updateHighlights();
-    team.excelDepth=mountExcelDepth(root,scale,query,()=>save(scale.board));
+    team.excelDepth=mountExcelDepth(root,scale,query,()=>save(scale.board),bits.searchBox);
   }
 
   const defaultSearchRows=256;
@@ -708,7 +709,7 @@
     return rows;
   }
 
-  function mountSequencePicker(pattern,searchNow,saved) {
+  function mountSequencePicker(pattern,searchNow,saved,searchInput=null) {
     const picker=document.createElement('div');
     picker.className='ls-sequences';
     picker.setAttribute('role','group');
@@ -717,6 +718,7 @@
       <select aria-label="Последовательность Маятника" title="Выберите последовательность Маятника">
         <option value="serp">Серп · сжатые 90</option>
         <option value="initial">Начальная + XOR</option>
+        <option value="fib">Фибоначчи</option>
         <option value="90">Правило 90</option>
         <option value="30">Правило 30</option>
         <option value="60">Правило 60</option>
@@ -740,6 +742,7 @@
       <small role="alert" hidden></small>`;
     pattern.before(picker);
     const select=picker.querySelector('select'), custom=picker.querySelector('[data-custom]');
+    if(searchInput)select.prepend(new Option('Строки из поиска','search'));
     const [rule,seed,count]=picker.querySelectorAll('input');
     const label=picker.querySelector('label span'), error=picker.querySelector('small');
     const series={'1s':'1','0s':'0',alternating:'10'};
@@ -752,6 +755,7 @@
     let unit;
     function configure() {
       if(unit && count.validity.valid) lengths[unit]=count.valueAsNumber;
+      count.closest('label').hidden=select.value==='search';
       unit=series[select.value] ? 'bits' : 'rows';
       custom.hidden=select.value!=='custom';
       label.textContent=unit==='bits'?'Бит':'Строк';
@@ -762,11 +766,16 @@
     select.onchange=configure;
     configure();
     picker.querySelector('button').onclick=()=>{
-      if(!count.reportValidity()) return;
+      if(select.value!=='search'&&!count.reportValidity())return;
       const value=select.value, length=count.valueAsNumber;
       let rows;
       try {
-        if(value==='initial') rows=initialWithXor(length);
+        if(value==='search'){
+          const text=searchInput.value.trim();
+          if(!text)throw Error('Поле поиска пусто. Вставьте строки вручную или выберите последовательность.');
+          rows=text.split(/\r?\n/);
+        }else if(value==='fib') rows=zzFibonacciRows(length);
+        else if(value==='initial') rows=initialWithXor(length);
         else if(series[value]) {
           const word=series[value];
           rows=[word.repeat(Math.ceil(length/word.length)).slice(0,length)];
@@ -815,7 +824,7 @@
 
   // При наклоне один куб закрывает части нескольких других. Каждый пиксель
   // задаёт луч. Пересекаем его с силуэтом куба один раз, а не с каждой гранью.
-  function drawXorProjection(ctx,points,faces,unit,ratio,pick){
+  function drawXorProjection(ctx,points,faces,unit,ratio,pick,highlight){
     if(!points.length)return;
     const edges=[];
     let tx=0,ty=0,halfWidth=0,halfHeight=0;
@@ -868,7 +877,7 @@
       if(!id)continue;
       const edge=unit>=5&&(k%w===0||front[k-1]!==id||front[k-w]!==id||
         k%w===w-1||!front[k+1]||!front[k+w]);
-      const rgb=bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
+      const rgb=points[id-1].i===highlight?(edge?0x66e2ff:0x156986):bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
       data[4*k]=rgb>>16;data[4*k+1]=(rgb>>8)&255;data[4*k+2]=rgb&255;data[4*k+3]=255;
     }
     ctx.putImageData(image,left,top);
@@ -915,6 +924,11 @@
   }
   // Общие координаты для 3D и таблицы витков. Вид сверху: +X вправо, +Z вниз.
   const spiralRing=k=>Math.floor((Math.sqrt(k)+1)/2);
+  // В двух зеркальных «Змеях» единица задаёт ось. Первый ход делает число 2.
+  const mirroredSnake=kind=>kind==='snakes'||kind==='snakesBack';
+  const snakeAxis=(i,kind)=>i===1&&mirroredSnake(kind);
+  const moveCount=(i,kind)=>mirroredSnake(kind)?Math.floor(i/2):i;
+  const centerValue=(i,k,kind)=>i-k*(mirroredSnake(kind)?2:1);
   function squarePoint(k){
     if(!k)return {x:0,z:0};
     const r=spiralRing(k),d=k-(2*r-1)**2+1;
@@ -923,82 +937,53 @@
     return {x,z};
   }
   function spiralPoint(i,k,kind){
-    const {x,z}=squarePoint(k);
-    if(kind==='stairs')return {x:-x,z:-z};
+    if(kind==='stairs'){
+      const {x,z}=squarePoint(k);
+      return {x:-x,z:-z};
+    }
+    if(!k)return {x:0,z:0};
+    // Половина периметра за 4r ходов. Вторая ветвь занимает противоположные
+    // клетки. Из угла витка идём на одну клетку наружу, затем вдоль края.
+    const r=spiralRing(2*k),t=k-2*r*(r-1)-1,side=r%2?1:-1;
+    const x=side*(r-Math.max(0,t-2*r+1)),z=side*Math.min(r,1-r+t);
     const sign=kind==='snakes'?-1:1;
     const facing=(i-1)%4<2?1:-1;
     return i%2 ? {x:-facing*x,z:-facing*sign*z} : {x:-facing*z,z:facing*sign*x};
   }
-  // Для совпавших битов сохраняем оба хода в одной клетке.
+  // Ручной поворот последней пары не должен задевать ни одну из ветвей.
   function snakeBend(i,kind,turn){
-    const a=spiralPoint(i,i-1,kind),b=spiralPoint(i,i,kind);
+    const end=moveCount(i,kind);
+    if(!end)return null;
+    const a=spiralPoint(i,end-1,kind),b=spiralPoint(i,end,kind);
     const x=a.x-turn*(b.z-a.z),z=a.z+turn*(b.x-a.x);
-    for(let k=i-2;k>=0;k--){
+    for(let k=end-2;k>=0;k--){
       const p=spiralPoint(i,k,kind);
-      if(x===p.x&&z===p.z)return (i-k)%2===0?{x,z,repeatAt:k}:null;
+      if((x===p.x&&z===p.z)||(x===-p.x&&z===-p.z))return null;
     }
     return {x,z};
   }
-  const lastInnerSnake=288;
-  function snakeCounts(k){
-    const full=Math.floor(k/8),extra=k%8;
-    const group=(n,b)=>n+(n===1?' клетка':n<5?' клетки':' клеток')+' по '+b;
-    return group(8-extra,full)+(extra?' · '+group(extra,full+1):'');
-  }
-  // 32 бита в четыре строки по восемь, 36 битов в шесть строк по шесть.
-  function drawVisits(ctx,count,digit,x,y,width){
-    const bit=Number(digit)%2;
-    if(count<=4){
-      ctx.fillText((bit+'·').repeat(count-1)+digit,x,y,width);
-      return;
-    }
-    if(width<Math.max(25,Math.ceil(count/6)*6)&&Number(digit)===bit){
-      ctx.fillText(bit+'×'+count,x,y,width);
-      return;
-    }
-    const lines=count<=25?Math.ceil(count/5):count<=32?4:Math.ceil(count/6);
-    const spacing=width*Math.min(.38,.95/lines);
-    ctx.save();
-    ctx.font='bold '+Math.min(24,Math.max(7,Math.round(Math.min(width*.26,spacing*.93))))+'px monospace';
-    for(let j=0;j<lines;j++){
-      const length=Math.floor(count/lines)+Number(j<count%lines);
-      const text=(bit+(count>25?'':'·')).repeat(length-1)+(j===lines-1?digit:bit);
-      ctx.fillText(text,x,y+(j-(lines-1)/2)*spacing,width);
-    }
-    ctx.restore();
-  }
-  function snakeTail(i,kind,turn){
-    // После заполнения 3×3 продолжаем по периметру, начиная с первой клетки.
-    if(kind==='snakes'&&turn===-1&&i>=9&&i<=lastInnerSnake){
-      const path=new Map();
-      for(let k=9;k<=i;k++){
-        const first=1+(k-1)%8;
-        path.set(k,{...spiralPoint(i,first,kind),repeatAt:k-8,visits:1+Math.floor((k-1)/8)});
-      }
-      return path;
-    }
-    const p=snakeBend(i,kind,turn);
-    return p?new Map([[i,p]]):null;
-  }
-  function mountExcelDepth(root,scale,query,save) {
+  function mountExcelDepth(root,scale,query,save,searchBox) {
     const trigger=scale.board.querySelector('[data-excel-depth]');
     const panel=document.createElement('dialog');
     panel.className='ls-depth';
     panel.setAttribute('aria-label','Excel · чередование шагов по X и Z');
     panel.innerHTML=`
+      <div class="ls-depth-brand">
+          <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
+          <button type="button" data-return>← Шкала</button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1312</span></button>
+      </div>
       <div class="ls-depth-tools">
-        <div class="ls-direction"><button type="button" data-return>← К шкале</button></div>
-        <strong>Excel · 3D</strong><div class="ls-direction"><button type="button" data-table>← К столбцам</button></div>
-        <label><span data-count-label>Чисел</span> <input data-numbers type="number" min="1" max="65536" step="1"></label>
-        <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
-          <button type="button" data-play aria-label="Пуск по шагам">▶</button>
-          <button type="button" data-next aria-label="Следующий шаг">+</button></div>
-        <div class="ls-depth-progress">
-          <div class="ls-direction ls-depth-steps" role="group" aria-label="Шаг шкалы"></div>
-          <div class="ls-round" inert>
-            <label>Ход <input data-turn type="number" min="0" step="1"></label><output></output>
-            <input data-turn-slider type="range" min="0" step="1" aria-label="Номер хода">
-          </div>
+        <button type="button" data-unfold-view>← Развёртка</button>
+        <div class="ls-direction ls-window-buttons" role="group" aria-label="Окна"></div>
+        <div class="ls-direction"><button type="button" data-table>← К столбцам</button></div>
+        <div class="ls-direction ls-count">
+          <span data-count-label>Чисел</span>
+          <span class="ls-count-stepper">
+            <button type="button" data-count-less aria-label="Меньше чисел">◀</button>
+            <input data-numbers type="number" min="1" max="65536" step="1" aria-label="Чисел">
+            <button type="button" data-count-more aria-label="Больше чисел">▶</button>
+          </span>
         </div>
         <div class="ls-direction"><button type="button" data-view="iso">Объём</button>
           <button type="button" data-view="front">Спереди</button>
@@ -1014,8 +999,8 @@
           <button type="button" data-depth-mode="spiral" title="−1 по квадратной спирали · новый виток без перезаписи следа 0/1">Спираль</button>
           <button type="button" data-depth-mode="stairs" title="Одна спираль от −X для всех чисел · конечные нули касаются рёбрами">Лестница</button>
           <button type="button" data-depth-mode="sides" title="Старты по кругу · влево, вперёд, вправо, назад">4 стороны</button>
-          <button type="button" data-depth-mode="snakes" title="Выходы · −X, −Z, +X, +Z. Повороты внутри ряда в обратном порядке">Две змеи · 3-й ряд −Z</button>
-          <button type="button" data-depth-mode="snakesBack" title="Выходы · −X, +Z, +X, −Z. Повороты внутри ряда в обратном порядке">Две змеи · 3-й ряд +Z</button>
+          <button type="button" data-depth-mode="snakes" title="По одной единице в обе стороны. Первая ветвь начиная с 2 · −Z, +X, +Z, −X. Повороты внутри ряда в обратном порядке">Две змеи · 3-й ряд −Z</button>
+          <button type="button" data-depth-mode="snakesBack" title="По одной единице в обе стороны. Первая ветвь начиная с 2 · +Z, +X, −Z, −X. Повороты внутри ряда в обратном порядке">Две змеи · 3-й ряд +Z</button>
           <button type="button" data-depth-mode="manual" title="Настроить выход и повороты отдельно для чётных и нечётных рядов">Вручную</button>
           <button type="button" data-depth-mode="split" title="Нижняя 1 уходит влево, верхний 0 даёт две единицы">Деление 0</button>
           <button type="button" data-depth-mode="right" title="Если прямо над 1 стоит 0, единица уходит вправо, ноль спускается на её место">1 вправо</button>
@@ -1026,16 +1011,99 @@
           <button type="button" data-motion title="Показать или скрыть строки движения в −1">Ходы −1</button>
           <button type="button" data-trace>След 0</button>
           <button type="button" data-spiral-ones hidden aria-label="Единицы спирали">1</button>
-          <button type="button" data-xor-glasses title="Показать XOR битов в 3D. У движущегося числа берётся бит чётности.">XOR-очки</button>
+          <button type="button" data-xor-glasses title="Показать XOR битов в 3D. У движущегося числа берётся бит чётности.">XOR</button>
           <button type="button" data-xor-mode>Луч</button>
-          <button type="button" data-fit-depth>Вписать</button></div>
+          <button type="button" data-fit-depth aria-label="Вписать">⛶</button></div>
       </div>
-      <div class="ls-depth-body"></div>`;
+      <div class="ls-depth-body"></div>
+      <div class="depth-line ls-depth-player" role="group" aria-label="Плеер">
+        <div class="ls-direction"><button type="button" data-back aria-label="Предыдущий шаг">−</button>
+          <button type="button" data-play aria-label="Пуск по шагам">▶</button>
+          <button type="button" data-next aria-label="Следующий шаг">+</button></div>
+        <div class="ls-depth-progress">
+          <div class="ls-direction ls-depth-steps" role="group" aria-label="Шаг шкалы"></div>
+          <div class="ls-round" inert>
+            <input data-turn type="number" min="0" step="1" aria-label="Текущий ход" title="Текущий ход">
+            <input data-turn-slider type="range" min="0" step="1" aria-label="Номер хода">
+            <output aria-label="Всего ходов" title="Всего ходов"></output>
+          </div>
+        </div>
+      </div>`;
     root.append(panel);
     const get=s=>panel.querySelector(s),steps=get('.ls-depth-steps'),input=get('[data-numbers]');
     const prev=get('[data-back]'),next=get('[data-next]'),play=get('[data-play]'),trace=get('[data-trace]');
     const modeButtons=[...panel.querySelectorAll('[data-depth-mode]')];
-    const body=get('.ls-depth-body');
+    const body=get('.ls-depth-body'),player=get('.ls-depth-player');
+    const countSteps=[8,16,32,64,128,256,512,1024];
+    const less=get('[data-count-less]'),more=get('[data-count-more]');
+    function countTarget(up){
+      return up?countSteps.find(n=>n>input.valueAsNumber):countSteps.findLast(n=>n<input.valueAsNumber);
+    }
+    function syncCount(){
+      for(const button of [less,more]){
+        const target=countTarget(button===more);
+        button.disabled=input.disabled||target===undefined;
+        button.title=button.disabled?'':get('[data-count-label]').textContent+' · '+target;
+      }
+    }
+    function stepCount(up){
+      const target=countTarget(up);
+      if(input.disabled||target===undefined)return;
+      input.value=target;
+      input.dispatchEvent(new Event('change'));
+    }
+    less.onclick=()=>stepCount(false);
+    more.onclick=()=>stepCount(true);
+    input.oninput=syncCount;
+    input.onkeydown=e=>{
+      if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+      e.preventDefault();stepCount(e.key==='ArrowUp');
+    };
+    let playerX=query?.has('excelPlayerX')?clamp(+query.get('excelPlayerX')||0,0,1):null,playerDrag=null;
+    const grip=document.createElement('span');
+    grip.className='ls-player-grip';
+    grip.title='Переместить плеер вдоль нижнего края';
+    grip.textContent='⠿';
+    player.prepend(grip);
+    player.append(grip.cloneNode(true));
+    function placePlayer(){
+      const width=player.getBoundingClientRect().width;
+      const space=Math.max(0,panel.clientWidth-width);
+      const area=panel.classList.contains('ls-in-field')?primaryField():panel;
+      const rect=area.getBoundingClientRect();
+      const x=playerX===null?rect.left+(rect.width-width)/2:space*playerX;
+      const left=clamp(x,0,space);
+      player.style.left=left+'px';
+      if(!sources.hidden){
+        const right=flatColumn.getBoundingClientRect().right;
+        const overlap=left<right&&left+width>right-showStrip.offsetWidth;
+        showStrip.style.bottom=(overlap?player.offsetHeight+2:0)+'px';
+      }
+      if(playerDrag)schedule();
+      if(!motion.hidden){
+        const table=motion.getBoundingClientRect();
+        const overlap=left<table.right&&left+width>table.left;
+        motion.style.setProperty('--player-overlap',(overlap?player.offsetHeight:0)+'px');
+      }
+      return space;
+    }
+    player.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0||e.target.closest('input,button'))return;
+      const space=placePlayer();
+      if(!space)return;
+      playerDrag={id:e.pointerId,x:e.clientX,start:parseFloat(player.style.left)/space,space};
+      player.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    player.addEventListener('pointermove',e=>{
+      if(playerDrag?.id!==e.pointerId)return;
+      playerX=clamp(playerDrag.start+(e.clientX-playerDrag.x)/playerDrag.space,0,1);
+      placePlayer();
+    });
+    player.addEventListener('lostpointercapture',e=>{
+      if(playerDrag?.id!==e.pointerId)return;
+      playerDrag=null;save();
+    });
     const variants=modeButtons.slice(1).map(button=>({kind:button.dataset.depthMode,title:button.textContent}));
     const short={all:'Все',flat:'Исх.',xz:'X/Z',twist:'Закр.',parity:'Закр. 01',decrement:'−1',
       spiral:'Спираль',stairs:'Лестница',sides:'4 стороны',snakes:'Змеи · 3 −Z',snakesBack:'Змеи · 3 +Z',manual:'Вручную',split:'0→11',right:'1→',down:'1↓',chain:'Цепь'};
@@ -1066,6 +1134,9 @@
       button.title=(open?'Свернуть':'Развернуть')+' · '+label;
       button.setAttribute('aria-label',button.title);
     }
+    const windowButtons=get('.ls-window-buttons');
+    const windowColors=['#74d6ff','#86e5be','#ccadff','#ff94b4','#ffda73','#ffa667','#98da72',
+      '#8dabff','#69f1d2','#f4a979','#e2a3f5','#dfdd91','#89badd','#b4e6eb','#e6a39a'];
     const columns=layout.map(({kind,title})=>{
       const section=document.createElement('section');
       section.innerHTML='<button type="button" class="ls-window-title"></button><small></small><canvas role="img"></canvas>';
@@ -1074,12 +1145,29 @@
       const toggle=modeButtons.find(button=>button.dataset.depthMode===kind);
       toggle.dataset.column=kind;
       toggle.onclick=()=>toggleColumn(key);
+      const restore=document.createElement('button');
+      restore.type='button';
+      restore.onclick=()=>toggleColumn(restore.dataset.reopen);
+      windowButtons.append(restore);
       body.append(section);
-      return {kind,title,section,key,toggle,
+      return {kind,title,section,key,toggle,restore,
         heading:section.firstElementChild,note:section.querySelector('small'),canvas:section.lastElementChild};
     });
     const canvases=columns.map(col=>col.canvas),views={iso:[-.82,.22],front:[0,0],side:[-Math.PI/2,0],top:[0,Math.PI/2]};
     const turnInput=get('[data-turn]'),slider=get('[data-turn-slider]');
+    // Центр бегунка проходит расстояние между крайними засечками.
+    let tickKey='';
+    function syncTurnScale(){
+      if(slider.parentElement.inert)return;
+      const max=Number(slider.max),width=slider.getBoundingClientRect().width;
+      const key=width+'/'+max;
+      if(tickKey===key||!width)return;
+      tickKey=key;
+      const travel=Math.max(1,width-parseFloat(getComputedStyle(slider).getPropertyValue('--thumb')));
+      let stride=1;
+      while(max>stride&&travel*stride/max<6)stride*=2;
+      slider.style.setProperty('--tick',travel*stride/Math.max(1,max)+'px');
+    }
     const initial=query?.get('excelMode');
     let mode=initial==='all'||variants.some(item=>item.kind===initial)?initial:
       query?.has('excelTurn')?'chain':query?.get('twist')==='1'?'twist':query?.get('excel3d')==='1'?'xz':'all';
@@ -1091,7 +1179,7 @@
     let xorOn=['ray','cell'].includes(query?.get('excelXor')),xorRay=query?.get('excelXor')!=='cell';
     glasses.onclick=()=>{xorOn=!xorOn;refresh();save()};
     xorMode.onclick=()=>{xorRay=!xorRay;xorOn=true;refresh();save()};
-    let showSpiralOnes=query?.get('excelOnes')==='1';
+    let showSpiralOnes=query?.has('excelOnes')?query.get('excelOnes')==='1':mirroredSnake(mode);
     onesButton.onclick=()=>{
       showSpiralOnes=!showSpiralOnes;
       if(showSpiralOnes&&isSpiral(mode))showTrace=true;
@@ -1159,7 +1247,10 @@
       }
     }
     const isSpiral=kind=>kind==='spiral'||kind==='stairs'||kind==='sides'||isSnake(kind);
-    // Ряд 1 — верхний ноль. Угол храним в четвертях оборота вокруг оси Y.
+    // В старых ссылках развёртка могла быть свёрнута отдельно от 3D.
+    for(const {kind} of variants)if(isSpiral(kind))folded.delete(kind+'0');
+    // В «Змеях» ряды начинаются с 1. В URL сохраняем прежние идентификаторы слоёв.
+    const rowNumber=(i,kind)=>mirroredSnake(kind)?i:i+1;
     const rowTools=document.createElement('div');
     rowTools.className='ls-row-turn';
     rowTools.innerHTML=`
@@ -1172,7 +1263,7 @@
       <div class="ls-direction">
         <button type="button" data-row-turn="-1" title="Против часовой стрелки при виде сверху">↺ 90°</button>
         <button type="button" data-row-turn="1" title="По часовой стрелке при виде сверху">↻ 90°</button>
-        <button type="button" data-row-turn="0">Сброс ряда</button>
+        <button type="button" data-row-turn="0" title="Сбросить поворот ряда">↺ 0°</button>
       </div>
       <div class="ls-direction" data-bend-tools hidden>
         <span>Конец</span>
@@ -1180,22 +1271,21 @@
         <button type="button" data-bend="1" aria-label="Последний шаг по часовой стрелке">↻ 90°</button>
       </div>
       <div class="ls-direction">
-        <button type="button" data-row-only>Только ряд</button>
+        <button type="button" data-row-only title="Показать только выбранный ряд">Только ряд</button>
         <button type="button" data-row-clear title="Снять выделение, сохранив повороты">×</button>
       </div>
       <output data-row-info></output>
-      <a data-turns-page target="_blank" rel="noopener">Витки ↗</a>`;
+      <a data-turns-page title="Витки в новом окне" target="_blank" rel="noopener">Витки ↗</a>`;
     body.before(rowTools);
     const rowMenu=get('[data-row-kind]'),rowInput=get('[data-row-index]');
     const rotatable=columns.filter(col=>isSpiral(col.kind));
     const rowAngles=new Map(rotatable.map(col=>[col.kind,new Map()]));
     const bends=new Map(['snakes','snakesBack'].map(kind=>[kind,new Map()]));
     function setBend(kind,i,turn){
-      const path=snakeTail(i,kind,turn);
-      if(path)bends.get(kind).set(i,{turn,path});
+      const point=snakeBend(i,kind,turn);
+      if(point)bends.get(kind).set(i,{turn,point});
     }
-    const defaultBends=Array.from({length:lastInnerSnake-8},(_,j)=>'snakes.'+(10+j)+'.-1').join(',');
-    const savedBends=query?.get('excelBends')??defaultBends;
+    const savedBends=query?.get('excelBends')||'';
     for(const item of savedBends.split(',')){
       const [kind,row,q]=item.split('.');
       if(bends.has(kind)&&Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&Math.abs(+q)===1)
@@ -1204,14 +1294,310 @@
     for(const col of rotatable)rowMenu.add(new Option(short[col.kind],col.kind));
     for(const item of (query?.get('excelRots')||'').split(',')){
       const [kind,row,q]=item.split('.');
-      if(Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&/^[123]$/.test(q))rowAngles.get(kind)?.set(+row-1,+q);
+      if(Number.isInteger(+row)&&+row>=2&&+row<=maxTurns+1&&(!snakeAxis(+row-1,kind)||query?.has('excelBits'))&&/^[123]$/.test(q))rowAngles.get(kind)?.set(+row-1,+q);
     }
     const [initialKind,initialRow]=(query?.get('excelRow')||'').split('.');
+    const unfoldView=get('[data-unfold-view]');
+    const savedFlat=query?.get('excelUnfold');
+    let unfoldKind=[mode,savedFlat,initialKind].find(isSpiral)||'snakes';
+    unfoldView.onclick=()=>{
+      folded.delete(unfoldKind+'1');
+      motionEnabled=false;
+      onlyRow=false;
+      tools3d.closePanes();
+      selectMode(unfoldKind,true);
+    };
     const initialLayer=Number(query?.get('excelLayer')||NaN);
     let onlyRow=Number.isInteger(initialLayer)&&initialLayer>=0;
     let rowKind=initialKind,rowIndex=Number.isInteger(+initialRow)&&+initialRow>0?+initialRow-1:onlyRow?initialLayer:null;
+    // Направление среза независимо от камеры башни.
+    const slices=document.createElement('div');
+    slices.className='ls-strip-panel';slices.hidden=true;
+    slices.innerHTML=`
+      <div class="ls-slice-divider" role="separator" aria-label="Высота выбранного ряда" aria-orientation="horizontal" tabindex="0"></div>
+      <div class="ls-strip-line">
+        <div class="ls-strip-scroll" tabindex="0" aria-label="Выбранный ряд развёртки">
+          <div><canvas role="img"></canvas></div>
+        </div>
+      </div>`;
+    const stripScroll=slices.querySelector('.ls-strip-scroll'),stripCanvas=stripScroll.querySelector('canvas');
+    const slicePanel=document.createElement('div');
+    slicePanel.className='ls-row-slices';slicePanel.hidden=true;
+    slicePanel.setAttribute('role','region');slicePanel.setAttribute('aria-label','Слой 3D');
+    slicePanel.innerHTML=`
+      <div class="ls-layer-head"><span></span><button type="button" aria-label="Свернуть слой">−</button></div>
+      <div class="ls-slice-pad" role="group" aria-label="Управление срезом">
+        <button type="button" data-slice-prev title="На ряд выше" aria-label="На ряд выше">↑</button>
+        <button type="button" data-slice-side><b class="ls-slice-label"></b></button>
+        <button type="button" data-slice-next title="На ряд ниже" aria-label="На ряд ниже">↓</button>
+        <button type="button" data-slice-fit title="Вписать только срез" aria-label="Вписать срез"></button>
+        <button type="button" data-slice-depth="xor" title="XOR битов от текущего ряда до края по направлению взгляда" aria-label="XOR вглубь">XOR</button>
+        <button type="button" data-slice-depth="ones" title="Количество единиц на каждом луче в десятичной записи" aria-label="Сколько единиц">Σ1</button>
+        <button type="button" data-slice-arrows title="Направление раскрытия текущего ряда от центра" aria-label="Стрелки раскрытия">↔</button>
+      </div>
+      <canvas role="img"></canvas>`;
+    panel.append(slicePanel);
+    const layerHead=slicePanel.firstElementChild,layerTitle=layerHead.firstElementChild;
+    const layerToggle=document.createElement('button');
+    layerToggle.type='button';layerToggle.textContent='Слой';layerToggle.dataset.layerToggle='';
+    layerToggle.title='Вид выбранного ряда 3D сверху или снизу';
+    windowButtons.append(layerToggle);
+    let layerOpen=query?.get('excelLayerOpen')!=='0',stripOpen=query?.get('excelStripOpen')!=='0';
+    const layerPos=(query?.get('excelLayerPos')||'0,1').split(',').map(Number);
+    let layerX=clamp(layerPos[0]||0,0,1),layerY=clamp(Number.isFinite(layerPos[1])?layerPos[1]:1,0,1);
+    function positionLayer(x,y){
+      if(slicePanel.hidden)return;
+      const area=canvases[1].getBoundingClientRect();
+      const field=panel.classList.contains('ls-in-field');
+      const left=area.left+4;
+      const top=area.top+4+(field?fieldTools.offsetTop+fieldTools.offsetHeight:0);
+      const width=Math.max(0,area.width-8),height=Math.max(0,area.bottom-top-4-(field?player.offsetHeight:0));
+      const side=Math.min(350,Math.max(220,Math.min(width*.4,height*.53)));
+      const w=Math.min(width,side),h=Math.min(height,side+32);
+      const dx=width-w,dy=height-h;
+      if(x!==undefined){
+        if(dx)layerX=clamp((x-left)/dx,0,1);
+        if(dy)layerY=clamp((y-top)/dy,0,1);
+      }
+      Object.assign(slicePanel.style,{width:w+'px',height:h+'px',left:left+dx*layerX+'px',top:top+dy*layerY+'px'});
+    }
+    layerHead.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary||e.target.closest('button'))return;
+      const r=slicePanel.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+      layerHead.setPointerCapture(e.pointerId);e.preventDefault();
+      layerHead.onpointermove=ev=>{
+        if(ev.pointerId===e.pointerId)positionLayer(ev.clientX-x,ev.clientY-y);
+      };
+    };
+    layerHead.onlostpointercapture=()=>{layerHead.onpointermove=null;save()};
+    layerHead.lastElementChild.onclick=layerToggle.onclick=()=>{layerOpen=!layerOpen;refresh();save()};
+    // Пользовательские ряды не меняют числа и поиск основной шкалы.
+    const sources=document.createElement('div');
+    sources.className='ls-flat-sources';
+    sources.innerHTML=`<button type="button" data-show-strip title="Развернуть выбранный ряд" aria-label="Развернуть выбранный ряд">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+          <path d="M7 9l5-5 5 5M12 4v8"/><path d="M2 14h20v6H2zM9 14v6m6-6v6"/>
+        </svg>
+      </button>
+      <button type="button" data-seq-reset aria-label="Числряд" title="Основная последовательность 1, 2, 3…">Числ<br>ряд</button>
+      <button type="button" data-seq-edit title="Своя последовательность, генератор или строки из поиска">Своя</button>`;
+    const showStrip=sources.querySelector('[data-show-strip]');
+    showStrip.onclick=()=>{stripOpen=!stripOpen;refresh();save()};
+    const flatHead=document.createElement('div');
+    flatHead.className='ls-flat-heading';
+    columns[0].heading.before(flatHead);
+    flatHead.append(columns[0].heading,sources);
+    const volumeHead=document.createElement('div'),volumeLabel=document.createElement('span');
+    volumeHead.className='ls-volume-head';
+    columns[1].heading.before(volumeHead);
+    volumeHead.append(columns[1].heading,volumeLabel);
+    const brand=get('.ls-depth-brand'),toolbar=get('.ls-depth-tools');
+    get('[data-depth-reload]').onclick=()=>location.reload();
+    const editor=document.createElement('dialog');
+    editor.className='ls-source-dialog';
+    editor.innerHTML=`<strong>Последовательность для «Змей»</strong>
+      <textarea aria-label="Свои двоичные строки" spellcheck="false" placeholder="11&#10;010&#10;1000"></textarea>
+      <small>Одна строка — один ряд. В чётных строках ось проходит между битами.</small>
+      <output role="alert"></output>
+      <div class="ls-direction"><button type="button" data-seq-use>Построить</button>
+      <button type="button" data-seq-cancel>Отмена</button></div>`;
+    panel.append(editor);
+    const draft=editor.querySelector('textarea'),warning=editor.querySelector('output');
+    const matchInput=searchBox.querySelector('[data-pattern]');
+    mountSequencePicker(draft,()=>{warning.textContent=''},null,matchInput);
+    const picker=editor.querySelector('.ls-sequences');
+    picker.querySelector('button').title='Вставить последовательность в поле ниже';
+    const countRows=picker.querySelector('.ls-sequence-actions input');
+    countRows.value=Math.min(2048,scale.settings().n);
+    let stripCache='',stripCells=[];
+    let sourceRows=null,sourceLimit=0,sourceKey='',previousStep=null;
+    function parseSource(value){
+      const rows=value.trim().split(/\r?\n/).map(s=>s.replace(/[\s-]/g,'')).filter(Boolean);
+      if(!rows.length)throw Error('Вставьте двоичные строки или выберите последовательность.');
+      const bad=rows.findIndex(s=>/[^01]/.test(s));
+      if(bad>=0)throw Error('Строка '+(bad+1)+' содержит символы кроме 0 и 1.');
+      if(rows.length>maxTurns||rows.some(s=>s.length>2*maxTurns+1))throw Error('До '+maxTurns+' рядов и '+(2*maxTurns+1)+' бит в строке.');
+      return rows;
+    }
+    function setSource(rows,key){
+      sourceRows=rows;sourceKey=key;
+      stripCache='';
+      sourceLimit=rows?.reduce((r,s)=>Math.max(r,Math.floor(s.length/2)),0)||0;
+    }
+    const savedSource=query?.get('excelBits');
+    if(savedSource)try{
+      const text=savedSource.startsWith('@')?sessionStorage.getItem('ls.bits.'+savedSource):savedSource.replaceAll('.','\n');
+      if(text){setSource(parseSource(text),savedSource);draft.value=text;}
+    }catch{}
+    const fromBits=()=>!!sourceRows&&mirroredSnake(mode);
+    const depthSettings=()=>fromBits()?{...scale.settings(),n:sourceRows.length}:scale.settings();
+    const rowEnd=(i,kind)=>fromBits()?Math.floor((sourceRows[i-1]?.length||0)/2):moveCount(i,kind);
+    const maxEnd=(n,kind)=>fromBits()?sourceLimit:moveCount(n,kind);
+    get('[data-seq-edit]').onclick=()=>{
+      stop();warning.textContent='';
+      picker.querySelector('small').hidden=true;
+      if(!draft.value.trim()&&matchInput.value.trim()){
+        draft.value=matchInput.value.trim();
+        const select=picker.querySelector('select');
+        select.value='search';select.onchange();
+      }
+      editor.showModal();draft.focus();
+    };
+    get('[data-seq-cancel]').onclick=()=>editor.close();
+    editor.onkeydown=e=>e.stopPropagation();
+    editor.oncancel=e=>e.stopPropagation();
+    get('[data-seq-use]').onclick=()=>{
+      try{
+        const rows=parseSource(draft.value),text=rows.join('\n');
+        let key=rows.join('.');
+        if(key.length>1800){
+          key='@'+Date.now().toString(36);
+          try{sessionStorage.setItem('ls.bits.'+key,text)}catch{key=''}
+        }
+        if(!fromBits())previousStep=turn;
+        setSource(rows,key);
+        if(!mirroredSnake(mode))mode='snakes';
+        folded.delete(mode+'1');
+        rowKind=mode;rowIndex=1;onlyRow=false;hover=null;
+        zoom=flatZoom=sliceZoom=1;focus=.5;flatPan=slicePanX=slicePanY=0;tools3d.reset();tools3d.clearCut();
+        turn=sharedStep=sourceLimit;showSpiralOnes=showTrace=true;
+        editor.close();refresh();save();
+      }catch(e){warning.textContent=e.message}
+    };
+    get('[data-seq-reset]').onclick=()=>{
+      if(!fromBits())return;
+      stop();setSource(null,'');turn=sharedStep=previousStep??moveCount(scale.settings().n,mode);
+      previousStep=null;onlyRow=false;rowIndex=null;tools3d.clearCut();refresh();save();
+    };
+    const flatColumn=columns[0].section;
+    const counter=input.closest('.ls-count'),countSlot=document.createComment('Чисел');
+    counter.before(countSlot);
+    flatColumn.append(slices);
+    const divider=slices.firstElementChild,flipSlice=slicePanel.querySelector('[data-slice-side]');
+    const upSlice=slicePanel.querySelector('[data-slice-prev]'),downSlice=slicePanel.querySelector('[data-slice-next]');
+    const sliceCanvas=slicePanel.querySelector('canvas'),sliceLabel=slicePanel.querySelector('.ls-slice-label');
+    const depthButtons=[...slicePanel.querySelectorAll('[data-slice-depth]')];
+    const arrowButton=slicePanel.querySelector('[data-slice-arrows]');
+    let sliceDepth=depthButtons.find(b=>b.dataset.sliceDepth===query?.get('excelSliceDepth'))?.dataset.sliceDepth||'';
+    let sliceArrows=query?.get('excelSliceArrows')==='1';
+    function syncSliceOptions(){
+      for(const button of depthButtons)button.setAttribute('aria-pressed',String(sliceDepth===button.dataset.sliceDepth));
+      arrowButton.setAttribute('aria-pressed',String(sliceArrows));
+    }
+    for(const button of depthButtons)button.onclick=()=>{
+      sliceDepth=sliceDepth===button.dataset.sliceDepth?'':button.dataset.sliceDepth;
+      syncSliceOptions();schedule();save();
+    };
+    arrowButton.onclick=()=>{sliceArrows=!sliceArrows;syncSliceOptions();schedule();save()};
+    syncSliceOptions();
+    // Координаты в долях рабочей области относительно её центра.
+    // После смены масштаба точка под мышью остаётся на прежнем месте.
+    const zoomAt=(pan,at,factor)=>{
+      const next=at+(pan-at)*factor;
+      return Math.abs(next)<1e-12?0:next;
+    };
+    const readPan=name=>clamp(Number(query?.get(name))||0,-20,20);
+    let slicePanX=readPan('excelSliceX'),slicePanY=readPan('excelSliceY');
+    let sliceHit=()=>null;
+    let sliceZoom=clamp(Number(query?.get('excelSliceZoom'))||1,.25,20);
+    const sliceFit=get('[data-slice-fit]');
+    sliceFit.onclick=()=>{sliceZoom=1;slicePanX=slicePanY=0;schedule();save()};
+    canvases[0].ondblclick=()=>{
+      if(slices.hidden||tools3d.state.locked)return;
+      flatZoom=1;flatPan=0;schedule();save();
+    };
+    sliceCanvas.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey||!e.deltaY)return;
+      e.preventDefault();e.stopPropagation();
+      const rect=sliceCanvas.getBoundingClientRect();
+      const next=clamp(sliceZoom*(e.deltaY<0?1.2:1/1.2),.25,20);
+      slicePanX=zoomAt(slicePanX,(e.clientX-rect.left)/rect.width-.5,next/sliceZoom);
+      slicePanY=zoomAt(slicePanY,(e.clientY-rect.top)/rect.height-.5,next/sliceZoom);
+      sliceZoom=next;
+      schedule();save();
+    },{passive:false});
+    let flatZoom=clamp(Number(query?.get('excelFlatZoom'))||1,.25,20);
+    let flatPan=clamp(Number(query?.get('excelFlatPan'))||0,-10,10),flatHalfHeight=0;
+    // Крайние ряды могут дойти до середины окна. Ось X остаётся по центру.
+    const boundFlatPan=pan=>clamp(pan,-flatHalfHeight*flatZoom,flatHalfHeight*flatZoom);
+    function zoomFlat(from,pan,anchor,next){
+      flatZoom=clamp(next,.25,20);
+      flatPan=boundFlatPan(zoomAt(pan,anchor,flatZoom/from));
+      schedule();
+    }
+    // Отдельные пропорции для каждого набора видимых полей.
+    const layouts=new Map(),dividers=[];
+    for(const item of (query?.get('excelWidths')||'').split(';')){
+      const [key,raw]=item.split(':');
+      if(!raw||!/^[a-z0-9.]+$/i.test(key))continue;
+      const widths=raw.split(',').map(Number);
+      if(widths.length===key.split('.').length&&widths.every(w=>w>0&&w<1e6))layouts.set(key,widths);
+    }
+    let flatShare=clamp(Number(query?.get('excelFlatWidth'))||40,16,84);
+    let sliceDirection=query?.get('excelSliceView')==='bottom'?-1:1;
+    let sliceShare=clamp(+(query?.get('excelSliceHeight')||14),8,75);
+    function sizeSlices(value){
+      sliceShare=clamp(Math.round(value)||14,8,75);
+      slices.style.flexBasis=sliceShare+'%';
+      divider.setAttribute('aria-valuenow',String(sliceShare));
+      divider.setAttribute('aria-valuemin','8');divider.setAttribute('aria-valuemax','75');
+    }
+    sizeSlices(sliceShare);
+    divider.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      e.preventDefault();divider.setPointerCapture(e.pointerId);
+      const y=e.clientY,share=sliceShare,height=flatColumn.clientHeight;
+      divider.onpointermove=ev=>{
+        if(ev.pointerId===e.pointerId)sizeSlices(share+(y-ev.clientY)*100/height);
+      };
+    };
+    divider.onlostpointercapture=()=>{divider.onpointermove=null;save()};
+    divider.ondblclick=()=>{sizeSlices(14);save()};
+    divider.onkeydown=e=>{
+      if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+      e.preventDefault();e.stopPropagation();sizeSlices(sliceShare+(e.key==='ArrowUp'?5:-5));save();
+    };
+    flipSlice.onclick=()=>{sliceDirection*=-1;schedule();save()};
+    function sliceStep(delta){
+      const first=Number(mirroredSnake(mode)),n=depthSettings().n;
+      selectRow(mode,clamp((rowIndex??first)+delta,first,n),false);
+    }
+    upSlice.onclick=()=>sliceStep(-1);
+    downSlice.onclick=()=>sliceStep(1);
+    sliceCanvas.onpointermove=e=>{
+      const cell=sliceHit(e);
+      sliceCanvas.style.cursor=cell?'pointer':'default';
+      sliceCanvas.title=cell?'Ряд '+rowNumber(cell.row,mode)+' · X '+cell.x+' · Z '+cell.z+' · бит '+cell.digit+
+        (sliceDepth?' · единиц '+cell.ones+' · XOR '+(cell.ones%2):''):'';
+    };
+    sliceCanvas.onclick=e=>{
+      const cell=sliceHit(e);
+      if(cell)selectRow(mode,cell.row);
+    };
     const spiralLayer=()=>onlyRow&&!rowTools.hidden?rowIndex:null;
     function saveRows(q){
+      if(docks.size)q.set('excelDock',Array.from(docks,([id,d])=>id+'.'+d.side+Math.round(d.ratio*1000)).join(','));
+      else q.delete('excelDock');
+      if(sourceKey)q.set('excelBits',sourceKey);else q.delete('excelBits');
+      if(!isSpiral(mode))q.set('excelUnfold',unfoldKind);else q.delete('excelUnfold');
+      q.delete('excelFlatX');
+      if(playerX!==null)q.set('excelPlayerX',+playerX.toFixed(6));else q.delete('excelPlayerX');
+      for(const [key,value] of [['excelSliceX',slicePanX],['excelSliceY',slicePanY]]){
+        if(Math.abs(value)>1e-9)q.set(key,value);else q.delete(key);
+      }
+      if(sliceDepth)q.set('excelSliceDepth',sliceDepth);else q.delete('excelSliceDepth');
+      if(sliceArrows)q.set('excelSliceArrows','1');else q.delete('excelSliceArrows');
+      if(sliceZoom!==1)q.set('excelSliceZoom',sliceZoom);else q.delete('excelSliceZoom');
+      if(flatZoom!==1)q.set('excelFlatZoom',flatZoom);else q.delete('excelFlatZoom');
+      if(flatPan)q.set('excelFlatPan',flatPan);else q.delete('excelFlatPan');
+      if(layouts.size)q.set('excelWidths',Array.from(layouts,([key,widths])=>key+':'+widths.join(',')).join(';'));
+      else q.delete('excelWidths');
+      if(flatShare!==40)q.set('excelFlatWidth',flatShare);else q.delete('excelFlatWidth');
+      if(sliceDirection<0)q.set('excelSliceView','bottom');else q.delete('excelSliceView');
+      if(sliceShare!==14)q.set('excelSliceHeight',sliceShare);else q.delete('excelSliceHeight');
+      if(!layerOpen)q.set('excelLayerOpen','0');else q.delete('excelLayerOpen');
+      if(!stripOpen)q.set('excelStripOpen','0');else q.delete('excelStripOpen');
+      if(layerX!==0||layerY!==1)q.set('excelLayerPos',[+layerX.toFixed(6),+layerY.toFixed(6)].join(','));else q.delete('excelLayerPos');
       tools3d.serialize(q);
       if(xorOn)q.set('excelXor',xorRay?'ray':'cell');
       else q.delete('excelXor');
@@ -1221,22 +1607,23 @@
       else q.delete('excelRots');
       const ends=[];
       for(const [kind,rows] of bends)for(const [i,b] of rows)ends.push(kind+'.'+(i+1)+'.'+b.turn);
-      if(ends.join(',')!==defaultBends||q.has('excelBends'))
-        q.set('excelBends',ends.join(',')||'off');
+      if(ends.length)q.set('excelBends',ends.join(','));
+      else q.delete('excelBends');
       if(rowIndex!==null&&!rowTools.hidden)q.set('excelRow',rowKind+'.'+(rowIndex+1));
       else q.delete('excelRow');
     }
-    function selectRow(kind,i){
+    function selectRow(kind,i,openTools=true){
       rowKind=kind;rowIndex=i;
+      if(isSpiral(kind))unfoldKind=kind;
       if(i===null)onlyRow=false;
       hover=null;refresh();save();
-      if(i!==null)tools3d.openRow();
+      if(i!==null&&openTools)tools3d.openRow();
       if(i!==null)revealMotionRow(i);
     }
     rowMenu.onchange=()=>selectRow(rowMenu.value,rowIndex);
     rowInput.onchange=()=>{
-      if(!rowInput.validity.valid){rowInput.value=rowIndex===null?'':rowIndex+1;return;}
-      selectRow(rowKind,rowInput.value===''?null:rowInput.valueAsNumber-1);
+      if(!rowInput.validity.valid){rowInput.value=rowIndex===null?'':rowNumber(rowIndex,rowKind);return;}
+      selectRow(rowKind,rowInput.value===''?null:rowInput.valueAsNumber-rowNumber(0,rowKind));
     };
     rowTools.onclick=e=>{
       const b=e.target.closest('button');
@@ -1273,24 +1660,24 @@
       rowMenu.value=rowKind;
       rowMenu.disabled=active.length===1;
       if(rowIndex>n){rowIndex=null;onlyRow=false;}
-      rowInput.max=n+1;
-      if(document.activeElement!==rowInput)rowInput.value=rowIndex===null?'':rowIndex+1;
-      get('[data-row-step="-1"]').disabled=rowIndex===0;
+      if(rowIndex===0&&mirroredSnake(rowKind))rowIndex=1;
+      rowInput.max=rowNumber(n,rowKind);
+      if(document.activeElement!==rowInput)rowInput.value=rowIndex===null?'':rowNumber(rowIndex,rowKind);
+      get('[data-row-step="-1"]').disabled=rowIndex===Number(mirroredSnake(rowKind));
       get('[data-row-step="1"]').disabled=rowIndex===n;
       const q=rowAngles.get(rowKind).get(rowIndex)||0;
       const bend=bends.get(rowKind)?.get(rowIndex);
-      for(const b of rowTools.querySelectorAll('[data-row-turn]'))b.disabled=!rowIndex||(!q&&!bend&&b.dataset.rowTurn==='0');
+      const end=rowEnd(rowIndex,rowKind),fixed=fromBits()?!end:snakeAxis(rowIndex,rowKind);
+      for(const b of rowTools.querySelectorAll('[data-row-turn]'))b.disabled=!rowIndex||fixed||(!q&&!bend&&b.dataset.rowTurn==='0');
       const tools=get('[data-bend-tools]');
-      tools.hidden=!bends.has(rowKind);
+      tools.hidden=fromBits()||!bends.has(rowKind);
       if(!tools.hidden)for(const b of tools.querySelectorAll('button')){
         const side=Number(b.dataset.bend),on=bend?.turn===side;
         b.setAttribute('aria-pressed',String(on));
         if(tools.dataset.source!==rowKind+rowIndex){
-          const target=rowIndex?snakeTail(rowIndex,rowKind,side):null;
+          const target=rowIndex?snakeBend(rowIndex,rowKind,side):null;
           b.disabled=!target;
-          b.title=!rowIndex?'Выберите ряд с ходами':!target?'Здесь единица':target.size>1?
-            'Продолжить с шага 9 по краю 3×3 до шага '+rowIndex:target.get(rowIndex).repeatAt!=null?
-            'Завернуть на ноль шага '+target.get(rowIndex).repeatAt+' и подсветить два нуля красным':'Повернуть последний шаг на 90°. Повторное нажатие возвращает исходный шаг';
+          b.title=fixed?'Первая единица остаётся на оси':!rowIndex?'Выберите ряд с ходами':!target?'Клетка уже занята':'Повернуть последнюю пару на 90°. Повторное нажатие отменяет поворот';
         }
       }
       if(!tools.hidden)tools.dataset.source=rowKind+rowIndex;
@@ -1300,22 +1687,15 @@
       const example=Math.max(1,Math.min(65536,n));
       get('[data-turns-page]').href=turnsPage.href+'?n='+example+(rowKind==='snakesBack'?'&mirror=1':'');
       if(rowIndex===null){info.textContent='Выберите кубик или введите номер ряда';return;}
-      const k=Math.min(turn,rowIndex),p=decrementPoint(rowIndex,k,false,rowKind);
-      const tail=bend?.path.size>1?' · край 3×3':bend?' · конец '+(bend.turn>0?'↻':'↺')+'90°':'';
-      info.textContent='Число '+rowIndex+' · '+(bend?'ряд ':'')+q*90+'°'+tail+' · X '+p.x+' · Z '+p.z;
-      if(bend?.path.size>2&&k>=9){
-        const label=document.createElement('strong');
-        label.style.color='#ff8585';
-        label.textContent=' · '+snakeCounts(k);
-        info.append(label);
-      }else if(bend)for(const [step,cell] of bend.path){
-        if(step>k||cell.repeatAt==null)continue;
-        const bit=(rowIndex-step)%2;
-        const label=document.createElement('strong');
-        label.style.color='#ff8585';
-        label.textContent=' · '+bit+' + '+bit+' (шаги '+cell.repeatAt+' и '+step+')';
-        info.append(label);
+      if(fromBits()){
+        info.textContent='Ряд '+rowIndex+' · '+sourceRows[rowIndex-1].length+' бит · '+q*90+'°';return;
       }
+      if(fixed){info.textContent='Число 1 · ось · X 0 · Z 0 · без хода и следа';return;}
+      const k=Math.min(turn,end),p=decrementPoint(rowIndex,k,false,rowKind);
+      const tail=bend?' · конец '+(bend.turn>0?'↻':'↺')+'90°':'';
+      const place=mirroredSnake(rowKind)?' · центр '+centerValue(rowIndex,k,rowKind)+' · пар '+k+
+        (k?' · (X, Z) ('+p.x+', '+p.z+') и ('+(-p.x)+', '+(-p.z)+')':''):' · X '+p.x+' · Z '+p.z;
+      info.textContent='Число '+rowIndex+' · '+q*90+'°'+tail+place;
     }
     const subtracts=kind=>kind==='decrement'||isSpiral(kind);
     const useTurns=()=>mode==='all'||mode==='chain'||mode==='queue'||subtracts(mode);
@@ -1361,7 +1741,7 @@
       });
     }
     const currentStep=()=>pairMode(mode)?splitPhase:useTurns()?turn:scale.settings().stage;
-    const lastStep=()=>pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?scale.settings().n:scale.maxStage();
+    const lastStep=()=>pairMode(mode)?pairEnd():mode==='chain'?turns:useTurns()?maxEnd(scale.settings().n,mode):scale.maxStage();
     const chainBit=i=>turn>0&&i===0?'0':'1';
     const queueX=i=>i>0&&i<=turn?(i%2?-1:1):0;
     // Четыре входа на широкую спираль. Пятый шаг всех длинных путей — (2,1).
@@ -1397,9 +1777,13 @@
         case 3:return {x:side,z:-x};
       }
     }
-    const spiralRadius=(kind,k)=>kind==='sides'?Math.ceil(Math.sqrt(k/2)):spiralRing(k);
+    const spiralRadius=(kind,k)=>kind==='sides'?Math.ceil(Math.sqrt(k/2)):spiralRing(mirroredSnake(kind)?2*k:k);
     function decrementPoint(i,k,flat,kind){
-      const p=(!flat&&(k===i||i<=lastInnerSnake)&&bends.get(kind)?.get(i)?.path.get(k))||basePoint(i,k,flat,kind);
+      if(k<0){
+        const p=decrementPoint(i,-k,flat,kind);
+        return {x:-p.x,z:-p.z};
+      }
+      const p=(!flat&&!fromBits()&&k===moveCount(i,kind)&&bends.get(kind)?.get(i)?.point)||basePoint(i,k,flat,kind);
       if(flat||!k)return p;
       switch(rowAngles.get(kind)?.get(i)){
         case 1:return {x:-p.z,z:p.x};
@@ -1410,6 +1794,7 @@
     }
     function basePoint(i,k,flat,kind){
       const side=i%2?-1:1;
+      if(flat&&fromBits())return {x:k-(sourceRows[i-1].length%2?0:.5),z:0};
       if(flat)return {x:side*k,z:0};
       if(isSpiral(kind)&&k){
         if(kind==='sides')return widePoint(i,k);
@@ -1424,8 +1809,35 @@
     const twisted=kind=>kind==='twist'||kind==='parity';
     const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
     const kindAt=index=>mode==='all'?columns[index].kind:mode;
+    function fieldTrack(weight,index){
+      const min=index===0&&isSpiral(mode)?'min(var(--brand-width),74%)':'0';
+      return 'minmax('+min+','+weight+'fr)';
+    }
     function describeColumns(n,stage,limit){
       const all=mode==='all',split=pairMode(mode),phases=phaseNames();
+      const unfolded=isSpiral(mode);
+      sources.hidden=!unfolded;
+      if(unfolded&&counter.parentElement!==flatColumn)flatColumn.append(counter);
+      if(!unfolded&&counter.parentElement!==toolbar)countSlot.after(counter);
+      columns[0].heading.hidden=unfolded;
+      flatHead.classList.toggle('with-sources',!sources.hidden);
+      const volume=!all&&!split&&mode!=='flat';
+      volumeHead.classList.toggle('inside',volume);
+      volumeLabel.textContent=volume?'3D · '+short[mode]:'';
+      if(isSpiral(mode))unfoldKind=mode;
+      unfoldView.hidden=isSpiral(mode);
+      unfoldView.title='Открыть развёртку и 3D · '+short[unfoldKind];
+      get('[data-seq-reset]').setAttribute('aria-pressed',String(!fromBits()));
+      get('[data-seq-edit]').setAttribute('aria-pressed',String(fromBits()));
+      slices.hidden=!unfolded;
+      slices.classList.toggle('ls-strip-closed',!stripOpen);
+      showStrip.setAttribute('aria-expanded',String(stripOpen));
+      showStrip.title=stripOpen?'Свернуть выбранный ряд':'Развернуть выбранный ряд';
+      showStrip.setAttribute('aria-label',showStrip.title);
+      layerToggle.hidden=!isSpiral(mode)||folded.has(mode+'1');
+      slicePanel.hidden=layerToggle.hidden||!layerOpen;
+      layerToggle.setAttribute('aria-expanded',String(!slicePanel.hidden));
+      layerToggle.setAttribute('aria-pressed',String(!slicePanel.hidden));
       switches.hidden=!all;
       backToTable.parentElement.hidden=all;
       body.classList.toggle('ls-depth-all',all);
@@ -1440,24 +1852,45 @@
           col.toggle.title=(open?'Скрыть':'Показать')+' · '+col.title;
         }
 
-        col.section.hidden=all?!open:index>=(split?3:mode==='flat'?1:2);
+        const present=all||index<(split?3:mode==='flat'?1:2);
+        col.section.hidden=!present||!open;
+        col.canvas.hidden=col.section.hidden;
+        col.restore.hidden=!present||open;
         col.section.classList.toggle('ls-phase-current',split&&index===(paths[mode]?1:splitPhase));
-        if(col.section.hidden)continue;
+        if(!present)continue;
         const kind=kindAt(index);
         const title=all?col.title:variants.find(item=>item.kind===kind).title;
         const label=paths[mode]?['Старт','Ход','Итог'][index]:split?phases[index]:kind==='flat'?'Исходная · X':all?title:index===0?'Excel · X':'3D · '+title;
         col.section.dataset.window=key;
-        col.section.classList.toggle('ls-collapsed',!open);
-        const weight=all||split||mode==='flat'?1:index===0?2:3;
-        tracks.push(open?'minmax(0,'+weight+'fr)':'var(--fold-size)');
-        col.heading.textContent=all?short[kind]:split?label:index===0&&isSpiral(kind)?'Развёртка':kind==='flat'||index===0?'Исх. X':'3D · '+(short[kind]||title);
+        const tint=windowColors[index];
+        col.section.style.setProperty('--window-color',tint);
+        col.toggle.style.setProperty('--window-color',tint);
+        if(!open){
+          const name=all?short[kind]:split?label:index?'3D':'Исх. X';
+          col.restore.dataset.reopen=key;
+          col.restore.textContent=name;
+          col.restore.style.setProperty('--window-color',tint);
+          col.restore.title='Развернуть · '+(all?title:split?label:name);
+          col.restore.setAttribute('aria-label',col.restore.title);
+          continue;
+        }
+        const share=isSpiral(mode)?flatShare:40;
+        const weight=all||split||mode==='flat'?1:index===0?share/20:(100-share)/20;
+        tracks.push(fieldTrack(weight,index));
+        col.heading.textContent=all?short[kind]:split?label:kind==='flat'||index===0?'Исх. X':'3D · '+(short[kind]||title);
         if(all){
           col.heading.removeAttribute('aria-expanded');
           col.heading.title='Открыть отдельно · '+title;
           col.heading.setAttribute('aria-label',col.heading.title);
-        }else titleState(col.heading,label,open);
-        col.canvas.hidden=!open;
-        col.canvas.setAttribute('aria-label',label);
+        }else if(!col.heading.hidden){
+          titleState(col.heading,label,open);
+          if(index===1&&volume){
+            col.heading.textContent='';
+            col.heading.removeAttribute('title');
+            col.heading.setAttribute('aria-label','Свернуть 3D');
+          }
+        }
+        col.canvas.setAttribute('aria-label',index===0&&unfolded?'Развёртка':label);
         col.note.hidden=!open||(!all&&!split);
         if(split){
           const notes=mode==='down'?['1 над 1',Math.ceil(splitPhase/2)+' / 2 · '+phases[splitPhase],'Внизу 0 и 1']:
@@ -1473,8 +1906,8 @@
           continue;
         }
         const perTurn=subtracts(kind)||kind==='chain';
-        const total=perTurn?n:limit;
-        const reached=perTurn?Math.min(turn,n):stage;
+        const total=perTurn?moveCount(n,kind):limit;
+        const reached=perTurn?Math.min(turn,total):stage;
         col.note.textContent=(perTurn?'Ход ':'Шаг ')+reached+' / '+total+(turn>=total?' · готово':'');
       }
       const selectedAll=tracks.length===columns.length;
@@ -1488,7 +1921,6 @@
     let zoom=q>=1&&q<=20?q:1,showTrace=mode==='stairs'?t===1:t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
     // Пример с лестницей открывается только с концами. Не меняем след в других режимах.
     let otherTrace=mode==='stairs';
-    // Show the unfolded history even after the 3D path revisits a cell.
     const motionButton=get('[data-motion]');
     const motion=document.createElement('aside');
     motion.className='ls-motion';
@@ -1496,7 +1928,11 @@
       '<span>Направление · след · результат</span></div>'+
       '<div class="ls-motion-scroll" tabindex="0" aria-label="Ходы каждого числа">'+
       '<div class="ls-motion-grid" role="table" aria-label="Движение чисел до нуля"></div></div>';
-    body.append(motion);
+    const vacant=document.createElement('div');
+    vacant.className='ls-vacant';
+    vacant.dataset.window='empty';
+    vacant.hidden=true;
+    body.append(motion,vacant);
     const motionTitle=motion.querySelector('.ls-window-title');
     motionButton.textContent='Ходы';
     motionButton.setAttribute('aria-label','Ходы −1');
@@ -1506,29 +1942,30 @@
     const headerHeight=26;
     function motionLayout(){
       const digits=String(motionCount).length;
-      const start=motionCount>=2||isSpiral(motionMode())?0:1,rows=motionCount+1-start;
+      const start=mirroredSnake(motionMode())?1:motionCount>=2||isSpiral(motionMode())?0:1,rows=motionCount+1-start;
       return {
         start,rows,
         height:clamp(Math.floor((viewport.clientHeight-headerHeight)/rows),19,28),
-        width:58+digits*8,
+        width:(mirroredSnake(motionMode())?76:58)+digits*8,
         pinned:isSpiral(motionMode())?90+digits*24:48+digits*16
       };
     }
     const motionMode=()=>rowTools.hidden?mode:rowKind;
     function refreshMotion(n){
-      const available=mode==='all'||subtracts(mode);
+      const pairs=mirroredSnake(motionMode());
+      motion.querySelector('.ls-motion-title span').textContent=pairs?'Две единицы · остаток в центре':'Направление · след · результат';
+      grid.setAttribute('aria-label',pairs?'Выход единиц парами':'Движение чисел до нуля');
+      const available=!fromBits()&&(mode==='all'||subtracts(mode));
       const caption=isSpiral(motionMode())?'Ходы · '+short[motionMode()]:'Ходы −1';
       motionTitle.textContent=caption;
       motionButton.title=caption;
       motionButton.setAttribute('aria-label',caption);
-      motionButton.disabled=!available;
-      motion.hidden=!available||(mode==='all'&&!motionEnabled);
+      motionButton.hidden=motionButton.disabled=!available;
+      motion.hidden=!available||!motionEnabled;
+      motionButton.setAttribute('aria-expanded',String(!motion.hidden));
       motionButton.setAttribute('aria-pressed',String(available&&motionEnabled));
       titleState(motionTitle,caption,motionEnabled);
-      motion.classList.toggle('ls-collapsed',!motionEnabled);
-      viewport.hidden=!motionEnabled;
       body.classList.toggle('ls-with-motion',!motion.hidden);
-      body.classList.toggle('ls-fold-motion',!motionEnabled);
       motionCount=n;
     }
     function motionDirection(i,k){
@@ -1540,7 +1977,8 @@
     function drawMotion(){
       if(motion.hidden||!motionEnabled||!panel.open||!viewport.clientWidth)return;
       const {height,width,pinned,start,rows}=motionLayout(),n=motionCount;
-      grid.style.width=(pinned+n*width)+'px';
+      const total=moveCount(n,motionMode());
+      grid.style.width=(pinned+total*width)+'px';
       grid.style.height=(headerHeight+rows*height)+'px';
       grid.style.setProperty('--row-h',height+'px');
       grid.style.setProperty('--move-w',width+'px');
@@ -1553,24 +1991,33 @@
       }
       // Only mount visible cells. N can be 65536, so a full table is quadratic.
       const first=Math.max(1,Math.floor(viewport.scrollLeft/width));
-      const last=Math.min(n,first+Math.ceil(viewport.clientWidth/width)+1);
+      const last=Math.min(total,first+Math.ceil(viewport.clientWidth/width)+1);
       const top=Math.max(start,start+Math.floor(viewport.scrollTop/height)-1);
       const bottom=Math.min(n,top+Math.ceil(viewport.clientHeight/height)+1);
-      const key=[motionMode(),n,turn,height,first,last,top,bottom].join('/');
+      const kind=motionMode();
+      const key=[kind,n,turn,height,first,last,top,bottom].join('/');
       if(motionKey!==key){
         motionKey=key;
         const gap='<i aria-hidden="true" style="flex:0 0 '+(first-1)*width+'px"></i>';
         const attrs=k=>' data-k="'+k+'" class="'+(k===turn?'now':k>turn?'future':'')+'"';
         const numbered=isSpiral(motionMode());
-        const heading=numbered?'Ряд · № → сейчас':'№ → сейчас';
+        const heading=mirroredSnake(kind)?'Число → центр':numbered?'Ряд · № → сейчас':'№ → сейчас';
         let html='<div role="row" class="ls-m-head"><b role="columnheader">'+heading+'</b>'+gap;
         for(let k=first;k<=last;k++)html+='<button type="button"'+attrs(k)+'>Ход '+k+'</button>';
         html+='</div>';
         for(let i=top;i<=bottom;i++){
+          const moves=moveCount(i,kind);
           html+='<div role="row" data-source="'+i+'" style="top:'+(headerHeight+(i-start)*height)+'px">'+
-            '<b role="rowheader">'+(numbered?(i+1)+' · ':'')+i+' → '+Math.max(0,i-turn)+'</b>'+gap;
-          for(let k=first;k<=Math.min(i,last);k++){
-            const value=i-k,bit=(value+1)%2,direction=motionDirection(i,k);
+            '<b role="rowheader">'+(numbered&&!mirroredSnake(kind)?rowNumber(i,kind)+' · ':'')+i+' → '+centerValue(i,Math.min(moves,turn),kind)+'</b>'+gap;
+          for(let k=first;k<=Math.min(moves,last);k++){
+            const value=centerValue(i,k,kind),direction=motionDirection(i,k);
+            if(mirroredSnake(kind)){
+              const axis='±'+direction.slice(1);
+              html+='<span role="cell"'+attrs(k)+' title="Ход '+k+' · '+k+' + '+value+' + '+k+' = '+i+'"><em>'+axis+
+                '</em><b data-bit="1">1</b><strong'+(value===0&&k<=turn?' data-common-zero':'')+'>'+value+'</strong><b data-bit="1">1</b></span>';
+              continue;
+            }
+            const bit=(value+1)%2;
             const tip='Ход '+k+' · '+(value+1)+' → '+value+' · '+direction+' · след '+bit;
             html+='<span role="cell"'+attrs(k)+' title="'+tip+'"><em>'+direction+
               '</em><b data-bit="'+bit+'">'+bit+'</b><strong>'+value+'</strong></span>';
@@ -1625,31 +2072,46 @@
       play.textContent='▶';play.setAttribute('aria-label','Пуск по шагам');
     }
     function refresh(){
-      const {n,stage}=scale.settings(),limit=scale.maxStage();
+      lastSlice='';
+      const {n,stage}=depthSettings(),limit=scale.maxStage();
       const progress=useTurns(),extend=mode==='chain',split=pairMode(mode),phases=phaseNames();
-      input.disabled=trace.disabled=split;
+      input.disabled=split||fromBits();trace.disabled=split;
       for(const button of panel.querySelectorAll('[data-view]'))button.disabled=mode==='flat';
-      if(progress&&!extend)turn=Math.min(turn,n);
-      get('[data-count-label]').textContent=mode==='chain'?'Ходов':'Чисел';
+      if(progress&&!extend)turn=Math.min(turn,lastStep());
+      play.disabled=progress&&!extend&&lastStep()===0;
+      get('[data-count-label]').textContent=fromBits()?'Рядов':mode==='chain'?'Ходов':'Чисел';
       input.value=mode==='chain'?turns:n;
+      input.setAttribute('aria-label',get('[data-count-label]').textContent);
+      syncCount();
       steps.inert=progress;
       slider.parentElement.inert=!progress;
 
+      // Сохраняем левый край рабочей области при закрытии соседних окон.
+      const wasSplit=isSpiral(mode)&&flatColumn.dataset.window===mode+'0'&&vacant.hidden;
+      const closing=wasSplit&&((folded.has(mode+'1')&&!canvases[1].hidden)||(!motionEnabled&&!motion.hidden));
+      const keepWidth=closing?flatColumn.getBoundingClientRect().width:0;
       describeColumns(n,Math.min(turn,limit),limit);
       refreshWinding();
       refreshRowTools(n);
       refreshMotion(n);
+      vacant.hidden=slices.hidden||!canvases[1].hidden||!motion.hidden;
+      if(keepWidth>0&&keepWidth<body.clientWidth-1){
+        const {nodes,key}=visibleFields();
+        if(nodes.length===2)layouts.set(key,[keepWidth,body.clientWidth-1-keepWidth]);
+      }
       let extent=1;
       for(const [i,col] of columns.entries()){
         if(col.section.hidden||col.canvas.hidden||!i)continue;
         const kind=kindAt(i);
-        extent=Math.max(extent,isSpiral(kind)?spiralRadius(kind,n):Math.max(1,limit));
+        extent=Math.max(extent,isSpiral(kind)?spiralRadius(kind,maxEnd(n,kind)):Math.max(1,limit));
       }
-      tools3d.refresh([[mode==='chain'?0:-extent,mode==='chain'?turns:extent],[0,n],[-extent,extent]]);
+      const onlySnakes=mode==='all'?columns.filter(c=>!c.section.hidden&&!c.canvas.hidden).every(c=>mirroredSnake(c.kind)):mirroredSnake(mode);
+      tools3d.refresh([[mode==='chain'?0:-extent,mode==='chain'?turns:extent],[Number(onlySnakes),n],[-extent,extent]]);
       if(progress){
-        slider.max=lastStep();turnInput.max=extend?maxTurns:n;
+        slider.max=lastStep();turnInput.max=extend?maxTurns:lastStep();
         slider.value=turnInput.value=turn;
-        get('.ls-round output').textContent='/ '+lastStep();
+        slider.style.setProperty('--played',(100*turn/Math.max(1,Number(slider.max)))+'%');
+        get('.ls-round output').textContent=lastStep();
       }
       prev.disabled=currentStep()===0;next.disabled=currentStep()>=(extend?maxTurns:lastStep());
       const count=split?phases.length:limit+1;
@@ -1671,7 +2133,7 @@
       xorTip.hidden=true;
       glasses.hidden=xorMode.hidden=mode==='flat';
       glasses.setAttribute('aria-pressed',String(xorOn));
-      xorMode.textContent=xorRay?'Луч':'Ячейка';
+      xorMode.textContent=xorRay?'Луч':'Яч.';
       xorMode.title=xorRay?'XOR всей цепочки вдоль взгляда. Нажмите для XOR внутри каждой ячейки.':
         'XOR внутри каждой ячейки. Нажмите для XOR вдоль взгляда.';
       xorMode.setAttribute('aria-label',xorMode.title);
@@ -1695,7 +2157,7 @@
         refresh();save();return;
       }
       if(useTurns()){
-        turn=clamp(k,0,mode==='chain'?maxTurns:scale.settings().n);
+        turn=clamp(k,0,mode==='chain'?maxTurns:lastStep());
         turns=Math.max(turns,turn);
       }else scale.setStage(k);
       sharedStep=currentStep();
@@ -1726,11 +2188,478 @@
       }
       ctx.restore();
     }
+    // У шкал и поля «Ряд» одна нумерация. Координаты в CSS-пикселях.
+    // Одна и та же пара симметричных клеток для 3D, развёртки и срезов.
+    function pairedCells(kind,i,moved,first,emit){
+      if(fromBits()){
+        const bits=sourceRows[i-1],mid=Math.floor(bits.length/2),odd=bits.length%2;
+        if(odd)emit(i,0,false,+bits[mid]);
+        for(let k=first;k<=moved;k++){
+          emit(i,-k,k<moved,+bits[mid-k]);
+          emit(i,k,k<moved,+bits[mid+k-1+odd]);
+        }
+        return;
+      }
+      emit(i,0,false,centerValue(i,moved,kind));
+      if(!showSpiralOnes)return;
+      for(let k=first;k<=moved;k++){
+        emit(i,k,k<moved,1);
+        emit(i,-k,k<moved,1);
+      }
+    }
+    // Первый куб определяет яркость и ряд для щелчка. Для XOR и суммы
+    // учитываем также закрытые кубы на том же луче, включая текущий ряд.
+    function projectSlice(current,first,n){
+      const cells=new Map(),seen=new Map(),skipped=new Map();
+      let radius=0;
+      function emit(id,k,trail,value,count=1){
+        if(!showSpiralOnes&&(trail?value%2===1:value===1))return;
+        const {x,z}=decrementPoint(id,k,false,mode);
+        const key=x+','+z;
+        const bit=value&1,front=cells.get(key);
+        if(front){
+          if(sliceDepth)front.ones+=bit*count;
+          return;
+        }
+        const digit=trail||xorOn?bit:value;
+        const onAxis=mirroredSnake(mode)&&!fromBits()&&k===0&&value===0;
+        const color=xorOn||trail?bit?'#155746':'#193042':
+          onAxis?'#e99aff':isSnake(mode)&&id?(id%2?'#74dfff':'#ffad72'):
+          value?levelColors[Math.abs(branch(id))-1]:'#91a6b2';
+        radius=Math.max(radius,Math.abs(x),Math.abs(z));
+        cells.set(key,{x,z,digit,color,light:trail||xorOn,row:id,ones:bit*count});
+      }
+      for(let i=current;i>=first&&i<=n;i+=sliceDirection){
+        const moved=Math.min(turn,rowEnd(i,mode));
+        let start=showTrace?1:Math.max(1,moved);
+        // В одинаково повёрнутых рядах уже пройденная часть пути закрыта.
+        // Конец может быть загнут вручную, проверяем его отдельно.
+        if(showTrace&&!fromBits()){
+          const key=mode==='sides'&&i<=4?-i-1:(rowAngles.get(mode)?.get(i)||0)*8+i%8;
+          const done=seen.get(key)||0;
+          start=Math.max(1,Math.min(done+1,moved));
+          seen.set(key,Math.max(done,moved-1));
+          // Одинаковые начала пути не перебираем заново для каждого слоя.
+          // Запоминаем, сколько раз пропущены шаги 1…start−1 у каждой фазы.
+          if(sliceDepth&&start>1){
+            let group=skipped.get(key);
+            if(!group){group={id:i,ends:[]};skipped.set(key,group)}
+            const end=start-1;
+            if(end>=group.ends.length)group.id=i;
+            group.ends[end]=(group.ends[end]||0)+1;
+          }
+        }
+        if(mirroredSnake(mode))pairedCells(mode,i,moved,start,emit);
+        else{
+          if(showTrace&&moved)emit(i,0,true,i);
+          for(let k=start;k<moved;k++)emit(i,k,true,i-k);
+          emit(i,moved,false,i-moved);
+        }
+      }
+      // При обратном проходе число вхождений шага k равно числу
+      // пропущенных путей, у которых последний шаг не меньше k.
+      for(const {id,ends} of skipped.values()){
+        let count=0;
+        for(let k=ends.length-1;k>0;k--){
+          count+=ends[k]||0;
+          if(mirroredSnake(mode)){
+            emit(id,k,true,1,count);
+            emit(id,-k,true,1,count);
+          }else emit(id,k,true,id-k,count);
+        }
+      }
+      return {cells,radius};
+    }
+    // Стрелки лежат на границах соседних клеток. Точки берём из траектории
+    // самого ряда, в том числе после поворота ряда или загиба конца.
+    function drawSliceArrows(ctx,i,cx,cy,unit){
+      const moved=Math.min(turn,rowEnd(i,mode));
+      const branches=mirroredSnake(mode)?[1,-1]:[1];
+      const countMode=sliceDepth==='ones';
+      const length=Math.min(22,unit*(countMode ? .29 : .42));
+      const weight=clamp(unit*(countMode ? .055 : .075),.85,2.6);
+      ctx.save();
+      ctx.lineCap='round';ctx.lineJoin='round';
+      for(const side of branches){
+        const path=new Path2D();
+        let a={x:0,z:0};
+        for(let k=1;k<=moved;k++){
+          const b=decrementPoint(i,k*side,false,mode);
+          const x=cx+(a.x+b.x)*unit/2,y=cy+(a.z+b.z)*unit*sliceDirection/2;
+          const dx=b.x-a.x,dy=(b.z-a.z)*sliceDirection;
+          a=b;
+          const norm=Math.hypot(dx,dy);
+          if(!norm)continue;
+          const u=dx*length/norm,v=dy*length/norm;
+          path.moveTo(x-u*.5,y-v*.5);path.lineTo(x+u*.5,y+v*.5);
+          path.moveTo(x+u*.05-v*.34,y+v*.05+u*.34);
+          path.lineTo(x+u*.5,y+v*.5);
+          path.lineTo(x+u*.05+v*.34,y+v*.05-u*.34);
+        }
+        ctx.strokeStyle='#04121e';ctx.lineWidth=weight+Math.min(2.5,unit*(countMode ? .07 : .11));ctx.stroke(path);
+        ctx.strokeStyle=side>0?'#ffe164':'#77f2ff';ctx.lineWidth=weight;ctx.stroke(path);
+      }
+      ctx.restore();
+    }
+    let lastSlice='';
+    function currentSliceRow(first,n){
+      return clamp(rowIndex??first,first,n);
+    }
+    function drawSliceDirection(ctx,x,y,length,width,accent){
+      const wing=Math.min(width*.41,length*.58),shaft=wing*.46;
+      const neck=-Math.min(wing,length*.5);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(1,sliceDirection);
+      ctx.beginPath();
+      ctx.moveTo(-shaft,-length);ctx.lineTo(shaft,-length);
+      ctx.lineTo(shaft,neck);ctx.lineTo(wing,neck);ctx.lineTo(0,0);
+      ctx.lineTo(-wing,neck);ctx.lineTo(-shaft,neck);ctx.closePath();
+      ctx.fillStyle=ctx.strokeStyle=accent;
+      ctx.globalAlpha=.38;ctx.fill();
+      ctx.globalAlpha=.68;ctx.lineWidth=1;ctx.stroke();
+      ctx.restore();
+    }
+    const selectedFill=commonZero=>commonZero?'#e99aff':'#ffe48c';
+    stripScroll.onscroll=schedule;
+    stripScroll.onwheel=e=>{
+      if(e.ctrlKey||e.metaKey||!e.deltaY||stripScroll.scrollWidth<=stripScroll.clientWidth)return;
+      e.preventDefault();stripScroll.scrollLeft+=e.deltaY;
+    };
+    function drawStrip(i){
+      const w=stripScroll.clientWidth;
+      if(!stripOpen||!w)return;
+      const number=rowNumber(i,mode),moved=Math.min(turn,rowEnd(i,mode));
+      const key=[mode,i,moved,showTrace,showSpiralOnes].join('/');
+      const changed=stripCache!==key;
+      if(changed){
+        stripCache=key;
+        stripCells=[];
+        const emit=(id,k,trail,value)=>{
+          if(!showSpiralOnes&&(trail?value%2===1:value===1))return;
+          const x=decrementPoint(id,k,true,mode).x;
+          const zero=mirroredSnake(mode)&&!fromBits()&&!trail&&id>0&&value===0;
+          stripCells.push({x,digit:trail?value%2:value,fill:selectedFill(zero)});
+        };
+        if(mirroredSnake(mode))pairedCells(mode,i,moved,showTrace?1:Math.max(1,moved),emit);
+        else{
+          if(showTrace)for(let k=0;k<moved;k++)emit(i,k,true,i-k);
+          emit(i,moved,false,i-moved);
+        }
+        stripCells.sort((a,b)=>a.x-b.x);
+        stripCanvas.setAttribute('aria-label','Ряд '+number+' · '+(stripCells.map(p=>p.digit).join(' ')||'нет видимых битов'));
+      }
+      const first=stripCells[0]?.x??0,span=(stripCells.at(-1)?.x??0)-first+1;
+      const unit=clamp(Math.floor(Math.min(stripScroll.offsetHeight-12,(w-8)/span)),26,96);
+      const width=Math.max(w,span*unit+8);
+      stripCanvas.parentElement.style.width=width+'px';
+      if(changed)stripScroll.scrollLeft=(width-w)/2;
+      const h=stripScroll.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+      stripCanvas.style.width=w+'px';
+      if(stripCanvas.width!==Math.round(w*dpr))stripCanvas.width=Math.round(w*dpr);
+      if(stripCanvas.height!==Math.round(h*dpr))stripCanvas.height=Math.round(h*dpr);
+      const ctx=stripCanvas.getContext('2d');
+      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      if(!stripCells.length){
+        ctx.fillStyle='#94b9ca';ctx.font='12px system-ui';ctx.fillText('Нет видимых битов',w/2,h/2);return;
+      }
+      const left=(width-span*unit)/2-stripScroll.scrollLeft,y=(h-unit)/2;
+      ctx.font='bold '+Math.floor(unit*.52)+'px monospace';
+      for(const p of stripCells){
+        const x=left+(p.x-first)*unit;
+        if(x+unit<0)continue;
+        if(x>w)break;
+        ctx.fillStyle=p.fill;ctx.fillRect(x,y,unit,unit);
+        ctx.strokeStyle='#be8414';ctx.strokeRect(x+.5,y+.5,unit-1,unit-1);
+        ctx.fillStyle='#081824';ctx.fillText(p.digit,x+unit/2,h/2,unit*.86);
+      }
+    }
+    function drawSlices(n){
+      if(slices.hidden&&slicePanel.hidden)return;
+      const first=Number(mirroredSnake(mode)),current=currentSliceRow(first,n);
+      if(!slices.hidden){
+        drawStrip(current);
+      }
+      if(slicePanel.hidden)return;
+      positionLayer();
+      const map=sliceCanvas,w=map.clientWidth,h=map.clientHeight;
+      if(!w||!h)return;
+      const ratio=Math.min(2,window.devicePixelRatio||1);
+      const key=[current,sliceDirection,sliceDepth,sliceArrows,sliceZoom,slicePanX,slicePanY,w,h,ratio].join('/');
+      if(key===lastSlice)return;
+      lastSlice=key;
+      sliceFit.textContent=Math.round(sliceZoom*100)+'%';
+      const top=sliceDirection===1;
+      upSlice.disabled=current<=first;downSlice.disabled=current>=n;
+      flipSlice.dataset.direction=top?'↓':'↑';
+      flipSlice.title=top?'Смотреть снизу к верхним рядам':'Смотреть сверху к нижним рядам';
+      const {cells,radius}=projectSlice(current,first,n);
+      const label='Ряд '+rowNumber(current,mode)+(sliceDepth?'→'+rowNumber(top?n:first,mode):'');
+      flipSlice.setAttribute('aria-label',label+(top?' · вид сверху. ':' · вид снизу. ')+flipSlice.title);
+      sliceLabel.textContent=rowNumber(current,mode);
+      flipSlice.classList.toggle('long-row',sliceLabel.textContent.length>3);
+      layerTitle.textContent='✥ Слой '+rowNumber(current,mode)+(top?' · сверху':' · снизу');
+      map.setAttribute('aria-label',label+(top?' · вид сверху':' · вид снизу')+' · дальние кубики затемнены');
+      const span=spiralRadius(mode,Math.min(turn,maxEnd(n,mode)));
+      const side=2*Math.max(radius,span)+1;
+      const inset=Math.min(w*.22,flipSlice.offsetWidth+6);
+      const unit=Math.max(.01,Math.min(84,(w-2*inset)/side,(h-10)/side)*sliceZoom);
+      const cx=w*(.5+slicePanX),cy=h*(.5+slicePanY);
+      sliceHit=e=>{
+        const box=map.getBoundingClientRect();
+        const x=Math.round((e.clientX-box.left-cx)/unit);
+        const z=Math.round((e.clientY-box.top-cy)*sliceDirection/unit);
+        return cells.get(x+','+z);
+      };
+      if(map.width!==Math.round(w*ratio))map.width=Math.round(w*ratio);
+      if(map.height!==Math.round(h*ratio))map.height=Math.round(h*ratio);
+      const ctx=map.getContext('2d');
+      ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      if(!cells.size){
+        ctx.font='12px system-ui';ctx.fillStyle='#93adbd';
+        ctx.fillText('Нет видимых битов',cx,cy,w);return;
+      }
+      if(unit>=5){
+        ctx.strokeStyle='#213849';ctx.lineWidth=.7;
+        const edge=side*unit/2;
+        for(let k=0;k<=side;k++){
+          const a=k*unit-edge;
+          ctx.beginPath();
+          ctx.moveTo(cx+a,cy-edge);ctx.lineTo(cx+a,cy+edge);
+          ctx.moveTo(cx-edge,cy+a);ctx.lineTo(cx+edge,cy+a);ctx.stroke();
+        }
+      }
+      ctx.font='bold '+clamp(Math.floor(unit*.5),7,23)+'px monospace';
+      for(const {x,z,color,digit,light,row,ones} of cells.values()){
+        const u=cx+x*unit,v=cy+sliceDirection*z*unit;
+        const gap=unit>=5?1:0;
+        const result=sliceDepth==='xor'?ones%2:sliceDepth==='ones'?ones:digit;
+        ctx.globalAlpha=row===current?1:sliceDepth ? .64 : .38;
+        ctx.fillStyle=sliceDepth?(result?'#146354':'#203849'):color;
+        ctx.fillRect(u-unit/2+gap/2,v-unit/2+gap/2,Math.max(1,unit-gap),Math.max(1,unit-gap));
+        if(unit>=10){
+          ctx.fillStyle=sliceDepth?(result?'#dcfff0':'#a4c8de'):light?'#d9ffef':'#071922';
+          ctx.fillText(String(result),u,v,unit*(sliceArrows&&row===current ? .55 : .87));
+        }
+      }
+      ctx.globalAlpha=1;
+      if(sliceArrows)drawSliceArrows(ctx,current,cx,cy,unit);
+    }
+    function visibleFields(){
+      const nodes=columns.filter(c=>!c.section.hidden).map(c=>c.section);
+      if(!motion.hidden&&!matchMedia('(max-width:620px)').matches)nodes.push(motion);
+      if(!vacant.hidden)nodes.push(vacant);
+      return {nodes,key:nodes.map(el=>el===motion?'moves':el.dataset.window).join('.')};
+    }
+    function beginSizing(index){
+      const {nodes,key}=visibleFields();
+      if(!nodes[index+1])return null;
+      return {index,key,before:layouts.get(key),widths:nodes.map(el=>el.getBoundingClientRect().width)};
+    }
+    function sizeFields(state,dx){
+      if(!state)return;
+      const {key,index:i,widths}=state;
+      const left=widths[i],right=widths[i+1],pair=left+right;
+      const min=Math.min(110,pair/3,left,right);
+      const next=widths.slice();
+      const lower=i===0&&isSpiral(mode)?Math.min(brand.offsetWidth,body.clientWidth*.74):min;
+      next[i]=clamp(left+dx,lower,pair-min);
+      next[i+1]=pair-next[i];
+      layouts.set(key,next.map(w=>+w.toFixed(3)));
+      schedule();
+    }
+    function cancelSizing(state){
+      if(!state)return;
+      if(state.before)layouts.set(state.key,state.before);else layouts.delete(state.key);
+      schedule();
+    }
+    function createDivider(index){
+      const bar=document.createElement('div');
+      bar.className='ls-field-divider';
+      bar.tabIndex=0;
+      bar.setAttribute('role','separator');
+      bar.setAttribute('aria-orientation','vertical');
+      bar.title='Тяните для изменения ширины · двойной щелчок вернёт ширину по умолчанию';
+      let active=null;
+      bar.onpointerdown=e=>{
+        if(e.button!==0||!e.isPrimary)return;
+        active={id:e.pointerId,x:e.clientX,start:beginSizing(index)};
+        bar.setPointerCapture(e.pointerId);
+        bar.classList.add('moving');
+        e.preventDefault();
+      };
+      bar.onpointermove=e=>{
+        if(active?.id===e.pointerId)sizeFields(active.start,e.clientX-active.x);
+      };
+      bar.onpointercancel=()=>{cancelSizing(active?.start)};
+      bar.onlostpointercapture=()=>{
+        active=null;bar.classList.remove('moving');save();
+      };
+      bar.ondblclick=()=>{layouts.delete(visibleFields().key);schedule();save()};
+      bar.onkeydown=e=>{
+        if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+        e.preventDefault();e.stopPropagation();
+        sizeFields(beginSizing(index),(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?1:10));save();
+      };
+      panel.append(bar);
+      return bar;
+    }
+    function placeDividers(nodes){
+      const rects=nodes.map(el=>el.getBoundingClientRect());
+      for(let i=0;i<Math.max(dividers.length,nodes.length-1);i++){
+        const bar=dividers[i]??=createDivider(i);
+        const a=rects[i],b=rects[i+1];
+        bar.hidden=!b;
+        if(!b)continue;
+        const top=Math.max(a.top,b.top);
+        bar.style.left=(a.right+b.left)/2+'px';
+        bar.style.top=top+'px';
+        bar.style.height=Math.max(0,Math.min(a.bottom,b.bottom)-top)+'px';
+        const name=el=>el===vacant?'Свободное поле':el===motion?'Ходы':el.querySelector('canvas').getAttribute('aria-label');
+        bar.setAttribute('aria-label','Ширина полей «'+name(nodes[i])+'» и «'+name(nodes[i+1])+'»');
+        bar.setAttribute('aria-valuenow',Math.round(100*a.width/(a.width+b.width)));
+      }
+    }
+    function drawRowBands(ctx,unit,w,h,offset,cy){
+      // Фон продолжается за пределы данных с тем же шагом и чётностью.
+      ctx.save();
+      ctx.fillStyle=unit<1?'#0d1b27':'#0b1823';
+      ctx.fillRect(0,0,w,h);
+      if(unit>=1){
+        const start=2*Math.floor((offset-cy/unit+.5)/2);
+        ctx.fillStyle='#0f1f2c';
+        for(let i=start;i<offset+(h-cy)/unit+.5;i+=2){
+          const top=Math.round(cy+(i-.5-offset)*unit);
+          const bottom=Math.round(cy+(i+.5-offset)*unit);
+          ctx.fillRect(0,top,w,bottom-top);
+        }
+      }
+      ctx.restore();
+    }
+    function drawRowScale(ctx,pick,kind,n,first,unit,offset,cy,gutter,w,h,highlight,points){
+      const yAt=i=>cy+(i-offset)*unit;
+      const size=Math.min(13,Math.max(10,Math.floor(unit*.49)));
+      const step=Math.max(1,Math.ceil((size+3)/unit));
+      const right=w-gutter/2;
+      const start=Math.ceil(offset-cy/unit);
+      const end=Math.floor(offset+(h-cy)/unit);
+      const live=highlight!==null&&highlight>=first&&highlight<=n;
+      const current=slices.hidden?(live?highlight:null):currentSliceRow(first,n);
+      const topEdge=panel.classList.contains('ls-full-left')&&w-gutter<brand.offsetWidth
+        ?Math.min(brand.offsetHeight,Math.max(0,h-18)):0;
+      const bottomEdge=Math.max(topEdge+18,Math.min(h,showStrip.offsetTop));
+      const y=current===null?null:clamp(yAt(current),topEdge+9,bottomEdge-9);
+      const accent=live?'#66e2ff':'#ffcb54';
+      // Наконечник, линия шкалы и пунктир лежат на одной границе ряда.
+      const lineY=current===null?null:clamp(Math.round(yAt(current-sliceDirection*.5)),topEdge,bottomEdge-1);
+      const room=sliceDirection>0?lineY-topEdge:bottomEdge-lineY;
+      const arrowLength=slices.hidden||room<11?0:Math.min(36,room-1);
+      ctx.save();
+      const ticks=[];
+      ctx.fillStyle='#102434';
+      ctx.fillRect(w-gutter,0,gutter,h);
+      // Полоса привязана к номеру ряда, даже если подписи идут с пропусками.
+      ctx.fillStyle='#19374a';
+      for(let i=start-1;i<=end+1&&unit>=1;i++){
+        if(i%2)continue;
+        const a=Math.round(yAt(i-.5)),b=Math.round(yAt(i+.5));
+        ctx.fillRect(w-gutter,a,gutter,b-a);
+      }
+      ctx.font='600 '+size+'px monospace';
+      // Сохраняем равный шаг и у выбранной строки. Стрелка лежит под подписями.
+      const anchor=current!==null&&current>=start&&current<=end?current:first;
+      if(arrowLength)drawSliceDirection(ctx,right,lineY+.5,arrowLength,gutter,accent);
+      for(let i=anchor+Math.ceil((start-anchor)/step)*step;i<=end;i+=step){
+        if(i===current)continue;
+        const pos=yAt(i);
+        if(pos<topEdge+size/2||pos>bottomEdge-size/2)continue;
+        if(y!==null&&Math.abs(y-pos)<size+1)continue;
+        const distance=(lineY-pos)*sliceDirection;
+        const underArrow=arrowLength&&distance>-size/2&&distance<arrowLength+size/2;
+        const marked=rowKind===kind&&rowIndex===i;
+        if(underArrow){
+          ctx.strokeStyle='#07121a';ctx.lineWidth=2.5;
+          ctx.strokeText(rowNumber(i,kind),right,pos,gutter-3);
+        }
+        const real=i>=first&&i<=n;
+        ctx.fillStyle=underArrow?'#ffffff':marked?'#ffcb54':real?'#98b9cb':'#7897ab';
+        ctx.fillText(rowNumber(i,kind),right,pos,gutter-3);
+        if(real)ticks.push({i,pos});
+      }
+      if(y!==null){
+        const arrow=arrowLength||slices.hidden?'':sliceDirection>0?'↓':'↑';
+        const label=arrow+rowNumber(current,kind);
+        ctx.save();
+        ctx.font='bold '+(size+1)+'px monospace';
+        ctx.fillStyle=accent;
+        ctx.fillRect(w-gutter,lineY,gutter,1);
+        const rowY=yAt(current);
+        if(rowY>=topEdge&&rowY<=bottomEdge){
+          let edge=0;
+          for(const p of points)if(p.i===current)edge=Math.max(edge,p.px+unit/2);
+          if(edge>0&&edge<w-gutter){
+            ctx.strokeStyle=accent;ctx.lineWidth=1;ctx.setLineDash([4,3]);
+            ctx.beginPath();ctx.moveTo(w-gutter,lineY+.5);
+            ctx.lineTo(edge,lineY+.5);ctx.stroke();
+          }
+        }
+        if(Math.abs(lineY-y)<size/2+1){
+          ctx.strokeStyle='#07121a';ctx.lineWidth=2.5;ctx.setLineDash([]);
+          ctx.strokeText(label,right,y,gutter-2);
+        }
+        ctx.fillText(label,right,y,gutter-2);
+        ctx.restore();
+      }
+      ctx.restore();
+      if(y!==null)ticks.unshift({i:current,pos:y});
+      pick.gutter=gutter;
+      pick.ruler=(x,y)=>{
+        if(x<w-gutter)return;
+        for(const tick of ticks)if(Math.abs(y-tick.pos)<=size/2+1)return {i:tick.i};
+        const i=Math.round(offset+(y-cy)/unit);
+        return i>=first&&i<=n?{i}:null;
+      };
+      return live?y:null;
+    }
     function draw(){
       frame=0;
       if(!panel.open)return;
+      // Слева поле начинается у верхней кромки окна. Высота панели справа
+      // меняется при открытии групп и переносе кнопок на новую строку.
+      const fields=visibleFields();
+      const widths=layouts.get(fields.key)??(vacant.hidden?null:[flatShare,100-flatShare]);
+      const grid=widths?widths.map(fieldTrack).join(' '):'';
+      if(body.style.gridTemplateColumns!==grid)body.style.gridTemplateColumns=grid;
+      // При свёрнутом 3D панель управления остаётся над таблицей ходов.
+      const fullLeft=!slices.hidden&&fields.nodes.length>1;
+      panel.classList.toggle('ls-full-left',fullLeft);
+      const inField=fullLeft&&(!vacant.hidden||canvases[1].clientWidth>=180);
+      panel.classList.toggle('ls-empty-field',!vacant.hidden);
+      panel.classList.toggle('ls-in-field',inField);
+      const pinMotion=inField&&vacant.hidden&&!motionButton.disabled;
+      panel.classList.toggle('ls-pin-motion',pinMotion);
+      if(pinMotion&&motionButton.parentElement!==columns[1].section)columns[1].section.append(motionButton);
+      if(!pinMotion&&motionButton.parentElement!==windowButtons)windowButtons.append(motionButton);
+      if(inField){
+        const rect=primaryField().getBoundingClientRect();
+        panel.style.setProperty('--field-top',(rect.left<brand.offsetWidth?brand.offsetHeight:0)+'px');
+        panel.style.setProperty('--field-left',rect.left+'px');
+        panel.style.setProperty('--field-width',rect.width+'px');
+      }else if(fullLeft){
+        const inset=flatColumn.offsetWidth+1+'px';
+        if(panel.style.getPropertyValue('--flat-inset')!==inset)panel.style.setProperty('--flat-inset',inset);
+        const lift=(body.getBoundingClientRect().top-panel.getBoundingClientRect().top)+'px';
+        if(panel.style.getPropertyValue('--flat-lift')!==lift)panel.style.setProperty('--flat-lift',lift);
+      }
+      volumeHead.style.setProperty('--volume-head-top',(inField?fieldTools.offsetTop+fieldTools.offsetHeight+4:4)+'px');
+      placePlayer();
+      syncTurnScale();
+      placeDividers(fields.nodes);
+      let guideY=null;
       tools3d.paint();
-      const {n,stage:scaleStage}=scale.settings();
+      const {n,stage:scaleStage}=depthSettings();
       const all=mode==='all',stage=all?Math.min(turn,scale.maxStage()):scaleStage;
       const half=Math.max(1,stage);
       const live=paths[mode]?visiblePhase():0;
@@ -1749,10 +2678,11 @@
         const shift=flat?[0,0,0]:tools3d.state.shift;
         const layer=spiral&&kind===rowKind&&!flat?spiralLayer():null;
         const crop=cut?.axis===1&&tools3d.state.crop&&!chain&&layer===null;
-        const rows=crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:n+1;
+        const firstY=Number(mirroredSnake(kind));
+        const rows=crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:n+1-firstY;
         const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
-        const highlight=hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
+        const highlight=slices.hidden&&hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
         if(!w||!h)continue;
         const ctx=canvas.getContext('2d'),ratio=Math.min(2,window.devicePixelRatio||1);
         if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
@@ -1769,30 +2699,41 @@
         const c=Math.cos(angle),s=Math.sin(angle),sp=Math.sin(tilt),cp=Math.cos(tilt);
         const axes=[[c,s*sp,s*cp],[0,cp,-sp],[-s,c*sp,c*cp]];
         const lastVisible=layer??(cut?.axis===1?cut.hi:n);
-        let reach=spiral?spiralRadius(kind,Math.min(turn,lastVisible))+.5:1.5;
-        if(kind==='snakes'&&lastVisible<=lastInnerSnake&&turn>8){
-          // Пока все видимые ряды с шага 9 идут по периметру, им достаточно квадрата 3×3.
-          let lastOpen=lastVisible;
-          while(lastOpen>=9&&bends.get(kind).get(lastOpen)?.turn===-1)lastOpen--;
-          reach=spiralRing(Math.min(turn,lastOpen))+.5;
+        let reach=spiral?spiralRadius(kind,Math.min(turn,maxEnd(lastVisible,kind)))+.5:1.5;
+        if(!flat&&!fromBits()&&bends.has(kind))for(const [i,{point}] of bends.get(kind)){
+          if(i>n||(layer!==null&&layer!==i)||turn<moveCount(i,kind))continue;
+          reach=Math.max(reach,Math.abs(point.x)+.5,Math.abs(point.z)+.5);
         }
-        if(spiral&&bends.has(kind))for(const [i,{path}] of bends.get(kind)){
-          if(i>n||(layer!==null&&layer!==i))continue;
-          for(const [step,point] of path)if(step<=turn)
-            reach=Math.max(reach,Math.abs(point.x)+.5,Math.abs(point.z)+.5);
-        }
-        const rx=split?1:decrement?(flat?turn+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
+        const rx=split?1:decrement?(flat?Math.min(turn,maxEnd(n,kind))+.5:reach):chain?(turn+1)/2:queue?1.5:flat?half:Math.ceil(half/2);
         const rz=flat?0:decrement?reach:chain||queue||split ? .5:Math.floor(half/2)+.5;
-        const width=2*(rx*Math.abs(c)+rz*Math.abs(s));
-        const height=Math.max(1,rows)*cp+2*Math.abs(sp)*(rx*Math.abs(s)+rz*Math.abs(c));
-        const unit=Math.min(split?120:70,Math.max(.001,(w-20)/(roll%2?height:width)),Math.max(.001,(mainH-14)/(roll%2?width:height)))*zoom;
-        const offset=layer??(split?(rows-1)/2:(crop?cut.lo:0)+focus*(rows-1));
-        const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot);
-        const basis=scene?.vectors||axes,[cx,cy]=scene?.center||[w/2,mainH/2];
+        // Размер ребра зависит от ракурса при вписывании, а не от поворота камеры.
+        const [fitYaw,fitPitch,fitRoll]=flat?[0,0,0]:tools3d.fitView;
+        const fc=Math.abs(Math.cos(fitYaw)),fs=Math.abs(Math.sin(fitYaw));
+        const width=2*(rx*fc+rz*fs);
+        const height=Math.max(1,rows)*Math.cos(fitPitch)+2*Math.abs(Math.sin(fitPitch))*(rx*fs+rz*fc);
+        const insetY=flat&&fullLeft?Math.min(h*.25,brand.offsetHeight)
+          :inField&&index===1?Math.min(h*.25,Math.max(player.offsetHeight,fieldTools.offsetTop+toolbar.offsetHeight+6)):0;
+        const fitH=paths[kind]&&Math.abs(Math.cos(fitPitch))<1e-8?h*.4:h-foot-insetY*(flat?1:2);
+        const gutter=flat&&spiral&&w>=80?get('[data-seq-edit]').offsetWidth:0;
+        const independent=flat&&!slices.hidden;
+        const sliceRow=independent?currentSliceRow(firstY,n):null;
+        const unit=Math.min(split?120:70,Math.max(.001,(w-20-gutter)/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)))*(independent?flatZoom:zoom);
+        const offset=layer??(split?(rows-1)/2:(crop?cut.lo:firstY)+(independent?.5:focus)*(rows-1));
+        const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot,focus);
+        const basis=scene?.vectors||axes;
+        let [cx,cy]=scene?.center||[(w-gutter)/2,mainH/2];
+        if(independent){
+          flatHalfHeight=(rows-1)*unit/(2*h*flatZoom);
+          flatPan=boundFlatPan(flatPan);
+          cy+=flatPan*h+insetY/2;
+        }else if(flat){
+          cx+=tools3d.state.panX*w;
+          cy+=tools3d.state.panY*h;
+        }
         const faces=cubeFaces(basis,unit);
         const points=[],pick=picks[index]=[];
-        const rowBends=flat?null:bends.get(kind);
-        const repeatedBits=[];
+        pick.viewport={w:w-gutter,h:mainH,top:foot};
+        const paired=mirroredSnake(kind);
         // On an axial view a trail and a number may share the entire face.
         // Keep the nearest number, or a bit if only trails occupy this ray.
         const alongY=Math.abs(cp)<1e-8;
@@ -1800,7 +2741,8 @@
         const alongZ=Math.abs(sp)<1e-8&&Math.abs(s)<1e-8;
         const alongX=Math.abs(sp)<1e-8&&Math.abs(c)<1e-8;
         const rays=!flat&&(alongY||alongZ||alongX)?new Map():null;
-        const radius=cp<.001?n:Math.ceil(((roll%2?w:h)/(2*unit)+2*(spiral?reach:half)+2+Math.abs(shift[0])+Math.abs(shift[2]))/cp);
+        const panMargin=Math.abs(roll%2?cx-w/2:flat?cy-mainH/2:scene.screenY);
+        const radius=cp<.001?n:Math.ceil((((roll%2?w:h)+2*panMargin)/(2*unit)+2*(spiral?reach:half)+2+Math.abs(shift[0])+Math.abs(shift[2]))/cp);
         function add(i,row,trail,value=i,y=i){
           // Фильтруем до выбора ближайшего кубика, не сдвигая путь и не закрывая дальние нули.
           if(spiral&&!showSpiralOnes&&(trail?value%2===1:value===1))return;
@@ -1814,14 +2756,8 @@
           const px=cx+(basis[0][0]*u+basis[1][0]*v+basis[2][0]*z)*unit;
           const py=cy+(basis[0][1]*u+basis[1][1]*v+basis[2][1]*z)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
-          const cell=(row===i||i<=lastInnerSnake)&&rowBends?.get(i)?.path.get(row);
-          const hit=cell?.repeatAt!=null;
-          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value,hit,visits:cell?.visits??2};
-          if(xor){
-            // Повторные посещения одной клетки имеют одинаковую чётность.
-            const bit=chain?+chainBit(i):trail&&kind!=='parity'&&!decrement?0:value&1;
-            point.bit=hit&&point.visits%2===0?0:bit;
-          }else if(hit)repeatedBits.push(point);
+          const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
+          if(xor)point.bit=chain?+chainBit(i):trail&&kind!=='parity'&&!decrement?0:value&1;
           if(!rays){points.push(point);return;}
           const key=alongY?x+','+z:(chain?0:y)+','+(alongZ?x:z);
           const old=rays.get(key);
@@ -1831,7 +2767,7 @@
             rays.set(key,front);
             return;
           }
-          if(!old||(old.hit!==hit?hit:old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
+          if(!old||(old.trail!==trail?old.trail:point.d>old.d))rays.set(key,point);
         }
         if(cells){
           for(const [id,x,y,value] of cells)add(id,x,false,value,y);
@@ -1845,32 +2781,37 @@
           const start=turn&&!showTrace?1:0;
           if(alongX&&!cut)add(s>0?turn:start,0,false);
           else for(let i=start;i<=turn;i++)add(i,0,false);
-        }else for(let yIndex=layer??Math.max(n>=2||spiral?0:1,Math.floor(offset-shift[1]-radius));yIndex<=(layer??Math.min(n,offset-shift[1]+radius));yIndex++){
-          const i=seenTrails&&sp<0?n-yIndex:yIndex;
+        }else for(let yIndex=layer??Math.max(n>=2||spiral?firstY:1,Math.floor(offset-shift[1]-radius));yIndex<=(layer??Math.min(n,offset-shift[1]+radius));yIndex++){
+          const i=seenTrails&&sp<0?n+firstY-yIndex:yIndex;
           if(cut?.axis===1&&(i<cut.lo||i>cut.hi))continue;
           if(decrement){
-            const moved=Math.min(turn,i);
-            const tail=rowBends?.get(i)?.path;
-            // Рисуем последнее посещение каждой клетки со всеми её битами.
-            const merged=moved===i?tail?.get(i)?.repeatAt:null;
-            if(tail?.has(9)&&moved>=9&&tail.get(9).repeatAt===1){
-              // На замкнутом периметре достаточно центра и последних восьми позиций.
-              if(showTrace){
-                add(i,0,true,i);
-                for(let k=moved-7;k<moved;k++)add(i,k,true,i-k);
+            const end=rowEnd(i,kind),moved=Math.min(turn,end);
+            if(paired){
+              if(fromBits()||!moved||!showSpiralOnes){
+                pairedCells(kind,i,moved,showTrace?1:Math.max(1,moved),add);continue;
               }
-            }else if(seenTrails){
+              // В развёртке ±k, в объёме противоположные точки одного витка.
+              let start=showTrace?1:moved;
+              if(seenTrails){
+                const key=(rowAngles.get(kind).get(i)||0)*4+i%4;
+                start=Math.min(moved,1+(seenTrails.get(key)||0));
+                seenTrails.set(key,Math.max(moved-1,seenTrails.get(key)||0));
+              }else if(unit<3&&layer===null&&n>512&&!xor)start=moved;
+              pairedCells(kind,i,moved,start,add);
+              continue;
+            }
+            if(seenTrails){
               // От ближних слоёв к дальним. Совпадающие части пути можно пропускать
               // только у рядов той же фазы, чётности и с тем же ручным поворотом.
               const angle=rowAngles.get(kind).get(i)||0;
-              const key=tail||kind==='sides'&&i<=4?-i-1:angle*8+i%8;
+              const key=kind==='sides'&&i<=4?-i-1:angle*8+i%8;
               const seen=seenTrails.get(key)||0;
-              for(let k=seen;k<moved;k++)if(k!==merged)add(i,k,true,i-k);
+              for(let k=seen;k<moved;k++)add(i,k,true,i-k);
               if(moved>seen)seenTrails.set(key,moved);
             }else if(showTrace&&(unit>=3||spiral&&(layer!==null||n<=512))){
               // В общей клетке рисуем один кубик с обеими цифрами.
               const first=flat||spiral?0:Math.max(0,moved-3);
-              for(let k=first;k<moved;k++)if(k!==merged)add(i,k,true,i-k);
+              for(let k=first;k<moved;k++)add(i,k,true,i-k);
             }
             add(i,moved,false,i-moved);
             continue;
@@ -1891,28 +2832,48 @@
         if(rays)for(const point of rays.values())points.push(point);
         points.sort((a,b)=>a.d-b.d);
         ctx.font='bold '+clamp(Math.floor(unit*.54),7,22)+'px monospace';
+        // Соединяем правый номер с ближайшим к шкале краем ряда в объёме.
+        function connectRow(){
+          if(all||flat||guideY===null||!spiral||highlight===null)return;
+          let edge=null;
+          for(const p of points)if(p.i===highlight&&(!edge||p.px<edge.px))edge=p;
+          if(!edge)return;
+          const x=edge.px-unit*(Math.abs(basis[0][0])+Math.abs(basis[1][0])+Math.abs(basis[2][0]))/2;
+          if(x<2)return;
+          ctx.save();ctx.strokeStyle='#66e2ff';ctx.lineWidth=1.4;
+          const startY=guideY+canvases[0].getBoundingClientRect().top-canvas.getBoundingClientRect().top;
+          ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(0,clamp(startY,1,h-1));
+          ctx.lineTo(x,edge.py);ctx.stroke();ctx.restore();
+        }
         if(through&&!rays){
-          drawXorProjection(ctx,points,faces,unit,ratio,pick);
+          drawXorProjection(ctx,points,faces,unit,ratio,pick,spiral?highlight:null);
           if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
-          scene?.overlay();
+          connectRow();scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
           continue;
         }
+        if(gutter)drawRowBands(ctx,unit,w-gutter,h,offset,cy);
+        if(unit<3)pick.tiny=points;
         for(const point of points){
-          const {px,py,i,value,visits}=point;
-          const trail=xor||point.trail,hit=!xor&&point.hit;
+          const {px,py,i,value}=point;
+          const trail=xor||point.trail;
           // Keep the source row for selection and the pre-move value for its trail.
           const one=xor?point.bit:trail&&(kind==='parity'||decrement)&&value%2===1;
+          const over=spiral&&i===highlight;
+          const inSlice=i===sliceRow;
           const selected=spiral&&rowKind===kind&&rowIndex===i;
           const active=selected||i===highlight||((chain||queue)&&turn>0&&highlight===null&&i===turn);
           const base=chain?chainBit(i)==='0':!value;
           const snake=isSnake(kind)&&i>0;
-          const color=hit?'#ff303b':active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
+          // В парных ветвях ноль появляется только на оси после выхода последней двойки.
+          const commonZero=paired&&!fromBits()&&!trail&&i>0&&value===0;
+          const color=active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
+          const fill=inSlice&&!over?selectedFill(commonZero):commonZero?'#e99aff':over?'#66e2ff':one?'#155746':trail?'#193042':color;
           if(unit<3){
-            ctx.fillStyle=trail&&!hit?(one?'#155746':'#193042'):color;
-            ctx.fillRect(px,py,Math.max(1,unit),Math.max(1,unit));continue;
+            ctx.fillStyle=fill;
+            ctx.fillRect(px-unit/2,py-unit/2,Math.max(1,unit),Math.max(1,unit));continue;
           }
           const path=new Path2D();
-          ctx.globalAlpha=!xor&&trail&&!flat&&!hit ? (kind==='parity'||decrement ? .78:.45) : 1;
+          ctx.globalAlpha=!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
           let tx=0,ty=0;
           for(const face of faces){
             const poly=new Path2D();
@@ -1921,32 +2882,28 @@
               if(face.label){tx+=x/4;ty+=y/4;}
             }
             poly.closePath();path.addPath(poly);
-            ctx.fillStyle=hit?color:one?'#155746':trail?'#193042':color;ctx.fill(poly);
+            ctx.fillStyle=fill;ctx.fill(poly);
             ctx.fillStyle='rgba(0,8,18,'+(flat?0:1-face.light)+')';ctx.fill(poly);
-            ctx.strokeStyle=hit?'#ff9d97':selected?'#ffcb54':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
+            ctx.strokeStyle=inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
             ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
           }
           if(unit>=10){
-            ctx.fillStyle=hit?'#fff':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
+            ctx.fillStyle=inSlice||over?'#081824':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
             const digit=xor?String(point.bit):chain?chainBit(i):trail?String(+one):String(value);
-            if(hit)drawVisits(ctx,visits,digit,px+tx,py+ty,unit*.83);
-            else ctx.fillText(digit,px+tx,py+ty,unit*.83);
+            ctx.fillText(digit,px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
           pick.push({i,path,bit:point.bit});
         }
-        // Отметка центра видна и через перекрывающие слои при косом взгляде.
-        if(layer===null&&!rays&&repeatedBits.length&&repeatedBits.length<=8){
-          ctx.save();ctx.strokeStyle='#ff4754';ctx.shadowColor='#ff192a';ctx.shadowBlur=8;ctx.lineWidth=2;
-          for(const {px,py} of repeatedBits){
-            ctx.beginPath();ctx.arc(px,py,Math.max(3,unit*.51),0,2*Math.PI);ctx.stroke();
-          }
-          ctx.restore();
-        }
         if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
-        scene?.overlay();
+        if(gutter)guideY=drawRowScale(ctx,pick,kind,n,firstY,unit,offset,cy,gutter,w,h,highlight,points);
+        else connectRow();
+        scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
       }
+      tools3d.placeView();
+      drawSlices(n);
       drawMotion();
+      placeEdgeButtons();
     }
     function schedule(){if(!frame&&panel.open)frame=requestAnimationFrame(draw);}
     function open(){
@@ -1957,10 +2914,32 @@
     }
     trigger.onclick=()=>{open();save();};
     get('[data-return]').onclick=()=>panel.close();
+    function restorePan(){
+      if(drag.flat){
+        flatZoom=drag.zoom;flatPan=drag.pan;cancelSizing(drag.resize);
+        describeColumns(depthSettings().n,turn,scale.maxStage());
+      }else{
+        tools3d.state.panX=drag.startX;
+        tools3d.state.panY=drag.startY;
+      }
+    }
     panel.onclose=()=>{stop();tools3d.stop();drag=null;save();};
     panel.onkeydown=e=>{
+      if(e.key==='Escape'&&drag?.tower){
+        e.preventDefault();e.stopPropagation();
+        restorePan();
+        drag.canvas.releasePointerCapture(drag.id);drag=null;schedule();save();return;
+      }
       if(e.key==='Escape'&&tools3d.escape()){e.preventDefault();e.stopPropagation();return;}
-      if(e.target.matches('input,select'))return;
+      if(e.target.matches('input,select,textarea'))return;
+      if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!tools3d.state.locked){
+        const visible=(canvas,i)=>i>0&&canvas.offsetWidth&&canvas.offsetHeight;
+        const canvas=visible(canvases[hoverIndex],hoverIndex)?canvases[hoverIndex]:canvases.find(visible);
+        if(!canvas||pairMode(mode))return;
+        e.preventDefault();e.stopPropagation();xorTip.hidden=true;
+        tools3d.panY(canvas,(e.key==='ArrowDown'?1:-1)*(e.shiftKey?64:16));
+        save();return;
+      }
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
         e.preventDefault();e.stopPropagation();stop();moveStep(e.key==='ArrowRight'?1:-1);
       }
@@ -1973,7 +2952,7 @@
       turns=count;
       turn=Math.min(turn,turns);
       sharedStep=currentStep();
-      focus=.5;zoom=1;refresh();save();
+      focus=.5;zoom=1;tools3d.refit();refresh();save();
     };
     function moveStep(direction){
       const k=currentStep();
@@ -2002,7 +2981,7 @@
       }
       refresh();save();
     };
-    function selectMode(nextMode){
+    function selectMode(nextMode,keepTurn=false){
       stop();
       if(mode==='all')sharedStep=turn;
       transition=null;
@@ -2010,7 +2989,7 @@
       if((nextMode==='stairs')!==(mode==='stairs'))[showTrace,otherTrace]=[otherTrace,showTrace];
       mode=nextMode;
       if(useTurns()){
-        turn=mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
+        turn=fromBits()?(keepTurn?Math.min(sharedStep,sourceLimit):sourceLimit):mode==='chain'?sharedStep:Math.min(sharedStep,scale.settings().n);
         turns=Math.max(turns,turn);
       }else if(!pairMode(mode))scale.setStage(Math.min(sharedStep,scale.maxStage()));
       refresh();save();
@@ -2026,22 +3005,157 @@
       if(button.dataset.view==='iso'){tools3d.stop();tools3d.state.roll=0;[yaw,pitch]=views.iso;schedule();save();}
       else tools3d.setView(...views[button.dataset.view]);
     };
-    get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;tools3d.reset();schedule();save();};
+    get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;tools3d.refit();tools3d.reset();schedule();save();};
     const tools3d=window.createLevelDepthControls({panel,query,save,schedule,
-      read:()=>({yaw,pitch,zoom,flat:mode==='flat',n:scale.settings().n}),
+      read:()=>({yaw,pitch,zoom,flat:mode==='flat',n:depthSettings().n}),
       update:p=>{
         yaw=p.yaw??yaw;pitch=p.pitch??pitch;zoom=p.zoom??zoom;
         focus=clamp(p.focus??focus,.5/zoom,1-.5/zoom);schedule();
       },
-      clearLayer:()=>{onlyRow=false;refreshRowTools(scale.settings().n);}
+      clearLayer:()=>{onlyRow=false;refreshRowTools(depthSettings().n);}
+    });
+    const fieldTools=document.createElement('div');
+    fieldTools.className='ls-field-tools';
+    toolbar.before(fieldTools);
+    fieldTools.append(toolbar,...panel.querySelectorAll(':scope > .depth-tray'));
+    // Координата вдоль стороны окна хранится как доля доступной длины.
+    const edgeItems=new Map(),docks=new Map();
+    for(const token of (query?.get('excelDock')||'').split(',')){
+      const m=/^([a-z0-9]+)\.([tblr])(\d{1,4})$/i.exec(token);
+      if(m&&m[1]!=='strip'&&+m[3]<=1000)docks.set(m[1],{side:m[2],ratio:+m[3]/1000});
+    }
+    const primaryField=()=>!vacant.hidden?vacant:columns[1].section.hidden?body:columns[1].section;
+    const flatField=()=>canvases[0];
+    const base=(side,ratio)=>({side,ratio});
+    let movingEdge=null;
+    function edgeBounds(item){
+      const r=item.area().getBoundingClientRect();
+      const {width:w,height:h}=item.el.getBoundingClientRect();
+      const gutter=item.area===flatField?get('[data-seq-edit]').offsetWidth:0;
+      const left=r.left+2,top=r.top+2;
+      return {left,top,right:Math.max(left,r.right-gutter-w-2),bottom:Math.max(top,r.bottom-h-2),w,h};
+    }
+    function nearestEdge(item,x,y){
+      const {left,top,right,bottom,w,h}=edgeBounds(item);
+      x=clamp(x-w/2,left,right);y=clamp(y-h/2,top,bottom);
+      const dx=Math.min(x-left,right-x),dy=Math.min(y-top,bottom-y);
+      if(dx<dy)return base(x-left<right-x?'l':'r',(y-top)/Math.max(1,bottom-top));
+      return base(y-top<bottom-y?'t':'b',(x-left)/Math.max(1,right-left));
+    }
+    function placeEdgeButtons(){
+      const occupied=[brand,player].map(el=>el.getBoundingClientRect());
+      const pinned=[];
+      for(const item of edgeItems.values()){
+        const {el,id}=item;
+        const dock=item===movingEdge?.item?movingEdge.dock:docks.get(id)??item.initial;
+        const enabled=dock&&(el!==counter||!sources.hidden)&&(el!==volumeHead||volumeHead.classList.contains('inside'));
+        el.classList.toggle('ls-docked',!!enabled);
+        if(!el.offsetWidth||!el.offsetHeight)continue;
+        if(enabled)pinned.push({item,dock});
+        else occupied.push(el.getBoundingClientRect());
+      }
+      // Перетаскиваемый элемент занимает свободное место, остальные остаются на месте.
+      pinned.sort((a,b)=>Number(a.item===movingEdge?.item)-Number(b.item===movingEdge?.item));
+      for(const {item,dock} of pinned){
+        const {el}=item;
+        const {left,top,right,bottom,w,h}=edgeBounds(item);
+        const vertical=dock.side==='l'||dock.side==='r';
+        const x=vertical?(dock.side==='l'?left:right):left+(right-left)*dock.ratio;
+        const y=vertical?top+(bottom-top)*dock.ratio:(dock.side==='t'?top:bottom);
+        const free=(a,b)=>!occupied.some(r=>a<r.right+1&&a+w+1>r.left&&b<r.bottom+1&&b+h+1>r.top);
+        let px=x,py=y;
+        if(!free(px,py)){
+          let best=Infinity;
+          const tryPoint=(a,b)=>{
+            if(a<left||a>right||b<top||b>bottom)return;
+            const distance=Math.abs(a-x)+Math.abs(b-y);
+            if(distance<best&&free(a,b)){best=distance;px=a;py=b}
+          };
+          for(const r of occupied){
+            for(const a of [r.left-w-2,r.right+2]){
+              tryPoint(a,top);tryPoint(a,bottom);
+            }
+            for(const b of [r.top-h-2,r.bottom+2]){
+              tryPoint(left,b);tryPoint(right,b);
+            }
+          }
+          for(const a of [left,right])for(const b of [top,bottom])tryPoint(a,b);
+        }
+        el.style.setProperty('--edge-x',px+'px');
+        el.style.setProperty('--edge-y',py+'px');
+        occupied.push({left:px,top:py,right:px+w,bottom:py+h});
+      }
+    }
+    function edgeButton(el,id,area,initial){
+      const item={el,id,area,initial};
+      el.dataset.edgeKey=id;
+      edgeItems.set(id,item);
+      let pressed=null,swallow=false;
+      el.addEventListener('pointerdown',e=>{
+        if(e.button!==0||!e.isPrimary||el===counter&&sources.hidden)return;
+        swallow=false;
+        pressed={id:e.pointerId,x:e.clientX,y:e.clientY,target:e.target.closest('button,input')||el};
+        pressed.target.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove',e=>{
+        if(pressed?.id!==e.pointerId)return;
+        if(!movingEdge&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)<5)return;
+        el.classList.add('ls-dragging');
+        movingEdge={item,dock:nearestEdge(item,e.clientX,e.clientY)};
+        swallow=true;schedule();
+      });
+      function finish(e){
+        if(pressed?.id!==e.pointerId)return;
+        pressed=null;
+        if(movingEdge?.item!==item)return;
+        if(e.type==='pointerup')docks.set(id,movingEdge.dock);
+        movingEdge=null;el.classList.remove('ls-dragging');schedule();save();
+      }
+      for(const event of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(event,finish);
+      el.addEventListener('click',e=>{
+        if(swallow&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+        swallow=false;
+      },true);
+      el.addEventListener('contextmenu',e=>{
+        if(!docks.has(id)||e.target.matches('input'))return;
+        e.preventDefault();docks.delete(id);schedule();save();
+      });
+    }
+    edgeButton(get('[data-seq-reset]'),'num',flatField,base('b',0));
+    edgeButton(get('[data-seq-edit]'),'own',flatField,base('b',0));
+    edgeButton(counter,'count',flatField,base('b',.5));
+    edgeButton(motionTitle,'moves',()=>motion);
+    edgeButton(volumeHead,'volume',primaryField);
+    function edgeGroup(selector,prefix,area){
+      panel.querySelectorAll(selector).forEach((el,i)=>edgeButton(el,prefix+i,area));
+    }
+    edgeGroup('.ls-slice-pad button','slice',()=>sliceCanvas);
+    edgeGroup('.depth-view-box button,.depth-view-toggle button,.depth-speed','view',primaryField);
+    edgeGroup('.depth-cut-box .depth-line button','cut',()=>get('.depth-cut-box'));
+    edgeGroup('.ls-depth-tools button:not(.ls-count button,[data-reopen],[data-unfold-view]),.ls-row-turn button,.depth-tray [data-shift]','tool',primaryField);
+    for(const [i,col] of columns.entries()){
+      if(i!==1)edgeButton(col.heading,'col'+i,()=>col.section);
+    }
+    panel.addEventListener('pointermove',e=>{
+      if(e.buttons&&docks.size&&e.target.closest('.ls-layer-head,.depth-cut-head'))schedule();
     });
     for(const [index,canvas] of canvases.entries()){
-      const hitAt=e=>{
+      const hitAt=(e,tip=true)=>{
         const ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();
         const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
         const pick=picks[index];
-        const hit=pick.ray?pick.ray(x,y):pick.findLast(t=>ctx.isPointInPath(t.path,x,y));
-        xorTip.hidden=hit?.bit==null;
+        const u=e.clientX-rect.left,v=e.clientY-rect.top;
+        let hit=pick.ruler?.(u,v);
+        if(hit===undefined){
+          if(pick.tiny){
+            let distance=10;
+            for(const t of pick.tiny){
+              const d=(t.px-u)**2+(t.py-v)**2;
+              if(d<=distance){distance=d;hit=t;}
+            }
+          }else hit=pick.ray?pick.ray(x,y):pick.findLast(t=>ctx.isPointInPath(t.path,x,y));
+        }
+        xorTip.hidden=!tip||hit?.bit==null;
         if(!xorTip.hidden){
           xorTip.textContent='XOR = '+hit.bit;
           xorTip.style.left=Math.max(0,Math.min(innerWidth-84,e.clientX+14))+'px';
@@ -2053,53 +3167,123 @@
         if(tools3d.up(e))return;
         if(drag?.id!==e.pointerId||drag.moved||!isSpiral(kindAt(index)))return;
         const hit=hitAt(e);
-        if(hit!==null)selectRow(kindAt(index),hit);
+        if(hit!==null)selectRow(kindAt(index),hit,!drag.ruler);
       };
       canvas.onpointerdown=e=>{
         xorTip.hidden=true;
-        if((!index&&!pairMode(mode))||!e.isPrimary||e.button>1)return;
+        if(!e.isPrimary||e.button>1)return;
+        if(!index&&!pairMode(mode)){
+          if(slices.hidden)return;
+          const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left;
+          const ruler=rect.width-x<=picks[index].gutter;
+          tools3d.stop();
+          drag={id:e.pointerId,x:e.clientX,y:e.clientY,canvas,tower:true,ruler,
+            resize:ruler?beginSizing(0):null,
+            flat:true,pan:flatPan,zoom:flatZoom};
+          hover=null;canvas.setPointerCapture(e.pointerId);e.preventDefault();return;
+        }
         if(tools3d.down(canvas,e))return;
         tools3d.stop();
-        drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};hover=null;
+        const tower=!pairMode(mode)&&!tools3d.state.locked&&hitAt(e,false)===null;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,tower,canvas,startX:tools3d.state.panX,startY:tools3d.state.panY};hover=null;
         canvas.setPointerCapture(e.pointerId);
       };
       canvas.onpointermove=e=>{
-        if(tools3d.move(canvas,e))return;
+        if(!drag&&tools3d.move(canvas,e)){
+          xorTip.hidden=true;
+          if(hover!==null){hover=null;schedule()}
+          return;
+        }
         if(drag){
           if(e.pointerId!==drag.id)return;
           if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
           drag.moved=true;
           if(tools3d.state.locked)return;
           const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+          if(drag.ruler){
+            drag.gesture??=Math.abs(dx)>Math.abs(dy)?'width':'ignore';
+            if(drag.gesture==='width'){
+              canvas.style.cursor='ew-resize';
+              sizeFields(drag.resize,dx);return;
+            }
+            return;
+          }
+          if(drag.tower){
+            canvas.style.cursor=drag.flat?'ns-resize':'move';
+            if(drag.flat){
+              flatPan=boundFlatPan(drag.pan+dy/canvas.clientHeight);
+              schedule();
+            }else{
+              const limit=Math.max(Math.abs(drag.startX),zoom/2-20/canvas.clientWidth);
+              tools3d.state.panX=clamp(drag.startX+dx/canvas.clientWidth,-limit,limit);
+              tools3d.panY(canvas,dy,drag.startY);
+            }
+            return;
+          }
           const [u,v]=[[dx,dy],[dy,-dx],[-dx,-dy],[-dy,dx]][tools3d.state.roll];
           yaw=drag.yaw+u*.012;
           pitch=clamp(drag.pitch+v*.012,-Math.PI/2,Math.PI/2);
         }else{
           const hit=hitAt(e);
+          if(!index&&!slices.hidden){
+            const x=e.clientX-canvas.getBoundingClientRect().left;
+            const ruler=canvas.clientWidth-x<=picks[index].gutter;
+            canvas.style.cursor=ruler?'pointer':tools3d.state.locked?'default':'ns-resize';
+            canvas.title=ruler?'Щёлкните для выбора ряда · тяните в стороны для изменения ширины':'Тяните вверх или вниз · щёлкните для выбора ряда';
+          }
+          if(index&&!pairMode(mode)&&!tools3d.state.locked){
+            canvas.style.cursor=hit===null?'move':'grab';
+          }
+          if(!slices.hidden){hoverIndex=index;return;}
           if(hit===hover&&index===hoverIndex)return;
           hoverIndex=index;hover=hit;
           if(!pairMode(kindAt(index)))revealMotionRow(hit);
         }
         schedule();
       };
-      canvas.onpointerleave=()=>{xorTip.hidden=true;hover=null;schedule();};
-      canvas.onpointercancel=e=>{tools3d.up(e,true);drag=null;};
+      canvas.onpointerleave=()=>{tools3d.leave(canvas);xorTip.hidden=true;hover=null;schedule();};
+      canvas.onpointercancel=e=>{
+        if(drag?.tower){restorePan();schedule()}
+        tools3d.up(e,true);drag=null;
+      };
       canvas.onlostpointercapture=e=>{tools3d.up(e);drag=null;save();};
       canvas.addEventListener('wheel',e=>{
         if(e.ctrlKey||e.metaKey||!e.deltaY)return;
         e.preventDefault();e.stopPropagation();
         if(tools3d.state.locked)return;
-        const nextZoom=clamp(zoom*(e.deltaY<0?1.2:1/1.2),1,20);
         const rect=canvas.getBoundingClientRect();
-        const v=kindAt(index)==='chain'?((e.clientX-rect.left)/rect.width-.5)*(index?Math.sign(Math.cos(yaw)):1)
-          :(e.clientY-rect.top)/rect.height-.5;
-        focus=clamp(focus+v*(1/zoom-1/nextZoom),.5/nextZoom,1-.5/nextZoom);
-        zoom=nextZoom;hover=null;schedule();save();
+        const viewport=picks[index]?.viewport;
+        if(!viewport)return;
+        const {w,h,top}=viewport;
+        const u=clamp((e.clientX-rect.left)/w,0,1)-.5;
+        const v=clamp((e.clientY-rect.top-top)/h,0,1)-.5;
+        const factor=e.deltaY<0?1.2:1/1.2;
+        if(!index&&!slices.hidden){
+          if(e.clientX-rect.left>=w)return;
+          const next=clamp(flatZoom*factor,.25,20);
+          zoomFlat(flatZoom,flatPan,v,next);
+        }else{
+          const next=clamp(zoom*factor,1,20);
+          const state=tools3d.state;
+          state.panX=zoomAt(state.panX,u,next/zoom);
+          state.panY=zoomAt(state.panY,v,next/zoom);
+          zoom=next;schedule();
+        }
+        save();
       },{passive:false});
     }
     const observer=new ResizeObserver(schedule);
     observer.observe(panel);
     observer.observe(body);
+    observer.observe(canvases[0]);
+    observer.observe(canvases[1]);
+    observer.observe(flatColumn);
+    observer.observe(player);
+    observer.observe(slider);
+    observer.observe(fieldTools);
+    observer.observe(slices);
+    observer.observe(sliceCanvas);
+    observer.observe(stripScroll);
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(query?.get('excel3d')==='1')open();
     return {snapshot,spiralLayer,winding,saveRows,showSpiralOnes:()=>showSpiralOnes,folds:()=>[...folded].join("."),mode:()=>mode,phase:()=>splitPhase,motionEnabled:()=>motionEnabled,turn:()=>useTurns()?{index:turn,limit:turns}:null};
@@ -6884,7 +8068,7 @@
   }
 
   window.RhombLevelScale={
-    spiralRing,spiralPoint,snakeBend,snakeTail,lastInnerSnake,snakeCounts,drawVisits,
+    spiralRing,spiralPoint,snakeAxis,moveCount,centerValue,snakeBend,
     open(editor) {
       const modal=document.createElement('dialog');
       modal.className='level-scale-modal';
