@@ -673,6 +673,12 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 .on-field :is(#back,#growth,#examples){color:#ffd184}
 .on-field #examples{font-size:19px}
 .on-field #opacity-box,#opacity-step{display:none}
+.on-field #face-op{font:clamp(8px,2.2vw,11px)/1 var(--mono);letter-spacing:-.5px}
+.on-field .tools:has(#face-op:not([hidden])){--tool:min(42px,calc((100vw - 64px)/9))}
+.on-field #scale-step{font:clamp(9px,2.4vw,11px)/1 var(--mono);color:#a2ffed}
+.on-field #single-swatch span{
+ width:42%;height:42%;border:1px solid #c7deeb;transform:rotate(45deg);background:var(--tone)
+}
 .on-field #opacity-step{color:#91f3df;font-size:clamp(9px,2.7vw,11px)}
 .on-field #opacity-step:not([hidden]){display:grid}
 #control-tip{
@@ -866,8 +872,10 @@ footer{padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:9px}
 </div>
 <button class="gz-hx" id="direction" title="Направление высоты" aria-label="Направление высоты"><span>↑ Вверх</span></button>
 <div class="height-control"><label for="lift">Высота</label><input type="range" id="lift" min="0" max="200" value="100"><input id="lift-value" type="number" min="0" step="any" value="100" aria-label="Высота в процентах" title="Введите высоту в процентах, например 500">%</div>
-<div class="group"><button type="button" id="opacity-step" hidden title="Прозрачность · шаг 20%"></button><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button>
-<button type="button" id="single-color" data-user-label hidden aria-pressed="false" title="Цвет грани I для всего построения"><span>Один цвет</span></button>
+<div class="group"><button type="button" id="scale-step" data-user-label hidden title="Масштаб 3D · вернуть 1:1"></button><button type="button" id="opacity-step" hidden title="Прозрачность · шаг 20%"></button><button class="gz-hx" id="edit-toggle" data-user-label aria-controls="edit-panel" title="Линии, выделение и копирование между гранями" hidden><span>Разметка</span></button><button class="gz-hx" id="mirror-toggle" aria-controls="mirror-panel" title="Оси зеркал · за середину перемещайте, за конец поворачивайте" hidden><span>Оси</span></button><button class="gz-hx" id="face-bg" aria-label="Цветной фон граней" aria-pressed="true" hidden><span>Фон</span></button>
+<button type="button" id="single-color" data-user-label hidden aria-pressed="false" title="Одинаковая яркость без наложения граней"><span>Один цвет</span></button>
+<button type="button" id="single-swatch" data-user-label data-apply-solid hidden aria-haspopup="dialog" aria-expanded="false" title="Изменить общий цвет построения"><span></span></button>
+<button type="button" id="face-op" data-user-label hidden title="Наложение граней на экране"></button>
 <button class="gz-hx" id="zero" title="Показывать клетки с записанным нулём"><span>Нули</span></button><button class="gz-hx" id="loop" title="Повторять с первого кадра"><span>Повтор</span></button></div>
 <span id="guide">Поворот мышью · Колесо для масштаба · Щелчок по клетке</span>
 <a href="3d.html" download="Маятник-3D.html" id="download">Скачать HTML</a>
@@ -2442,7 +2450,13 @@ function mountViewIcons(){
  icon(get('face-bg'),'Фон граней');
  icon(get('single-color'),'Один цвет');
  get('single-color').hidden=false;
+ icon(get('single-swatch'),'Изменить цвет · RGB и HEX','');
+ get('single-swatch').hidden=false;
+ icon(get('face-op'),'Наложение граней','OR');
  icon(get('zero'),'Нули','0');
+ const scale=get('scale-step');
+ icon(scale,'Масштаб 3D','1:1');
+ scale.hidden=false;
  const opacity=get('opacity-step');
  icon(opacity,'Прозрачность','');
  opacity.onclick=()=>{
@@ -2499,6 +2513,26 @@ if(!live&&source!=='original'){
 }
 let faceBackground=prefs.faceBg!=='0';
 let singleColor=inline&&prefs.singleColor==='1';
+const faceOps=['OR','XOR','XNOR','AND'];
+let faceOp=singleColor&&faceOps.includes(prefs.faceOp)?prefs.faceOp:'OR';
+// Manual zoom in the embedded view is a physical pixel count per grid step.
+// Null follows the fitted camera. Projecting a tilted edge can shorten it.
+let stepPixels=null,displayedStep=1,gridStep=1;
+function gridScale(fitted,step){
+ if(!inline)return fitted*zoom;
+ displayedStep=stepPixels??Math.max(1,fitted*step);
+ const button=$('scale-step'),integer=Number.isInteger(displayedStep);
+ const value=integer?String(displayedStep):String(+displayedStep.toPrecision(3)).replace('.',',');
+ const label=integer&&value.length<3?value+':1':value;
+ if(button.firstElementChild.textContent!==label)button.firstElementChild.textContent=label;
+ const title='Масштаб 3D · '+displayedStep+':1 · нажмите для 1:1';
+ if(button.title!==title){
+   button.title=title;
+   button.setAttribute('aria-label',title);
+ }
+ return displayedStep/step;
+}
+$('scale-step').onclick=()=>{stepPixels=1;cameraChange()};
 let placement=prefs.placement==='vertices'?'vertices':'faces';
 let panX=0,panY=0,transparency=num(prefs.transparency??preferences('rows').transparency,inline?40:35,0,100);
 let cubeTransparency=num(prefs.cubeTransparency,0,0,100);
@@ -2680,6 +2714,8 @@ function store(){
  if(inline||source==='rows')v.transparency=transparency;
  if(inline){
    v.singleColor=singleColor?'1':'0';
+   v.singleTone=singleTone;
+   v.faceOp=faceOp;
    v.flatCubes=flatCubes?'1':'0';
    v.cubeTransparency=cubeTransparency;
    v.zeroTransparency=zeroTransparency;
@@ -2732,6 +2768,7 @@ function orient(rows){
  cameraChange();
 }
 function resetCamera(){
+ stepPixels=null;
  clearManual();roll=0;
  selectedView=null;onlyRay=null;rayIndex=0;extraRay=null;inspectRays=false;
  panX=panY=0;
@@ -2848,7 +2885,7 @@ function geometry(){
  };
  const plain=flat(), {W,H:rows}=scene;
  const U=[1,0,0],V=[0,0,1],T=[0,1,0],B=[0,-1,0],eq=[[-1,0,0],V,U,[0,0,-1]];
- if(pattern()){buildPattern();return}
+ if(pattern()){buildPattern();gridStep=1/(scene.H+(inline?scene.margin:0));return}
  scaleY=(plain ? .00085 : mode==='tetra' ? .00024 : .00058)*(live?812/Math.max(32,live.at,peak):source==='rows'?32:source==='swing'?812/Math.max(64,peak):812/Math.max(812,peak));
  if(inline&&!scene.ink)scaleY=(plain?2:mode==='tetra'?.5:1)/Math.max(W,rows);
  extent=plain?1.08:mode==='tips'?1.78:mode==='bi'?1.16:placement==='faces'?.70:.97;
@@ -2859,6 +2896,7 @@ function geometry(){
  if(plain){
    axis=Math.max(W,rows);
    const step=2/axis,w=spanX=W/axis,h=spanY=rows/axis;
+   gridStep=step;
    ring([[-w,0,-h],[w,0,-h],[w,0,h],[-w,0,h]]);
    if(mode==='fold'){
      const z=(scene.baseRows??127)*step-h;
@@ -2876,6 +2914,7 @@ function geometry(){
  for(let p=0;p<4;p++){
    if(mode==='tetra'&&placement==='faces'){
      const face=tetraGrid(vertices,p,nx,ny);
+     gridStep=face.step;
      faceMaps.push(face);
      facets.push(face.placeCell);
      continue;
@@ -2892,6 +2931,7 @@ function geometry(){
      shell.push([T,L,D],[lower,L,D]);
      edge(T,L);edge(L,D);edge(L,lower);if(tips)edge(D,lower);
    }
+   gridStep=Math.hypot(...ux)/side;
    const offsets=[ux,vy,lx,ly].map(vec=>mul(vec,.49/side)),seamN=unit(sum);
    facets.push((u,v,i)=>{
      const x=u+.5+(side-nx)/2,y=v+.5+(side-ny)/2;
@@ -2924,7 +2964,7 @@ function pack(from){
    const paint=!singleColor&&scene.color?.(i);
    const mask=flashMask(),bit=paint?b:(b^(mask&1));
    if(singleColor){
-     const light=(bit?1:.35)/255;
+     const light=(mask&1?.35:1)/255;
      for(let k=0;k<3;k++)values[j+k]=singleRGB[k]*light;
    }else if(paint){
      values[j]=(paint&255)/255;values[j+1]=((paint>>8)&255)/255;values[j+2]=((paint>>16)&255)/255;
@@ -2964,7 +3004,7 @@ function gpu(){
  uniform vec2 fit;
  uniform float shiftX;
  uniform float heightScale,offset;
- uniform bool pick,wire,centered;
+ uniform bool pick,wire,centered,unlit;
  flat out vec3 ink;
  void main(){
    vec3 p=origin;
@@ -2981,7 +3021,7 @@ function gpu(){
      if(f==1)p+=a+b*x+(y+1.)*.5*h;
      if(f==2)p+=b+a*x+(y+1.)*.5*h;
      float light=.8+.2*dot(n,vec3(-.36,.81,.46));
-     ink=value.rgb*light*(f==0?1.0:f==1?.69:.48);
+     ink=unlit?value.rgb:value.rgb*light*(f==0?1.0:f==1?.69:.48);
      if(pick){
        int id=gl_InstanceID+1;
        ink=vec3(float(id&255),float((id>>8)&255),float(id>>16))/255.;
@@ -3036,6 +3076,7 @@ function gpu(){
      gl.uniform1f(uniform('heightScale'),unit);
      gl.uniform1f(uniform('depthScale'),1/(3+peak*unit));
      gl.uniform1i(uniform('centered'),direction===1?1:0);
+     gl.uniform1i(uniform('unlit'),singleColor?1:0);
      function pass(pick){
        gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
        gl.uniform1i(uniform('pick'),pick);gl.uniform1i(uniform('wire'),0);
@@ -3055,7 +3096,8 @@ function gpu(){
        if(pick)describe(selected);
      }
      if(!probe&&pendingPick)pass(1);
-     pass(0);gl.uniform1i(uniform('wire'),1);gl.bindVertexArray(outline);gl.drawArrays(gl.LINES,0,lines.length/3);
+     pass(0);if(singleColor)return;
+     gl.uniform1i(uniform('wire'),1);gl.bindVertexArray(outline);gl.drawArrays(gl.LINES,0,lines.length/3);
    }
  };
 }
@@ -3113,7 +3155,10 @@ function software(){
      }
    }
    function face(a,b,c,d,l){
-     const i=4*id;fill=0xff000000|(values[i]*l)|((values[i+1]*l)<<8)|((values[i+2]*l)<<16);
+     const i=4*id;
+     fill=singleColor
+       ? 0xff000000|Math.round(values[i]*255)|(Math.round(values[i+1]*255)<<8)|(Math.round(values[i+2]*255)<<16)
+       : 0xff000000|(values[i]*l)|((values[i+1]*l)<<8)|((values[i+2]*l)<<16);
      if(l===244){tri(a,b,c);tri(a,c,d)}else side(a,b,d);
    }
    batches(()=>{
@@ -3131,7 +3176,7 @@ function software(){
    }
    });
    ctx.putImageData(buf,0,0);
-   ctx.strokeStyle='#72b2bc90';ctx.beginPath();
+   ctx.strokeStyle=singleColor?'transparent':'#72b2bc90';ctx.beginPath();
    for(let i=0;i<lines.length;i+=3){
      const p=lines.slice(i,i+3);
      ctx[i%6?'lineTo':'moveTo'](w/2+shiftX+dot(p,r)*k,h/2-(dot(p,u)-offset)*k);
@@ -3245,11 +3290,26 @@ function describe(i,face){
 }
 const facetNodes=all('#facets g');
 const faceColors=facetNodes.map(g=>g.getAttribute('color'));
-const singleRGB=[1,3,5].map(i=>parseInt(faceColors[0].slice(i,i+2),16));
+let singleTone=/^#[a-f0-9]{6}$/i.test(prefs.singleTone)?prefs.singleTone:faceColors[0];
+let singleRGB;
+const fieldRGB=[8,15,24];
+function flatRGB(alpha,light=1,invert=false){
+ return singleRGB.map((v,i)=>fieldRGB[i]+((invert?255-v*light:v*light)-fieldRGB[i])*alpha);
+}
 function syncFaceColors(){
- facetNodes.forEach((g,i)=>g.setAttribute('color',faceColors[singleColor?0:i]));
+ singleRGB=[1,3,5].map(i=>parseInt(singleTone.slice(i,i+2),16));
+ const swatch=$('single-swatch');
+ swatch.value=singleTone;
+ swatch.style.setProperty('--tone',singleTone);
+ swatch.title='Изменить цвет · '+singleTone.toUpperCase();
+ facetNodes.forEach((g,i)=>g.setAttribute('color',singleColor?singleTone:faceColors[i]));
  pressed('single-color',singleColor);
- $('single-color').title=singleColor?'Вернуть исходные цвета':'Один цвет · цвет грани I для всего построения';
+ const op=$('face-op'),next=faceOps[(faceOps.indexOf(faceOp)+1)%faceOps.length];
+ op.firstElementChild.textContent=faceOp;
+ op.title='Наложение граней · '+faceOp+' · далее '+next;
+ op.setAttribute('aria-label',op.title);
+ pressed('face-op',faceOp!=='OR');
+ $('single-color').title=singleColor?'Вернуть исходные цвета':'Один цвет · одинаковая яркость без наложения граней';
 }
 if(inline)syncFaceColors();
 const patterns=facetNodes.map(g=>['zeros','ones'].map(bit=>{
@@ -3524,7 +3584,8 @@ const editor=(()=>{
      const paint=!singleColor&&scene.color?.(j),level=scene.ink?.[j]??bit;
      let rgb;
      if(paint)rgb=[paint&255,paint>>8&255,paint>>16&255];
-     else if(pattern()||singleColor)rgb=[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)*((bit^(mask&1))?1:.35));
+     else if(singleColor)rgb=singleRGB.map(v=>v*(mask&1?.35:1));
+     else if(pattern())rgb=[1,3,5].map(i=>parseInt(tint.slice(i,i+2),16)*((bit^(mask&1))?1:.35));
      else rgb=colorAt(level).map(v=>v*255);
      if((mask&2)&&(paint||!(mask&1)))rgb=rgb.map(v=>255-v);
      c.fillStyle=pattern()&&!inline&&!bit?'#8094a3':'rgb('+rgb.join(',')+')';
@@ -3770,20 +3831,40 @@ function faceCell(l,r){
  const col=left+Number(x-left>(down?1-(y-row):y-row));
  if(col<0||col>=W)return -1;
  const index=row*W+col;
- return scene.val[index]===1||zero&&scene.val[index]===0?index:-1;
+ // Logic samples stored zeros even when the result's zero layer is hidden.
+ return scene.val[index]===1||(zero||faceOp!=='OR')&&scene.val[index]===0?index:-1;
 }
-let faceImage;
+// One screen ray normally meets two faces. Keep coincident edges order-independent.
+// The high nibble counts actual inputs, the low nibble counts ones. Empty is absent.
+function faceResult(op,counts){
+ const n=counts>>4,ones=counts&15;
+ if(!n)return -1;
+ if(op==='OR')return Number(ones>0);
+ if(op==='XOR')return ones&1;
+ if(n<2)return -1;
+ return op==='XNOR'?1-(ones&1):Number(n===ones);
+}
+let faceImage,faceCounts;
 function drawLiveFaces(project,z,w,h,cw,ch){
  const surface=$('live-faces'),ctx=surface.getContext('2d');
  if(surface.width!==w||surface.height!==h||!faceImage||faceImage.width!==w||faceImage.height!==h){
    surface.width=w;surface.height=h;
    faceImage=ctx.createImageData(w,h);
  }
- const pixels=faceImage.data;
- for(let j=0;j<pixels.length;j+=4){
-   pixels[j]=8;pixels[j+1]=15;pixels[j+2]=24;pixels[j+3]=255;
- }
+ const pixels=faceImage.data,words=new Uint32Array(pixels.buffer);
  const size=scene.margin+scene.H,alpha=1-transparency/100,mask=flashMask();
+ // In single colour mode each covered pixel is painted once against the
+ // background. An empty part of another face must never dim a filled pixel.
+ const rgba=rgb=>new Uint32Array(new Uint8ClampedArray([...rgb,255]).buffer)[0];
+ const background=rgba(fieldRGB);
+ words.fill(background);
+ const solid=singleColor&&rgba(flatRGB(alpha,mask&1?.35:1,(mask&3)===2));
+ const shade=singleColor&&rgba(flatRGB(alpha,.21));
+ const logic=faceOp!=='OR';
+ if(logic){
+   if(faceCounts?.length!==words.length)faceCounts=new Uint8Array(words.length);
+   else faceCounts.fill(0);
+ }else faceCounts=null;
  const order=triangleFaces.map(({normal},i)=>({i,facing:dot(normal,z)})).sort((a,b)=>a.facing-b.facing);
  let hit=-1,face;
  for(const {i,facing} of order){
@@ -3797,12 +3878,12 @@ function drawLiveFaces(project,z,w,h,cw,ch){
    if(!det||!alpha)continue;
    const mirror=edgeReflection(i,size);
    const dl=d*size/det,dr=-b*size/det,el=-c*size/det,er=a*size/det;
-   if(pendingPick){
+   if(pendingPick&&!logic){
      const dx=pendingPick.left*w/cw-x,dy=pendingPick.top*h/ch-y;
      const l=dx*dl+dy*el,r=dx*dr+dy*er;
      if(l>=0&&r>=0&&l+r<=size){
        const index=sampleMirror(mirror,l,r,size);
-       if(index>=0||(faceBackground&&alpha===1)){hit=index;face=i}
+       if(index>=0||(!singleColor&&faceBackground&&alpha===1)){hit=index;face=i}
      }
    }
    const tint=parseInt(g.getAttribute('color').slice(1),16);
@@ -3817,7 +3898,19 @@ function drawLiveFaces(project,z,w,h,cw,ch){
        const idx=sampleMirror(mirror,l,r,size),j=4*(v*w+u);
        // Without a fill, an empty cell leaves the rear face visible even at 0% transparency.
        if(idx<0&&!faceBackground)continue;
-       const ink=!singleColor&&idx>=0&&scene.color?.(idx);
+       if(singleColor){
+         const pos=j/4;
+         if(logic){
+           if(idx>=0){
+             const counts=faceCounts[pos]+=16+scene.val[idx];
+             const result=faceResult(faceOp,counts);
+             words[pos]=result===1||result===0&&zero?solid:faceBackground?shade:background;
+           }else if(faceBackground&&!faceCounts[pos])words[pos]=shade;
+         }else if(idx>=0)words[pos]=solid;
+         else if(words[pos]!==solid)words[pos]=shade;
+         continue;
+       }
+       const ink=idx>=0&&scene.color?.(idx);
        const light=idx<0?.21:(scene.val[idx]^(mask&1))?1:.35;
        let R=ink?ink&255:red*light,G=ink?(ink>>8)&255:green*light,B=ink?(ink>>16)&255:blue*light;
        if(idx>=0&&(mask&2)&&(ink||!(mask&1))){R=255-R;G=255-G;B=255-B}
@@ -3828,7 +3921,18 @@ function drawLiveFaces(project,z,w,h,cw,ch){
    }
  }
  ctx.putImageData(faceImage,0,0);
- if(pendingPick)describe(hit,face);
+ if(pendingPick&&logic){
+   const counts=faceCounts[pendingPick.y*w+pendingPick.x],result=faceResult(faceOp,counts);
+   const tip=$('hint');
+   tip.hidden=!counts;
+   if(counts){
+     const n=counts>>4,ones=counts&15;
+     tip.textContent=faceOp+' · '+(result<0?'нет пары':result)+' · Кадр '+target+
+       '\nЕдиниц '+ones+' · Нулей '+(n-ones);
+     tip.style.left=clamp(pendingPick.left+10,3,cw-tip.offsetWidth-3)+'px';
+     tip.style.top=clamp(pendingPick.top-48,3,ch-tip.offsetHeight-3)+'px';
+   }
+ }else if(pendingPick)describe(hit,face);
 }
 // Unit cubes. In the corner-down lattice each of B,C,D is one step
 // through a different lower face. All three have height component −1/√3.
@@ -4021,7 +4125,7 @@ function checkerPainter(ctx,screen,faces,palettes,size,dpr){
      const bit=cube.cell.bit^flip;
      if(!visible(bit,flip))continue;
      const shade=bit?(cube.row===0?0:cube.shade>=3?3:1):2;
-     paint.globalAlpha=alpha[bit];
+     paint.globalAlpha=singleColor?1:alpha[bit];
      paint.setTransform(scale,0,0,scale,res*(1+dx),res*(1+dy));
      for(const [i,{path}] of faces.entries()){
        paint.fillStyle=palettes[shade][i];paint.fill(path);
@@ -4069,7 +4173,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  }
  const [mx,dx]=bounds(0),[my,dy]=bounds(1);
  const area=Math.max(1,ch-above-below);
- const size=.87*zoom*Math.min(cw/dx,area/dy);
+ const size=gridScale(.87*Math.min(cw/dx,area/dy),drawnDensity/divisions());
  const ox=cw/2+panX-mx*size,oy=above+area/2+panY-my*size;
  // Project the three camera-facing squares once for every cube in the frame.
  const faces=[];
@@ -4085,22 +4189,22 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
    faces.push({path,light:normal[1]-.64*normal[0]-.83*normal[2]});
  }
  faces.sort((a,b)=>b.light-a.light);
- // Keep the lighting and bit contrast, but use one hue for all rows.
- const palettes=singleColor?[1,1,.35,1,.35].map(light=>
-   [1,.72,.5].map(shade=>'#'+singleRGB.map(v=>Math.round(v*light*shade).toString(16).padStart(2,'0')).join(''))
- ):[
+ const mask=flashMask();
+ const palettes=singleColor?[1,1,0,1,0].map(bit=>{
+   const alpha=1-(bit?cubeTransparency:zeroTransparency)/100;
+   return Array(3).fill('rgb('+flatRGB(alpha,mask&1?.35:1,(mask&3)===2).join(',')+')');
+ }):[
    ['#fff2ac','#f7c45d','#ca832b'], // seed
    ['#96f6e6','#43b8b1','#237784'], // one
    ['#678198','#43596f','#2b4054'], // zero
    ['#b9f9ff','#6ec5ea','#367ead'], // new one
    ['#afc0cf','#778ba0','#52677e']  // new zero
  ];
- const mask=flashMask();
- if(mask&1){
+ if(!singleColor&&(mask&1)){
    [palettes[1],palettes[2]]=[palettes[2],palettes[1]];
    [palettes[3],palettes[4]]=[palettes[4],palettes[3]];
    palettes[0]=palettes[1];
- }else if(mask&2){
+ }else if(!singleColor&&(mask&2)){
    for(const shades of palettes)for(let j=0;j<shades.length;j++)shades[j]='#'+(parseInt(shades[j].slice(1),16)^0xffffff).toString(16).padStart(6,'0');
  }
  const cubes=[];
@@ -4132,7 +4236,7 @@ function drawGrowth({r,u,z,w,h,cw,ch,above,below}){
  for(const cube of cubes){
    if(paintBlock){hit=paintBlock.draw(cube)??hit;continue}
    const {x,y,shade}=cube;
-   ctx.globalAlpha=1-(cube.cell.bit?cubeTransparency:zeroTransparency)/100;
+   ctx.globalAlpha=singleColor?1:1-(cube.cell.bit?cubeTransparency:zeroTransparency)/100;
    ctx.setTransform(w/cw,0,0,h/ch,x*w/cw,y*h/ch);
    for(let i=0;i<faces.length;i++){
      const path=faces[i].path;
@@ -4275,7 +4379,7 @@ function draw(){
    const span=(v,f)=>f*(Math.abs(v[0])*w0+Math.abs(v[2])*d)+Math.abs(v[1])*unit*(topLevel+bottomLevel);
    k=Math.min(.92*w/span(r,2),Math.max(60*q,h-pad*q)/(span(u,2.04)+.02));
  }
- const scale=Math.max(Number.EPSILON,k)*zoom;
+ const scale=gridScale(Math.max(Number.EPSILON,k),gridStep*drawnDensity/q);
  const camera={w,h,k:scale,r,u,z,offset:offset+((above-below)/2+panY)*h/(ch*scale),shiftX:panX*w/cw-scale*r[1]*centerY,unit};
  if(inline&&faceMaps.length){
    // The centre of a tetrahedron's silhouette differs from its centroid.
@@ -4295,7 +4399,7 @@ function lookFrom(button,angle,elevation){
  clearManual();roll=0;
  spin=false;panX=panY=0;pendingPick=null;
  yaw=angle;tilt=elevation;
- if(inline){zoom=1;selectedView=button}
+ if(inline){stepPixels=null;selectedView=button}
  if(growingFaces()){rayIndex=rayButtons().indexOf(button);onlyRay=null;extraRay=null;inspectRays=false}
  sync();cameraChange();
 }
@@ -4344,6 +4448,7 @@ function sync(){
  $('look').hidden=!(pattern()||inline&&mode==='tetra'&&placement==='faces');
  if(inline){
    $('growth').hidden=!pattern();
+   $('face-op').hidden=!pattern()||growingFaces();
    syncViews();
    syncRayControls();
  }
@@ -4460,14 +4565,24 @@ faceButtons.forEach((button,i)=>button.onclick=()=>{
  const [x,y,z]=growingFaces()?cubeNormal(i):triangleFaces[i].normal;
  lookFrom(button,Math.atan2(x,z),Math.asin(y));
 });
-$('single-color').onclick=()=>{
- singleColor=!singleColor;
+$('face-op').onclick=()=>{
+ faceOp=faceOps[(faceOps.indexOf(faceOp)+1)%faceOps.length];
+ applySingleColor(true);
+};
+$('single-color').onclick=()=>applySingleColor(!singleColor);
+$('single-swatch').onchange=e=>{
+ singleTone=e.target.value;
+ applySingleColor(true);
+};
+function applySingleColor(enabled){
+ singleColor=enabled;
+ if(!enabled)faceOp='OR';
  syncFaceColors();
  // Column colours are packed with the geometry. Rebuild them from the same frame.
  if(!pattern())scene=null;
  pendingPick=null;
  store();cameraChange();
-};
+}
 $('face-bg').onclick=()=>{
  faceBackground=!faceBackground;
  pendingPick=null;
@@ -4576,8 +4691,10 @@ window.addEventListener('keydown',e=>{
  e.preventDefault();
 });
 function scaleZoom(factor){
- const value=zoom*factor;
- if(Math.fround(value)>0&&Number.isFinite(Math.fround(value)))zoom=value;
+ const value=(inline?(stepPixels??displayedStep):zoom)*factor;
+ if(!Number.isFinite(Math.fround(value)))return;
+ if(inline)stepPixels=Math.max(1,value);
+ else if(Math.fround(value)>0)zoom=value;
 }
 const touches=new Map();let drag=null,dist=0,lastTap=null;
 const orbit=mountOrbit({basis,orient,stopSpin,blocked:()=>axisDrag||touches.size>0});

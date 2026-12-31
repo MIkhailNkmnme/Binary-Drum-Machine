@@ -133,7 +133,7 @@
   <script defer src="rhomb-phase-fit.js?v=706"></script>
   <script defer src="rhomb-phase-history.js?v=706"></script>
   <script defer src="rhomb-bottom-fold.js?v=715"></script>
-  <script defer src="rhomb-3d.js?v=1296"></script>
+  <script defer src="rhomb-3d.js?v=1297"></script>
   <script defer src="rhomb-serp-squares.js?v=839"></script>
   <script defer src="rhomb-four-triangles.js?v=1251"></script>
   <script defer src="rhomb-four-maps.js?v=1251"></script>
@@ -156,7 +156,7 @@
   <script defer src="../issledovanie/kvadrotron/spiral-enclosures.js?v=249"></script>
   <script defer src="../issledovanie/kvadrotron/four-enclosures.js?v=1272"></script>
   <script defer src="rhomb-enclosures.js?v=1272"></script>
-  <script defer src="mayatnik-rhomb-pendulum.js?v=1296"></script>
+  <script defer src="mayatnik-rhomb-pendulum.js?v=1297"></script>
   <style>
     @font-face {
       font-family:"Zerk Teletype"; src:url("../_fonts/ZerkTeletype.ttf") format("truetype");
@@ -180,6 +180,7 @@
     #romb-live-3d {position:absolute;inset:0;z-index:4;pointer-events:none;background:#080f18;visibility:hidden}
     #romb-live-3d iframe {display:block;position:sticky;top:0;width:100%;height:min(100%,calc(100dvh - var(--romb-bottom-space,42px)));border:0;pointer-events:auto}
     #romb-board[data-zen-field] #romb-live-3d iframe {height:100%}
+    #rhomb-pendulum:has(#romb-field-stage[data-live-3d]) :is(#romb-zoom-readout,#romb-exact) {display:none!important}
     #romb-field-stage[data-live-3d] > #romb-live-3d {visibility:visible}
     #romb-field-stage[data-live-3d] > :is(#romb-field,#romb-vertex-overlay,#romb-field-axis,#romb-field-actions,#romb-overview,#romb-vertex-measures) {visibility:hidden!important;pointer-events:none!important}
     #rhomb-pendulum [data-romb-tab="relief"][aria-pressed="true"] {--tab-fill:#095b53;--tab-edge:#a2ffed}

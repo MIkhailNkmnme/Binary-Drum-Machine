@@ -22,7 +22,7 @@
   let fieldQuarterTurns = 0;
   const fieldBackgroundButtons = byId("romb-field-background").querySelectorAll("[data-romb-background]");
   const fieldStage = byId("romb-field-stage");
-  let liveRelief, squareWalk, constructionFrames = null;
+  let liveRelief, bindReliefColor, squareWalk, constructionFrames = null;
   const fieldAxis = draftTwo ? byId("romb-field-axis") : null;
   const fieldAxisPaths = fieldAxis?.querySelectorAll("path");
   const fieldAxisAButton = fieldAxis ? byId("romb-field-axis-a") : null;
@@ -17888,7 +17888,13 @@
       const avoidRail = draftTwo && mainTab && summary.closest(".romb-draft-controls, .romb-zen-grid");
       const edge = avoidRail ? Math.min(48, Math.floor(innerWidth / 5)) : 4;
       list.style.maxWidth = avoidRail ? `${innerWidth - 2 * edge}px` : "";
-      const anchor = trigger().getBoundingClientRect();
+      const target = trigger();
+      const anchor = target.getBoundingClientRect();
+      if (target.ownerDocument !== summary.ownerDocument) {
+        const frame = target.ownerDocument.defaultView.frameElement.getBoundingClientRect();
+        anchor.x += frame.left;
+        anchor.y += frame.top;
+      }
       if (picker.classList.contains("romb-size-tab")) {
         const dock=summary.dataset.tabEdge;
         const viewport=document.documentElement.clientWidth;
@@ -18730,6 +18736,23 @@
       let swatch;
       const trigger = () => swatch;
       bindColorEditor(picker, summary, panel, trigger, {level:true});
+      // The inline renderer supplies a button with a saved HEX value. Keep the
+      // editor in the parent document, including inside the fullscreen board.
+      bindReliefColor = doc => {
+        const button = doc.getElementById("single-swatch");
+        const close = () => { if (swatch === button) picker.open = false; };
+        button.addEventListener("click", () => {
+          if (picker.open && swatch === button) return close();
+          swatch = button;
+          panel.setAttribute("aria-label", "Цвет построения 3D");
+          fieldBoard.append(picker);
+          picker.open = true;
+        });
+        doc.addEventListener("pointerdown", event => {
+          if (!button.contains(event.target)) close();
+        }, true);
+        return close;
+      };
       const levelColor = ":is(#romb-level-groups,.level-grid-item,#romb-parity-strip) input[type=color]:enabled";
       window.ZerkColor?.reserve(input => root.contains(input) && input.matches(levelColor));
       function editLevelColor(event) {
@@ -18746,6 +18769,13 @@
       root.addEventListener("keydown", editLevelColor, true);
       picker.addEventListener("toggle", () => {
         if (picker.open) panel.querySelector(".romb-color-plane").focus({preventScroll:true});
+        if (swatch?.id === "single-swatch") {
+          swatch.setAttribute("aria-expanded", String(picker.open));
+          if (!picker.open) {
+            swatch = null;
+            root.append(picker);
+          }
+        }
       });
     }
     // Keep the lab's select as the source of values and change events.
@@ -25904,6 +25934,8 @@
     function setZen(next) {
       if (next === mode) return;
       const focused = document.activeElement;
+      const colorPicker = byId("romb-level-color-editor");
+      if (colorPicker?.parentElement === fieldBoard) colorPicker.open = false;
       const wasActive = mode !== 0;
       const active = next !== 0;
       const phaseOffset = active && !wasActive && fieldBoard.hasAttribute("data-phase-list")
@@ -30873,7 +30905,12 @@
       triangle3D.addEventListener("click", () => squareWalk?.close(), true);
       liveRelief=window.RhombRelief.mount({
         stage:fieldStage,buttons:[triangle3D],report:showShareStatus,
-        bindZen:doc => bindZenInput?.(doc),
+        bindField(doc) {
+          bindZenInput?.(doc);
+          if (bindReliefColor) return bindReliefColor(doc);
+          const button = doc.getElementById("single-swatch");
+          button.onclick = () => window.ZerkColor.open(button, button);
+        },
         openViewer:showRelief,growth:last => setConstruction(last),
         transport(key){
           if(key==="ArrowLeft")stepBack();
