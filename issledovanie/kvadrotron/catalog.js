@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=292':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=293':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -138,8 +138,9 @@ const kvCatalog=(()=>{
   if(location.hash==='#abcdef-center'){
    const q=new URLSearchParams(location.search),pieces=q.get('pieces')||'ABCDEF';
    const mask=/^[A-F]+$/.test(pieces)?[...pieces].reduce((m,c)=>m|1<<'ABCDEF'.indexOf(c),0):63;
-   initial.name='ABCDEF · Из центра';
-   initial.build.modelContent={...classicStart,shape:'center',shellRadius:Number(q.get('radius')??4),shellMask:mask,
+   const even=q.get('even')==='1';
+   initial.name='ABCDEF · Из центра'+(even?' · Чётный':'');
+   initial.build.modelContent={...classicStart,shape:'center',shellEven:even,shellRadius:Number(q.get('radius')??4),shellMask:mask,
     shellSlice:['1','X','Y','Z'].includes(q.get('slice')),shellAxis:q.get('slice'),shellOffset:Number(q.get('offset')),
     shellCorners:q.get('corners')||'',shellCommon:q.get('common')||'',shellExpanded:!!q.get('corners'),shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
@@ -345,7 +346,7 @@ const kvCatalog=(()=>{
  }
  function capture(){
   const build=api.build(),m=build.modelContent;
-  const label=name.value.trim()||((m.shape==='center'?'Из центра · шаг '+m.shellRadius:'Построение · '+m.rowLimit+' ряд.')+' · '+new Date().toLocaleString('ru-RU'));
+  const label=name.value.trim()||((m.shape==='center'?'Из центра · '+(m.shellEven?'Чётный':'Нечётный')+' · шаг '+m.shellRadius:'Построение · '+m.rowLimit+' ряд.')+' · '+new Date().toLocaleString('ru-RU'));
   return {name:label,build,type:kvFonts.snapshot(),palette:kvPalette.snapshot(),
     buttons:id('sq-buttons').value,panels:api.positions};
  }
@@ -397,7 +398,7 @@ const kvCatalog=(()=>{
     const row=document.createElement('article'),a=document.createElement('a'),meta=document.createElement('small');
     a.textContent=entry.name;a.href=home+prefix+entry.code;
     a.title='Открыть в новой вкладке';a.target='_blank';a.rel='noopener';
-    meta.textContent=new Date(entry.date).toLocaleString('ru-RU')+' · '+(Number.isInteger(entry.radius)?'шаг '+entry.radius:entry.rows+' ряд.');
+    meta.textContent=new Date(entry.date).toLocaleString('ru-RU')+' · '+(Number.isInteger(entry.radius)?(entry.even?'Чётный · ':'')+'шаг '+entry.radius:entry.rows+' ряд.');
     a.append(meta);
     const share=tool('Скопировать ссылку · '+entry.name,()=>copy(entry.code));
     share.innerHTML=shareIcon;
@@ -423,7 +424,7 @@ const kvCatalog=(()=>{
  function storeEntry(data,thumb){
   const saved=entries();
   const m=data.build.modelContent;
-  saved.unshift({name:data.name,rows:m.rowLimit,radius:m.shape==='center'?m.shellRadius:undefined,date:Date.now(),code:encode(data),thumb});
+  saved.unshift({name:data.name,rows:m.rowLimit,even:m.shape==='center'&&m.shellEven,radius:m.shape==='center'?m.shellRadius:undefined,date:Date.now(),code:encode(data),thumb});
   localStorage.setItem(storage,JSON.stringify(saved));
  }
  api.savePart=(label,build,thumb)=>storeEntry({...capture(),name:label,build},thumb);

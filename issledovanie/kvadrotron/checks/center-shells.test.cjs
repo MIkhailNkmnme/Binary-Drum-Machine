@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {build,state,size}=require('../center-shells.js');
 const colors=[...'ABCDEF'];
 const model=(params,opaque)=>build(state(params),colors,opaque);
+const byPosition=(a,b)=>a.x-b.x||a.y-b.y||a.z-b.z;
 test('Из центра · шаг 0, полные оболочки и размер 127³',()=>{
  for(let radius=0;radius<=9;radius++){
   const {cubes,count}=model({radius});
@@ -56,7 +57,6 @@ test('Из центра · скрытие произвольных слоёв, �
 });
 test('Из центра · срезы X, Y, Z совпадают с фильтрацией полного объёма',()=>{
  const radius=3;
- const byPosition=(a,b)=>a.x-b.x||a.y-b.y||a.z-b.z;
  for(const mask of [63,1,2,4,8,16,32,37,0]){
   const full=model({radius,mask}).cubes;
   for(const hidden of [[],[0,2],[1,3]])for(const axis of ['X','Y','Z']){
@@ -181,5 +181,80 @@ test('Из центра · одна буква сбрасывает фильтр
    assert.deepEqual(model({...params,common}),model(params));
   }
   assert.deepEqual(model({radius:4,corners:'A1.B1',common}),{count:0,cubes:[]});
+ }
+});
+test('Из центра · чётный куб начинается с восьми A и растёт целыми оболочками до 128³',()=>{
+ const center=model({radius:0,even:true});
+ assert.equal(center.count,8);
+ assert.ok(center.cubes.every(c=>c.members==='A'&&c.shell===0));
+ for(let r=0;r<=63;r++)assert.equal(size(r,true),(2*r+2)**3-(2*r)**3);
+ const {cubes,count}=model({radius:6,even:true});
+ assert.equal(count,14**3);
+ assert.equal(new Set(cubes.map(c=>[c.x,c.y,c.z].join())).size,count);
+ const shells=Array(7).fill(0);
+ for(const {x,y,z,shell} of cubes){
+  assert.ok([x,y,z].every(v=>Number.isInteger(v+.5)));
+  assert.equal(Math.max(Math.abs(x),Math.abs(y),Math.abs(z)),shell+.5);
+  shells[shell]++;
+ }
+ assert.deepEqual(shells,shells.map((_,r)=>size(r,true)));
+ const max=model({radius:63,even:true},true);
+ assert.equal(max.count,128**3);
+ assert.equal(max.cubes.length,128**3-126**3);
+ assert.ok(max.cubes.every(c=>c.shell===63));
+ const hidden=model({radius:4,even:true,hidden:[0,2,4]},true);
+ assert.equal(hidden.count,size(1,true)+size(3,true));
+ assert.equal(hidden.cubes.length,size(3,true));
+ assert.ok(hidden.cubes.every(c=>c.shell===3));
+});
+// Размножаем готовые нечётные клетки, сохраняя принадлежность и оформление.
+// Скрытие оболочек и срез применяются только к полученному чётному объёму.
+function expandedOdd(params){
+ const values=v=>v===0?[-.5,.5]:[v+Math.sign(v)*.5];
+ const expanded=[];
+ for(const c of model(params).cubes){
+  for(const x of values(c.x))for(const y of values(c.y))for(const z of values(c.z)){
+   expanded.push({...c,x,y,z});
+  }
+ }
+ return expanded.sort(byPosition);
+}
+function compareEven(params,expected){
+ const actual=model({...params,even:true},params.slice===true);
+ assert.equal(actual.count,expected.length,JSON.stringify(params));
+ assert.deepEqual(actual.cubes.sort(byPosition),expected,JSON.stringify(params));
+}
+test('Из центра · чётный куб сохраняет все 64 маски, углы и пересечения направлений',()=>{
+ for(let mask=0;mask<64;mask++){
+  const params={radius:2,mask};
+  compareEven(params,expandedOdd(params));
+ }
+ for(const [corners,mask] of [['C1.C2.D1',63],['C1.C2.C3.C4.D1',63],['C1.C2.D1.E3.F2',12],
+   ['D4.E1.F3',56],['A1.B1',63]])for(const common of ['','any','all']){
+  const params={radius:4,corners,mask,common},full=expandedOdd(params);
+  compareEven(params,full);
+  compareEven({...params,hidden:[0,2,4]},full.filter(c=>c.shell===1||c.shell===3));
+ }
+});
+test('Из центра · чётные срезы по полуцелым координатам от грани до грани',()=>{
+ for(const radius of [0,3]){
+  const defaults={radius,even:true,slice:true};
+  assert.equal(state(defaults).offset,.5);
+  assert.deepEqual(model(defaults),model({...defaults,axis:'Y',offset:.5}));
+  for(const filter of [{},{mask:37},{corners:'C1.C2.D1',common:'any'},{corners:'C1.D1',common:'all'}]){
+   const params={radius,...filter},full=expandedOdd(params);
+   for(const axis of ['X','Y','Z'])for(let offset=-radius-.5;offset<=radius+.5;offset++){
+    const plane=full.filter(c=>c[axis.toLowerCase()]===offset);
+    for(const hidden of [[],[0,radius]]){
+     compareEven({...params,slice:true,axis,offset,hidden},plane.filter(c=>!hidden.includes(c.shell)));
+    }
+   }
+  }
+ }
+ for(const sign of [-1,1]){
+  const edge={radius:4,even:true,slice:true,offset:sign*100.5};
+  assert.equal(state(edge).offset,sign*4.5);
+  assert.equal(model(edge).count,100);
+  assert.deepEqual(model({...edge,hidden:[4]}),{count:0,cubes:[]});
  }
 });

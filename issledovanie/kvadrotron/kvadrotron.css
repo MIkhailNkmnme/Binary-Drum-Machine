@@ -2036,7 +2036,9 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #scale-squares-25 #sq-shells :is(#sq-shell-all,#sq-shell-zero,#sq-shell-directions){width:auto;padding-inline:6px;white-space:nowrap}
 #scale-squares-25[data-center-shells] :is(#sq-quick-rows,#sq-row-slider,#sq-row-input,#sq-row-all,#sq-path-toggle){display:none!important}
 #sq-shells:not([hidden]){display:contents}
-.sq-shell-step,#sq-shell-list{display:flex;align-items:center;gap:2px}
+#sq-shell-parity{--c:#98e5c2}
+#scale-squares-25 #sq-shell-parity button{width:auto;padding-inline:5px}
+#sq-shell-parity,.sq-shell-step,#sq-shell-list{display:flex;align-items:center;gap:2px}
 #scale-squares-25[data-center-shells] #sq-abcdef-pieces{min-width:0;max-width:100%}
 #sq-shells{--c:#8cd6ff}
 .sq-shell-step label,.sq-shell-layers>span,#sq-shell-slice>span{padding-inline:5px;font:600 11px system-ui;color:var(--c)}
@@ -2052,7 +2054,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  display:flex;align-items:center;gap:2px;max-width:100%;min-width:0
 }
 #sq-shell-slice{--c:#ffcd65;flex-wrap:wrap}
-#sq-shell-offset{width:48px;font:600 13px monospace;text-align:center;color:var(--c)}
+#sq-shell-offset{width:62px;font:600 13px monospace;text-align:center;color:var(--c)}
 #sq-shell-common:not([hidden]){display:flex;align-items:center;gap:3px;flex-wrap:wrap;--c:#ffcd65}
 #scale-squares-25 #sq-shells #sq-shell-common button{width:auto;padding-inline:6px;white-space:nowrap}
 #sq-shell-selection{padding-inline:4px;font:600 11px/1.4 system-ui;color:#b8cce0}
@@ -2067,6 +2069,6 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  #scale-squares-25 #sq-shells :is(#sq-shell-slice,#sq-shell-corners) button{width:27px;height:28px;font-size:10px}
  #scale-squares-25 #sq-shells #sq-shell-slice #sq-shell-zero{width:auto;padding-inline:4px}
  #sq-shell-corners{gap:3px}
- #sq-shell-offset{width:42px;font-size:12px}
+ #sq-shell-offset{width:54px;font-size:12px}
 }
 #scale-squares-25[data-center-shells] :is(.kv-send,.kv-count,[data-panel=levels],#sq-levels-toggle,#sq-player-panel,#sq-player-toggle){display:none!important}

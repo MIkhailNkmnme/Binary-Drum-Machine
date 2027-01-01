@@ -1,9 +1,18 @@
 // Кватроскоп I. Шесть квадратных пирамид с одной вершиной (0,0,0).
-// Все координаты — центры клеток в рёбрах кубика. R = 0 означает только центр.
+// Все координаты — центры клеток в рёбрах кубика. Шаг 0 — один кубик или блок 2×2×2.
 const CenterShells=(()=>{
  'use strict';
  const maxRadius=63,letters='ABCDEF';
  const clamp=(n,r)=>Math.max(-r,Math.min(r,n));
+ const center=even=>even ? .5 : 0;
+ const extent=({radius,even})=>radius+center(even);
+ const side=state=>2*extent(state)+1;
+ // В чётном кубе две середины. Точные полуцелые адреса сохраняют шаг 1.
+ function sliceOffset(value,radius,even){
+  const n=Number.isFinite(value)?value:0;
+  const signed=(n<0?-1:1)*(Math.floor(Math.abs(n))+center(even));
+  return clamp(signed,radius+center(even));
+ }
  const origins=[[0,0],[0,0],[-1,0],[1,0],[0,-1],[0,1]];
  function parseCorners(value){
   const choices=Array(6).fill(0);
@@ -33,12 +42,16 @@ const CenterShells=(()=>{
   const mask=Number.isInteger(saved.mask)&&saved.mask>=0&&saved.mask<=63?saved.mask:63;
   const hidden=new Set((Array.isArray(saved.hidden)?saved.hidden:[]).filter(n=>Number.isInteger(n)&&n>=0&&n<=radius));
   const axis=['X','Y','Z'].includes(saved.axis)?saved.axis:'Y';
-  const offset=Number.isInteger(saved.offset)?clamp(saved.offset,radius):0;
+  const even=saved.even===true;
+  const offset=sliceOffset(saved.offset,radius,even);
   const choices=parseCorners(saved.corners);
   const common=validCommon(saved.common,mask,choices);
-  return {radius,mask,hidden,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
+  return {radius,even,mask,hidden,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
  }
- const size=r=>r?24*r*r+2:1;
+ const size=(layer,even=false)=>{
+  const r=layer+center(even);
+  return r?24*r*r+2:1;
+ };
  // Тот же ряд, что в fieldCubes. Начала C,D смещены по первой
  // поперечной оси, начала E,F — по второй. Внутри пары возможны наложения.
  function face(u,v,r){
@@ -70,7 +83,7 @@ const CenterShells=(()=>{
   for(let i=0;hits;i++,hits>>>=4)if(hits&15)bits|=1<<i;
   return bits;
  }
- function build({radius,mask,hidden,slice,axis,offset,choices,common},colors,opaque=false){
+ function build({radius,even,mask,hidden,slice,axis,offset,choices,common},colors,opaque=false){
   const cubes=[],styles=new Map();
   let count=0;
   // При сплошной непрозрачной внешней оболочке внутренние клетки
@@ -78,17 +91,21 @@ const CenterShells=(()=>{
   const active=activeChoices(mask,choices);
   const required=active.reduce((bits,pick,i)=>bits|(pick<<(4*i)),0);
   const limited=active.some(pick=>pick!==0&&pick!==15);
-  const onFace=limited||common?(u,v,r)=>directed(u,v,r,active,common):face;
+  const membership=limited||common?(u,v,r)=>directed(u,v,r,active,common):face;
+  // Раздвигаем восемь октантов на полребра. У ±0,5 общий исходный
+  // адрес 0, поэтому выбор A–F и углов одинаков по обе стороны стыка.
+  const onFace=even?(u,v,r)=>membership(Math.trunc(u),Math.trunc(v),r-.5):membership;
   const closed=opaque&&mask===63&&!slice&&!limited&&!common;
-  for(let r=radius;r>=0&&mask;r--){
-   if(hidden.has(r)||slice&&r<Math.abs(offset))continue;
-   if(closed&&cubes.length){count+=size(r);continue}
-   const band={first:r+1,last:r+1},phase=r%2+1;
+  for(let layer=radius;layer>=0&&mask;layer--){
+   const r=layer+center(even);
+   if(hidden.has(layer)||slice&&r<Math.abs(offset))continue;
+   if(closed&&cubes.length){count+=size(layer,even);continue}
+   const band={first:layer+1,last:layer+1},phase=layer%2+1;
    // Когда работают все буквы, выбор углов влияет лишь на клетки
    // у рёбер. На расстоянии ≥4 от них даже со сдвигом старта C–F
    // все шесть соседей заняты, если обе соседние оболочки включены.
-   const interior=opaque&&!slice&&!common&&mask===63&&limited&&r<radius&&r>=4&&
-    !hidden.has(r-1)&&!hidden.has(r+1);
+   const interior=opaque&&!slice&&!common&&mask===63&&limited&&layer<radius&&layer>=4&&
+    !hidden.has(layer-1)&&!hidden.has(layer+1);
    function add(x,y,z){
     if(interior&&Number(Math.abs(x)>r-4)+Number(Math.abs(y)>r-4)+Number(Math.abs(z)>r-4)===1){
      count++;return;
@@ -105,7 +122,7 @@ const CenterShells=(()=>{
      const tint=name.length===1?colors[letters.indexOf(name)]:name==='CD'?'#ffa887':name==='EF'?'#e8ceff':'#ffcd65';
      style={name,tint};styles.set(bits,style);
     }
-    cubes.push({x,y,z,bit:1,phase,band,shell:r,members:style.name,tint:style.tint});
+    cubes.push({x,y,z,bit:1,phase,band,shell:layer,members:style.name,tint:style.tint});
     count++;
    }
    if(!r){add(0,0,0);continue}
@@ -161,17 +178,21 @@ const CenterShells=(()=>{
    groups.append(group);
   }
   function sync(){
-   const {radius,hidden,slice}=current;
+   const {radius,even,hidden,slice}=current;
+   const limit=extent(current);
+   pressed(get('odd'),!even);pressed(get('even'),even);
+   input.title='Шаг от 0 до 63 · Начало — '+(even?'блок 2×2×2':'один кубик');
    input.value=radius;
    get('minus').disabled=!radius;get('plus').disabled=radius===maxRadius;
    get('all').setAttribute('aria-pressed',String(!hidden.size));
    const {axis,offset,choices,expanded}=current;
    for(const b of axes)pressed(b,slice&&axis===b.dataset.axis);
    pressed(get('volume'),!slice);
-   get('back').disabled=!slice||offset<=-radius;
-   get('forward').disabled=!slice||offset>=radius;
-   get('zero').disabled=!slice||!offset;
-   get('offset').textContent=slice?axis+'='+(offset>0?'+':'')+offset:'—';
+   get('back').disabled=!slice||offset<=-limit;
+   get('forward').disabled=!slice||offset>=limit;
+   get('zero').disabled=!slice||offset===center(even);
+   get('zero').title=even?'Вернуться к +0,5. Соседний центральный срез слева на −0,5':'Вернуть срез в центр по выбранной оси';
+   get('offset').textContent=slice?axis+'='+(offset>0?'+':'')+String(offset).replace('.',','):'—';
    groups.hidden=!expanded;
    const active=activeChoices(current.mask,choices);
    const selected=cornerNames(active),total=active.filter(Boolean).length;
@@ -193,12 +214,14 @@ const CenterShells=(()=>{
      b.disabled=!(current.mask&(1<<i));
     }
    }
-   if(slots.childElementCount!==radius+1){
+   if(slots.childElementCount!==radius+1||slots.dataset.even!==String(even)){
+    slots.dataset.even=String(even);
     const group=document.createDocumentFragment();
     for(let r=0;r<=radius;r++){
      const b=document.createElement('button');
      b.type='button';b.dataset.shell=r;b.textContent=r;
-     b.title=(r?'Оболочка '+r+' · '+size(r)+' кубиков':'Центральный кубик')+' · показать или скрыть';
+     const core=even?'Центральный блок 2×2×2 · 8 кубиков':'Центральный кубик';
+     b.title=(r?'Оболочка '+r+' · '+size(r,even)+' кубиков':core)+' · показать или скрыть';
      b.setAttribute('aria-label',r?'Оболочка '+r:'Центр');
      group.append(b);
     }
@@ -213,9 +236,17 @@ const CenterShells=(()=>{
   for(const [kind,b] of Object.entries(filters))b.onclick=()=>{
    current.common=current.common===kind?'':kind;commit();
   };
+  function parity(even){
+   if(current.even===even)return;
+   current.even=even;
+   current.offset=sliceOffset(current.offset,current.radius,even);
+   commit(true);
+  }
+  get('odd').onclick=()=>parity(false);
+  get('even').onclick=()=>parity(true);
   function grow(n){
    if(!Number.isInteger(n)||n<0||n>maxRadius||n===current.radius){input.value=current.radius;return}
-   current.radius=n;current.offset=clamp(current.offset,n);
+   current.radius=n;current.offset=clamp(current.offset,extent(current));
    for(const r of current.hidden)if(r>n)current.hidden.delete(r);
    commit(true);
    slots.scrollLeft=slots.scrollWidth;
@@ -235,7 +266,7 @@ const CenterShells=(()=>{
   get('volume').onclick=()=>{current.slice=false;commit()};
   get('back').onclick=()=>{current.offset--;commit()};
   get('forward').onclick=()=>{current.offset++;commit()};
-  get('zero').onclick=()=>{current.offset=0;commit()};
+  get('zero').onclick=()=>{current.offset=center(current.even);commit()};
   get('directions').onclick=()=>{current.expanded=!current.expanded;sync();changed(false,true)};
   slots.onclick=e=>{
    const value=e.target.dataset.shell;
@@ -252,6 +283,6 @@ const CenterShells=(()=>{
    restore(saved){current=state(saved);sync()}
   };
  }
- return {build,state,size,mount};
+ return {build,state,size,side,extent,mount};
 })();
 if(typeof module!=='undefined')module.exports=CenterShells;

@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=292',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=293',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -108,6 +108,7 @@
   ['#k103-match','Соответствие битов и кубиков'],['#k103-5','Пять рядов в таблице и 3D'],['#k103-7','Сравнение на семи рядах']
  ]);
  group('ABCDEF в основном 3D',first,[
+  ['&radius=0&even=1#abcdef-center','Из центра · Чётный куб · 2×2×2'],
   ['&radius=4#abcdef-center','Из центра · 9³ · 729 кубиков'],
   ['&radius=4&corners=C1.C2.D1&common=any#abcdef-center','Из центра · Общие кубики C1, C2 и D1'],
   ['&radius=4&corners=A1.A3.B2&slice=X&offset=-2#abcdef-center','Из центра · Срез X = −2 · Углы A1, A3 и B2'],
