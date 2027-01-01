@@ -131,7 +131,9 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
 `;
 const kvSearchSlot=document.getElementById('sp-search-slot');
 if(kvSearchSlot)kvSearchSlot.outerHTML=kvSearchForm;
-const kvSearchWorker=new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
+const kvLocalSearch=location.protocol==='file:'&&document.getElementById('sp-local-worker');
+const kvSearchWorker=kvLocalSearch?URL.createObjectURL(new Blob([kvLocalSearch.textContent],{type:'text/javascript'})):
+ new URL('../../mayatnik/mayatnik-rhomb-sequence-search.js?v=1263',document.currentScript.src);
 
 function kvSequenceChoices(sierpinski,limit=Infinity){
  const full=Math.min(256,Math.ceil(limit/2)),compact=Math.min(256,limit);

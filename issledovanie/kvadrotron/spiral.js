@@ -2403,6 +2403,7 @@ const kvSpiral=(()=>{
  };
  // A plain click returns to the existing construction. Modified clicks use the link.
  get('close').onclick=e=>{
+  if(document.documentElement.dataset.kvModel?.startsWith('spiral/'))return;
   if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();dialog.close();
  };

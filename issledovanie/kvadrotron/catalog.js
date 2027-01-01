@@ -7,9 +7,19 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=300':'?v=138');
+ // У отдельных страниц собственные начальные модели. Явная ссылка
+ // на кадр или сохранённую сборку имеет приоритет.
+ const {kvModel,kvOptions}=document.documentElement.dataset;
+ const route=location.hash||(kvModel?'#'+kvModel:'');
+ if(!location.hash&&(kvOptions||kvModel?.startsWith('spiral/'))){
+  const url=new URL(location.href);
+  for(const [key,value] of new URLSearchParams(kvOptions))if(!url.searchParams.has(key))url.searchParams.set(key,value);
+  if(kvModel.startsWith('spiral/'))url.hash=route;
+  history.replaceState(history.state,'',url);
+ }
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=301':'?v=138');
  const local=location.href.split(/[?#]/)[0];
- const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
+ const home=kvModel!==undefined?new URL('index.html?v=301',location.href).href:location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
  const phases=new Map();
  for(const board of [1,2]){
@@ -87,30 +97,30 @@ const kvCatalog=(()=>{
   right:false,left:true,target:32,showAxes:true,yaw:-.73,pitch:.47,
   zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-36)/521),Math.floor((innerHeight-144)/257)))};
  const fiveStart={...start103,mode:'grid',fiveOpen:true,zoom:innerWidth<680?13:innerWidth<1060?24:32};
- const examples=[...(classic?['#four','#four45','#fourpm','#dock35','#dock','#levels9','#premiere','#rhomb3d','#rhomb256','#compare','#abcdef','#abcdef-six','#abcdef-center','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
- const comparisonStart=classic&&(location.hash==='#compare'||
-  (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-compare')));
- const rhombStart=classic&&(location.hash==='#rhomb4'||
-  (!location.hash&&!location.search&&document.documentElement.hasAttribute('data-rhomb')));
- const fresh=location.hash==='#new'||(classic&&location.hash==='#new103');
- const movesStart=classic&&['#moves4','#anti4'].includes(location.hash);
- const premiere=classic&&location.hash==='#premiere';
- const levels9=classic&&location.hash==='#levels9';
- const dock=classic&&['#dock','#dock35','#four','#four45','#fourpm'].includes(location.hash);
- const rhombSpace=dock||levels9||premiere||classic&&location.hash==='#rhomb3d';
- const cycleStart=classic&&location.hash==='#cycle256';
- if(cycleStart||movesStart||fresh||rhombStart||comparisonStart||examples.includes(location.hash)){
+ const examples=[...(classic?['#layers','#four','#four45','#fourpm','#dock35','#dock','#levels9','#premiere','#rhomb3d','#rhomb256','#compare','#abcdef','#abcdef-six','#abcdef-center','#k103','#k103-table','#k103-5','#k103-match','#k103-7']:[]),'#cross2','#table2','#direct2','#rowCross2','#units4','#even4','#cubes4','#front4','#levels4','#origin8','#alternate8','#text8','#xor1','#rainbow32','#bits8','#pyramid256',...phases.keys(),'#transfer','#transfer8','#atlas','#frames','#iso16','#strobe4','#solid4','#strips','#branch16','#cut16','#centers16','#mirror16','#maps16','#views16','#rows16','#down16'];
+ const comparisonStart=classic&&(route==='#compare'||
+  (!route&&!location.search&&document.documentElement.hasAttribute('data-compare')));
+ const rhombStart=classic&&(route==='#rhomb4'||
+  (!route&&!location.search&&document.documentElement.hasAttribute('data-rhomb')));
+ const fresh=route==='#new'||(classic&&route==='#new103');
+ const movesStart=classic&&['#moves4','#anti4'].includes(route);
+ const premiere=classic&&route==='#premiere';
+ const levels9=classic&&route==='#levels9';
+ const dock=classic&&['#dock','#dock35','#four','#four45','#fourpm'].includes(route);
+ const rhombSpace=dock||levels9||premiere||classic&&route==='#rhomb3d';
+ const cycleStart=classic&&route==='#cycle256';
+ if(cycleStart||movesStart||fresh||rhombStart||comparisonStart||examples.includes(route)){
   initial={name:'Изометрия +−−',buttons:'32',type:{face:'system',style:'full'},palette:{mode:'rainbow'},
    build:{modelContent:{mode:'space',shape:'cross',direction:'iso+--',rowLimit:16,level:0,layerMask:3,
     frameMasks:[3,0,0,0,0,0,0,0],stepMode:'half',rule:'any',showAxes:true,faceOpacity:1}}};
   if(movesStart){
    initial.name='Ходы единиц · 4 ряда';
    initial.build.modelContent={...classicStart,rule:'any',frameMasks:[3,3,0,0,0,0,0,0,0],
-    allFrames:true,moveNumbers:true,walk:location.hash==='#anti4'?'anti':'first',yaw:-.54,pitch:.36};
+    allFrames:true,moveNumbers:true,walk:route==='#anti4'?'anti':'first',yaw:-.54,pitch:.36};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
   if(fresh){
-   const old=location.hash==='#new103';
+   const old=route==='#new103';
    initial.name=old?'Квадротрон 0.103':classic?'Кватроскоп I':'Кватроскоп II';
    initial.build.modelContent={...classicStart,shape:old?'cross103':'cross',rowLimit:8,
     frameMasks:[3,3,0,0,0,0,0,0,0],target:2,rule:'any'};
@@ -120,9 +130,9 @@ const kvCatalog=(()=>{
    initial.build.modelContent={...classicStart,rowLimit:8,rule:'any',target:8,
     frameMasks:[3,3,3,3,0,0,0,0,0],yaw:-.61,pitch:.54};
   }
-  if(['#k103','#k103-table','#k103-5','#k103-match','#k103-7'].includes(location.hash)){
-   const small=location.hash==='#k103-7',match=location.hash==='#k103-match';
-   const five=match||location.hash==='#k103-5',table=five||location.hash==='#k103-table';
+  if(['#k103','#k103-table','#k103-5','#k103-match','#k103-7'].includes(route)){
+   const small=route==='#k103-7',match=route==='#k103-match';
+   const five=match||route==='#k103-5',table=five||route==='#k103-table';
    initial.name='Квадротрон 0.103 · '+(table?'Таблица':'Крест')+' · '+(small?7:256);
    initial.build.modelContent=small?{...start103,rowLimit:7,frameMasks:classicStart.frameMasks,target:2,zoom:classicStart.zoom}
     :{...start103,mode:table?'grid':'space'};
@@ -135,7 +145,7 @@ const kvCatalog=(()=>{
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
    if(five)initial.panels.levels={x:1,y:0,docked:true,closed:true};
   }
-  if(location.hash==='#abcdef-center'){
+  if(route==='#abcdef-center'){
    const q=new URLSearchParams(location.search),pieces=q.get('pieces')||'ABCDEF';
    const mask=/^[A-F]+$/.test(pieces)?[...pieces].reduce((m,c)=>m|1<<'ABCDEF'.indexOf(c),0):63;
    const even=q.get('even')==='1';
@@ -146,8 +156,8 @@ const kvCatalog=(()=>{
     shellCorners:q.get('corners')||'',shellCommon:q.get('common')||'',shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(location.hash==='#abcdef'||location.hash==='#abcdef-six'){
-   const six=location.hash==='#abcdef-six',params=new URLSearchParams(location.search);
+  if(route==='#abcdef'||route==='#abcdef-six'){
+   const six=route==='#abcdef-six',params=new URLSearchParams(location.search);
    const rows=Number(params.get('rows')),letters=params.get('pieces')||'ABCDEF';
    const abcMask=/^[A-F]+$/.test(letters)?[...letters].reduce((mask,c)=>mask|(1<<'ABCDEF'.indexOf(c)),0):63;
    initial.name=six?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида';
@@ -165,61 +175,66 @@ const kvCatalog=(()=>{
     Object.assign(initial.build.modelContent,{direction:'',yaw:Math.PI+.25,pitch:.9});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(['#units4','#even4','#cubes4','#front4','#levels4'].includes(location.hash)){
-   const mode=['#cubes4','#levels4'].includes(location.hash)?'space':location.hash==='#front4'?'front':'grid';
+  if(['#units4','#even4','#cubes4','#front4','#levels4'].includes(route)){
+   const mode=['#cubes4','#levels4'].includes(route)?'space':route==='#front4'?'front':'grid';
    initial.name=mode==='grid'?'Единицы в рамках 2×2':'3D из таблицы · 4 ряда';
-   Object.assign(initial.build.modelContent,{mode,shape:'single',direction:'',yaw:-.5,pitch:.28,rowLimit:4,layerMask:location.hash==='#even4'?2:3,
+   Object.assign(initial.build.modelContent,{mode,shape:'single',direction:'',yaw:-.5,pitch:.28,rowLimit:4,layerMask:route==='#even4'?2:3,
     frameMasks:[3,0,0,0,0,0,0,0,0],target:1,showAxes:false,faceBits:true,
     zoom:Math.max(1,Math.min(48,Math.floor((innerWidth-160)/8),Math.floor((innerHeight-160)/5))),
     hideLeft:true,left:false,right:false,rule:'parity'});
-   if(location.hash==='#levels4'){
+   if(route==='#levels4'){
     initial.name='3D из таблицы · уровни 1, 2 и 4';
     Object.assign(initial.build.modelContent,{frameMasks:[3,3,3,0,0,0,0,0,0],target:4,rule:'any'});
    }
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(['#cross2','#table2','#direct2'].includes(location.hash)){
-   initial.name=({'#cross2':'Крест','#table2':'Таблица','#direct2':'3D из таблицы'})[location.hash]+' · Уровень 2';
-   initial.build.modelContent={...classicStart,mode:location.hash==='#table2'?'grid':'space',
-    shape:location.hash==='#cross2'?'cross':'single'};
+  if(route==='#layers'){
+   initial.name='Полосы';
+   initial.build.modelContent={...classicStart,shape:'layers',mode:'top'};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(location.hash==='#rowCross2'){
+  if(['#cross2','#table2','#direct2'].includes(route)){
+   initial.name=({'#cross2':'Крест','#table2':'Таблица','#direct2':'3D из таблицы'})[route]+' · Уровень 2';
+   initial.build.modelContent={...classicStart,mode:route==='#table2'?'grid':'space',
+    shape:route==='#cross2'?'cross':'single'};
+   initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
+  }
+  if(route==='#rowCross2'){
    initial.name='Уровень 2 · Крест сверху по рядам · X и Z';
    initial.build.modelContent={...classicStart,mode:'grid',shape:'cross',rowLimit:6,rule:'any',
     zoom:Math.max(1,Math.min(64,Math.floor((innerWidth-160)/21),Math.floor((innerHeight-160)/7)))};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(location.hash==='#rainbow32'){
+  if(route==='#rainbow32'){
    initial.name='Радуга · 32 ряда · Равные шаги';
    Object.assign(initial.build.modelContent,{rowLimit:32,frameMasks:[3,3,3,3,3,3,0,0,0],target:32,faceBits:true,
     showAxes:false,steppedSpin:true,subdivisions:12,degreesPerSecond:90});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(['#bits8','#xor1','#alternate8','#text8','#origin8'].includes(location.hash)){
+  if(['#bits8','#xor1','#alternate8','#text8','#origin8'].includes(route)){
    initial.name='3D · Цифры на гранях 1×1 · 8 рядов';
    Object.assign(initial.build.modelContent,{rowLimit:8,frameMasks:[3,0,0,0,0,0,0,0,0],target:1,faceBits:true,showAxes:false});
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(location.hash==='#origin8'){
+  if(route==='#origin8'){
    initial.name='Вид сверху · Начало осей в первом ряду';
    Object.assign(initial.build.modelContent,{mode:'top',showAxes:true,frameRange:8,allFrames:true});
   }
-  if(location.hash==='#text8'||location.hash==='#alternate8'){
+  if(route==='#text8'||route==='#alternate8'){
    initial.name='Текст · Восемь рядов и проверка цикла';
    Object.assign(initial.build.modelContent,{mode:'front',frameRange:8,magnify:.58});
   }
-  if(location.hash==='#alternate8'){
+  if(route==='#alternate8'){
    initial.name='Шахматки по очереди · Восемь шагов';
    Object.assign(initial.build.modelContent,{walk:'alternate',allFrames:true});
   }
-  if(location.hash==='#xor1'){
+  if(route==='#xor1'){
    initial.name='Крест · Первый ряд · XOR';
    Object.assign(initial.build.modelContent,{rowLimit:1,allFrames:true,frameStep:2,frameRange:4,magnify:.72});
   }
-  const phase=phases.get(rhombSpace?'#phase-1-2':location.hash);
-  const rhombTable=classic&&(!!phase||location.hash==='#rhomb256'||cycleStart);
-  if(phase||location.hash==='#pyramid256'||rhombTable){
+  const phase=phases.get(rhombSpace?'#phase-1-2':route);
+  const rhombTable=classic&&(!!phase||route==='#rhomb256'||cycleStart);
+  if(phase||route==='#pyramid256'||rhombTable){
    initial.name=phase?.label??((rhombTable?'Ромб':'Пирамида')+' · 256 рядов · Проекции девяти уровней');
    // На второй шахматке первая полная рамка 256 начинается на 129-м ряду.
    // Для сравнения сохраняем одинаковый размер поля во всех восьми примерах.
@@ -239,57 +254,57 @@ const kvCatalog=(()=>{
    }
    initial.panels={levels:{x:1,y:0,docked:true,closed:true},scale:{x:1,y:1,hidden:true}};
   }
-  if(location.hash==='#transfer'||location.hash==='#transfer8'){
-   const frameRange=location.hash==='#transfer8'?8:4;
+  if(route==='#transfer'||route==='#transfer8'){
+   const frameRange=route==='#transfer8'?8:4;
    initial.name=frameRange===8?'Кадропуск · Два прохода':'Кадропуск · Четыре положения единицы';
    const zoom=Math.max(2,Math.min(64,Math.floor((innerWidth-56)/5),Math.floor((innerHeight-200)/5)));
    Object.assign(initial.build.modelContent,{mode:'grid',shape:'layers',zoom,rowLimit:4,allFrames:true,frameRange,
     hideLeft:true,left:false,right:false,frameMasks:[0,0,1,0,0,0,0,0,0],target:4,showAxes:false});
   }
-  if(location.hash==='#atlas'||location.hash==='#frames'){
-   const atlas=location.hash==='#atlas';
+  if(route==='#atlas'||route==='#frames'){
+   const atlas=route==='#atlas';
    initial.name=atlas?'Карта рамок 1–256':'Кадропуск · Все уровни';
    const zoom=innerWidth>=1200&&innerHeight>=800?2:1;
    Object.assign(initial.build.modelContent,{mode:'grid',zoom,rowLimit:256,solidBits:true,allFrames:true,
     fold:atlas,frameMasks:Array(9).fill(3),target:256,showAxes:false});
    if(atlas)initial.build.gallery={mapKind:'atlas',mapLayout:'all'};
   }
-  if(location.hash==='#maps16'||location.hash==='#views16'){
-   const views=location.hash==='#views16';
+  if(route==='#maps16'||route==='#views16'){
+   const views=route==='#views16';
    initial.name=views?'Ракурсы · 16 рядов':'Уровни · 16 рядов';
    Object.assign(initial.build.modelContent,{fold:true,frameMasks:views?[3,0,0,0,0,0,0,0]:[0,3,0,0,0,0,0,0]});
    initial.build.gallery={mapKind:views?'views':'levels',mapLayout:'many',
     selections:{levels:[2,4,8,16],views:['front','top','side','iso+--']},
     focusMap:{levels:4,views:'iso+--'}};
   }
-  if(location.hash==='#strobe4'||location.hash==='#solid4'){
+  if(route==='#strobe4'||route==='#solid4'){
    initial.name='Кадропускатор · 4×4';
    Object.assign(initial.build.modelContent,{direction:'iso+-+',frameMasks:[0,0,3,0,0,0,0,0,0],target:4,showAxes:false});
-   if(location.hash==='#solid4'){
+   if(route==='#solid4'){
     initial.name='Кадропуск · только единицы';
     const zoom=Math.max(2,Math.min(24,Math.floor((innerWidth-76)/41),Math.floor((innerHeight-180)/17)));
     Object.assign(initial.build.modelContent,{mode:'grid',solidBits:true,zoom,rule:'parity'});
    }
   }
-  if(location.hash==='#strips'){
+  if(route==='#strips'){
    initial.name='Таблица · виды сверху и справа';
    const zoom=Math.max(2,Math.min(20,Math.floor((innerWidth-48)/55),Math.floor((innerHeight-160)/26)));
    Object.assign(initial.build.modelContent,{mode:'grid',zoom,rowLimit:32,visibleRows:Array.from({length:18},(_,i)=>i+1),
     frameMasks:[0,0,3,3,3,3,0,0,0],target:32,rule:'parity',right:false});
   }
-  if(location.hash==='#branch16'){
+  if(route==='#branch16'){
    initial.name='Пирамида от куба · X+';
    Object.assign(initial.build.modelContent,{direction:'iso+-+',branchLength:7,branches:[10,5,0,0,1,2,7,13,13]});
   }
-  if(location.hash==='#centers16'){
+  if(route==='#centers16'){
    initial.name='Центры кубиков';
    Object.assign(initial.build.modelContent,{marksOnly:true,frameMasks:[0,3,3,0,0,0,0,0,0]});
   }
-  if(location.hash==='#cut16'){
+  if(route==='#cut16'){
    initial.name='Сечение · уровни 1 и 4';
    Object.assign(initial.build.modelContent,{cutOn:true,cutName:'X=Z',cutShift:1,frameMasks:[3,0,3,0,0,0,0,0,0]});
   }
-  if(location.hash==='#rows16'){
+  if(route==='#rows16'){
    initial.name='Ряды 4–8 из 16';
    initial.build.modelContent.visibleRows=[4,5,6,7,8];
   }
@@ -299,11 +314,11 @@ const kvCatalog=(()=>{
     growDown:true,growSingle:false,yaw:-.10,pitch:.035};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
-  if(location.hash==='#down16'){
+  if(route==='#down16'){
    initial.name='Достройка вниз · 16 рядов';
    Object.assign(initial.build.modelContent,{growDown:true,direction:'xz++'});
   }
-  if(location.hash==='#mirror16'){
+  if(route==='#mirror16'){
    initial.name='Достройка и отражение · 16 рядов';
    Object.assign(initial.build.modelContent,{growDown:true,reflect:true,planeName:'YZ',planeEdge:1,
     mirrorMasks:[3,0,0,0,0,0,0,0],direction:'xz++'});
@@ -311,7 +326,7 @@ const kvCatalog=(()=>{
   // Примеры таблицы открываются в прямом 3D. Для демонстраций креста
   // и разнесённых слоёв сохранены их собственные режимы.
   const model=initial.build.modelContent;
-  if((model.mode==='grid'&&model.shape==='cross')||location.hash==='#bits8')model.shape='single';
+  if((model.mode==='grid'&&model.shape==='cross')||route==='#bits8')model.shape='single';
  }else if(location.hash.startsWith(prefix)){
   try{initial=decode(location.hash.slice(prefix.length))}catch{badLink=true}
  }
