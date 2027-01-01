@@ -3,6 +3,11 @@
 const SpiralEnclosures=(()=>{
  'use strict';
  function scan({values,width,height,scale=1},mask=3,limit=1,area=0,exact=false){
+  // Numeric limits support the original ≤ and = calls. A list of inclusive
+  // intervals allows disjoint choices, with early exit above the last one.
+  const counts=Array.isArray(limit)?limit:null;
+  if(counts)limit=counts.at(-1)?.[1]??max;
+  const matches=count=>counts ? !counts.length||includes(counts,count) : !exact||count===limit;
   const totals=[0,1].map(()=>({full:0,corner:0,cells:0})),regions=[],points=[];
   const cuts=new Uint8Array(values.length),gaps=new Set();
   const result={totals,regions,points,width,scale,cuts};
@@ -40,7 +45,7 @@ const SpiralEnclosures=(()=>{
      cuts[raw(queue[j])]|=1<<d;
     }
    }
-   if(exact&&gaps.size!==limit)closed=false;
+   if(closed&&!matches(gaps.size))closed=false;
    const start=points.length;
    for(let j=0;j<n;j++){
     state[queue[j]]=2;
@@ -104,7 +109,7 @@ const SpiralEnclosures=(()=>{
  }
 
  const max=1568771; // 512 rows, frame 1023, reflected about the last row.
- function rangesOf(text){
+ function rangesOf(text,min=1){
   if(!text.trim())return [];
   const entries=text.trim().replace(/\s*(?:[-–—−]|\.\.)\s*/g,'-').split(/[\s,;]+/);
   const ranges=[];
@@ -112,7 +117,7 @@ const SpiralEnclosures=(()=>{
    const parts=entry.match(/^(\d+)(?:-(\d+)|(\+))?$/);
    if(!parts)return null;
    const lo=Number(parts[1]),hi=parts[3]?max:Number(parts[2]||parts[1]);
-   if(lo<1||hi<lo||hi>max)return null;
+   if(lo<min||hi<lo||hi>max)return null;
    ranges.push([lo,hi]);
   }
   return merge(ranges);
@@ -127,6 +132,19 @@ const SpiralEnclosures=(()=>{
   return list;
  }
  const label=([a,b])=>a===b?String(a):b===max?a+'+':a+'-'+b;
+ const includes=(ranges,lo,hi=lo)=>ranges.some(([a,b])=>a<=lo&&hi<=b);
+ function toggleRange(ranges,lo,hi){
+  if(!includes(ranges,lo,hi))return merge([...ranges,[lo,hi]]);
+  const rest=[];
+  for(const [a,b] of ranges){
+   if(b<lo||a>hi)rest.push([a,b]);
+   else{
+    if(a<lo)rest.push([a,lo-1]);
+    if(b>hi)rest.push([hi+1,b]);
+   }
+  }
+  return rest;
+ }
  // One set of controls for both instruments, including the detached window.
  const controls=`
       <div class="sp-area-row" id="sp-area-head">
@@ -139,9 +157,14 @@ const SpiralEnclosures=(()=>{
         <button type="button" id="sp-zero-in-one" aria-pressed="false" title="Выделить оранжевым все области нулей среди единиц">0 в 1</button>
         <button type="button" id="sp-one-in-zero" aria-pressed="false" title="Выделить розовым все области единиц среди нулей">1 в 0</button>
         <span>Угловых прорех</span>
-        <button type="button" id="sp-area-max" aria-label="Не больше заданного числа угловых прорех" aria-pressed="true">≤</button>
-        <button type="button" id="sp-area-exact" aria-label="Ровно заданное число угловых прорех" aria-pressed="false">=</button>
-        <input id="sp-area-limit" type="number" inputmode="numeric" min="0" max="1568771" step="1" value="1" aria-label="Число угловых прорех на область">
+        <span class="sp-gap-rule">
+          <button type="button" id="sp-area-max" aria-label="Не больше заданного числа угловых прорех" aria-pressed="true">≤</button>
+          <button type="button" id="sp-area-exact" aria-label="Выбранные числа и диапазоны угловых прорех" aria-pressed="false">=</button>
+          <input id="sp-area-limit" type="text" spellcheck="false" autocomplete="off" value="1" placeholder="Все" aria-label="Угловые прорехи, например 1, 3–5, 8" title="Числа и диапазоны через запятую, например 1, 3–5, 8">
+        </span>
+      </div>
+      <div id="sp-gap-presets" class="sp-area-row" role="group" aria-label="Число угловых прорех. Shift и щелчок выбирают диапазон">
+        <button type="button" id="sp-gap-all" aria-label="Любое число угловых прорех">Все</button>
       </div>
       <div class="sp-area-row">
         <label>Клеток <input id="sp-area-size" type="text" spellcheck="false" autocomplete="off" placeholder="Все размеры · например 2, 5–8, 12" aria-label="Размеры областей, отдельные числа и диапазоны через запятую"></label>
@@ -159,10 +182,11 @@ const SpiralEnclosures=(()=>{
   const buttons=[byId('zero-in-one'),byId('one-in-zero')];
   const size=byId('area-size'),output=byId('area-result'),frame=byId('area-frame');
   const ruleMax=byId('area-max'),ruleExact=byId('area-exact'),amount=byId('area-limit');
+  const gapPresets=byId('gap-presets'),gapAll=byId('gap-all');
   const opener=byId('area-open'),dock=byId('area-dock'),collapse=byId('area-collapse');
   const presets=byId('area-presets'),all=byId('area-all'),error=byId('area-error'),note=byId('area-note');
   const cache=new Map(),names=['Исх','A','B','A+B','XOR'];
-  let mask=0,limit=1,exact=false,ranges=[],area=0,geometry=null,stamp='';
+  let mask=0,limit=1,exact=false,anchor=null,ranges=[],area=0,geometry=null,stamp='';
   const head=byId('area-head'),grip=byId('area-grip');
   const positionKey=options.positionKey||'kvadrotron:spiral:enclosures:position';
   if(options.dockText)dock.textContent=options.dockText;
@@ -221,49 +245,57 @@ const SpiralEnclosures=(()=>{
    }
   });
   function show(){if(!tool.focus())inline(true)}
-  opener.onclick=()=>tool.open(500,options.windowHeight||245);
+  opener.onclick=()=>tool.open(500,(options.windowHeight||245)+42);
   dock.onclick=()=>{tool.dock();size.focus({preventScroll:true})};
   collapse.onclick=()=>inline(false);
   bar.addEventListener('keydown',e=>{
    if(e.key!=='Escape'){e.stopPropagation();return}
    if(!tool.active()){e.preventDefault();e.stopPropagation();inline(false)}
   });
-  const selected=(lo,hi)=>ranges.some(([a,b])=>a<=lo&&hi<=b);
-  function toggleRange(lo,hi){
-   if(selected(lo,hi)){
-    const rest=[];
-    for(const [a,b] of ranges){
-     if(b<lo||a>hi)rest.push([a,b]);
-     else{
-      if(a<lo)rest.push([a,lo-1]);
-      if(b>hi)rest.push([hi+1,b]);
-     }
-    }
-    size.value=rest.map(label).join(', ');
-   }else size.value=merge([...ranges,[lo,hi]]).map(label).join(', ');
+  function addPresets(row,labels,min,select,before=null){
+   for(const text of labels){
+    const button=document.createElement('button'),[lo,hi]=rangesOf(text,min)[0];
+    button.type='button';button.textContent=text.replace('-','–');
+    button.dataset.min=lo;button.dataset.max=hi;
+    if(min===0)button.title='Щелчок добавляет или убирает число. Shift + щелчок выбирает диапазон.';
+    button.onclick=e=>select(lo,hi,e.shiftKey);
+    row.insertBefore(button,before);
+   }
+  }
+  addPresets(presets,['1','2','3','4','5','6-10','11-20','21-50','51+'],1,(lo,hi)=>{
+   size.value=toggleRange(ranges,lo,hi).map(label).join(', ');
    update();
+  });
+  const gapRanges=()=>exact?limit:[];
+  function setGaps(list){
+   amount.value=includes(list,0,max)?'':list.map(label).join(', ');
+   update(true,true);
   }
-  for(const text of ['1','2','3','4','5','6-10','11-20','21-50','51+']){
-   const button=document.createElement('button'),[lo,hi]=rangesOf(text)[0];
-   button.type='button';button.textContent=text.replace('-','–');
-   button.dataset.min=lo;button.dataset.max=hi;
-   button.onclick=()=>toggleRange(lo,hi);
-   presets.append(button);
-  }
+  addPresets(gapPresets,['0','1','2','3','4','5','6','7','8','9+'],0,(lo,hi,shift)=>{
+   const list=gapRanges();
+   if(shift&&anchor!==null)setGaps(merge([...list,[Math.min(anchor,lo),Math.max(anchor,hi)]]));
+   else{anchor=lo;setGaps(toggleRange(list,lo,hi))}
+  },gapAll);
+  gapAll.onclick=()=>{anchor=null;setGaps([])};
   function sync(save){
    cache.clear();
    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!(mask&(1<<i)))));
    bar.toggleAttribute('data-highlighted',!!mask);notify?.(!bar.hidden,mask);
    ruleMax.setAttribute('aria-pressed',String(!exact));ruleExact.setAttribute('aria-pressed',String(exact));
+   gapAll.setAttribute('aria-pressed',String(exact&&!limit.length));
+   for(const button of gapPresets.querySelectorAll('[data-min]')){
+    button.setAttribute('aria-pressed',String(includes(gapRanges(),+button.dataset.min,+button.dataset.max)));
+   }
    all.setAttribute('aria-pressed',String(!ranges.length));
    for(const button of presets.children){
-    button.setAttribute('aria-pressed',String(selected(+button.dataset.min,+button.dataset.max)));
+    button.setAttribute('aria-pressed',String(includes(ranges,+button.dataset.min,+button.dataset.max)));
    }
    output.hidden=!mask;
    if(!mask)output.textContent='';
    if(save){
     const url=new URL(location.href);
-    for(const [key,value] of [['enclosed',['','0','1','both'][mask]],['corner',limit===1?'':String(limit)],
+    const corner=exact?limit.map(label).join(',')||'0+':String(limit);
+    for(const [key,value] of [['enclosed',['','0','1','both'][mask]],['corner',corner==='1'?'':corner],
       ['rule',exact?'exact':''],['area',ranges.map(label).join(',')]]){
      if(value)url.searchParams.set(prefix+key,value);
      else url.searchParams.delete(prefix+key);
@@ -272,35 +304,41 @@ const SpiralEnclosures=(()=>{
     schedule();
    }
   }
-  function update(save=true){
-   const next=rangesOf(size.value),n=amount.valueAsNumber;
-   const valid=Number.isInteger(n)&&n>=0&&n<=max;
-   size.setAttribute('aria-invalid',String(!next));amount.setAttribute('aria-invalid',String(!valid));
-   error.hidden=!!next&&valid;
+  function update(save=true,useExact=exact){
+   const next=rangesOf(size.value),counts=rangesOf(amount.value,0);
+   size.setAttribute('aria-invalid',String(!next));amount.setAttribute('aria-invalid',String(!counts));
+   error.hidden=!!next&&!!counts;
    if(!error.hidden){
-    error.textContent=(!valid?'Угловых прорех от 0 до 1568771.':'Размеры от 1 до 1568771, например 2, 5–8, 12.')+' Пока действует предыдущий фильтр.';
+    error.textContent=(!counts?'Прорехи от 0 до 1568771, например 1, 3–5, 8.':'Размеры от 1 до 1568771, например 2, 5–8, 12.')+' Пока действует предыдущий фильтр.';
     return;
    }
-   ranges=next;limit=n;
-   // One constant-time lookup per completed connected region.
+   exact=useExact||counts.length!==1||counts[0][0]!==counts[0][1];
+   limit=exact?counts:counts[0][0];
+   if(exact&&includes(limit,0,max))limit=[];
+   ranges=next;
    area=ranges.length?new Uint8Array(ranges.at(-1)[1]+1):0;
    for(const [a,b] of ranges)area.fill(1,a,b+1);
    sync(save);
   }
   function load(params){
    mask=Math.max(0,['','0','1','both'].indexOf(params.get(prefix+'enclosed')));
-   exact=params.get(prefix+'rule')==='exact';
-   const value=Number(params.get(prefix+'corner')??1);
-   amount.value=Number.isInteger(value)&&value>=0&&value<=max?value:1;
+   anchor=null;
+   const counts=rangesOf(params.get(prefix+'corner')||'1',0);
+   amount.value=counts?.length?(includes(counts,0,max)?'':counts.map(label).join(', ')):'1';
    size.value=(rangesOf(params.get(prefix+'area')||'')||[]).map(label).join(', ');
-   update(false);
+   update(false,params.get(prefix+'rule')==='exact');
   }
   buttons.forEach((button,i)=>button.onclick=()=>{mask^=1<<i;sync(true)});
-  ruleMax.onclick=()=>{exact=false;sync(true)};
-  ruleExact.onclick=()=>{exact=true;sync(true)};
+  ruleMax.onclick=()=>{
+   anchor=null;
+   if(exact)amount.value=limit.at(-1)?.[1]??max;
+   update(true,false);
+  };
+  ruleExact.onclick=()=>update(true,true);
   all.onclick=()=>{size.value='';update()};
-  amount.oninput=size.oninput=()=>update();
-  amount.onchange=()=>{amount.value=limit;update()};
+  amount.oninput=()=>{anchor=null;if(exact||amount.value.trim())update()};
+  amount.onchange=()=>{if(!amount.value.trim())setGaps([])};
+  size.oninput=()=>update();
   size.onchange=()=>{if(!size.value.trim())size.value='';update()};
   function render(fields,slots,key,split,exporting=false,step){
    if(!exporting&&frame.textContent!=='Кадр '+step)frame.textContent='Кадр '+step;

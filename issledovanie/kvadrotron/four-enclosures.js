@@ -53,7 +53,7 @@ function fourEnclosureBoundary({bits,w},{points,regions},index){
 // The Spiral controls move as one DOM subtree, including when undocked.
 // A shadow root isolates their IDs from the Spiral dialog in Kvatroskop.
 function mountFourEnclosures({view,toggle,listen,draw,canvas,reveal,scheme,
- appName='Квадроромб',prefix='four-',stylesheet='spiral-enclosures.css?v=249',
+ appName='Квадроромб',prefix='four-',stylesheet='spiral-enclosures.css?v=303',
  plane=model=>FourSigns.plane(model),pickCell,positionKey='kvadrotron:four:enclosures:position'}){
  const key=name=>prefix+name;
  const host=document.createElement('div');

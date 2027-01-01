@@ -153,6 +153,18 @@ test('Окружения · один внешний угол, пустоты, г
  assert.equal(areas.scan(areaGrid(['111','101','111']),1,0).totals[0].full,1);
  assert.equal(areas.scan(areaGrid(['000','010','000']),2,0).totals[1].full,1);
 });
+test('Окружения · несмежные прорехи, диапазон, все и одновременный фильтр клеток',()=>{
+ const {bits,w}=S.plane(sample(100)),grid={values:bits,width:w,height:w};
+ for(const size of [0,1,2]){
+  const counts=[0,1,2,3,4].map(n=>areas.scan(grid,3,n,size,true).regions.length);
+  assert.ok(counts[1]>0&&counts[2]>0);
+  const count=list=>areas.scan(grid,3,list,size).regions.length;
+  assert.equal(count([[0,0],[2,4]]),counts[0]+counts[2]+counts[3]+counts[4]);
+  assert.equal(count([[1,2]]),counts[1]+counts[2]);
+  assert.equal(count([[0,0]]),counts[0]);
+  assert.equal(count([]),areas.scan(grid,3,1568771,size).regions.length);
+ }
+});
 const boundary=vm.runInNewContext(fs.readFileSync(require.resolve('../four-enclosures.js'),'utf8')+'\nfourEnclosureBoundary');
 test('Граница · внешний участок, внутренний остров, угловая прореха и пустота',()=>{
  const check=(rows,bit,limit=0)=>{

@@ -39,7 +39,8 @@
  font:600 14px monospace;background:#091823;color:#deedf8
 }
 #sp-surround #sp-area-size{flex:1;width:120px}
-#sp-surround #sp-area-limit{width:75px;text-align:center}
+#sp-surround .sp-gap-rule{display:flex;gap:4px;flex:1 1 180px;max-width:234px}
+#sp-surround #sp-area-limit{flex:1;width:0;text-align:center}
 #sp-area-size::placeholder{color:#90a9bc;font:400 12px system-ui}
 #sp-surround input[aria-invalid=true]{border-color:#fd9698}
 #sp-area-note,#sp-area-error{color:#ffca92;text-align:center;line-height:1.4}
@@ -49,7 +50,10 @@
 #sp-surround :is(#sp-zero-in-one,#sp-one-in-zero)[aria-pressed=true]{color:var(--area-text,#071821);background:var(--area-ink)}
 #sp-surround :is(#sp-area-max,#sp-area-exact){min-width:28px;font-size:15px}
 #sp-surround :is(#sp-area-max,#sp-area-exact)[aria-pressed=true]{color:#09251c;background:#8de6bc;border-color:#529b84}
-#sp-surround #sp-area-presets button{flex:1 0 auto;padding:0 5px;min-width:25px}
+#sp-surround #sp-gap-presets{user-select:none}
+#sp-surround #sp-gap-presets button[data-min]{min-width:22px;padding:0 4px}
+#sp-surround #sp-gap-presets button[aria-pressed=true]{color:#09251c;background:#8de6bc;border-color:#529b84}
+#sp-surround :is(#sp-gap-presets,#sp-area-presets) button{flex:1 0 auto;padding:0 5px;min-width:25px}
 #sp-area-result:not([hidden]){white-space:pre-line;text-align:center;color:#e5f2ff;font:600 11px/1.45 system-ui}
 #sp-surround #sp-area-result:not([hidden]){background:#112638;padding:8px 3px;font-size:12px}
 #sp-surround button:is(:hover,:focus-visible){border-color:#94efff}
