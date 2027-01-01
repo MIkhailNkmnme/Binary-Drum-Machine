@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=297',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=298',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -111,6 +111,7 @@
   ['&radius=0&even=1#abcdef-center','Из центра · Чётный куб · 2×2×2'],
   ['&radius=4#abcdef-center','Из центра · 9³ · 729 кубиков'],
   ['&radius=4&pieces=AE&angles=1&holes=1#abcdef-center','Из центра · Дырки внутри оболочки 4 для A и E'],
+  ['&radius=4&pieces=AE&angles=1&holes=1&contacts=1&outline=1#abcdef-center','Из центра · Соседние грани дырок'],
   ['&radius=4&common=any#abcdef-center','Из центра · Общие кубики целых шахматок A–F'],
   ['&radius=4&corners=C1.C2.D1&common=any#abcdef-center','Из центра · Общие кубики C1, C2 и D1'],
   ['&radius=4&corners=A1.A3.B2&slice=X&offset=-2#abcdef-center','Из центра · Срез X = −2 · Углы A1, A3 и B2'],

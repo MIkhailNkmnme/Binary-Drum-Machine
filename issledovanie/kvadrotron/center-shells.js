@@ -70,7 +70,7 @@ const CenterShells=(()=>{
   const offset=sliceOffset(saved.offset,radius,even);
   const choices=parseCorners(saved.corners);
   const common=validCommon(saved.common,mask,choices);
-  return {radius,even,mask,hidden,holes:saved.holes===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
+  return {radius,even,mask,hidden,outline:saved.outline===true,holes:saved.holes===true,contacts:saved.contacts===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
  }
  const size=(layer,even=false)=>{
   const r=layer+center(even);
@@ -107,7 +107,7 @@ const CenterShells=(()=>{
   for(let i=0;hits;i++,hits>>>=4)if(hits&15)bits|=1<<i;
   return bits;
  }
- function build({radius,even,mask,hidden,holes=false,includeOuter=false,slice,axis,offset,choices,common},colors,opaque=false){
+ function build({radius,even,mask,hidden,holes=false,contacts=false,includeOuter=false,slice,axis,offset,choices,common},colors,opaque=false){
   const cubes=[],styles=new Map();
   let count=0;
   // При сплошной непрозрачной внешней оболочке внутренние клетки
@@ -123,6 +123,44 @@ const CenterShells=(()=>{
   const onFace=mapFace(membership),fullFace=mapFace(face);
   const solid=mask===63&&!limited&&!common;
   if(holes?solid:!mask)return {cubes,count};
+  function at(fn,x,y,z,r){
+   return (Math.abs(y)===r?fn(x,z,r):0)|
+    (Math.abs(x)===r?fn(y,z,r):0)|
+    (Math.abs(z)===r?fn(x,y,r):0);
+  }
+  function selection(hits){
+   const selected=byCorner?letterMask(hits):hits&mask;
+   if(common==='all'&&(byCorner?hits!==required:selected!==mask))return 0;
+   if(common==='any'&&!(selected&(selected-1)))return 0;
+   return selected;
+  }
+  function material(bits){
+   let style=styles.get(bits);
+   if(!style){
+    const name=[...letters].filter((_,i)=>bits&(1<<i)).join('');
+    const tint=name.length===1?colors[letters.indexOf(name)]:name==='CD'?'#ffa887':name==='EF'?'#e8ceff':'#ffcd65';
+    style={name,tint};styles.set(bits,style);
+   }
+   return style;
+  }
+  // Срез и «С оболочкой» ограничивают набор дырок. Для окраски
+  // контактов берём соседей во всём кубе, пропуская скрытые слои.
+  const contactsByMask=new Map();
+  function neighbor(x,y,z){
+   const r=Math.max(Math.abs(x),Math.abs(y),Math.abs(z));
+   const layer=r-center(even);
+   return layer>radius||hidden.has(layer)?0:selection(at(onFace,x,y,z,r));
+  }
+  function contactColors(x,y,z){
+   // Шесть масок по шесть бит помещаются в точное целое Number.
+   // Грани идут парами −X, +X, −Y, +Y, −Z, +Z.
+   const bits=[neighbor(x-1,y,z),neighbor(x+1,y,z),neighbor(x,y-1,z),
+    neighbor(x,y+1,z),neighbor(x,y,z-1),neighbor(x,y,z+1)];
+   let key=0;
+   for(const n of bits)key=key*64+n;
+   if(!contactsByMask.has(key))contactsByMask.set(key,bits.map(n=>n?material(n).tint:null));
+   return contactsByMask.get(key);
+  }
   const outer=holes&&!includeOuter?radius-1:radius;
   let enclosed=false;
   for(let layer=outer;layer>=0;layer--){
@@ -136,34 +174,19 @@ const CenterShells=(()=>{
    // все шесть соседей заняты, если обе соседние оболочки включены.
    const interior=opaque&&!slice&&!common&&mask===63&&limited&&layer<outer&&layer>=4&&
     !hidden.has(layer-1)&&!hidden.has(layer+1);
-   function at(fn,x,y,z){
-    return (Math.abs(y)===r?fn(x,z,r):0)|
-     (Math.abs(x)===r?fn(y,z,r):0)|
-     (Math.abs(z)===r?fn(x,y,r):0);
-   }
    function add(x,y,z){
     if(interior&&Number(Math.abs(x)>r-4)+Number(Math.abs(y)>r-4)+Number(Math.abs(z)>r-4)===1){
      if(!holes)count++;
      return;
     }
-    const hits=at(onFace,x,y,z);
-    const selected=byCorner?letterMask(hits):hits&mask;
-    const occupied=common==='all'?(byCorner?hits===required:selected===mask):
-     common==='any'?!!(selected&(selected-1)):!!selected;
-    // Дополнение берём после выбора углов и пересечений, только в
-    // видимых слоях. Цвет границ восстанавливаем по полной сборке.
-    if(occupied===holes)return;
+    const hits=at(onFace,x,y,z,r),selected=selection(hits);
+    if(!!selected===holes)return;
     count++;
     if(enclosed)return;
-    const bits=holes?(membership===face?hits:at(fullFace,x,y,z)):selected;
-    let style=styles.get(bits);
-    if(!style){
-     const name=[...letters].filter((_,i)=>bits&(1<<i)).join('');
-     const tint=name.length===1?colors[letters.indexOf(name)]:name==='CD'?'#ffa887':name==='EF'?'#e8ceff':'#ffcd65';
-     style={name,tint};styles.set(bits,style);
-    }
+    const style=material(holes?(membership===face?hits:at(fullFace,x,y,z,r)):selected);
     const cell={x,y,z,bit:1,phase,band,shell:layer,members:style.name,tint:style.tint};
     if(holes)cell.hole=true;
+    if(holes&&contacts)cell.contacts=contactColors(x,y,z);
     cubes.push(cell);
    }
    if(!r){add(0,0,0);continue}
@@ -194,6 +217,38 @@ const CenterShells=(()=>{
    if(opaque&&count-before===size(layer,even))enclosed=true;
   }
   return {cubes,count};
+ }
+ // Внешние плоскости куба лежат на полребра дальше крайних центров.
+ function edges(s){
+  const r=side(s)/2,fixed=s.slice?'XYZ'.indexOf(s.axis):-1,lines=[];
+  for(let i=0;i<3;i++){
+   if(i===fixed)continue;
+   const j=(i+1)%3,k=(i+2)%3;
+   for(const a of j===fixed?[s.offset]:[-r,r])for(const b of k===fixed?[s.offset]:[-r,r]){
+    const p=[];
+    p[i]=-r;p[j]=a;p[k]=b;
+    const q=p.slice();q[i]=r;
+    lines.push([p,q]);
+   }
+  }
+  return lines;
+ }
+ function drawOutline(c,s,axes,ox,oy,scale){
+  const front=new Path2D(),back=new Path2D();
+  const project=p=>[ox,oy].map((v,i)=>v+scale*(p[0]*axes[0][i]+p[1]*axes[1][i]+p[2]*axes[2][i]));
+  for(const [p,q] of edges(s)){
+   const rear=!s.slice&&p.every((v,i)=>v!==q[i]||v*axes[i][2]<0);
+   const path=rear?back:front;
+   path.moveTo(...project(p));path.lineTo(...project(q));
+  }
+  c.save();c.lineCap='round';c.lineJoin='round';
+  for(const path of [back,front]){
+   c.setLineDash(path===back?[5,5]:[]);
+   c.globalAlpha=path===back ? .64 : 1;
+   c.lineWidth=3.5;c.strokeStyle='#101820';c.stroke(path);
+   c.lineWidth=1.7;c.strokeStyle='#ffe08a';c.stroke(path);
+  }
+  c.restore();
  }
  function mount(panel,changed,colors){
   const get=id=>panel.querySelector('#sq-shell-'+id);
@@ -237,7 +292,10 @@ const CenterShells=(()=>{
    get('zero').title=even?'Вернуться к +0,5. Соседний центральный срез слева на −0,5':'Вернуть срез в центр по выбранной оси';
    get('offset').textContent=slice?axis+'='+(offset>0?'+':'')+String(offset).replace('.',','):'—';
    groups.hidden=!expanded;
+   pressed(get('outline'),current.outline);
    pressed(get('holes'),current.holes);
+   get('contacts').hidden=!current.holes;
+   pressed(get('contacts'),current.contacts);
    get('outer').hidden=!current.holes;
    pressed(get('outer'),current.includeOuter);
    const active=activeChoices(current.mask,choices);
@@ -307,7 +365,9 @@ const CenterShells=(()=>{
    if(e.key==='Escape')input.value=current.radius;
    if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();input.blur()}
   };
+  get('outline').onclick=()=>{current.outline=!current.outline;sync();changed(false,true)};
   get('holes').onclick=()=>{current.holes=!current.holes;commit()};
+  get('contacts').onclick=()=>{current.contacts=!current.contacts;commit()};
   get('outer').onclick=()=>{current.includeOuter=!current.includeOuter;commit()};
   get('all').onclick=()=>{current.hidden.clear();commit()};
   for(const b of axes)b.onclick=()=>{
@@ -333,6 +393,6 @@ const CenterShells=(()=>{
    restore(saved){current=state(saved);sync()}
   };
  }
- return {build,state,size,side,extent,mount,directions,toggleDirection};
+ return {build,state,size,side,extent,mount,directions,toggleDirection,edges,drawOutline};
 })();
 if(typeof module!=='undefined')module.exports=CenterShells;

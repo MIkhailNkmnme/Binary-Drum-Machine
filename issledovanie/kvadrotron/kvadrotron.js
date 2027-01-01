@@ -128,8 +128,17 @@ function syncABC(){
   button.hidden=join;button.disabled=!center&&i>0&&rowLimit===1;
   const bits=center?CenterShells.directions(shells.current,i):0;
   const letter=button.textContent;
-  button.title=center?(bits===15?'Выключить':'Включить')+' все четыре угла '+letter:'Показать или скрыть шахматку '+letter;
-  button.setAttribute('aria-label',center?'Все четыре угла '+letter:button.title);
+  if(center){
+   const angles=[1,2,3,4].filter(n=>bits&(1<<(n-1)));
+   button.dataset.angles=angles.join('');
+   const status=angles.length?'Включены '+angles.map(n=>letter+n).join(', '):'Все углы выключены';
+   button.title=(bits===15?'Выключить':'Включить')+' все четыре угла '+letter+' · '+status;
+   button.setAttribute('aria-label','Все четыре угла '+letter+' · '+status);
+  }else{
+   delete button.dataset.angles;
+   button.title='Показать или скрыть шахматку '+letter;
+   button.setAttribute('aria-label',button.title);
+  }
   button.setAttribute('aria-pressed',center?(bits===15?'true':bits?'mixed':'false'):String(!button.disabled&&!!(abcMask&(1<<i))));
  });
 }
@@ -141,9 +150,9 @@ function abcLayers(){
    const {cubes,count}=CenterShells.build(state,kvCatalog.abcdef.pieceColors,opaque);
    // До шага 4 сохраняем размер кубика, чтобы было видно рост от центра.
    abcCache={key,count,bounds:[{size:2,cubes:FaceBoards.corners(Math.max(4,CenterShells.extent(state)))}],
-    list:cubes.length?[{size:2,cubes,dots:[],single:true,abcdef:true}]:[]};
+    list:[{size:2,cubes,dots:[],single:true,abcdef:true,centersOnly:!cubes.length}]};
   }
-  return abcCache.list;
+  return abcCache.count||state.outline?abcCache.list:[];
  }
  const key=shape+':'+rowLimit+':'+abcMask+':'+faceMask;
  if(abcCache?.key!==key){
@@ -2519,7 +2528,7 @@ function value(k){
 }
 function snapshot(){
  const state=shells?.snapshot();
- const shellState=state?{shellRadius:state.radius,shellEven:state.even,shellHoles:state.holes,shellOuter:state.includeOuter,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice,
+ const shellState=state?{shellRadius:state.radius,shellEven:state.even,shellOutline:state.outline,shellHoles:state.holes,shellContacts:state.contacts,shellOuter:state.includeOuter,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice,
   shellAxis:state.axis,shellOffset:state.offset,shellCorners:state.corners,shellCommon:state.common,shellExpanded:state.expanded}:{};
  return {modelContent:{...shellState,level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
@@ -5277,6 +5286,14 @@ function createSolidRenderer(stage=false){
   vec3 rgb=mix(mix(face.rgb,field,face.a==1.?shade:0.),rim.rgb,edge);
   // Чёрная клетка пустоты с цветным кантом на каждой грани.
   if(face.a==3.)rgb=rim.rgb*mix(shade*.32,1.,edge);
+  if(face.a==4.){
+   // По одному RGB24 на каждую грань. У соседа знак нормали обратный.
+   float code=dir[i]<0.?face[i]:rim[i];
+   vec3 tint=mod(floor(code/vec3(65536.,256.,1.)),256.)/255.;
+   float other=i==1?(dir[i]<0.?.45:0.):shade;
+   vec3 fill=code<0.?vec3(0.):mix(tint,field,other);
+   rgb=mix(fill,vec3(44.,61.,77.)/255.,edge);
+  }
   if(rim.w>=0.&&2.*projected>=5.*ratio){
    vec4 mark=textureLod(digits,vec2((uv.x+1.)*.25+rim.w*.5,(uv.y+1.)*.5),max(0.,log2(64./projected)));
    rgb=mix(rgb,mark.rgb,mark.a);
@@ -5309,6 +5326,13 @@ function createSolidRenderer(stage=false){
    colors.set(color,Array.from(probe.getImageData(0,0,1,1).data.slice(0,3),n=>n/255));
   }
   return colors.get(color);
+ }
+ // RGB24 точно представим в Float32. Для граней без соседа оставляем −1.
+ const contactCodes=new Map();
+ function code(tint){
+  if(!tint)return -1;
+  if(!contactCodes.has(tint))contactCodes.set(tint,parseInt(tint.slice(1),16));
+  return contactCodes.get(tint);
  }
  let data=new Float32Array(0),uploaded=null;
  // При вращении плотного ромба на видеокарту достаточно передавать
@@ -5360,6 +5384,13 @@ function createSolidRenderer(stage=false){
    for(let pass=0;pass<=(empty?1:0);pass++){
     let i=(empty?visible.length+wire++:count++)*12;
     data[i++]=d.x;data[i++]=d.y;data[i++]=d.z;data[i++]=(d.compareEdge??cubeEdge(size))/2;
+    if(d.contacts){
+     for(const sign of [0,1]){
+      for(let n=0;n<3;n++)data[i++]=code(d.contacts[2*n+sign]);
+      data[i++]=sign?-1:4;
+     }
+     continue;
+    }
     const opacity=custom&&!kvPalette.rainbow ? .42 : .09;
     for(let n=0;n<3;n++)data[i++]=d.bit?fill[n]:field[n]+opacity*(fill[n]-field[n]);
     data[i++]=empty?-pass:(d.hole?3:d.bit?1:2);
@@ -5413,7 +5444,7 @@ function paintDepth(ctx,visible,axes,ox,oy,scale,ratio,draw){
  for(const {x,y,d,edge,sprites,size,mirrored,mesh} of visible){
   const cx=x*ratio,cy=y*ratio,r=Math.ceil(edge*ratio+2);
   const cache=!mesh&&edge<=48;
-  const id=d.tint?d.tint+d.phase:d.phase*3+(d.bit??2)+(d.lower?6:0);
+  const id=d.contacts?'contacts/'+d.contacts.join('/')+'/'+d.phase:d.tint?d.tint+d.phase:d.phase*3+(d.bit??2)+(d.lower?6:0);
   const x0=cache?Math.floor(cx)-r:Math.max(0,Math.floor(cx)-r);
   const y0=cache?Math.floor(cy)-r:Math.max(0,Math.floor(cy)-r);
   const x1=cache?x0+2*r:Math.min(w,Math.ceil(cx)+r);
@@ -5425,7 +5456,7 @@ function paintDepth(ctx,visible,axes,ox,oy,scale,ratio,draw){
    tile.width=x1-x0;tile.height=y1-y0;
    const c=tile.getContext('2d',{willReadFrequently:true});
    c.translate(cache?r:cx-x0,cache?r:cy-y0);c.scale(edge*ratio,edge*ratio);
-   draw(c,edge,d.phase,d.bit,size,d.tint??constructionTint(mirrored,d.lower,d.phase,d.branch),mesh,false,d.hole);
+   draw(c,edge,d.phase,d.bit,size,d.tint??constructionTint(mirrored,d.lower,d.phase,d.branch),mesh,false,d.hole,d.contacts);
    image=c.getImageData(0,0,tile.width,tile.height);
    if(cache)sprites[id]=image;
   }
@@ -5708,7 +5739,11 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  }
  if(!preview&&list[0].abcdef&&attaching()&&faceOutline)FaceBoards.outline(c,rowLimit-1,axes,ox,oy,scale);
  const measure=measureAxes(preview,axes,ox,oy,scale,w,h);
- const centers=()=>markCenters(c,centerLayers,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
+ const centers=()=>{
+  if(list[0].abcdef&&shape==='center'&&shells.current.outline)
+   CenterShells.drawOutline(c,shells.current,axes,ox,oy,scale);
+  markCenters(c,centerLayers,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
+ };
  if(marksOnly||list[0].centersOnly){
   centers();paintAxes(c,w,h,measure);return;
  }
@@ -5751,6 +5786,8 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
   const diamond=mode==='diamond';
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
   const angled=!diamond&&!Number.isInteger(state.turn);
+  const normal=axes.reduce((a,v,i)=>Math.abs(v[2])>Math.abs(axes[a][2])?i:a,0);
+  const frontIndex=2*normal+Number(axes[normal][2]>0);
   const [bx,by,bz]=angled?projectedAxes({...state,turn:0}):axes;
   c.save();
   if(diamond){
@@ -5781,7 +5818,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
     // Цвет по-прежнему показывает долю единиц, цифра принадлежит ближней грани.
     if(labels||layer.abcdef){
      const depth=d.x*X[2]+d.y*Y[2]+d.z*Z[2];
-     if(b.depth===undefined||depth>b.depth){b.depth=depth;b.bit=d.bit;b.tint=d.tint;b.hole=d.hole;b.phase=d.phase}
+     if(b.depth===undefined||depth>b.depth){b.depth=depth;b.bit=d.bit;b.tint=d.contacts?d.contacts[frontIndex]||'#000':d.tint;b.hole=d.hole;b.contacts=d.contacts;b.phase=d.phase}
     }
    }
    for(const b of bins.values()){
@@ -5797,7 +5834,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
     const phase=b.tint?b.phase:b.odd*2>=b.total?1:2,custom=kvPalette.get(layer.size,phase);
     const tint=b.tint??constructionTint(layer.mirrored,b.lower*2>b.total,phase,layer.branch);
     const color=tint??palette[phase];
-    c.fillStyle=b.hole?'#000':!tint&&custom?kvPalette.projection(custom,b.ones/b.total):color;
+    c.fillStyle=b.contacts?tint:b.hole?'#000':!tint&&custom?kvPalette.projection(custom,b.ones/b.total):color;
     const faceOpacity=faceFill(layer.size,phase);
     if(faceOpacity){
      c.globalAlpha=faceOpacity*(!tint&&custom?1:.22+.78*b.ones/b.total);
@@ -5805,7 +5842,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
     }
     if(b.hole||edge>=3||faceOpacity<1){
      c.lineWidth=Math.min(1.5,edge*.38);
-     c.strokeStyle=tint??custom?.frame??kvPalette.original(layer.size,phase).frame;
+     c.strokeStyle=b.contacts?'#2c3d4d':tint??custom?.frame??kvPalette.original(layer.size,phase).frame;
      c.globalAlpha=.30+.6*b.ones/b.total;
      c.strokeRect(x+c.lineWidth/2,y+c.lineWidth/2,edge-c.lineWidth,edge-c.lineWidth);
     }
@@ -5848,10 +5885,10 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
   }
  }
  const sections=new Map();
- function cube(ctx,edge,phase,bit,size,tint,mesh,pathCell=false,hole=false){
+ function cube(ctx,edge,phase,bit,size,tint,mesh,pathCell=false,hole=false,contacts=null){
   const front=mesh?.front??frontLines;
   const custom=tint?null:kvPalette.get(size,phase);
-  const frame=tint??custom?.frame??kvPalette.original(size,phase).frame;
+  const frame=contacts?'#2c3d4d':tint??custom?.frame??kvPalette.original(size,phase).frame;
   if(bit===null){
    ctx.strokeStyle=frame;ctx.lineWidth=Math.min(.21,1/edge);
    ctx.globalAlpha=.10;ctx.stroke(mesh?.back??backLines);
@@ -5870,7 +5907,14 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
   }
   if(alpha){
    const fill=hole?'#000':tint??bitColor(size,phase,bit,palette[phase]);
-   for(const {path,shade,axis} of (mesh?.faces??faces)){
+   for(const {path,shade,axis,sign} of (mesh?.faces??faces)){
+    if(contacts){
+     const neighbor=contacts[axis*2+Number(sign>0)];
+     ctx.globalAlpha=alpha;ctx.fillStyle=neighbor||'#000';ctx.fill(path);
+     const other=axis===1?(sign<0 ? .45 : 0):shade;
+     if(neighbor&&other){ctx.fillStyle=bg;ctx.globalAlpha=other*alpha;ctx.fill(path)}
+     continue;
+    }
     // У нуля слабый оттенок даже при полной заливке. В режиме «01»
     // под ним закрываем дальние цифры, сохраняя выбранную прозрачность.
     if(numbered&&!bit){
@@ -7963,7 +8007,7 @@ function restore(state,useQuery=true){
  if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:abcShape(m.shape)||crossShape(m.shape)?m.shape:'single',direction,magnify:1,fold:false,overview:false});
  // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
  shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
- shells?.restore({radius:m.shellRadius,even:m.shellEven,holes:m.shellHoles,includeOuter:m.shellOuter,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice,
+ shells?.restore({radius:m.shellRadius,even:m.shellEven,outline:m.shellOutline,holes:m.shellHoles,contacts:m.shellContacts,includeOuter:m.shellOuter,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice,
   axis:m.shellAxis,offset:m.shellOffset,corners:m.shellCorners,common:m.shellCommon,expanded:m.shellExpanded});
  abcCache=null;
  fiveOpen=typeof m.fiveOpen==='boolean'?m.fiveOpen:undefined;

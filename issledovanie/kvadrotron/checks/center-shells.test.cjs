@@ -379,3 +379,55 @@ test('Из центра · выключенная буква допускает 
  toggleDirection(s,2);toggleDirection(s,3);
  assert.equal(s.mask,0);assert.equal(count(),0);
 });
+test('Из центра · 12 рёбер куба и квадрат среза по внешним краям клеток',()=>{
+ const {edges,side}=require('../center-shells.js');
+ for(const radius of [0,1,4,63])for(const even of [false,true]){
+  const s=state({radius,even,mask:0,hidden:[radius],holes:true,outline:true});
+  const r=side(s)/2;
+  for(const axis of ['','X','Y','Z'])for(const offset of [-r+.5,even ? .5 : 0,r-.5]){
+   const segments=edges({...s,slice:!!axis,axis,offset}),points=new Set(),seen=new Set();
+   assert.equal(segments.length,axis?4:12);
+   for(const [a,b] of segments){
+    assert.equal(a.filter((v,i)=>v!==b[i]).length,1);
+    assert.equal(Math.hypot(...a.map((v,i)=>v-b[i])),2*r);
+    for(const p of [a,b]){
+     points.add(p.join());
+     p.forEach((v,i)=>assert.ok(axis==='XYZ'[i]?v===offset:Math.abs(v)===r));
+    }
+    seen.add([a.join(),b.join()].sort().join('/'));
+   }
+   assert.equal(points.size,axis?4:8);
+   assert.equal(seen.size,segments.length);
+  }
+ }
+});
+test('Из центра · цвет каждой грани дырки определяется одним соседом в объёме',()=>{
+ for(const even of [false,true])for(const filter of [
+  {mask:0},{mask:17},{mask:62},{mask:63,corners:'A3.C2.E4.F3'},
+  {mask:60,common:'any'},{corners:'C1.C2.D1',common:'all'}]){
+  for(const hidden of [[],[0,2,4]]){
+   const base={radius:4,even,hidden,...filter};
+   const board=new Map(model(base).cubes.map(c=>[[c.x,c.y,c.z].join(),c.tint]));
+   for(const includeOuter of [false,true])for(const axis of ['','X','Y','Z']){
+    const p={...base,includeOuter,holes:true,slice:!!axis,axis,offset:even?-.5:1};
+    const plain=model(p),colored=model({...p,contacts:true});
+    assert.equal(plain.count,colored.count);
+    assert.equal(plain.cubes.length,colored.cubes.length);
+    colored.cubes.forEach(({contacts,...c},i)=>{
+     assert.deepEqual(c,plain.cubes[i]);
+     const expected=[];
+     for(let j=0;j<3;j++)for(const sign of [-1,1]){
+      const point=[c.x,c.y,c.z];point[j]+=sign;
+      expected.push(board.get(point.join())??null);
+     }
+     assert.deepEqual(contacts,expected);
+    });
+   }
+  }
+ }
+});
+test('Из центра · у центра шесть соседей B на наружной оболочке, скрытый слой не даёт цвета',()=>{
+ const p={radius:1,mask:2,holes:true,contacts:true};
+ assert.deepEqual(model(p).cubes[0].contacts,Array(6).fill('B'));
+ assert.deepEqual(model({...p,hidden:[1]}).cubes[0].contacts,Array(6).fill(null));
+});
