@@ -20,7 +20,7 @@ const CenterShells=(()=>{
    if(/^[A-F][1-4]$/.test(name))choices[letters.indexOf(name[0])]|=1<<(Number(name[1])-1);
   }
   // Выбор всех четырёх углов вручную участвует в сравнении.
-  // Кнопка «Все» возвращает шахматку к обзору без явного выбора.
+  // Включение буквой возвращает целую шахматку без явного выбора.
   return choices;
  }
  function cornerNames(choices){
@@ -33,7 +33,25 @@ const CenterShells=(()=>{
  function activeChoices(mask,choices){
   return choices.map((bits,i)=>mask&(1<<i)?bits:0);
  }
- // При «Все» у каждой включённой буквы сравниваем целые шахматки.
+ // У включённой целиком буквы choices=0, у выключенной сброшен бит mask.
+ function directions({mask,choices},i){
+  return mask&(1<<i)?choices[i]||15:0;
+ }
+ function toggleDirection(current,i,corner){
+  const bits=directions(current,i);
+  if(corner===undefined){
+   if(bits===15)current.mask&=~(1<<i);
+   else current.mask|=1<<i;
+   current.choices[i]=0;
+  }else{
+   const next=bits^(1<<corner);
+   if(next)current.mask|=1<<i;
+   else current.mask&=~(1<<i);
+   current.choices[i]=next;
+  }
+  current.common=validCommon(current.common,current.mask,current.choices);
+ }
+ // Если включены только буквы, сравниваем целые шахматки.
  // Если выбраны углы, сравнение ограничено именно этими направлениями.
  function comparisonHint(mask,active){
   if(!(mask&(mask-1)))return 'Включите две буквы A–F';
@@ -193,15 +211,11 @@ const CenterShells=(()=>{
    const group=document.createElement('div');
    group.setAttribute('role','group');group.setAttribute('aria-label','Углы '+letter);
    group.style.setProperty('--c',colors[i]);
-   for(let j=0;j<=4;j++){
+   for(let j=1;j<=4;j++){
     const b=document.createElement('button');
-    b.type='button';b.textContent=j?letter+j:'Все';
-    b.title=j?letter+j+' · '+['левый верхний','правый верхний','левый нижний','правый нижний'][j-1]+' угол на каждой грани':'Показать всю шахматку '+letter+' и снять её выбор для сравнения';
-    b.onclick=()=>{
-     const bits=j?current.choices[i]^(1<<(j-1)):0;
-     current.choices[i]=bits;
-     commit();
-    };
+    b.type='button';b.textContent=letter+j;
+    b.title=letter+j+' · '+['левый верхний','правый верхний','левый нижний','правый нижний'][j-1]+' угол на каждой грани';
+    b.onclick=()=>toggle(i,j-1);
     group.append(b);
    }
    groups.append(group);
@@ -241,12 +255,11 @@ const CenterShells=(()=>{
    note.title=hint||(total?selected.replaceAll('.',', '):'Сравниваются целые шахматки '+boards);
    const toggle=get('directions');
    toggle.setAttribute('aria-expanded',String(expanded));
-   toggle.textContent=choices.some(Boolean)?'4 угла •':'4 угла';
-   toggle.title='Направления роста на каждой грани · '+(cornerNames(choices).replaceAll('.',', ')||'все углы');
+   toggle.textContent=total?'4 угла •':'4 угла';
+   toggle.title='Буква включает или выключает четыре угла, номер переключает один угол · '+(selected.replaceAll('.',', ')||boards||'всё выключено');
    for(const [i,group] of [...groups.children].entries()){
     for(const [j,b] of [...group.children].entries()){
-     pressed(b,j?!!(choices[i]&(1<<(j-1))):!choices[i]);
-     b.disabled=!(current.mask&(1<<i));
+     pressed(b,!!(directions(current,i)&(1<<j)));
     }
    }
    if(slots.childElementCount!==radius+1||slots.dataset.even!==String(even)){
@@ -264,8 +277,8 @@ const CenterShells=(()=>{
    }
    for(const b of slots.children)b.setAttribute('aria-pressed',String(!hidden.has(+b.dataset.shell)));
   }
+  function toggle(i,corner){toggleDirection(current,i,corner);commit()}
   function commit(resize=false){
-   current.common=validCommon(current.common,current.mask,current.choices);
    sync();changed(resize);
   }
   for(const [kind,b] of Object.entries(filters))b.onclick=()=>{
@@ -315,11 +328,11 @@ const CenterShells=(()=>{
   sync();
   return {
    get current(){return current},
-   toggle(i){current.mask^=1<<i;commit()},
+   toggle,
    snapshot(){const {choices,...saved}=current;return {...saved,corners:cornerNames(choices),hidden:[...current.hidden]}},
    restore(saved){current=state(saved);sync()}
   };
  }
- return {build,state,size,side,extent,mount};
+ return {build,state,size,side,extent,mount,directions,toggleDirection};
 })();
 if(typeof module!=='undefined')module.exports=CenterShells;

@@ -125,9 +125,12 @@ function syncABC(){
  }
  if(abcBar.hidden)return;
  abcButtons.forEach((button,i)=>{
-  const mask=center?shells.current.mask:abcMask;
-  button.hidden=join;button.disabled=i>0&&(center?shells.current.radius===0:rowLimit===1);
-  button.setAttribute('aria-pressed',String(!button.disabled&&!!(mask&(1<<i))));
+  button.hidden=join;button.disabled=!center&&i>0&&rowLimit===1;
+  const bits=center?CenterShells.directions(shells.current,i):0;
+  const letter=button.textContent;
+  button.title=center?(bits===15?'Выключить':'Включить')+' все четыре угла '+letter:'Показать или скрыть шахматку '+letter;
+  button.setAttribute('aria-label',center?'Все четыре угла '+letter:button.title);
+  button.setAttribute('aria-pressed',center?(bits===15?'true':bits?'mixed':'false'):String(!button.disabled&&!!(abcMask&(1<<i))));
  });
 }
 function abcLayers(){

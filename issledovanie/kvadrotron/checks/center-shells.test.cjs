@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {build,state,size}=require('../center-shells.js');
+const {build,state,size,directions,toggleDirection}=require('../center-shells.js');
 const colors=[...'ABCDEF'];
 const model=(params,opaque)=>build(state(params),colors,opaque);
 const byPosition=(a,b)=>a.x-b.x||a.y-b.y||a.z-b.z;
@@ -174,7 +174,7 @@ test('Из центра · пересечения явно выбранных у
   }
  }
 });
-test('Из центра · «Все» сравнивает целые шахматки только включённых букв',()=>{
+test('Из центра · Без отдельных углов сравниваются целые шахматки только включённых букв',()=>{
  const radius=4,key=c=>[c.x,c.y,c.z].join();
  for(const even of [false,true]){
   // Для каждой координаты собираем список букв из шести независимых объёмов.
@@ -351,4 +351,31 @@ test('Из центра · «Дырки» точно дополняют выбо
    }
   }
  }
+});
+test('Из центра · каждая буква переключает весь столбец, номера меняют ровно один угол',()=>{
+ for(let i=0;i<6;i++)for(let bits=0;bits<=15;bits++){
+  const initial=()=>state({radius:4,mask:bits?63:63^(1<<i),
+   corners:[1,2,3,4].filter(n=>bits&(1<<(n-1))).map(n=>colors[i]+n).join('.')});
+  for(const j of [undefined,0,1,2,3]){
+   const s=initial(),expected=j===undefined?(bits===15?0:15):bits^(1<<j);
+   toggleDirection(s,i,j);
+   assert.equal(directions(s,i),expected);
+   assert.equal(s.mask,expected?63:63^(1<<i));
+   if(j===undefined||!expected)assert.equal(s.choices[i],0);
+   for(let k=0;k<6;k++)if(k!==i)assert.equal(directions(s,k),15);
+  }
+ }
+});
+test('Из центра · выключенная буква допускает один угол, последний угол отключает букву',()=>{
+ const s=state({radius:4,mask:0});
+ const count=()=>build(s,colors).count;
+ toggleDirection(s,2,0);toggleDirection(s,2,1);toggleDirection(s,3,0);
+ assert.equal(s.mask,12);
+ s.common='any';assert.equal(count(),86);
+ toggleDirection(s,3,0);assert.equal(s.common,'');assert.equal(s.mask,4);
+ toggleDirection(s,2);toggleDirection(s,3);
+ assert.equal(s.mask,12);assert.ok(s.choices.every(n=>!n));
+ s.common='all';assert.equal(count(),140);
+ toggleDirection(s,2);toggleDirection(s,3);
+ assert.equal(s.mask,0);assert.equal(count(),0);
 });
