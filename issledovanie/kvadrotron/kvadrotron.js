@@ -56,7 +56,12 @@ const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
 let abcMask=63,abcCache=null,faceMask=null,faceOutline=true;
 const attach=host.querySelector('#sq-attach'),faceBar=host.querySelector('#sq-faces');
 const shellPanel=host.querySelector('#sq-shells');
-const shells=shellPanel?CenterShells.mount(shellPanel,(resize,layoutOnly)=>{
+const shells=shellPanel?CenterShells.mount(shellPanel,(resize,layoutOnly,unitRatio=1)=>{
+ // Масштаб камеры хранится в пикселях на одно ребро текущей сетки.
+ if(unitRatio!==1){
+  viewScale*=unitRatio;lastFitScale*=unitRatio;fixedScale*=unitRatio;
+  for(let i=0;i<3;i++)figureShift[i]/=unitRatio;
+ }
  if(layoutOnly){scheduleSpace();save();return}
  if(resize&&!viewLocked){viewScale=lastFitScale=0;magnify=1;pan3.x=pan3.y=0}
  abcCache=null;clearFace();syncABC();scheduleSpace();save();
@@ -149,10 +154,10 @@ function abcLayers(){
   if(abcCache?.key!==key){
    const {cubes,count}=CenterShells.build(state,kvCatalog.abcdef.pieceColors,opaque);
    // До шага 4 сохраняем размер кубика, чтобы было видно рост от центра.
-   abcCache={key,count,bounds:[{size:2,cubes:FaceBoards.corners(Math.max(4,CenterShells.extent(state)))}],
+   abcCache={key,count,bounds:[{size:2,cubes:FaceBoards.corners(CenterShells.extent({...state,radius:Math.max(4,state.radius)}))}],
     list:[{size:2,cubes,dots:[],single:true,abcdef:true,centersOnly:!cubes.length}]};
   }
-  return abcCache.count||state.outline?abcCache.list:[];
+  return abcCache.count||state.outline||state.slice&&state.cut!=='eq'?abcCache.list:[];
  }
  const key=shape+':'+rowLimit+':'+abcMask+':'+faceMask;
  if(abcCache?.key!==key){
@@ -2529,7 +2534,7 @@ function value(k){
 function snapshot(){
  const state=shells?.snapshot();
  const shellState=state?{shellRadius:state.radius,shellEven:state.even,shellOutline:state.outline,shellHoles:state.holes,shellContacts:state.contacts,shellOuter:state.includeOuter,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice,
-  shellAxis:state.axis,shellOffset:state.offset,shellCorners:state.corners,shellCommon:state.common,shellExpanded:state.expanded}:{};
+  shellAxis:state.axis,shellOffset:state.offset,shellCorners:state.corners,shellCommon:state.common,shellCut:state.cut,shellFineOffset:state.fineOffset}:{};
  return {modelContent:{...shellState,level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
@@ -5740,8 +5745,11 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  if(!preview&&list[0].abcdef&&attaching()&&faceOutline)FaceBoards.outline(c,rowLimit-1,axes,ox,oy,scale);
  const measure=measureAxes(preview,axes,ox,oy,scale,w,h);
  const centers=()=>{
-  if(list[0].abcdef&&shape==='center'&&shells.current.outline)
-   CenterShells.drawOutline(c,shells.current,axes,ox,oy,scale);
+  if(list[0].abcdef&&shape==='center'){
+   const s=shells.current;
+   if(s.outline)CenterShells.drawOutline(c,s,axes,ox,oy,scale);
+   if(s.slice&&s.cut!=='eq')CenterShells.drawPlane(c,s,axes,ox,oy,scale);
+  }
   markCenters(c,centerLayers,axes,scale,ox,oy,w,h,palette,bg,exactView,measure);
  };
  if(marksOnly||list[0].centersOnly){
@@ -6278,7 +6286,8 @@ function paintSpace(state=cameraState()){
  const count=abc&&shape==='center'&&!section?abcCache.count:cross?list.reduce((sum,l)=>sum+cubeCount(l),0):0;
  if(abc){
   const edge=2*rowLimit-1,total=source[0]?.cubes.length||0;
-  const info=shape==='center'?'Куб '+CenterShells.side(shells.current)+'³ · '+(shells.current.holes?(shells.current.slice?'Дырок на срезе ':'Дырок '):shells.current.slice?'На срезе ':'Кубиков ')+count.toLocaleString('ru-RU'):
+  const oneLayer=shape==='center'&&shells.current.slice&&shells.current.cut==='eq';
+  const info=shape==='center'?'Куб '+CenterShells.side(shells.current)+'³ · '+(shells.current.holes?(oneLayer?'Дырок на срезе ':'Дырок '):oneLayer?'На срезе ':'Кубиков ')+count.toLocaleString('ru-RU'):
    rowLimit>64?'ABCDEF · от 1 до 64 рядов':attaching()?
    'Куб '+edge+'³ · Занято '+total+' · Пусто '+(edge**3-total)+(count===total?'':' · Видно '+count):
    'Кубиков '+count+' · Общих '+abcShared;
@@ -8009,7 +8018,7 @@ function restore(state,useQuery=true){
  // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
  shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
  shells?.restore({radius:m.shellRadius,even:m.shellEven,outline:m.shellOutline,holes:m.shellHoles,contacts:m.shellContacts,includeOuter:m.shellOuter,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice,
-  axis:m.shellAxis,offset:m.shellOffset,corners:m.shellCorners,common:m.shellCommon,expanded:m.shellExpanded});
+  axis:m.shellAxis,offset:m.shellOffset,corners:m.shellCorners,common:m.shellCommon,cut:m.shellCut,fineOffset:m.shellFineOffset});
  abcCache=null;
  fiveOpen=typeof m.fiveOpen==='boolean'?m.fiveOpen:undefined;
  fiveRow=Number.isInteger(m.fiveRow)&&m.fiveRow>=1&&m.fiveRow<=5?m.fiveRow:0;

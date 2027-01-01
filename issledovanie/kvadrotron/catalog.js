@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=299':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=300':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -141,8 +141,9 @@ const kvCatalog=(()=>{
    const even=q.get('even')==='1';
    initial.name='ABCDEF · Из центра'+(even?' · Чётный':'');
    initial.build.modelContent={...classicStart,shape:'center',shellEven:even,shellOutline:q.get('outline')==='1',shellHoles:q.get('holes')==='1',shellContacts:q.get('contacts')==='1',shellOuter:q.get('outer')==='1',shellRadius:Number(q.get('radius')??4),shellMask:mask,
-    shellSlice:['1','X','Y','Z'].includes(q.get('slice')),shellAxis:q.get('slice'),shellOffset:Number(q.get('offset')),
-    shellCorners:q.get('corners')||'',shellCommon:q.get('common')||'',shellExpanded:q.get('angles')==='1'||!!q.get('corners'),shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
+    shellSlice:['1','X','Y','Z'].includes(q.get('slice')),shellAxis:q.get('slice'),shellOffset:q.has('offset')?Number(q.get('offset')):undefined,
+    shellCut:q.get('cut')||(q.has('slice')&&(q.get('slice')==='1'||Number(q.get('v')??300)<300)?'eq':'gt'),
+    shellCorners:q.get('corners')||'',shellCommon:q.get('common')||'',shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
   if(location.hash==='#abcdef'||location.hash==='#abcdef-six'){

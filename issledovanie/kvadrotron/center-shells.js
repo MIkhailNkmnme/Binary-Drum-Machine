@@ -5,13 +5,46 @@ const CenterShells=(()=>{
  const maxRadius=63,letters='ABCDEF';
  const clamp=(n,r)=>Math.max(-r,Math.min(r,n));
  const center=even=>even ? .5 : 0;
- const extent=({radius,even})=>radius+center(even);
+ // Грани исходной ячейки n лежат в n ± 1/2. В удвоенной сетке
+ // её центры 2n ± 1/2, границы 2n ± 1. Общий центр остаётся нулём.
+ const parent=v=>Math.floor((v+1)/2);
+ const extent=({radius,even})=>even?2*radius+.5:radius;
  const side=state=>2*extent(state)+1;
  // В чётном кубе две середины. Точные полуцелые адреса сохраняют шаг 1.
  function sliceOffset(value,radius,even){
   const n=Number.isFinite(value)?value:0;
   const signed=(n<0?-1:1)*(Math.floor(Math.abs(n))+center(even));
-  return clamp(signed,radius+center(even));
+  return clamp(signed,extent({radius,even}));
+ }
+ // Отсечение идёт по граням, одиночный слой — по центрам.
+ // В нечётном кубе ближайшая грань оставляет центральный кубик видимым.
+ const cutCenter=({cut,even})=>cut==='eq'?center(even):even?0:cut==='gt'?-.5:.5;
+ const cutLimit=s=>extent(s)+(s.cut==='eq'?0:.5);
+ function position(s,value){
+  if(s.cut==='eq')return sliceOffset(value,s.radius,s.even);
+  const limit=cutLimit(s);
+  return Number.isFinite(value)&&Number.isInteger(value+limit)?clamp(value,limit):cutCenter(s);
+ }
+ // На крупной сетке оставляем целой ячейку, которую секла мелкая плоскость.
+ function coarseOffset(fine,cut){
+  if(cut==='eq')return parent(fine);
+  return fine/2+(fine%2===0?cutCenter({cut,even:false}):0);
+ }
+ function switchParity(s){
+  const {offset,cut,even,slice}=s;
+  s.even=!even;
+  if(!slice)s.offset=cutCenter(s);
+  else if(even){
+   s.fineOffset=offset;
+   s.offset=coarseOffset(offset,cut);
+   return;
+  }else{
+   // После обратного переключения возвращаем точную границу или подслой.
+   const fine=position(s,s.fineOffset);
+   s.offset=Number.isFinite(s.fineOffset)&&coarseOffset(fine,cut)===offset?
+    fine:2*offset+(cut==='eq' ? .5 : 0);
+  }
+  delete s.fineOffset;
  }
  const origins=[[0,0],[0,0],[-1,0],[1,0],[0,-1],[0,1]];
  function parseCorners(value){
@@ -67,15 +100,15 @@ const CenterShells=(()=>{
   const hidden=new Set((Array.isArray(saved.hidden)?saved.hidden:[]).filter(n=>Number.isInteger(n)&&n>=0&&n<=radius));
   const axis=['X','Y','Z'].includes(saved.axis)?saved.axis:'Y';
   const even=saved.even===true;
-  const offset=sliceOffset(saved.offset,radius,even);
+  // До v0.300 сохранённый срез всегда означал один слой.
+  const cut=['lt','gt','eq'].includes(saved.cut)?saved.cut:saved.slice?'eq':'gt';
+  const offset=position({radius,even,cut},saved.offset);
   const choices=parseCorners(saved.corners);
   const common=validCommon(saved.common,mask,choices);
-  return {radius,even,mask,hidden,outline:saved.outline===true,holes:saved.holes===true,contacts:saved.contacts===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
+  return {radius,even,mask,hidden,outline:saved.outline===true,holes:saved.holes===true,contacts:saved.contacts===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,cut,fineOffset:saved.fineOffset,choices,common};
  }
- const size=(layer,even=false)=>{
-  const r=layer+center(even);
-  return r?24*r*r+2:1;
- };
+ const shellSize=r=>r?24*r*r+2:1;
+ const size=(layer,even=false)=>shellSize(layer)*(even?8:1);
  // Тот же ряд, что в fieldCubes. Начала C,D смещены по первой
  // поперечной оси, начала E,F — по второй. Внутри пары возможны наложения.
  function face(u,v,r){
@@ -107,7 +140,7 @@ const CenterShells=(()=>{
   for(let i=0;hits;i++,hits>>>=4)if(hits&15)bits|=1<<i;
   return bits;
  }
- function build({radius,even,mask,hidden,holes=false,contacts=false,includeOuter=false,slice,axis,offset,choices,common},colors,opaque=false){
+ function build({radius,even,mask,hidden,holes=false,contacts=false,includeOuter=false,slice,axis,offset,cut='eq',choices,common},colors,opaque=false){
   const cubes=[],styles=new Map();
   let count=0;
   // При сплошной непрозрачной внешней оболочке внутренние клетки
@@ -117,13 +150,12 @@ const CenterShells=(()=>{
   const limited=active.some(pick=>pick!==0&&pick!==15);
   const byCorner=!!common&&required!==0;
   const membership=limited||byCorner?(u,v,r)=>directed(u,v,r,active,byCorner):face;
-  // Раздвигаем восемь октантов на полребра. У ±0,5 общий исходный
-  // адрес 0, поэтому выбор A–F и углов одинаков по обе стороны стыка.
-  const mapFace=fn=>even?(u,v,r)=>fn(Math.trunc(u),Math.trunc(v),r-.5):fn;
-  const onFace=mapFace(membership),fullFace=mapFace(face);
   const solid=mask===63&&!limited&&!common;
   if(holes?solid:!mask)return {cubes,count};
   function at(fn,x,y,z,r){
+   // Сначала определяем исходную ячейку по всем трём осям.
+   // На ребре все восемь частей наследуют одно объединение меток.
+   if(even){x=parent(x);y=parent(y);z=parent(z)}
    return (Math.abs(y)===r?fn(x,z,r):0)|
     (Math.abs(x)===r?fn(y,z,r):0)|
     (Math.abs(z)===r?fn(x,y,r):0);
@@ -148,8 +180,8 @@ const CenterShells=(()=>{
   const contactsByMask=new Map();
   function neighbor(x,y,z){
    const r=Math.max(Math.abs(x),Math.abs(y),Math.abs(z));
-   const layer=r-center(even);
-   return layer>radius||hidden.has(layer)?0:selection(at(onFace,x,y,z,r));
+   const layer=even?parent(r):r;
+   return layer>radius||hidden.has(layer)?0:selection(at(membership,x,y,z,layer));
   }
   function contactColors(x,y,z){
    // Шесть масок по шесть бит помещаются в точное целое Number.
@@ -162,35 +194,49 @@ const CenterShells=(()=>{
    return contactsByMask.get(key);
   }
   const outer=holes&&!includeOuter?radius-1:radius;
+  const single=slice&&cut==='eq',clip=slice&&!single;
+  const sign=cut==='gt'?1:-1;
   let enclosed=false;
-  for(let layer=outer;layer>=0;layer--){
-   const r=layer+center(even);
-   if(hidden.has(layer)||slice&&r<Math.abs(offset))continue;
-   if(enclosed&&(solid||!mask)){count+=size(layer,even);continue}
+  // В чётном варианте один шаг роста добавляет две тонкие оболочки.
+  const outside=extent({radius:outer,even});
+  for(let r=outside;r>=0;r--){
+   const layer=even?parent(r):r;
+   if(hidden.has(layer)||single&&r<Math.abs(offset)||clip&&r<=sign*offset)continue;
+   if(enclosed&&(solid||!mask)){count+=shellSize(r);continue}
    const before=count;
    const band={first:layer+1,last:layer+1},phase=layer%2+1;
    // Когда работают все буквы, выбор углов влияет лишь на клетки
    // у рёбер. На расстоянии ≥4 от них даже со сдвигом старта C–F
    // все шесть соседей заняты, если обе соседние оболочки включены.
+   const margin=even?9:4;
    const interior=opaque&&!slice&&!common&&mask===63&&limited&&layer<outer&&layer>=4&&
     !hidden.has(layer-1)&&!hidden.has(layer+1);
+   // Под непрозрачной оболочкой сохраняем открытую грань сечения.
+   // Пропускаем только клетки, закрытые со всех шести сторон.
+   const buried=clip&&opaque&&(solid||!mask)&&r<outside&&
+    !hidden.has(even?parent(r+1):r+1)&&!hidden.has(even?parent(r-1):r-1);
    function add(x,y,z){
-    if(interior&&Number(Math.abs(x)>r-4)+Number(Math.abs(y)>r-4)+Number(Math.abs(z)>r-4)===1){
+    if(clip){
+     const distance=sign*((axis==='X'?x:axis==='Y'?y:z)-offset);
+     if(distance<=0)return;
+     if(buried&&distance>.5){count++;return}
+    }
+    if(interior&&Number(Math.abs(x)>r-margin)+Number(Math.abs(y)>r-margin)+Number(Math.abs(z)>r-margin)===1){
      if(!holes)count++;
      return;
     }
-    const hits=at(onFace,x,y,z,r),selected=selection(hits);
+    const hits=at(membership,x,y,z,layer),selected=selection(hits);
     if(!!selected===holes)return;
     count++;
     if(enclosed)return;
-    const style=material(holes?(membership===face?hits:at(fullFace,x,y,z,r)):selected);
+    const style=material(holes?(membership===face?hits:at(face,x,y,z,layer)):selected);
     const cell={x,y,z,bit:1,phase,band,shell:layer,members:style.name,tint:style.tint};
     if(holes)cell.hole=true;
     if(holes&&contacts)cell.contacts=contactColors(x,y,z);
     cubes.push(cell);
    }
    if(!r){add(0,0,0);continue}
-   if(slice){
+   if(single){
     const point=(u,v)=>{
      if(axis==='X')add(offset,u,v);
      else if(axis==='Y')add(u,offset,v);
@@ -214,13 +260,13 @@ const CenterShells=(()=>{
      for(let x=1-r;x<r;x++)add(x,y,a);
     }
    }
-   if(opaque&&count-before===size(layer,even))enclosed=true;
+   if(!clip&&opaque&&count-before===shellSize(r))enclosed=true;
   }
   return {cubes,count};
  }
  // Внешние плоскости куба лежат на полребра дальше крайних центров.
  function edges(s){
-  const r=side(s)/2,fixed=s.slice?'XYZ'.indexOf(s.axis):-1,lines=[];
+  const r=side(s)/2,fixed=s.slice&&s.cut==='eq'?'XYZ'.indexOf(s.axis):-1,lines=[];
   for(let i=0;i<3;i++){
    if(i===fixed)continue;
    const j=(i+1)%3,k=(i+2)%3;
@@ -237,7 +283,7 @@ const CenterShells=(()=>{
   const front=new Path2D(),back=new Path2D();
   const project=p=>[ox,oy].map((v,i)=>v+scale*(p[0]*axes[0][i]+p[1]*axes[1][i]+p[2]*axes[2][i]));
   for(const [p,q] of edges(s)){
-   const rear=!s.slice&&p.every((v,i)=>v!==q[i]||v*axes[i][2]<0);
+   const rear=(!s.slice||s.cut!=='eq')&&p.every((v,i)=>v!==q[i]||v*axes[i][2]<0);
    const path=rear?back:front;
    path.moveTo(...project(p));path.lineTo(...project(q));
   }
@@ -250,10 +296,36 @@ const CenterShells=(()=>{
   }
   c.restore();
  }
+ // Внутренний контур совпадает с габаритами сечения. Внешняя
+ // рамка выступает за куб. С обратной стороны виден пунктир.
+ function drawPlane(c,s,axes,ox,oy,scale){
+  const i='XYZ'.indexOf(s.axis),j=(i+1)%3,k=(i+2)%3;
+  const x=ox+scale*s.offset*axes[i][0],y=oy+scale*s.offset*axes[i][1];
+  const rear=axes[i][2]*(s.cut==='gt'?1:-1)>0;
+  const r=side(s)*scale/2;
+  function square(radius){
+   const path=new Path2D();
+   for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    path.lineTo(x+radius*(u*axes[j][0]+v*axes[k][0]),y+radius*(u*axes[j][1]+v*axes[k][1]));
+   }
+   path.closePath();
+   return path;
+  }
+  const frame=square(r+Math.min(18,Math.max(7,r*.08)));
+  c.save();
+  c.lineJoin='round';
+  c.fillStyle=rear?'#ffcd6510':'#ffcd6526';c.fill(frame);
+  c.setLineDash(rear?[6,5]:[]);
+  c.lineWidth=3.5;c.strokeStyle='#101820bd';c.stroke(frame);
+  c.lineWidth=1.8;c.strokeStyle='#ffcd65';c.stroke(frame);
+  c.lineWidth=1;c.strokeStyle='#ffdf94';c.stroke(square(r));
+  c.restore();
+ }
  function mount(panel,changed,colors){
   const get=id=>panel.querySelector('#sq-shell-'+id);
   const slots=get('list'),input=get('radius');
   const axes=[...get('slice').querySelectorAll('[data-axis]')],groups=get('corners');
+  const cuts=get('slice').querySelectorAll('[data-cut]');
   let current=state();
   const filters={any:get('any'),all:get('all-selected')};
   const cornerTitles={any:filters.any.title,all:filters.all.title};
@@ -277,21 +349,26 @@ const CenterShells=(()=>{
   }
   function sync(){
    const {radius,even,hidden,slice}=current;
-   const limit=extent(current);
+   const limit=cutLimit(current);
    pressed(get('odd'),!even);pressed(get('even'),even);
    input.title='Шаг от 0 до 63 · Начало — '+(even?'блок 2×2×2':'один кубик');
    input.value=radius;
    get('minus').disabled=!radius;get('plus').disabled=radius===maxRadius;
    get('all').setAttribute('aria-pressed',String(!hidden.size));
-   const {axis,offset,choices,expanded}=current;
+   const {axis,offset,choices,cut}=current;
    for(const b of axes)pressed(b,slice&&axis===b.dataset.axis);
    pressed(get('volume'),!slice);
    get('back').disabled=!slice||offset<=-limit;
    get('forward').disabled=!slice||offset>=limit;
-   get('zero').disabled=!slice||offset===center(even);
-   get('zero').title=even?'Вернуться к +0,5. Соседний центральный срез слева на −0,5':'Вернуть срез в центр по выбранной оси';
-   get('offset').textContent=slice?axis+'='+(offset>0?'+':'')+String(offset).replace('.',','):'—';
-   groups.hidden=!expanded;
+   for(const b of cuts){
+    b.disabled=!slice;
+    pressed(b,slice&&b.dataset.cut===cut);
+   }
+   get('zero').disabled=!slice||offset===cutCenter(current);
+   get('zero').title=cut==='eq'?(even?'Вернуться к слою +0,5':'Показать центральный слой'):
+    even?'Вернуть плоскость в центр':'Вернуть плоскость к грани центрального кубика, оставив его видимым';
+   const relation={eq:'=',lt:'<',gt:'>'}[cut];
+   get('offset').textContent=slice?axis+relation+(offset>0?'+':'')+String(offset).replace('.',','):'—';
    pressed(get('outline'),current.outline);
    pressed(get('holes'),current.holes);
    get('contacts').hidden=!current.holes;
@@ -311,10 +388,6 @@ const CenterShells=(()=>{
    const note=get('selection');
    note.textContent=hint||(total?'Углов '+selected.split('.').length+' · Шахматок '+total:'Шахматки '+boards);
    note.title=hint||(total?selected.replaceAll('.',', '):'Сравниваются целые шахматки '+boards);
-   const toggle=get('directions');
-   toggle.setAttribute('aria-expanded',String(expanded));
-   toggle.textContent=total?'4 угла •':'4 угла';
-   toggle.title='Буква включает или выключает четыре угла, номер переключает один угол · '+(selected.replaceAll('.',', ')||boards||'всё выключено');
    for(const [i,group] of [...groups.children].entries()){
     for(const [j,b] of [...group.children].entries()){
      pressed(b,!!(directions(current,i)&(1<<j)));
@@ -344,15 +417,14 @@ const CenterShells=(()=>{
   };
   function parity(even){
    if(current.even===even)return;
-   current.even=even;
-   current.offset=sliceOffset(current.offset,current.radius,even);
-   commit(true);
+   switchParity(current);
+   sync();changed(false,false,even ? .5 : 2);
   }
   get('odd').onclick=()=>parity(false);
   get('even').onclick=()=>parity(true);
   function grow(n){
    if(!Number.isInteger(n)||n<0||n>maxRadius||n===current.radius){input.value=current.radius;return}
-   current.radius=n;current.offset=clamp(current.offset,extent(current));
+   current.radius=n;current.offset=clamp(current.offset,cutLimit(current));
    for(const r of current.hidden)if(r>n)current.hidden.delete(r);
    commit(true);
    slots.scrollLeft=slots.scrollWidth;
@@ -373,11 +445,23 @@ const CenterShells=(()=>{
   for(const b of axes)b.onclick=()=>{
    current.axis=b.dataset.axis;current.slice=true;commit();
   };
+  for(const b of cuts)b.onclick=()=>{
+   const next=b.dataset.cut;
+   if(next===current.cut)return;
+   // Смена стороны сохраняет плоскость. «=» берёт прилегающий слой.
+   if(next==='eq')current.offset=clamp(current.offset+(current.cut==='gt' ? .5 : -.5),extent(current));
+   else if(current.cut==='eq')current.offset+=next==='gt'?-.5:.5;
+   if(next==='eq'||current.cut==='eq')delete current.fineOffset;
+   current.cut=next;commit();
+  };
   get('volume').onclick=()=>{current.slice=false;commit()};
-  get('back').onclick=()=>{current.offset--;commit()};
-  get('forward').onclick=()=>{current.offset++;commit()};
-  get('zero').onclick=()=>{current.offset=center(current.even);commit()};
-  get('directions').onclick=()=>{current.expanded=!current.expanded;sync();changed(false,true)};
+  function move(offset){
+   delete current.fineOffset;
+   current.offset=offset;commit();
+  }
+  get('back').onclick=()=>move(current.offset-1);
+  get('forward').onclick=()=>move(current.offset+1);
+  get('zero').onclick=()=>move(cutCenter(current));
   slots.onclick=e=>{
    const value=e.target.dataset.shell;
    if(value===undefined)return;
@@ -393,6 +477,6 @@ const CenterShells=(()=>{
    restore(saved){current=state(saved);sync()}
   };
  }
- return {build,state,size,side,extent,mount,directions,toggleDirection,edges,drawOutline};
+ return {build,state,size,side,extent,mount,directions,toggleDirection,switchParity,edges,drawOutline,drawPlane};
 })();
 if(typeof module!=='undefined')module.exports=CenterShells;
