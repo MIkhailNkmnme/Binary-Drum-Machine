@@ -124,3 +124,22 @@ body.hubShardUI #hubSidebarMenu.hubRailCompact #crField .hubShardControl>.hubPgI
   background:linear-gradient(#70b9c4,#70b9c4) center/100% 2px no-repeat!important;cursor:pointer
 }
 #hubSidebarMenu.hubRailCompact #crSettings input:disabled{opacity:.4;cursor:default}
+
+/* Одна рейка Квадротрона с четырьмя группами по пять переходов. */
+body.hubShardUI #hubSidebarMenu.hubRailCompact #crField #pnKvadrotron .grid{
+  display:grid!important;grid-template-columns:repeat(var(--kv-cols),max-content)!important;left:48px;gap:10px 0!important;
+  width:max-content!important;height:auto;align-items:start;padding-top:10px!important
+}
+#hubSidebarMenu.hubRailCompact #pnKvadrotron .kvGroup{
+  position:relative;width:112px;height:calc((var(--rows) - 1) * var(--pitch) + 91px)
+}
+#hubSidebarMenu.hubRailCompact #pnKvadrotron .kvGroup h2{
+  left:56px;width:108px;text-align:center;font-size:10px;padding:0 3px;clip-path:polygon(0 50%,7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%)
+}
+body.hubShardUI #hubSidebarMenu.hubRailCompact #crField #pnKvadrotron a.menu-btn.hubPg{
+  top:calc(31px + var(--row)*var(--pitch))
+}
+#crField .kvGroup a[data-left-label] .crFace{transform:scaleX(-1);transform-origin:29px 29px}
+#crField .kvGroup a[data-left-label] .crName{left:auto!important;right:56px}
+#crField .kvGroup a.crTwo[data-left-label] .crName{right:59px}
+#crField .kvGroup:has(a[data-pinned] + a[data-pinned]){--pitch:60px}

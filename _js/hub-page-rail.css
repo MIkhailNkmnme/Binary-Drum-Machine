@@ -194,3 +194,15 @@ body.hubShardUI #hubSidebarMenu.hubRailReady a.hubPg[data-moving] > .hubPgText {
 @media(prefers-reduced-motion:reduce) {
   #hubSidebarMenu.hubRailReady a.hubPg > .hubPgText { transition:none!important; }
 }
+
+/* Квадротрон · одинаковые разделы в обоих меню. */
+#pnKvadrotron .kvGroup{margin:0;padding:0;border:0;pointer-events:none}
+#pnKvadrotron .kvGroup:nth-of-type(2){--rail-ink:#96e7c2}
+#pnKvadrotron .kvGroup:nth-of-type(3){--rail-ink:#ffce79}
+#pnKvadrotron .kvGroup:nth-of-type(4){--rail-ink:#d1b2ff}
+#hubSidebarMenu #pnKvadrotron .kvGroup h2{
+  box-sizing:border-box;position:absolute;left:50%;transform:translateX(-50%);
+  margin:0;padding:0 8px;white-space:nowrap;color:var(--rail-ink);background:#0c1d2b;
+  font:600 12px/23px "Segoe UI",sans-serif;letter-spacing:0;text-transform:none;
+  border-block:1px solid color-mix(in srgb,var(--rail-ink) 62%,#0c1d2b)
+}

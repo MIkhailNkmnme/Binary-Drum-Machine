@@ -8,6 +8,22 @@
     "Маятник 3D": "M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22",
     "Квадроромб": "M12 2 22 12 12 22 2 12ZM2 12H22M12 2V22M7 7 17 17M17 7 7 17",
     "Стыковка": "M2 4 10 12 2 20M22 4 14 12 22 20M5 12H19",
+    "Кватроскоп I": "M12 2 22 7V17L12 22 2 17V7ZM2 7 12 12 22 7M12 12V22M9 7H15M12 7V14M9 14H15",
+    "Кватроскоп II": "M12 2 22 7V17L12 22 2 17V7ZM2 7 12 12 22 7M12 12V22M7 5 17 10V20M17 5 7 10V20",
+    "0.103": "M2 8 8 11V5L12 3 16 5V11L22 8V15L16 18V21H8V18L2 15ZM8 11 12 13 16 11M12 13V21",
+    "Из центра": "M12 2 22 7V17L12 22 2 17V7ZM12 8 16 10V14L12 16 8 14V10ZM2 7 8 10M16 10 22 7M12 16V22",
+    "Спираль 1": "M22 21H3V3H21V17H7V7H17V13H11V11",
+    "Спираль 3": "M11 2H2V22H11M2 9H11M2 16H11M6 2V22M14 4H19L21 6V10L19 12H15M19 12L21 14V18L19 20H14",
+    "Четыре спирали": "M10 10H2V2H10V6H6M14 10V2H22V10H18V6M14 14H22V22H14V18H18M10 14V22H2V14H6V18",
+    "Поиск": "M16 9A7 7 0 1 1 2 9 7 7 0 0 1 16 9ZM14 14 22 22M6 9H12M9 6V12",
+    "Окружения": "M2 2H22V22H2ZM2 9H22M2 15H22M9 2V22M15 2V22M12 11V13",
+    "ABCDEF": "M12 2 2 17 12 22 22 17ZM12 2V22M7 10 12 13 17 10M5 14 12 18 19 14",
+    "Ромб 3D": "M12 2 22 9 12 16 2 9ZM2 9V15L12 22 22 15V9M12 16V22M7 6 17 13M17 6 7 13",
+    "Букварь": "M12 6Q7 3 2 4V19Q7 18 12 21 17 18 22 19V4Q17 3 12 6V21M5 15 7 9 9 15M6 13H8M15 9H19M15 9V15H19V12H15",
+    "Середины": "M9 2H2V9M15 2H22V9M2 15V22H9M22 15V22H15M12 6 18 12 12 18 6 12ZM11 12H13",
+    "Фазы": "M2 2H10V10H2ZM14 2H22V10H14ZM2 14H10V22H2ZM14 14H22V22H14ZM2 2L10 10M14 22L22 14",
+    "Справочник": "M5 2H19V22H5ZM8 2V22M11 9Q11 5 15 6 18 8 14 11V13M14 16V17",
+    "Каталог": "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z",
     "Кватроскоп": "M12 2 22 7V17L12 22 2 17V7ZM2 7 12 12 22 7M12 12V22M7 5 17 10V20M17 5 7 10V20",
     "Каталог Квадротрона": "M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z",
     "Квадротрон": "M12 2 22 12 12 22 2 12ZM12 7 17 12 12 17 7 12ZM12 2V7M2 12H7M17 12H22M12 17V22",
@@ -75,7 +91,7 @@
     try { saved=JSON.parse(localStorage.getItem(key)) || {}; } catch {}
     function register(el,x,y) {
       const r=el.classList.contains("core")?34:27;
-      const id=el.dataset.ru || el.getAttribute("aria-label");
+      const id=el.dataset.pin || el.dataset.ru || el.getAttribute("aria-label");
       const [dx,dy]=Array.isArray(saved[id])?saved[id]:[];
       const item={el,id,x,y,r,dx:0,dy:0};
       if (Number.isFinite(dx) && Number.isFinite(dy)) {
@@ -84,11 +100,13 @@
       }
       items.push(item);
     }
-    const turns=Math.ceil(buttons.length/8);
+    const groups=[...grid.querySelectorAll(".kvGroup")];
+    const turns=groups.length||Math.ceil(buttons.length/8);
     const strand=document.createElementNS(svgNS,'svg');
     strand.classList.add('hubRailStrand');
     strand.setAttribute('aria-hidden','true');
-    const pitch=254, height=pitch*(turns-1)+238;
+    const heading=groups.length?42:0;
+    const pitch=254+heading, height=pitch*(turns-1)+238+heading;
     strand.setAttribute('viewBox','0 0 '+span+' '+height);
     grid.prepend(strand);
     const lines=[];
@@ -108,8 +126,8 @@
       strand.append(line);return line;
     };
     for(let turn=0;turn<turns;turn++){
-      const n=Math.ceil((buttons.length-index)/(turns-turn))-1;
-      const cx=span/2,cy=106+pitch*turn;
+      const n=(groups.length?groups[turn].querySelectorAll("a.hubPg:not([hidden])").length:Math.ceil((buttons.length-index)/(turns-turn)))-1;
+      const cx=span/2,cy=106+heading+pitch*turn;
       place(cx,cy,true);
       const arc=n===7?300:290;
       const start=index-1, samples=[];
@@ -228,6 +246,7 @@
       column.style.top=(h+gap)+"px";
       column.style.width=width+"px";
       strand.style.height=height*scale+"px";
+      groups.forEach((g,i)=>g.querySelector("h2").style.top=(i*pitch+2)*scale+"px");
       leader.style.top=h+"px";
       leader.style.height=gap+"px";
       path.setAttribute("d","M"+x+" 0 C"+x+" "+gap/2+" "+end+" "+gap/2+" "+end+" "+gap);

@@ -66,7 +66,13 @@ window.mountHubCompactRail = function(rail,icons) {
     const links=[...panel.querySelectorAll("a.hubPg:not([hidden])")];
     head.dataset.count=links.length;
     head.setAttribute("aria-description","Потяните в сторону или нажмите, чтобы свернуть группу");
-    links.forEach((link,row)=>{
+    const sections=panel.querySelectorAll(".kvGroup");
+    for(const section of sections){
+      section.style.setProperty("--rows",section.querySelectorAll("a.hubPg:not([hidden])").length);
+    }
+    links.forEach((link,i)=>{
+      const section=link.closest(".kvGroup");
+      const row=section?[...section.querySelectorAll("a.hubPg:not([hidden])")].indexOf(link):i;
       const name=link.dataset.ru||link.getAttribute("aria-label");
       const icon=link.querySelector(".hubPgIcon path");
       if(icon&&icons[name])icon.setAttribute("d",icons[name]);
@@ -86,7 +92,7 @@ window.mountHubCompactRail = function(rail,icons) {
       link.classList.toggle("crLeft",row%2===1);
       link.style.setProperty("--row",row);
       link.setAttribute("aria-description","Первый клик закрепляет название. Повторный клик открывает страницу.");
-      entries.push({index,row,link,name,face,outline,divider,bridge,title});
+      entries.push({index,row,link,name,pin:link.dataset.pin||name,section,face,outline,divider,bridge,title});
     });
     panel.style.setProperty("--rows",links.length);
     panel.addEventListener("toggle",()=>{if(!panel.open) preview(null)});
@@ -94,6 +100,7 @@ window.mountHubCompactRail = function(rail,icons) {
 
   // У всех контуров одна и та же левая вершина и центр значка (29,29).
   const diamond="M0 29L29 0 58 29 29 58Z";
+  const measure=document.createElement("canvas").getContext("2d");
   function draw(entry){
     const {name,face,outline,divider,bridge,title,link}=entry;
     const drawKey=[width,state.form,state.upper].join("/");
@@ -101,8 +108,14 @@ window.mountHubCompactRail = function(rail,icons) {
     entry.drawKey=drawKey;
     const parts=state.form==="split"?lines(name):[name];
     const longest=Math.max(...parts.map(p=>p.length));
-    const maxSize=Math.min(15,(width-90)/(.61*longest));
-    const length=Math.ceil(longest*maxSize*.61);
+    // У шрифта Хаба кириллица разной ширины. Оставляем поля у скосов подписи.
+    let em=.61*longest;
+    if(entry.section){
+      measure.font='bold 100px "BitByte Operator", monospace';
+      em=Math.max(...parts.map(text=>measure.measureText(text).width))/100+.24;
+    }
+    const maxSize=Math.min(15,(width-90)/em);
+    const length=Math.ceil(em*maxSize);
     const w=Math.max(126,88+length);
     const x=w-29;
     let path,rule="",y=29;
@@ -136,8 +149,8 @@ window.mountHubCompactRail = function(rail,icons) {
     const row=entries.find(e=>e.link===selected);
     const group=selected?.closest("details");
     for(const e of entries){
-      const pinned=state.pins.has(e.name);
-      const inGroup=state.alternate&&panels[e.index]===group&&e.row%2===(row?.row||0)%2;
+      const pinned=state.pins.has(e.pin);
+      const inGroup=state.alternate&&panels[e.index]===group&&(!row||row.section===e.section)&&e.row%2===(row?.row||0)%2;
       const open=!!(all||pinned||e.link===selected||inGroup);
       e.link.toggleAttribute("data-pinned",pinned);
       e.link.toggleAttribute("data-current",e.link===selected);
@@ -185,7 +198,31 @@ window.mountHubCompactRail = function(rail,icons) {
     rail.classList.toggle("crAll",all);
     rail.classList.toggle("crNoHeads",!state.heads);
     for(const entry of entries)draw(entry);
+    layoutGroups(view);
     paint();
+  }
+  function layoutGroups(view){
+    const menu=panels.find(p=>p.id==="pnKvadrotron");
+    if(!menu)return;
+    const groups=[...menu.querySelectorAll(".kvGroup")];
+    if(!groups.length)return;
+    // Каждой группе оставляем ширину её самой длинной закреплённой подписи.
+    const start=positions[panels.indexOf(menu)]-10;
+    const widths=groups.map(group=>{
+      let size=112;
+      for(const e of entries)if(e.section===group&&state.pins.has(e.pin)){
+        size=Math.max(size,(e.row%2?13:45)+e.face.width.baseVal.value+4);
+      }
+      group.style.width=size+"px";
+      return size;
+    });
+    const room=view-start-width-49;
+    const cols=all?1:room>=widths[0]+widths[1]+widths[2]?4:room>=Math.max(widths[0],widths[2])?2:1;
+    menu.style.setProperty("--kv-cols",cols);
+    for(const e of entries)if(e.section){
+      const left=start+e.section.offsetLeft+(e.row%2?13:45);
+      e.link.toggleAttribute("data-left-label",!all&&left+e.face.width.baseVal.value>view-4&&left>view/2-29);
+    }
   }
   function refresh(){
     const press=(name,value)=>act(name).setAttribute("aria-pressed",String(value));
@@ -253,12 +290,13 @@ window.mountHubCompactRail = function(rail,icons) {
     const link=e.target.closest("a.hubPg");
     if(!link||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey)return;
     const entry=entries.find(x=>x.link===link);
-    if(!entry||all||state.pins.has(entry.name))return;
+    if(!entry||all||state.pins.has(entry.pin))return;
     // Только первый клик на самом значке закрепляет подпись. Клик по
     // тексту и повторный клик идут в штатный обработчик исходной ссылки.
-    if(e.detail && e.clientX>link.getBoundingClientRect().right)return;
+    const box=link.getBoundingClientRect();
+    if(e.detail&&(e.clientX>box.right||e.clientX<box.left))return;
     e.preventDefault();e.stopPropagation();
-    state.pins.add(entry.name);save();paint();
+    state.pins.add(entry.pin);save();layout();
   },true);
   field.addEventListener("keydown",e=>{
     if(e.key==="Enter"&&e.repeat)e.preventDefault();
@@ -309,6 +347,10 @@ window.mountHubCompactRail = function(rail,icons) {
   }
   window.addEventListener("blur",()=>{finish(true);preview(null)});
   host.classList.add("hubRailCompact");
+  document.fonts.ready.then(()=>{
+    for(const entry of entries)if(entry.section)entry.drawKey=null;
+    layout();
+  });
   new ResizeObserver(layout).observe(field);
   show(state.visible);
 };
