@@ -56,10 +56,11 @@ const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
 let abcMask=63,abcCache=null,faceMask=null,faceOutline=true;
 const attach=host.querySelector('#sq-attach'),faceBar=host.querySelector('#sq-faces');
 const shellPanel=host.querySelector('#sq-shells');
-const shells=shellPanel?CenterShells.mount(shellPanel,resize=>{
+const shells=shellPanel?CenterShells.mount(shellPanel,(resize,layoutOnly)=>{
+ if(layoutOnly){scheduleSpace();save();return}
  if(resize&&!viewLocked){viewScale=lastFitScale=0;magnify=1;pan3.x=pan3.y=0}
  abcCache=null;clearFace();syncABC();scheduleSpace();save();
-}):null;
+},kvCatalog.abcdef.pieceColors):null;
 const attaching=()=>shape==='pyramid6'&&faceMask!==null;
 if(attach){
  const change=mask=>{
@@ -2515,7 +2516,8 @@ function value(k){
 }
 function snapshot(){
  const state=shells?.snapshot();
- const shellState=state?{shellRadius:state.radius,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice}:{};
+ const shellState=state?{shellRadius:state.radius,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice,
+  shellAxis:state.axis,shellOffset:state.offset,shellCorners:state.corners,shellExpanded:state.expanded}:{};
  return {modelContent:{...shellState,level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
@@ -5666,11 +5668,17 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  const pivot=baseOrigin(),fitWhole=classic||preview||list[0].single;
  const px=fitWhole?(xmin+xmax)/2:projectPart(pivot,axes,0);
  const py=fitWhole?(ymin+ymax)/2:projectPart(pivot,axes,1);
- const fit=shape==='center'&&!preview&&w<500 ? .31 : .45;
- const fitScale=fit*Math.min(w/Math.max(px-xmin,xmax-px),h/Math.max(py-ymin,ymax-py));
+ const compact=shape==='center'&&!preview&&w<500;
+ let room=h;
+ if(compact){
+  const toolbar=host.querySelector('#sq-rotation-panel').getBoundingClientRect();
+  const top=toolbar.top-c.canvas.getBoundingClientRect().top;
+  if(toolbar.width>w/2&&top>h/2&&top<h)room=top;
+ }
+ const fitScale=Math.min((compact ? .31 : .45)*w/Math.max(px-xmin,xmax-px),.45*room/Math.max(py-ymin,ymax-py));
  const scale=projectionScale(state,fitScale);
  if(!classic&&!preview&&allFrames)keepViewScale();
- const {baseX,baseY}=placeFigure(state,axes,scale,w/2-px*scale,h/2-py*scale);
+ const {baseX,baseY}=placeFigure(state,axes,scale,w/2-px*scale,room/2-py*scale);
  if(!preview&&focusFace){
   focusFace=false;
   if(selectedFace&&list.includes(selectedFace.layer)){
@@ -6244,7 +6252,7 @@ function paintSpace(state=cameraState()){
   }
   if(abc){
    c.fillStyle=fg;
-   c.fillText(shape==='center'?'Покажите оболочку и включите нужные части A–F':rowLimit>64?'ABCDEF · выберите от 1 до 64 рядов':'Включите шахматку A–F',w/2,h/2);
+   c.fillText(shape==='center'?(shells.current.slice?'На этом срезе нет видимых кубиков':'Покажите оболочку и включите нужные части A–F'):rowLimit>64?'ABCDEF · выберите от 1 до 64 рядов':'Включите шахматку A–F',w/2,h/2);
    return;
   }
   if(black&&(source.length||!fieldParts.size))return;
@@ -7937,7 +7945,8 @@ function restore(state,useQuery=true){
  if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:abcShape(m.shape)||crossShape(m.shape)?m.shape:'single',direction,magnify:1,fold:false,overview:false});
  // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
  shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
- shells?.restore({radius:m.shellRadius,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice});
+ shells?.restore({radius:m.shellRadius,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice,
+  axis:m.shellAxis,offset:m.shellOffset,corners:m.shellCorners,expanded:m.shellExpanded});
  abcCache=null;
  fiveOpen=typeof m.fiveOpen==='boolean'?m.fiveOpen:undefined;
  fiveRow=Number.isInteger(m.fiveRow)&&m.fiveRow>=1&&m.fiveRow<=5?m.fiveRow:0;

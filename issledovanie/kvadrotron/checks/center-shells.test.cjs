@@ -54,3 +54,90 @@ test('Из центра · скрытие произвольных слоёв, �
  assert.ok(outer.cubes.every(c=>c.shell===3));
  assert.deepEqual(model({radius:2,hidden:[0,1,2]}),{count:0,cubes:[]});
 });
+test('Из центра · срезы X, Y, Z совпадают с фильтрацией полного объёма',()=>{
+ const radius=3;
+ const byPosition=(a,b)=>a.x-b.x||a.y-b.y||a.z-b.z;
+ for(const mask of [63,1,2,4,8,16,32,37,0]){
+  const full=model({radius,mask}).cubes;
+  for(const hidden of [[],[0,2],[1,3]])for(const axis of ['X','Y','Z']){
+   const key=axis.toLowerCase();
+   for(let offset=-radius;offset<=radius;offset++){
+    const expected=full.filter(c=>c[key]===offset&&!hidden.includes(c.shell)).sort(byPosition);
+    const params={radius,mask,hidden,slice:true,axis,offset};
+    const actual=model(params,true);
+    assert.equal(actual.count,expected.length,JSON.stringify(params));
+    assert.deepEqual(actual.cubes.sort(byPosition),expected,JSON.stringify(params));
+   }
+  }
+ }
+});
+test('Из центра · крайние срезы, ограничение смещения и скрытая грань',()=>{
+ for(const axis of ['X','Y','Z'])for(const sign of [-1,1]){
+  const params={radius:4,slice:true,axis,offset:sign*4};
+  const edge=model(params);
+  assert.equal(edge.count,81);
+  assert.ok(edge.cubes.every(c=>c[axis.toLowerCase()]===sign*4&&c.shell===4));
+  const beyond={...params,offset:sign*100};
+  assert.equal(state(beyond).offset,sign*4);
+  assert.deepEqual(model(beyond),edge);
+  assert.deepEqual(model({...params,hidden:[4]}),{count:0,cubes:[]});
+  assert.deepEqual(model({...params,radius:0}),model({radius:0}));
+ }
+});
+test('Из центра · старое сохранение без оси и смещения открывает центральный срез Y',()=>{
+ const saved={radius:4,hidden:[1,3],slice:true};
+ assert.equal(state(saved).axis,'Y');
+ assert.equal(state(saved).offset,0);
+ assert.deepEqual(model(saved),model({...saved,axis:'Y',offset:0}));
+ assert.deepEqual(model({...saved,axis:'X',offset:2,slice:false}),model({radius:4,hidden:[1,3]}));
+});
+test('Из центра · выбор углов A–F даёт объединение дочерних пирамид на шести гранях',()=>{
+ const radius=4;
+ // Строим от дочерних вершин с шагом 2, не используя алгоритм отбора на грани.
+ for(const corners of ['A1.A3.B2','A1.B2.C3.D4.E1.F2','A4.B3.C2.D1.E4.F3','A2.B1.C4.D3.E2.F1','A3.B4.C1.D2.E3.F4']){
+  const expected=new Map();
+  for(const [i,[dx,dz]] of [[0,0],[0,0],[-1,0],[1,0],[0,-1],[0,1]].entries()){
+   const selected=corners.split('.').filter(c=>c[0]===colors[i]).map(c=>Number(c[1]));
+   function add(x,y,z){
+    for(const sign of [-1,1])for(const p of [[x,sign*y,z],[sign*y,x,z],[x,z,sign*y]]){
+     const key=p.join();
+     if(!expected.has(key))expected.set(key,new Set());
+     expected.get(key).add(colors[i]);
+    }
+   }
+   const start=i?1:0;
+   add(dx,start,dz);
+   for(const c of selected.length?selected:[1,2,3,4]){
+    for(let d=0;d<radius-start;d++)for(let u=-d;u<=d;u+=2)for(let v=-d;v<=d;v+=2){
+     add(dx+(c%2?-1:1)+u,start+1+d,dz+(c<3?-1:1)+v);
+    }
+   }
+  }
+  const {cubes,count}=model({radius,corners},true);
+  assert.equal(count,expected.size);
+  for(const {x,y,z,members} of cubes){
+   const key=[x,y,z].join();
+   assert.equal(members,[...expected.get(key)].join(''),key+' '+corners);
+   expected.delete(key);
+  }
+  assert.equal(expected.size,0);
+  for(const axis of ['X','Y','Z']){
+   const cut=model({radius,corners,axis,slice:true,offset:-2,hidden:[3]},true);
+   const wanted=cubes.filter(c=>c[axis.toLowerCase()]===-2&&c.shell!==3);
+   assert.equal(cut.count,wanted.length);
+   assert.deepEqual(new Set(cut.cubes),new Set(wanted));
+  }
+ }
+ assert.deepEqual(model({radius,corners:'A1.A2.A3.A4'}),model({radius}));
+});
+test('Из центра · непрозрачная сборка сохраняет все открытые грани при выборе углов',()=>{
+ const params={radius:11,corners:'A1.B2.C3.D4.E1.F2',hidden:[6,9]};
+ const full=model(params),render=model(params,true);
+ const keys=({cubes})=>new Set(cubes.map(c=>[c.x,c.y,c.z].join()));
+ const all=keys(full),drawn=keys(render);
+ assert.equal(render.count,full.count);
+ assert.ok(drawn.size<all.size);
+ for(const {x,y,z} of full.cubes)if(!drawn.has([x,y,z].join())){
+  for(const d of [-1,1])for(const p of [[x+d,y,z],[x,y+d,z],[x,y,z+d]])assert.ok(all.has(p.join()));
+ }
+});

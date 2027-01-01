@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=290',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=291',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -109,6 +109,7 @@
  ]);
  group('ABCDEF в основном 3D',first,[
   ['&radius=4#abcdef-center','Из центра · 9³ · 729 кубиков'],
+  ['&radius=4&corners=A1.A3.B2&slice=X&offset=-2#abcdef-center','Из центра · Срез X = −2 · Углы A1, A3 и B2'],
   ['#abcdef','Пирамида · 455 кубиков'],['#abcdef-six','Шесть направлений · 595 кубиков'],
   ['&rows=17&path=1#abcdef','Путь чисел 1–16'],['&rows=8&path=1&bits=1001100#abcdef','Зеркальные пары 1001100'],
   ['&rows=8&path=1&bits=1001100#abcdef-six','Пары 1001100 в шести направлениях']
