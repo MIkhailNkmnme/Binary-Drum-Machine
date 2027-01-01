@@ -395,7 +395,7 @@ function createSpiralSearch(dialog,host){
  function frameKeys(state){
   if(state[0]!=='pend'||!state[5])return step=>step;
   const k=state[5];
-  if(state[2]===spiralPendulumLength(state[1],k,state[7]==='rhomb'))state[2]=0;
+  if(state[2]===spiralPendulumLength(state[1],k,state[7]==='rhomb'||state.includes('bottom=0')))state[2]=0;
   state[5]=0;
   return step=>k+'/'+step;
  }

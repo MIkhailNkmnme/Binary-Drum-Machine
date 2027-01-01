@@ -60,7 +60,21 @@ const kvSpiral=(()=>{
  const alternateButtons=[...dialog.querySelectorAll('[data-alternate]')];
  let alternate=0; // First pane of the active pair, 1 (A/B) or 3 (A+B/XOR).
  let timer=null,pending=false,spiralDue=false,hover=null,returnHash='';
- let sourceGap=1,pendLimit;
+ let sourceGap=1,pendLimit,imported=null,columns=null,zeroBottom=false,topHeight=0;
+ const bottomButton=dialog.querySelector('#sp-zero-bottom'),mayOpen=dialog.querySelector('#sp-may-open');
+ kinds.set('may-frame','Кадр Маятника');
+ let editCode='';
+ mayOpen.onclick=()=>{
+  const url=new URL('../../mayatnik/Zerkalius-mayatnik.html?v=1112',location.href);
+  if(source==='may-frame'&&editCode)url.hash='s='+editCode;
+  window.open(url.href,'_blank','noopener');
+ };
+ bottomButton.onclick=()=>{
+  zeroBottom=!zeroBottom;pendLimit=undefined;
+  if(zeroBottom&&emptySource)dialog.querySelector('#sp-view-source').click();
+  readSource(source,size.value,undefined,step,wordPage);
+  save();
+ };
 
  // В развёртке −1 строка i содержит i следов и конечный 0.
  // Нечётные идут влево от X=0, чётные вправо. Читаем слева направо.
@@ -124,7 +138,7 @@ const kvSpiral=(()=>{
   if(liveStep===undefined){setPitch(0,overview);pendulum.stopAll()}
   source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
   const fromTable=tableKinds.has(source),isPend=source==='pend';
-  pendulum.show(isPend);sourceGap=1;
+  pendulum.show(isPend);sourceGap=1;columns=null;
   let generated;
   const carpet=source==='serp-carpet',serpi=source.startsWith('serp');
   const isWord=source==='fib-word';
@@ -137,10 +151,14 @@ const kvSpiral=(()=>{
   const defaults={initial:8,fib:256,'serp-carpet':3};
   const dim=isWord?(positive(n)?String(BigInt(n)):'17'):number(n,1,+size.max,defaults[source]??(serpi?32:39));
   size.setCustomValidity('');size.value=dim;
-  get('dimension').hidden=source==='custom'||isCycle(source)||fromTable;
+  get('dimension').hidden=source==='may-frame'||source==='custom'||isCycle(source)||fromTable;
   get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||source==='serp-down'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
-  if(isPend){
-   generated=pendulum.read(dim);rows=generated.rows;sourceGap=generated.gap;
+  if(source==='may-frame'){
+   rows=imported.rows;columns=imported.columns;
+   generated={title:'Маятник · кадр '+imported.frame};
+   size.value=rows.length;
+  }else if(isPend){
+   generated=pendulum.read(dim,zeroBottom);rows=generated.rows;sourceGap=generated.gap;
   }else if(source==='triangle')rows=unfold(dim);
   else if(source==='initial')rows=extend(ZZ_INITIAL_ROWS.slice(0,dim),dim);
   else if(isCycle(source))rows=SpiralLayout.cycleRows(cyclePeriod,dim);
@@ -164,10 +182,22 @@ const kvSpiral=(()=>{
    const wrap=Math.max(64,Math.ceil(Math.sqrt(input.join('').length)));
    rows=input.flatMap(line=>Array.from({length:Math.ceil(line.length/wrap)},(_,i)=>line.slice(i*wrap,(i+1)*wrap)));
   }
-  width=source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,1+(line.length-1)*sourceGap),0);
+  const diamond=source==='serp-rhomb'||source==='serp-down';
+  topHeight=diamond||isPend&&pendulum.state()[2]==='rhomb'?dim:rows.length;
+  if(zeroBottom){
+   try{
+    rows=SpiralFrame.zeroBottom(diamond?rows.slice(0,dim):rows);
+    if(columns)columns=columns.concat(columns.slice(0,-1).reverse());
+   }catch(error){zeroBottom=false;alert(error.message)}
+  }
+  bottomButton.setAttribute('aria-pressed',String(zeroBottom));
+  mayOpen.firstElementChild.textContent=source==='may-frame'&&editCode?'К настройкам ↗':'Настроить ↗';
+  mayOpen.title=source==='may-frame'&&editCode?'Открыть исходный кадр со всеми настройками Маятника':
+    'Полный Маятник · Выберите построение и нажмите «Экспорт → В спирали»';
+  width=columns?imported.width:source==='triangle'?2*dim:rows.reduce((w,line)=>Math.max(w,1+(line.length-1)*sourceGap),0);
   if(source==='triangle')axis=dim%2?dim:dim-1;
   get('custom').setAttribute('aria-pressed',source==='custom');
-  const title='Источник · '+(source==='custom'?'Своя':generated?.title||tableKinds.get(source)||kinds.get(source));
+  const title='Источник · '+(source==='custom'?'Своя':generated?.title||tableKinds.get(source)||kinds.get(source))+(zeroBottom?' · Низ нулями':'');
   fields[0].canvas.setAttribute('aria-label',title);
   syncSingle();
   starts=[];let start=0;
@@ -176,7 +206,8 @@ const kvSpiral=(()=>{
   // The bit keeps its source row through both shifts and the reflection.
   rowByBit=new Uint16Array(bits.length);
   let offset=0;
-  (wordPage?.lines??rows).forEach((row,y)=>{
+  const colorRows=wordPage&&zeroBottom?wordPage.lines.concat(rows.slice(topHeight)):wordPage?.lines??rows;
+  colorRows.forEach((row,y)=>{
    rowByBit.fill(y,offset,offset+row.length);offset+=row.length;
   });
   length.max=limit.max=bits.length;
@@ -871,7 +902,15 @@ const kvSpiral=(()=>{
  const indexA=p=>slots[p]<0?-1:mod(slots[p]+shiftA(),count);
  const indexB=p=>{const i=slots[reflect(p)];return i<0?-1:mod(i-step,count)};
  // Левый край задаёт последнее нечётное число, правый — последнее чётное.
- const sourceX=i=>source==='triangle'?axis-(i%2?i:0):(width-1-(rows[i].length-1)*sourceGap)/2;
+ function sourceX(i){
+  if(columns)return 0;
+  if(source==='triangle'){
+   const y=zeroBottom&&i>=topHeight?rows.length-1-i:i;
+   return axis-(y%2?y:0);
+  }
+  return (width-1-(rows[i].length-1)*sourceGap)/2;
+ }
+ const sourceOffset=(y,x)=>columns?columns[y][x]:x*sourceGap;
 
  // Размер задаём в пикселях одной клетки. У четырёх проекций общий
  // центр в координатах решётки. У исходных строк своя система координат.
@@ -1671,7 +1710,7 @@ const kvSpiral=(()=>{
   if(hover){
    for(const id of new Set([a,b]))if(id>=0&&(!emptySource||bits[id]!=='0')){
     const row=starts.findLastIndex(start=>start<=id);
-    mark(fields[0],sourceX(row)+(id-starts[row])*sourceGap,row);
+    mark(fields[0],sourceX(row)+sourceOffset(row,id-starts[row]),row);
    }
    const place=k=>k<count-layout.capacity?-1:positions[k%layout.capacity];
    const pa=p??place(mod(selected-shiftA(),count));
@@ -1731,7 +1770,7 @@ const kvSpiral=(()=>{
   }
   const last=hover;hover=null;
   if(i===0&&rows[y]){
-   const col=Math.floor(x-sourceX(y))/sourceGap,id=starts[y]+col;
+   const col=columns?columns[y].indexOf(Math.floor(x)):Math.floor(x-sourceX(y))/sourceGap,id=starts[y]+col;
    if(Number.isInteger(col)&&col>=0&&col<rows[y].length&&id<count&&(!emptySource||bits[id]!=='0'))hover={id};
   }else if(i&&x>=0&&x<side&&y>=0&&y<side){
    const p=y*side+Math.floor(x);
@@ -1860,15 +1899,15 @@ const kvSpiral=(()=>{
    rows.forEach((row,y)=>{
     if(!src.dense&&(src.y+y*src.u>=src.H||src.y+(y+1)*src.u<=0))return;
     const left=sourceX(y);
-    const from=src.dense?0:Math.max(0,Math.floor((-src.x/src.u-left)/sourceGap));
-    const end=src.dense?row.length:Math.min(row.length,Math.ceil(((src.W-src.x)/src.u-left)/sourceGap));
+    const from=src.dense||columns?0:Math.max(0,Math.floor((-src.x/src.u-left)/sourceGap));
+    const end=src.dense||columns?row.length:Math.min(row.length,Math.ceil(((src.W-src.x)/src.u-left)/sourceGap));
     for(let x=from;x<end&&starts[y]+x<count;x++){
      if(emptySource&&row[x]==='0')continue;
      const color=rowColors?rowPaint.tone(starts[y]+x,row[x],flip):(row[x]==='1')!==flip?slot.src1:slot.src0;
      if(src.dense){
-      const pos=2*(y*width+left+x*sourceGap);
+      const pos=2*(y*width+left+sourceOffset(y,x));
       src.pixels[pos]=src.pixels[pos+1]=rgba[color];
-     }else cell(src,left+x*sourceGap,y,ink[color],row[x]);
+     }else cell(src,left+sourceOffset(y,x),y,ink[color],row[x]);
     }
    });
   }
@@ -2046,12 +2085,12 @@ const kvSpiral=(()=>{
  }
  dialog.querySelector('#sp-sources').onclick=()=>{
   const n=source.startsWith('serp')&&source!=='serp-carpet'?+size.value:5;
-  window.open('../spiral-512/?v=50&depth='+n+'#sources','_blank','noopener');
+  window.open('../spiral-512/index.html?v=52&depth='+n+'#sources','_blank','noopener');
  };
  // Copy the current frame into the new tab only. Its construction clock
  // stays independent of both players, even if the pendulum keeps moving.
  dialog.querySelector('#sp-build').onclick=()=>{
-  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/?v=50&source=current#build',location.href),bAxis.id));
+  const url=layout.write(SpiralAxis.write(new URL('../spiral-512/index.html?v=52&source=current#build',location.href),bAxis.id));
   const tab=window.open('','_blank');
   try{
    (tab||window).sessionStorage.setItem('kvadrotron:build:v1',JSON.stringify({
@@ -2069,10 +2108,12 @@ const kvSpiral=(()=>{
   const n=wordPage?String(wordPage.total):size.value;
   const state=[source,Number.isSafeInteger(+n)?+n:n,count,motion,step];
   if(wordPage&&(wordPage.first!==1n||wordPage.bit!==1n))state.push(wordPage.first+'.'+wordPage.bit);
+  if(source==='may-frame')state.push(imported.token);
   if(source==='custom')state.push(custom.join('.'));
   if(isCycle(source))state.push(cyclePeriod);
   if(tableKinds.has(source))state.push(tableCode);
   if(source==='pend')state.push(...pendulum.state());
+  if(zeroBottom)state.push('bottom=0');
   return state;
  }
  // Keep historical searches and centre snapshots distinct without
@@ -2084,7 +2125,7 @@ const kvSpiral=(()=>{
  function currentState(){
   const state=stateOfFrame();
   // A short pendulum frame may temporarily contain fewer bits than the user's cap.
-  if(source==='pend'&&pendLimit&&count===bits.length)state.push(pendLimit);
+  if(source==='pend'&&pendLimit&&count===bits.length)state.splice(8,0,pendLimit);
   return state;
  }
  const share=byId('sp-link');
@@ -2094,7 +2135,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','289');params.set('grid',cellGrid?'1':'0');
+  params.set('v','304');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2134,12 +2175,23 @@ const kvSpiral=(()=>{
   if(tag)state=state.slice(0,-1);
   const squareTag=Array.isArray(state)&&state.at(-1)==='square=1';
   if(squareTag)state=state.slice(0,-1);
+  zeroBottom=Array.isArray(state)&&state.at(-1)==='bottom=0';
+  if(zeroBottom)state=state.slice(0,-1);
   const axisParam=new URLSearchParams(location.search).get('bAxis');
   setAxis(tag?tag[1]:restoring?'diag':axisParam,restoring||!!tag);
   keepSquare=squareTag||(!restoring&&new URLSearchParams(location.search).get('square')==='1');
   const [src,n,take,mode,at,text]=Array.isArray(state)?state:[];
   showPanel(null);
   let error='';
+  if(src==='may-frame'){
+   editCode='';
+   try{imported=SpiralFrame.decode(text)}
+   catch{error='Не удалось прочитать кадр Маятника.'}
+   try{
+    const back=JSON.parse(sessionStorage.getItem('kvadrotron:may-return'));
+    if(back?.token===text&&/^[01]\.[A-Za-z0-9_-]+$/.test(back.code))editCode=back.code;
+   }catch{}
+  }
   if(tableKinds.has(src)){
    tableLine=decodeTable(text);
    if(!tableLine)error='В ссылке неверная строка таблицы.';
@@ -2264,7 +2316,7 @@ const kvSpiral=(()=>{
   showPanel(null);
   if(kind==='pend'){
    if(source!=='pend'){
-    const rowsCount=source==='triangle'?rows.length:source==='custom'||tableKinds.has(source)||source==='serp-carpet'?32:+size.value;
+    const rowsCount=source==='triangle'?topHeight:source==='custom'||tableKinds.has(source)||source==='serp-carpet'?32:+size.value;
     const previous=step;
     readSource('pend',rowsCount);move(previous);save();
    }
@@ -2275,7 +2327,7 @@ const kvSpiral=(()=>{
   // Для сравнения источников сохраняем число рядов в пределах нового режима.
   const byRows=kind==='fib'||kind==='fib-word'||kind.startsWith('serp')&&kind!=='serp-carpet';
   const n=byRows&&source!=='serp-carpet'&&source!=='custom'&&!tableKinds.has(source)
-   ?(source==='triangle'?rows.length:+size.value):undefined;
+   ?(source==='triangle'?topHeight:+size.value):undefined;
   readSource(kind,n);save();
  };
  for(const b of dialog.querySelectorAll('[data-motion]'))b.onclick=()=>{
@@ -2453,7 +2505,7 @@ const kvSpiral=(()=>{
    const values=new Int8Array(w*rows.length).fill(-1);
    rows.forEach((row,y)=>{
     const offset=y*w+sourceX(y)*scale;
-    for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')values[offset+x*scale*sourceGap]=+row[x];
+    for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')values[offset+scale*sourceOffset(y,x)]=+row[x];
    });
    return {width:w,height:rows.length,values,scale};
   }
@@ -2556,7 +2608,7 @@ const kvSpiral=(()=>{
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='bold '+Math.max(8,Math.floor(srcUnit*.52))+'px monospace';
   rows.forEach((row,y)=>{
-   for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')cell(maps[0],sourceX(y)+x*sourceGap,y,palette[rowColors?rowPaint.tone(starts[y]+x,row[x],false):slot.src0+(+row[x])],row[x]);
+   for(let x=0;x<row.length&&starts[y]+x<count;x++)if(!emptySource||row[x]!=='0')cell(maps[0],sourceX(y)+sourceOffset(y,x),y,palette[rowColors?rowPaint.tone(starts[y]+x,row[x],false):slot.src0+(+row[x])],row[x]);
   });
   ctx.font='bold '+Math.max(8,Math.floor(unit*.52))+'px monospace';
   for(let k=0;k<slots.length;k++){
@@ -2636,6 +2688,7 @@ const kvSpiral=(()=>{
   pendulum.stopAll();save();
  }
  const pendulum=mountSpiralPendulum(dialog,{
+  clearBottom:()=>{zeroBottom=false;pendLimit=undefined},
   ready:canAdvance,queue:queuePaint,playing:()=>!!timer,
   start:()=>setPlaying(true),stop,stride,save,update:updatePendulum
  });
@@ -2715,7 +2768,7 @@ const kvSpiral=(()=>{
   showDigits:()=>cellDigits,
   plane,draw:schedule,playing:()=>!!timer,toggle:()=>play.click(),step:delta=>jump(step+delta,'turn'),
   assembly:assembly.active,leaveAssembly:assembly.toggle,
-  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:sourceText().join('\n')+'\n'}),
+  input:()=>({state:withAxis(stateOfFrame()),bAxis:bAxis.id,keepSquare,text:(zeroBottom?rows:sourceText()).join('\n')+'\n'}),
   stop:pausePlayers,
   restore(state,at,mode){const target=state.slice();target[3]=mode;target[4]=at;open(target,true);save()}
  });

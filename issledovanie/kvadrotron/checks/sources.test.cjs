@@ -3,6 +3,30 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {sierpinski,fibonacci,fibonacciWords}=require('../spiral-sources.js');
 
+const frame=require('../spiral-frame.js');
+test('Снимок Маятника · нули и пропуски различаются, строки и столбцы сохраняются',()=>{
+ const bits=['..1..','.0.1.','.....','01010'];
+ const {token,count}=frame.encode(5,4,19,(x,y)=>bits[y][x]==='.'?-1:+bits[y][x]);
+ const result=frame.decode(token);
+ assert.deepEqual(result.rows,['1','01','','01010']);
+ assert.deepEqual(result.columns,[[2],[1,3],[],[0,1,2,3,4]]);
+ assert.equal(result.frame,19);assert.equal(result.count,8);assert.equal(count,8);
+ for(let width=1;width<=9;width++){
+  const row='011010011'.slice(0,width);
+  assert.deepEqual(frame.decode(frame.encode(width,1,0,x=>+row[x]).token).rows,[row]);
+ }
+ assert.throws(()=>frame.encode(5,1,0,()=>-1));
+ assert.throws(()=>frame.decode(token.slice(0,-1)));
+ assert.throws(()=>frame.decode('999999.999999.1.a'));
+});
+test('Низ нулями · ряды сужаются в обратном порядке без повтора середины',()=>{
+ const top=['10','0110','101001'];
+ assert.deepEqual(frame.zeroBottom(top),[...top,'0000','00']);
+ assert.deepEqual(frame.zeroBottom(['101']),['101']);
+ const big=Array.from({length:512},(_,i)=>'1'.repeat(1023+2*i));
+ assert.equal(frame.zeroBottom(big).join('').length,1568771);
+ assert.throws(()=>frame.zeroBottom(['0'.repeat(800000),'0']));
+});
 test('Ромб вниз · общий средний ряд и продолжение без отражения',()=>{
  assert.deepEqual(sierpinski('serp-down',1),['1']);
  const top=['1','101','10001','1010101'];

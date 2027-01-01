@@ -141,7 +141,7 @@ function mountSpiralGroups(dialog,enclosures){
  const dim=q('[data-dimension]');
  const heading=q('#sp-heading');
  nav.prepend(heading);
- const sourceGroup=group('source','источник','#8ce2ff',[q('#sp-build'),q('#sp-sources'),...source.querySelectorAll('[data-source],[data-custom]')]);
+ const sourceGroup=group('source','источник','#8ce2ff',[q('#sp-build'),q('#sp-sources'),...source.querySelectorAll('[data-source],[data-custom],#sp-may-open,#sp-zero-bottom')]);
  const sizeGroup=group('size','размер','#bdaaff',[dim,q('[data-word-window]'),length,q('[data-length-slider]'),q('[data-full]'),q('#sp-square')]);
  group('move','движение','#ff9fad',[...motion.children]);
  const screenMenu=group('screen','экран','#94c4ff',[

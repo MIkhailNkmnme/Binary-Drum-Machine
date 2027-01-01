@@ -213,7 +213,7 @@
       button('bLiveRec', 'record'), button('bLiveFull', 'field'), button('bLiveInset', 'grid4'), button('bLiveHide', 'cross'), control('liveRecordStatus')
     ] }] : []),
     { id: 'export', title: 'Экспорт', color: GROUP_COLOURS['rail:export'], items: [
-      button('bShareLink','link'),button('bPaintSave','save'),button('bPaintOpen','load'),button('bFrameWindow','corners'),
+      button('bShareLink','link'),button('bPaintSave','save'),button('bPaintOpen','load'),button('bFrameWindow','corners'),button('bToSpiral','steps'),
       button('bPng', 'image'), button('bPngJournal','image'), button('bRec', 'record'), button('bGif','record'), button('bTxt', 'save'), button('bDiag', 'steps') ] }
   ];
   if(window.MayatnikListening)groups.push({id:'listening',title:'Музыка',color:GROUP_COLOURS['rail:listening'],items:[

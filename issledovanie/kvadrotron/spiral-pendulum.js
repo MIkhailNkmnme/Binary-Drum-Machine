@@ -83,7 +83,8 @@ function mountSpiralPendulum(dialog,host){
   order.value=state[6]==='pendR'?'pendR':'pend';
   mirrored=state[7]==='rhomb';
  }
- function read(height){
+ function read(height,zeroBottom=false){
+  if(zeroBottom)mirrored=false;
   n=height;limit=2*n-1;k=clamp(k,1,limit);
   const {lines,gap}=source(n,order.value,k);
   if(mirrored)for(let i=n-2;i>=0;i--)lines.push(lines[i]);
@@ -145,7 +146,7 @@ function mountSpiralPendulum(dialog,host){
   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}};
  }
  order.onchange=()=>{host.update(n,0);host.save()};
- rhomb.onclick=()=>{mirrored=!mirrored;host.update(n,0);host.save()};
+ rhomb.onclick=()=>{host.clearBottom();mirrored=!mirrored;host.update(n,0);host.save()};
  // Keep the player inside the usable part of the view after resizing,
  // switching fields, changing the assembly toolbar or entering fullscreen.
  const grip=el('drag'),head=grip.parentElement;

@@ -13,7 +13,11 @@ function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,p
   try{
    const data=JSON.parse(sessionStorage.getItem('kvadrotron:build:v1'));
    const length=data.rows.join('').length;
-   if(data.rows.every(row=>/^[01]+$/.test(row))&&data.state[2]>0&&data.state[2]<=length&&
+   if(data.state[0]==='may-frame'){
+    const {columns}=SpiralFrame.decode(data.state[5]);
+    data.columns=data.state.includes('bottom=0')?columns.concat(columns.slice(0,-1).reverse()):columns;
+   }
+   if(data.rows.every(row=>/^[01]*$/.test(row))&&data.state[2]>0&&data.state[2]<=length&&
       data.offsets.length===data.rows.length&&data.width>0&&data.gap>0){
     snapshot=data;
     if(data.state[2]<length)source.add(new Option('Выбрано · '+fmt(data.state[2])+' из '+fmt(length),'limited'),0);
@@ -93,7 +97,7 @@ function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,p
   const state=current()?[...snapshot.state]:['serp',lines.length,n];
   state[2]=n;
   state[3]=only.checked?'mirror':'both';state[4]=s;
-  el('return').href=link(new URL('../kvadrotron/?v=252&overview=1#spiral/'+state.join('/'),location.href));
+  el('return').href=link(new URL('../kvadrotron/spiral-1.html?v=304&overview=1#spiral/'+state.join('/'),location.href));
  }
  function square(ctx,size){
   if(ctx.canvas.width!==size||ctx.canvas.height!==size)ctx.canvas.width=ctx.canvas.height=size;
@@ -126,7 +130,7 @@ function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,p
  // Draw the original geometry once. Use even pitches for half-cell starts.
  function prepareFeed(){
   const width=current()?snapshot.width:lines.length;
-  const gap=current()?snapshot.gap:1;
+  const gap=current()?snapshot.gap:1,columns=current()?snapshot.columns:null;
   const offsets=current()?snapshot.offsets:lines.map(row=>(width-row.length)/2);
   const span=Math.max(width,lines.length),pitch=Math.max(2,2*Math.floor(270/span));
   const preview=document.createElement('canvas');
@@ -138,13 +142,13 @@ function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,p
    const row=lines[y];
    for(let j=0;j<row.length;j++){
     const outside=starts[y]+j>=n;
-    tile(ctx,(offsets[y]+j*gap)*pitch,y*pitch,pitch,outside?empty:row[j]==='1'?'#94e3cd':grey,labels?row[j]:null,outside||row[j]==='0');
+    tile(ctx,(offsets[y]+(columns?columns[y][j]:j*gap))*pitch,y*pitch,pitch,outside?empty:row[j]==='1'?'#94e3cd':grey,labels?row[j]:null,outside||row[j]==='0');
    }
   }
-  feed={preview,span,offsets,pitch,gap};
+  feed={preview,span,offsets,pitch,gap,columns};
  }
  function showFeed(i,j){
-  const ctx=el('input').getContext('2d'),{preview,span,offsets,pitch,gap}=feed;
+  const ctx=el('input').getContext('2d'),{preview,span,offsets,pitch,gap,columns}=feed;
   const size=Math.min(600,span*pitch),ratio=size/(span*pitch),u=pitch*ratio;
   const left=(size-preview.width*ratio)/2,top=(size-preview.height*ratio)/2;
   square(ctx,size);
@@ -155,17 +159,18 @@ function mountSpiralConstruction({rows,spiral,large,blue,pink,gold,violet,grey,p
    const y=starts.findLastIndex(k=>k<=index),x=index-starts[y];
    out.textContent='Индекс '+fmt(index)+' · ряд '+(y+1)+' · бит '+(x+1)+' → '+stream[index];
    if(id==='b'&&i===j)continue;
-   mark(ctx,left+(offsets[y]+x*gap)*u,top+y*u,u,i===j?gold:color);
+   mark(ctx,left+(offsets[y]+(columns?columns[y][x]:x*gap))*u,top+y*u,u,i===j?gold:color);
   }
  }
  // Map a click back through the source layout, including the gaps of a rhombus.
  el('input').onclick=e=>{
-  const rect=e.currentTarget.getBoundingClientRect(),{span,offsets,gap,preview,pitch}=feed;
+  const rect=e.currentTarget.getBoundingClientRect(),{span,offsets,gap,preview,pitch,columns}=feed;
   const y=Math.floor((e.clientY-rect.top)/rect.height*span-(span-lines.length)/2);
   if(y<0||y>=lines.length)return;
   const x=Math.floor((e.clientX-rect.left)/rect.width*span-(span-preview.width/pitch)/2-offsets[y]);
-  if(x<0||x%gap||x/gap>=lines[y].length)return;
-  const index=starts[y]+x/gap;
+  const col=columns?columns[y].indexOf(x):x/gap;
+  if(col<0||!Number.isInteger(col)||col>=lines[y].length)return;
+  const index=starts[y]+col;
   if(index>=n)return;
   const slot=e.shiftKey?(index+s)%n:(index+n-(only.checked?0:s))%n;
   jump(slot+1);

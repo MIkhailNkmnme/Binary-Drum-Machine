@@ -1,3 +1,4 @@
+<!-- МАЯ · v1.112 · Экспорт текущего кадра в Спирали. -->
 <!-- МАЯ-КВТ · v1.111 · Ромб в заготовках на 256 и 384 ряда. -->
 <!-- МАЯ-КВТ-256 · v1.110 · Заготовка Кватроскопа I в обычном Маятнике. -->
 <!-- ХАБ-ПУЛЬТ-20261130 · v1.109 · Версия общего модуля записи. -->
@@ -109,7 +110,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="logo-horrohorius-circle.svg?v=137">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Маятнкъ — v1.111</title>
+<title>Zerkalius Маятнкъ — v1.112</title>
 <!--
   ═══ МАЯТНИК (заведён 2026-10-11) ═════════════════════════════════════
   Перенос макросов ТРЕУГСЖАТИЯ из _pzl.xlsm (кнопки «Вниз», «вправо», «лево», «лево-право», «Анимация»
@@ -266,7 +267,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <body data-mi-scope="mayatnik" data-may-number-standard="229" data-may-template-axis-actions data-may-frame-zoom>
 <header>
   <button id="mayMenu" class="gz-hx" aria-expanded="true" aria-controls="mayatnikRail"><span>☰ Меню</span></button>
-  <div class="may-brand"><div id="mayBrandHubSlot"></div><div class="may-brand-title"><h1 id="appTitle">Маятнкъ</h1><span class="ver">1.111</span></div><canvas class="may-logo" width="78" height="78" role="img" aria-label="Хоррохориус: бипирамида со сквозными вырезами" title="Хоррохориус · бипирамида со сквозными вырезами" data-no-rec></canvas></div>
+  <div class="may-brand"><div id="mayBrandHubSlot"></div><div class="may-brand-title"><h1 id="appTitle">Маятнкъ</h1><span class="ver">1.112</span></div><canvas class="may-logo" width="78" height="78" role="img" aria-label="Хоррохориус: бипирамида со сквозными вырезами" title="Хоррохориус · бипирамида со сквозными вырезами" data-no-rec></canvas></div>
   <a id="mayRhombLab" class="gz-hx" href="romb.html" target="_blank" rel="noopener" title="Открыть Ромбовый Маятник в новой вкладке" aria-label="Открыть Ромбовый Маятник">
     <span class="gz-ic" aria-hidden="true">◇</span><span class="gz-nm">Ромбовый</span>
   </a>
@@ -447,6 +448,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
     <button id="bLiveInset" aria-pressed="false" data-mi-short="Рамка 2" title="Вторая рамка: та же высота, четверть ширины. Включается и выключается во время записи, накладывается справа">Рамка 2</button>
     <button id="bLiveHide" data-mi-short="Убрать рамки" title="Убрать рамки после остановки записи · Esc">Убрать рамки</button>
     <span id="liveRecordStatus" role="status" style="max-width:120px;white-space:normal;overflow-wrap:anywhere" hidden></span>
+    <button id="bToSpiral" data-mi-short="В спирали ↗" title="Открыть текущий кадр Маятника в Спиралях. Нули и единицы читаются по строкам, пустые клетки пропускаются.">В спирали ↗</button>
     <button id="bTxt" title="Строки поля текстом: 0 и 1, пустые клетки — точка">Строки .txt</button>
     <button id="bDiag" title="Ромбы построчно: у каждой решётки (чётная — вершины 0, ±2…, нечётная — ±1, ±3…) ромбы стоят рядами по диагоналям. В файле — правые диагонали ↘ и левые ↙ обеих решёток; строка — одна диагональ сверху вниз, диагонали слева направо. Текущий кадр, окно показа">Диагонали .txt</button>
     <a id="mirrorLink" href="../zazerkalius/Zerkalius-zazerkalius.html?mayatnik=1#zerkalius" style="color:var(--acc)">Зеркальный маятник</a>
@@ -632,6 +634,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="mayatnik-wolfram.js?v=1035"></script>
 <script src="rhomb-kvadroskop.js?v=1111"></script>
 <script src="mayatnik-kvatroskop.js?v=1111"></script>
+<script src="../issledovanie/kvadrotron/spiral-frame.js?v=304"></script>
 <script src="mayatnik-core.js?v=1106"></script>
 <script src="mayatnik-invert.js?v=888"></script>
 <script src="mayatnik-heat.js?v=885"></script>
@@ -11372,6 +11375,30 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
   $('frame').addEventListener('input', () => { const t = +$('frame').value; $('frameV').textContent = t; if (f && f.val.length <= 2e6) goTo(t); });
   $('frame').addEventListener('change', () => goTo(+$('frame').value));
   $('bReset').onclick = () => { foldCloseAll(); lockWipe(); window.mayAreaFreeze?.clear(); reset(); };   // v0.478: и заморозка ▼   // v0.326: «Очистить» — и сброс свёртки (закрыта, поле как было, следующая — с шага 0)   // v0.307: «Всё поле» снимает и застывшую краску (перестройка «хорр» — нет: замки живут, пока маятник тот же)
+  $('bToSpiral').onclick=async()=>{
+    const tab=window.open('','_blank');
+    if(!tab){shareNotice('Разрешите открыть вкладку Спиралей для этого сайта.');return;}
+    tab.document.title='Маятник → Спирали';
+    tab.document.body.textContent='Читаю биты текущего кадра…';
+    let snapshot;
+    try{
+      snapshot=await window.mayVisibleSemantic.acquire({lazy:true});
+      const {width,height,scale,readBit}=snapshot;
+      // A diamond may be rasterized at up to 8×. Read its logical cells once.
+      const unit=rombP()<0?1:scale;
+      const {count,token}=SpiralFrame.encode(Math.ceil(width/unit),Math.ceil(height/unit),k,
+        (x,y)=>readBit(Math.min(width-1,Math.floor((x+.5)*unit)),Math.min(height-1,Math.floor((y+.5)*unit))));
+      const url=new URL('../issledovanie/kvadrotron/spiral-1.html?v=304&overview=1&empty=0',location.href);
+      url.hash=['spiral','may-frame',Math.ceil(height/unit),count,'both',0,token].join('/');
+      // Keep editable settings only in this tab, outside the shared spiral URL.
+      try{
+        const {code}=await buildShareUrl();
+        tab.sessionStorage.setItem('kvadrotron:may-return',JSON.stringify({token,code}));
+      }catch{shareNotice('Кадр передан. Для правок оставьте эту вкладку Маятника открытой.');}
+      tab.opener=null;tab.location.replace(url.href);
+    }catch(error){tab.close();shareNotice(error.message||'Не удалось прочитать кадр Маятника.');}
+    finally{snapshot?.release();}
+  };
   $('bTxt').onclick = () => { if (f) download(fname('txt'), new Blob([rowsText()], { type: 'text/plain' })); };
   // v0.019: «выгрузить построчно как ромбы — левые и правые диагонали, у обеих сеток», «txt». Ромб касается соседей сторонами
   // вдоль двух диагоналей: правая ↘ — столбец − строка постоянно, левая ↙ — столбец + строка постоянно. Клетки решётки p —
@@ -15612,7 +15639,7 @@ body.may-cells-collapsed :is(#zTopLine,.zl-hd,#mayAxisHandles,#mayGeomCenter,#fi
 <script src="mayatnik-heat-period-control.js?v=984"></script>
 <script src="mayatnik-live-recorder.js?v=006"></script>
 <script src="mayatnik-live-crop.js?v=002"></script>
-<script src="mayatnik-menu.js?v=1108&amp;palette=1"></script>
+<script src="mayatnik-menu.js?v=1112&amp;palette=1"></script>
 <link rel="stylesheet" href="mayatnik-button-standard.css?v=1044">
 <script src="mayatnik-button-standard.js?v=1044"></script>
 <link rel="stylesheet" href="../_js/group-header.css?v=2">
