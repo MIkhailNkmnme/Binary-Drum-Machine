@@ -33,9 +33,15 @@ const CenterShells=(()=>{
  function activeChoices(mask,choices){
   return choices.map((bits,i)=>mask&(1<<i)?bits:0);
  }
+ // При «Все» у каждой включённой буквы сравниваем целые шахматки.
+ // Если выбраны углы, сравнение ограничено именно этими направлениями.
+ function comparisonHint(mask,active){
+  if(!(mask&(mask-1)))return 'Включите две буквы A–F';
+  return active.filter(Boolean).length===1?'Добавьте угол другой буквы':'';
+ }
  function validCommon(common,mask,choices){
   if(common!=='any'&&common!=='all')return '';
-  return activeChoices(mask,choices).filter(Boolean).length>=2?common:'';
+  return comparisonHint(mask,activeChoices(mask,choices))?'':common;
  }
  function state(saved={}){
   const radius=Number.isInteger(saved.radius)&&saved.radius>=0&&saved.radius<=maxRadius?saved.radius:0;
@@ -91,7 +97,8 @@ const CenterShells=(()=>{
   const active=activeChoices(mask,choices);
   const required=active.reduce((bits,pick,i)=>bits|(pick<<(4*i)),0);
   const limited=active.some(pick=>pick!==0&&pick!==15);
-  const membership=limited||common?(u,v,r)=>directed(u,v,r,active,common):face;
+  const byCorner=!!common&&required!==0;
+  const membership=limited||byCorner?(u,v,r)=>directed(u,v,r,active,byCorner):face;
   // Раздвигаем восемь октантов на полребра. У ±0,5 общий исходный
   // адрес 0, поэтому выбор A–F и углов одинаков по обе стороны стыка.
   const onFace=even?(u,v,r)=>membership(Math.trunc(u),Math.trunc(v),r-.5):membership;
@@ -113,8 +120,8 @@ const CenterShells=(()=>{
     const hits=(Math.abs(y)===r?onFace(x,z,r):0)|
      (Math.abs(x)===r?onFace(y,z,r):0)|
      (Math.abs(z)===r?onFace(x,y,r):0);
-    if(common==='all'&&hits!==required)return;
-    const bits=common?letterMask(hits):hits&mask;
+    const bits=byCorner?letterMask(hits):hits&mask;
+    if(common==='all'&&(byCorner?hits!==required:bits!==mask))return;
     if(!bits||common==='any'&&!(bits&(bits-1)))return;
     let style=styles.get(bits);
     if(!style){
@@ -159,7 +166,11 @@ const CenterShells=(()=>{
   const axes=[...get('slice').querySelectorAll('[data-axis]')],groups=get('corners');
   let current=state();
   const filters={any:get('any'),all:get('all-selected')};
-  const filterTitles={any:filters.any.title,all:filters.all.title};
+  const cornerTitles={any:filters.any.title,all:filters.all.title};
+  const boardTitles={
+   any:'Оставить кубики хотя бы двух включённых шахматок. Повторное нажатие снимает фильтр',
+   all:'Оставить кубики, общие для всех включённых шахматок. Повторное нажатие снимает фильтр'
+  };
   const pressed=(b,on)=>b.setAttribute('aria-pressed',String(on));
   for(const [i,letter] of [...letters].entries()){
    const group=document.createElement('div');
@@ -197,17 +208,17 @@ const CenterShells=(()=>{
    groups.hidden=!expanded;
    const active=activeChoices(current.mask,choices);
    const selected=cornerNames(active),total=active.filter(Boolean).length;
-   get('common').hidden=!expanded&&!current.common;
-   const hint=!(current.mask&(current.mask-1))?'Включите две буквы A–F':
-    !total?'Выберите углы разных букв':total===1?'Добавьте угол другой буквы':'';
+   const boards=[...letters].filter((_,i)=>current.mask&(1<<i)).join('');
+   const hint=comparisonHint(current.mask,active);
+   const filterTitles=total?cornerTitles:boardTitles;
    for(const [kind,b] of Object.entries(filters)){
     b.disabled=!!hint;
     b.title=hint||filterTitles[kind];
     pressed(b,current.common===kind);
    }
    const note=get('selection');
-   note.textContent=hint||'Углов '+selected.split('.').length+' · Шахматок '+total;
-   note.title=hint||selected.replaceAll('.',', ');
+   note.textContent=hint||(total?'Углов '+selected.split('.').length+' · Шахматок '+total:'Шахматки '+boards);
+   note.title=hint||(total?selected.replaceAll('.',', '):'Сравниваются целые шахматки '+boards);
    const toggle=get('directions');
    toggle.setAttribute('aria-expanded',String(expanded));
    toggle.textContent=choices.some(Boolean)?'4 угла •':'4 угла';

@@ -174,10 +174,43 @@ test('Из центра · пересечения явно выбранных у
   }
  }
 });
+test('Из центра · «Все» сравнивает целые шахматки только включённых букв',()=>{
+ const radius=4,key=c=>[c.x,c.y,c.z].join();
+ for(const even of [false,true]){
+  // Для каждой координаты собираем список букв из шести независимых объёмов.
+  const singles=colors.map((_,i)=>model({radius,even,mask:1<<i}).cubes);
+  const mid=even ? .5 : 0;
+  for(const [mask,corners] of [[63],[12],[48],[60],[28],[37],[3],[12,'A1.B2'],[3,'C1.D1']]){
+   const hits=new Map(),enabled=colors.filter((_,i)=>mask&(1<<i));
+   for(const letter of enabled)for(const c of singles[colors.indexOf(letter)]){
+    const id=key(c);
+    if(!hits.has(id))hits.set(id,{...c,members:''});
+    hits.get(id).members+=letter;
+   }
+   for(const common of ['any','all']){
+    const minimum=common==='any'?2:enabled.length;
+    const points=[...hits.values()].filter(c=>c.members.length>=minimum);
+    for(const view of [{},{hidden:[0,2,4]},{slice:true,axis:'X',offset:mid},
+      {slice:true,axis:'Y',offset:-2-mid,hidden:[3]},{slice:true,axis:'Z',offset:4+mid}]){
+     const params={radius,even,mask,corners,common,...view},label=JSON.stringify(params);
+     const expected=points.filter(c=>!view.hidden?.includes(c.shell)&&
+      (!view.slice||c[view.axis.toLowerCase()]===view.offset));
+     const record=c=>[key(c),c.members];
+     assert.equal(state(params).common,common,label);
+     const {count,cubes}=model(params,true);
+     assert.equal(count,expected.length,label);
+     assert.equal(cubes.length,count,label);
+     assert.deepEqual(new Map(cubes.map(record)),new Map(expected.map(record)),label);
+    }
+   }
+  }
+ }
+});
 test('Из центра · одна буква сбрасывает фильтр, разные буквы могут не пересекаться',()=>{
  for(const common of ['any','all']){
-  for(const params of [{radius:4},{radius:4,corners:'C1.C2'},{radius:4,corners:'C1.C2.D1',mask:7},
-    {radius:4,corners:'C1.C2.C3.C4'},{radius:4,corners:'C1.D1',mask:3}]){
+  for(const params of [{radius:4,mask:0},{radius:4,mask:1},{radius:4,mask:32,even:true},
+    {radius:4,corners:'C1.C2'},{radius:4,corners:'C1.C2.D1',mask:7},{radius:4,corners:'C1.C2.C3.C4'}]){
+   assert.equal(state({...params,common}).common,'');
    assert.deepEqual(model({...params,common}),model(params));
   }
   assert.deepEqual(model({radius:4,corners:'A1.B1',common}),{count:0,cubes:[]});
