@@ -1,3 +1,9 @@
+## Из центра · Доступность фильтров · v0.294
+
+В разделе «4 угла» серые кнопки «Общие ≥2» и «У всех» пока недоступны. Подсказка рядом с ними зависит от выбора. Включите хотя бы две буквы A–F и нажмите хотя бы один номер угла у каждой из них. «Все» рядом с буквой снимает выбор её углов.
+
+[Выбраны C1, C2, D1](https://1001100.online/issledovanie/kvadrotron/?v=294&radius=4&corners=C1.C2.D1#abcdef-center). Жёлтый текст означает, что фильтр доступен. Нажмите «Общие ≥2». Включённая кнопка получит жёлтую заливку, останется 86 кубиков. Пустой результат возможен при правильном выборе. Например, у A1 и B1 нет общих кубиков.
+
 ## Из центра · Нечётный и чётный куб · v0.293
 
 [Чётный · Шаг 0](https://1001100.online/issledovanie/kvadrotron/?v=293&even=1&radius=0#abcdef-center) · [Куб 10×10×10](https://1001100.online/issledovanie/kvadrotron/?v=293&even=1&radius=4#abcdef-center) · [Срез Y = +0,5 без оболочек 1 и 3](https://1001100.online/issledovanie/kvadrotron/?v=293&even=1&radius=4&hide=1.3&slice=Y#abcdef-center) · [Общие кубики C1, C2 и D1](https://1001100.online/issledovanie/kvadrotron/?v=293&even=1&radius=4&corners=C1.C2.D1&common=any#abcdef-center)

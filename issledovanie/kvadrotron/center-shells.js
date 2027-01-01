@@ -159,6 +159,7 @@ const CenterShells=(()=>{
   const axes=[...get('slice').querySelectorAll('[data-axis]')],groups=get('corners');
   let current=state();
   const filters={any:get('any'),all:get('all-selected')};
+  const filterTitles={any:filters.any.title,all:filters.all.title};
   const pressed=(b,on)=>b.setAttribute('aria-pressed',String(on));
   for(const [i,letter] of [...letters].entries()){
    const group=document.createElement('div');
@@ -197,13 +198,16 @@ const CenterShells=(()=>{
    const active=activeChoices(current.mask,choices);
    const selected=cornerNames(active),total=active.filter(Boolean).length;
    get('common').hidden=!expanded&&!current.common;
+   const hint=!(current.mask&(current.mask-1))?'Включите две буквы A–F':
+    !total?'Выберите углы разных букв':total===1?'Добавьте угол другой буквы':'';
    for(const [kind,b] of Object.entries(filters)){
-    b.disabled=total<2;
+    b.disabled=!!hint;
+    b.title=hint||filterTitles[kind];
     pressed(b,current.common===kind);
    }
    const note=get('selection');
-   note.textContent=total<2?'Выберите углы у двух букв':'Углов '+selected.split('.').length+' · Шахматок '+total;
-   note.title=selected.replaceAll('.',', ');
+   note.textContent=hint||'Углов '+selected.split('.').length+' · Шахматок '+total;
+   note.title=hint||selected.replaceAll('.',', ');
    const toggle=get('directions');
    toggle.setAttribute('aria-expanded',String(expanded));
    toggle.textContent=choices.some(Boolean)?'4 угла •':'4 угла';
