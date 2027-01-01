@@ -349,9 +349,8 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:13}
-#spiral #sp-levels{--squares:13;background:#0b1721}
-#spiral #sp-levels[hidden]{display:none}
+#spiral #sp-window-keys{--squares:12}
+#spiral.sp-assembling #sp-levels{display:none}
 #spiral :is(#sp-window-keys,#sp-levels){
  --span:var(--rail-height,100dvh);
  --edge:min(40px,calc((var(--span) - (var(--squares) - 1)*2px)/var(--squares)));
@@ -384,13 +383,10 @@
 #spiral :is(#sp-window-keys,#sp-levels) button:active{border-width:3px}
 #spiral :is(#sp-window-keys,#sp-levels)[data-drag] button{cursor:grabbing}
 
-#spiral #sp-window-keys #sp-level-toggle,#spiral #sp-levels button{
+#spiral #sp-levels{--squares:13;background:#0b1721;z-index:5;opacity:1}
+#spiral #sp-levels button{
  --ink:#cbb1ff;font-size:min(12px,calc(var(--edge)*.29));font-variant-numeric:tabular-nums
 }
-#spiral #sp-window-keys #sp-level-toggle[aria-expanded=true]:not([aria-pressed=true]){
- box-shadow:inset 0 0 0 1px var(--ink)
-}
-#spiral #sp-levels:not([hidden]){opacity:1}
 
 #spiral #sp-pair-filters:not([hidden]){
  position:absolute;z-index:3;display:flex;gap:2px;background:#091721;
@@ -461,7 +457,7 @@
  border:3px solid var(--tint);box-shadow:inset 0 0 0 1px #081720,inset 0 0 14px color-mix(in srgb,var(--tint) 55%,transparent)
 }
 html.hub-lens-active #spiral #sp-transport[data-floating]{z-index:68}
-html.hub-lens-active #spiral .sp-window-track{z-index:68}
+html.hub-lens-active #spiral :is(.sp-window-track,#sp-levels){z-index:68}
 
 #spiral.sp-assembling .sp-view>.sp-zoom{display:none}
 html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:crosshair}

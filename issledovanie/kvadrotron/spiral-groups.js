@@ -154,50 +154,13 @@ function mountSpiralGroups(dialog,enclosures){
   zoom.edge=localStorage.getItem(prefix+'x')==='0'?'left':'right';
   zoom[zoom.edge]=Number(localStorage.getItem(prefix+'y')??.5);
  }catch{}
- const levelToggle=q('#sp-level-toggle'),levels=q('#sp-levels');
- const levelPrefs=state.levelKeys??={};
- if(new URLSearchParams(location.search).get('phaseMenu')==='1')levelPrefs.pin=true;
- const phaseStrip=mountSpiralStrip(levels,levelPrefs,'phaseKeys','left',()=>pinLevels(true),layout);
+ const levels=q('#sp-levels');
+ const phaseStrip=mountSpiralStrip(levels,state.levelKeys??={},'phaseKeys','left',save,layout);
  const strips=[
   mountSpiralStrip(q('#sp-window-keys'),screenMenu.state,'screenKeys','left',save,layout),
   mountSpiralStrip(q('.sp-zoom'),zoom,'zoomKeys','right',save,layout),
   phaseStrip
  ];
- // Pinning the controls never changes which levels are drawn.
- let previewTimer;
- function showLevels(show){
-  clearTimeout(previewTimer);
-  levels.hidden=!show;
-  levelToggle.setAttribute('aria-pressed',String(!!levelPrefs.pin));
-  levelToggle.setAttribute('aria-expanded',String(show));
-  layout();
- }
- function pinLevels(pin){
-  levelPrefs.pin=pin;
-  showLevels(pin);save();
- }
- function endPreview(){
-  clearTimeout(previewTimer);
-  previewTimer=setTimeout(()=>{
-   if(levelPrefs.pin||levels.hasAttribute('data-drag')||levels.matches(':hover')||
-    levelToggle.matches(':hover,:focus-visible')||levels.querySelector(':focus-visible'))return;
-   showLevels(false);
-  },240);
- }
- levelToggle.onclick=()=>pinLevels(!levelPrefs.pin);
- levelToggle.onpointerenter=e=>{if(e.pointerType!=='touch'&&!e.buttons)showLevels(true)};
- levelToggle.onfocus=()=>{if(levelToggle.matches(':focus-visible'))showLevels(true)};
- levels.onpointerenter=()=>clearTimeout(previewTimer);
- for(const node of [levelToggle,levels]){
-  node.addEventListener('pointerleave',endPreview);
-  node.addEventListener('focusout',endPreview);
-  node.addEventListener('keydown',e=>{
-   if(e.key!=='Escape'||levels.hidden)return;
-   e.preventDefault();e.stopPropagation();
-   levelToggle.focus({preventScroll:true});pinLevels(false);
-  });
- }
- showLevels(!!levelPrefs.pin);
  group('view','вид','#ffcd8c',[q('[data-all]'),q('#sp-colors'),q('#sp-row-colors'),q('#sp-order'),q('#sp-arrows'),q('#sp-cell-grid'),q('#sp-view-source'),q('#sp-view-ab')]);
  const areas=group('areas','окружения','#ffbd72',[]);
  new MutationObserver(()=>{
@@ -218,7 +181,7 @@ function mountSpiralGroups(dialog,enclosures){
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
- home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, окна влево, масштаб вправо и свернуть полосу фаз';
+ home.innerHTML='<span>↺ на места</span>';home.title='Вернуть группы наверх, окна и фазы влево, масштаб вправо';
  home.onclick=()=>{
   enclosures.close();enclosures.reset();
   for(const g of groups){
@@ -227,10 +190,8 @@ function mountSpiralGroups(dialog,enclosures){
    if(!g.find)g.open=false;
    sync(g);
   }
-  for(const strip of strips)if(strip!==phaseStrip)strip.reset();
-  delete levelPrefs.edge;
-  for(const side of ['left','top','right','bottom'])delete levelPrefs[side];
-  pinLevels(false);
+  for(const strip of strips)strip.reset();
+  layout();
  };
  wideNav.remove();
  dialog.addEventListener('pointerdown',e=>{
@@ -298,13 +259,11 @@ function mountSpiralGroups(dialog,enclosures){
     last.offset=Math.max(last.offset,first.offset+first.length+2);
    }
   }
-  // Opening a preview must not move its trigger out from under the pointer.
-  // Keep the level row on the inside, leaving room for the single-pane badge.
+  // Place overlapping phase controls in a separate lane clear of the single-pane badge.
   let depth=0;
   for(const s of line){
    if(s===phaseStrip&&primary.length){
     const windows=primary.find(bar=>bar===strips[0]);
-    if(windows&&followsWindows())s.offset=clamp(windows.offset+windows.length-s.length,s.travel);
     if(primary.some(bar=>bar.offset<s.offset+s.length+2&&bar.offset+bar.length+2>s.offset)){
      const badge=windows&&horizontal&&!single.hidden?windows.thickness+2+single.offsetHeight:0;
      s.inset=Math.max(depth,badge)+2;
@@ -357,16 +316,10 @@ function mountSpiralGroups(dialog,enclosures){
   filters.style.left=clamp(x,view.clientWidth-w)+'px';
   filters.style.top=clamp(y,view.clientHeight-h)+'px';
  }
- function followsWindows(){
-  return !levels.hasAttribute('data-drag')&&(!levelPrefs.pin||!levelPrefs.edge);
- }
  let lastInsets='';
  function layout(){
   if(!dialog.open||!view.clientWidth)return;
   // Leave the top-left title and navigation clear on both adjoining edges.
-  if(!levels.hasAttribute('data-drag')){
-   phaseStrip.align(followsWindows()?strips[0].node.dataset.edge:levelPrefs.edge);
-  }
   const titleWidth=heading.getBoundingClientRect().width;
   view.style.setProperty('--rail-top-width',Math.max(0,view.clientWidth-titleWidth)+'px');
   dock('top',titleWidth,view.clientWidth);
