@@ -2030,3 +2030,25 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 @media(max-width:720px){
  #scale-squares-25 #sq-abcdef-pieces :is(#sq-attach,#sq-faces button){height:28px;font-size:10px;padding-inline:3px}
 }
+
+/* ABCDEF · Из центра. Номера управляют видимостью каждой оболочки. */
+#scale-squares-25 #sq-abcdef button[data-shape="center"],
+#scale-squares-25 #sq-shells :is(#sq-shell-all,#sq-shell-slice){width:auto;padding-inline:6px;white-space:nowrap}
+#scale-squares-25[data-center-shells] :is(#sq-quick-rows,#sq-row-slider,#sq-row-input,#sq-row-all,#sq-path-toggle){display:none!important}
+#sq-shells:not([hidden]),.sq-shell-step,#sq-shell-list{display:flex;align-items:center;gap:2px}
+#scale-squares-25[data-center-shells] #sq-abcdef-pieces,#sq-shells{min-width:0;max-width:100%}
+#sq-shells{flex-wrap:wrap;--c:#8cd6ff}
+.sq-shell-step label{padding-inline:5px;font:600 11px system-ui;color:var(--c)}
+#scale-squares-25 #sq-shell-radius{
+ box-sizing:border-box;width:44px;height:min(32px,var(--view-size));appearance:textfield;
+ color:#fff;background:#0a1722;border:1px solid #4c728a;text-align:center;font:600 14px monospace
+}
+#sq-shell-radius::-webkit-inner-spin-button{appearance:none}
+#sq-shell-list{max-width:min(100%,44vw,646px);overflow-x:auto;scrollbar-width:thin}
+#sq-shell-list button{flex-shrink:0}
+#scale-squares-25 #sq-shell-list button[aria-pressed=false]{color:#a2afbf;text-decoration:line-through}
+#sq-shell-slice{--c:#ffcd65}
+@media(max-width:680px){
+ #sq-shell-list{order:1;max-width:min(100%,calc(100vw - 64px))}
+}
+#scale-squares-25[data-center-shells] :is(.kv-send,.kv-count,[data-panel=levels],#sq-levels-toggle,#sq-player-panel,#sq-player-toggle){display:none!important}

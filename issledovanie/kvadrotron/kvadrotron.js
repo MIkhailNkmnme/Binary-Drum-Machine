@@ -47,7 +47,7 @@ spiralDialog?.addEventListener('spiralopen',()=>pauseSpin());
 spiralDialog?.addEventListener('close',()=>{scheduleSpace();scheduleZoom()});
 const crossShape=value=>value==='cross'||classic&&value==='cross103';
 const abcBar=host.querySelector('#sq-abcdef-pieces'),abcCount=host.querySelector('#sq-abcdef-count');
-const abcShape=value=>classic&&(value==='pyramid6'||value==='six');
+const abcShape=value=>classic&&(value==='pyramid6'||value==='six'||value==='center');
 const abcActive=()=>abcShape(shape)&&mode!=='grid';
 const abcButtons=[];
 const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
@@ -55,6 +55,11 @@ const numberPath=abcBar?kvCatalog.mountNumberPath(host,persist=>{
 }):null;
 let abcMask=63,abcCache=null,faceMask=null,faceOutline=true;
 const attach=host.querySelector('#sq-attach'),faceBar=host.querySelector('#sq-faces');
+const shellPanel=host.querySelector('#sq-shells');
+const shells=shellPanel?CenterShells.mount(shellPanel,resize=>{
+ if(resize&&!viewLocked){viewScale=lastFitScale=0;magnify=1;pan3.x=pan3.y=0}
+ abcCache=null;clearFace();syncABC();scheduleSpace();save();
+}):null;
 const attaching=()=>shape==='pyramid6'&&faceMask!==null;
 if(attach){
  const change=mask=>{
@@ -89,6 +94,7 @@ if(abcBar){
   button.title='Показать или скрыть шахматку '+letter;
   button.setAttribute('aria-label',button.title);button.style.setProperty('--c',pieceColors[i]);
   button.onclick=()=>{
+   if(shape==='center')return shells.toggle(i);
    abcMask^=1<<i;
    clearFace();syncABC();scheduleSpace();save();
   };
@@ -98,8 +104,10 @@ if(abcBar){
 function syncABC(){
  if(!abcBar)return;
  abcBar.hidden=!abcActive();
- const join=attaching();
- numberPath.setActive(!abcBar.hidden&&!join);syncPyramidSearch();
+ const join=attaching(),center=shape==='center'&&!abcBar.hidden;
+ host.toggleAttribute('data-center-shells',center);
+ if(shellPanel)shellPanel.hidden=!center;
+ numberPath.setActive(!abcBar.hidden&&!join&&!center);syncPyramidSearch();
  if(attach){
   attach.hidden=shape!=='pyramid6';attach.setAttribute('aria-pressed',String(join));
   faceBar.hidden=!join;
@@ -116,11 +124,23 @@ function syncABC(){
  }
  if(abcBar.hidden)return;
  abcButtons.forEach((button,i)=>{
-  button.hidden=join;button.disabled=i>0&&rowLimit===1;
-  button.setAttribute('aria-pressed',String(!button.disabled&&!!(abcMask&(1<<i))));
+  const mask=center?shells.current.mask:abcMask;
+  button.hidden=join;button.disabled=i>0&&(center?shells.current.radius===0:rowLimit===1);
+  button.setAttribute('aria-pressed',String(!button.disabled&&!!(mask&(1<<i))));
  });
 }
 function abcLayers(){
+ if(shape==='center'){
+  const state=shells.current,opaque=!section&&!marksOnly&&faceFill(2,1)===1&&faceFill(2,2)===1;
+  const key='center/'+opaque;
+  if(abcCache?.key!==key){
+   const {cubes,count}=CenterShells.build(state,kvCatalog.abcdef.pieceColors,opaque);
+   // До шага 4 сохраняем размер кубика, чтобы было видно рост от центра.
+   abcCache={key,count,bounds:[{size:2,cubes:FaceBoards.corners(Math.max(4,state.radius))}],
+    list:cubes.length?[{size:2,cubes,dots:[],single:true,abcdef:true}]:[]};
+  }
+  return abcCache.list;
+ }
  const key=shape+':'+rowLimit+':'+abcMask+':'+faceMask;
  if(abcCache?.key!==key){
   const join=attaching();
@@ -2046,7 +2066,7 @@ function labelFor(key){
 function availableMaps(){
  return mapKind==='views'?viewKeys:(mapKind==='atlas'?atlasSizes:sizes).filter(s=>phasesFor(s));
 }
-function shownPoint(d){return !rowFilter||visibleBandRow(d.band.first,d.band.last)}
+function shownPoint(d){return d.shell!==undefined||!rowFilter||visibleBandRow(d.band.first,d.band.last)}
 function levelMap(size){
  if(levelMaps.has(size))return levelMaps.get(size);
  const rows=[];
@@ -2494,7 +2514,9 @@ function value(k){
  return base[k]??'';
 }
 function snapshot(){
- return {modelContent:{level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
+ const state=shells?.snapshot();
+ const shellState=state?{shellRadius:state.radius,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice}:{};
+ return {modelContent:{...shellState,level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
  return {...snapshot(),gallery:gallerySnapshot()};
@@ -3246,7 +3268,7 @@ function syncFive(){
  }
  const range=limit===1?'Все':'1–'+limit;
  if(fiveButtons[0].textContent!==range)fiveButtons[0].textContent=range;
- const name=legacy103()?'0.103':shape==='cross'?'Крест':shape==='six'?'ABCDEF · 6':shape==='pyramid6'?'ABCDEF':'Таблица';
+ const name=legacy103()?'0.103':shape==='cross'?'Крест':shape==='center'?'Из центра':shape==='six'?'ABCDEF · 6':shape==='pyramid6'?'ABCDEF':'Таблица';
  const label='3D · '+name+' · '+(fiveRow?'Ряд '+fiveRow:limit===1?'Ряд 1':'Ряды 1–'+limit);
  if(fiveLabel.textContent===label)return;
  fiveLabel.textContent=label;
@@ -5644,7 +5666,8 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  const pivot=baseOrigin(),fitWhole=classic||preview||list[0].single;
  const px=fitWhole?(xmin+xmax)/2:projectPart(pivot,axes,0);
  const py=fitWhole?(ymin+ymax)/2:projectPart(pivot,axes,1);
- const fitScale=.45*Math.min(w/Math.max(px-xmin,xmax-px),h/Math.max(py-ymin,ymax-py));
+ const fit=shape==='center'&&!preview&&w<500 ? .31 : .45;
+ const fitScale=fit*Math.min(w/Math.max(px-xmin,xmax-px),h/Math.max(py-ymin,ymax-py));
  const scale=projectionScale(state,fitScale);
  if(!classic&&!preview&&allFrames)keepViewScale();
  const {baseX,baseY}=placeFigure(state,axes,scale,w/2-px*scale,h/2-py*scale);
@@ -5709,7 +5732,7 @@ function paintCubes(c,list,w,h,palette,bg,ratio,state,boundsLayers,centerLayers,
  }
  drawUnitBlocks(c,list,axes,scale,ox,oy,w,h);
  const searchOn=!preview&&list[0].abcdef&&pyramidSearch?.selected;
- const pathOn=!attaching()&&!searchOn&&!preview&&list[0].abcdef&&numberPath?.enabled;
+ const pathOn=shape!=='center'&&!attaching()&&!searchOn&&!preview&&list[0].abcdef&&numberPath?.enabled;
  if(mode!=='space'&&!section&&!pathOn&&!searchOn&&!numbered){
   const diamond=mode==='diamond';
   // Суммируем совпадающие клетки до поворота и вращаем вместе с их границами.
@@ -6192,17 +6215,18 @@ function paintSpace(state=cameraState()){
  if(cross||n<2){gapMotion=null;gapGuide.setAttribute('hidden','')}
  if(!cross||!n)updatePeriod(list);
  if(!cross||!section||!n)cutGuide.setAttribute('hidden','');
- const count=cross?list.reduce((sum,l)=>sum+cubeCount(l),0):0;
+ const count=abc&&shape==='center'&&!section?abcCache.count:cross?list.reduce((sum,l)=>sum+cubeCount(l),0):0;
  if(abc){
   const edge=2*rowLimit-1,total=source[0]?.cubes.length||0;
-  const info=rowLimit>64?'ABCDEF · от 1 до 64 рядов':attaching()?
+  const info=shape==='center'?'Куб '+(2*shells.current.radius+1)+'³ · '+(shells.current.slice?'На срезе ':'Кубиков ')+count.toLocaleString('ru-RU'):
+   rowLimit>64?'ABCDEF · от 1 до 64 рядов':attaching()?
    'Куб '+edge+'³ · Занято '+total+' · Пусто '+(edge**3-total)+(count===total?'':' · Видно '+count):
    'Кубиков '+count+' · Общих '+abcShared;
   if(boards)pyramidSearch.summary(count,abcShared);
   if(abcCount.textContent!==info)abcCount.textContent=info;
-  if(!attaching()&&numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
+  if(shape!=='center'&&!attaching()&&numberPath.enabled&&rowLimit<=64)numberPath.update(abcCache.route,rowLimit,d=>shownPoint(d)&&keptCube(d,2));
  }
- const modelName=abc?(attaching()?'Шахматки B вокруг A1':shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?(tableRhomb?'Ромб в 3D':'3D из таблицы'):legacy103()?'Квадротрон 0.103':'Крест';
+ const modelName=abc?(shape==='center'?'ABCDEF · Из центра':attaching()?'Шахматки B вокруг A1':shape==='six'?'ABCDEF · Шесть направлений':'ABCDEF · Пирамида'):single?(tableRhomb?'Ромб в 3D':'3D из таблицы'):legacy103()?'Квадротрон 0.103':'Крест';
  const summary=cross?modelName+' · Уровней '+new Set(list.map(l=>l.size)).size+(marksOnly||justCenters?' · Центров ':' · Кубиков ')+count.toLocaleString('ru-RU'):
   'Слоёв '+n+' · Битов '+list.reduce((sum,l)=>sum+countShown(l.dots),0).toLocaleString('ru-RU');
  if(!pinch?.spatial)updateRail();
@@ -6220,7 +6244,7 @@ function paintSpace(state=cameraState()){
   }
   if(abc){
    c.fillStyle=fg;
-   c.fillText(rowLimit>64?'ABCDEF · выберите от 1 до 64 рядов':'Включите шахматку A–F',w/2,h/2);
+   c.fillText(shape==='center'?'Покажите оболочку и включите нужные части A–F':rowLimit>64?'ABCDEF · выберите от 1 до 64 рядов':'Включите шахматку A–F',w/2,h/2);
    return;
   }
   if(black&&(source.length||!fieldParts.size))return;
@@ -6229,7 +6253,7 @@ function paintSpace(state=cameraState()){
  }
  if(cross){
   const centers=table?(limit?subset(table.centers):table.centers):list;
-  const bounds=abc&&attaching()?abcCache.bounds:source;
+  const bounds=abc&&(attaching()||shape==='center')?abcCache.bounds:source;
   paintCubes(c,list,w,h,palette,bg,ratio,state,limit?list:bounds,centers,black);
   return;
  }
@@ -7913,6 +7937,8 @@ function restore(state,useQuery=true){
  if(exactViews.has(direction))Object.assign(m,{mode:'space',shape:abcShape(m.shape)||crossShape(m.shape)?m.shape:'single',direction,magnify:1,fold:false,overview:false});
  // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
  shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
+ shells?.restore({radius:m.shellRadius,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice});
+ abcCache=null;
  fiveOpen=typeof m.fiveOpen==='boolean'?m.fiveOpen:undefined;
  fiveRow=Number.isInteger(m.fiveRow)&&m.fiveRow>=1&&m.fiveRow<=5?m.fiveRow:0;
  leftState(m.hideLeft===true);
