@@ -550,6 +550,10 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
+ const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),on=>{
+  if(on&&focused===0)showAll();
+  schedule();
+ });
  const details=mountSpiralInfo(view,byId('sp-details'));
  const outputs=Object.fromEntries(['current','balance','offsets','info','stats'].map(name=>[name,get(name)]));
  const header=dialog.querySelector('header');
@@ -1034,7 +1038,7 @@ const kvSpiral=(()=>{
    if(gridMode&&!overview)return Math.max(1,Math.min(16,Math.floor(f.W/f.cols)));
    return sourceOverview(f,fit);
   }
-  if(overview&&(fit<1||levels.length))return fit;
+  if((overview&&(fit<1||levels.length))||(fit<1&&panes.classList.contains('sp-triangles')))return fit;
   return Math.min(96,Math.max(1,Math.floor(fit)));
  }
  function origin(span,n,u,center){
@@ -1412,6 +1416,7 @@ const kvSpiral=(()=>{
   field.sectors=id>=1&&id<=4?blink.sectors:0;
   if(field.sectors){
    field.swap=swapPalette(id,field.dense?(strobe.rgb?negativePixels:normalPixels):(strobe.rgb?negative:palette),!field.dense);
+   field.triangleSwap=field.dense?field.swap:swapPalette(id,strobe.rgb?negativePixels:normalPixels,false);
    if(!field.dense&&field.corners)for(const q of field.corners){
     q.sectors=field.sectors;q.swap=field.swap;
    }
@@ -1891,7 +1896,7 @@ const kvSpiral=(()=>{
   if(pyramid.visible()){pyramid.refresh();return}
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
-  const [src,A,B,both,xor,triple,delta]=fields;
+  const src=fields[0],xor=fields[4],triple=fields[tripleIndex],delta=fields[deltaIndex];
   const showDelta=!delta.section.hidden,deltaRef=baseline();
   const showTriple=!triple.section.hidden;
   if(!assembly.active()&&!src.section.hidden){
@@ -1911,7 +1916,7 @@ const kvSpiral=(()=>{
     }
    });
   }
-  const showA=!A.section.hidden,showB=!B.section.hidden,showBoth=!both.section.hidden;
+  const targets=fields.map(f=>f.section.hidden?null:f);
   const visible=fields.slice(1).filter(f=>!f.section.hidden);
   const xorViews=visible.filter(f=>f===xor||f.largeXor);
   if(!assembly.active())for(const f of visible)prepare(f,side,side);
@@ -1963,58 +1968,64 @@ const kvSpiral=(()=>{
    x1=Math.min(side,Math.max(x1,Math.ceil((f.W-f.x)/f.u)));
    y1=Math.min(side,Math.max(y1,Math.ceil((f.H-f.y)/f.u)));
   }
-  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-   const k=y*side+x;
-   const i=indexA(k),j=indexB(k);
-   if(i<0&&j<0)continue;
-   const u=bits[i],v=bits[j];
-   const mask=changes?changes[k]:splitChanges?changeMask(i,j,deltaRef):0;
-   const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
-   const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
-   if(i>=0&&showA){
-    const color=rowColors?ca:changes?(deltaA[mask]^(flip?3:0)):((u==='1')!==flip?slot.a1:slot.a0);
-    if(A.dense)A.pixels[k]=rgba[color];else cell(A,x,y,ink[color],u);
-   }
-   if(j>=0&&showB){
-    const color=rowColors?cb:changes?(deltaB[mask]^(flip?3:0)):((v==='1')!==flip?slot.b1:slot.b0);
-    if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
-   }
-   if(showTriple){
-    tripleCell(triple,x,y,k,i,j,ink,rgba,changes?mask:null,flip);
-    continue;
-   }
-   if(showDelta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip);
-   if(i<0||j<0){
-    if(showBoth&&!emptyAB){
+  function paintSquares(dest,left,top,right,bottom){
+   const [,A,B,both,xor,triple,delta,largeXor]=dest;
+   const xorViews=[xor,largeXor].filter(Boolean);
+   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+    const k=y*side+x;
+    const i=indexA(k),j=indexB(k);
+    if(i<0&&j<0)continue;
+    const u=bits[i],v=bits[j];
+    const mask=changes?changes[k]:splitChanges?changeMask(i,j,deltaRef):0;
+    const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
+    const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
+    if(i>=0&&A){
+     const color=rowColors?ca:changes?(deltaA[mask]^(flip?3:0)):((u==='1')!==flip?slot.a1:slot.a0);
+     if(A.dense)A.pixels[k]=rgba[color];else cell(A,x,y,ink[color],u);
+    }
+    if(j>=0&&B){
+     const color=rowColors?cb:changes?(deltaB[mask]^(flip?3:0)):((v==='1')!==flip?slot.b1:slot.b0);
+     if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
+    }
+    if(triple){
+     tripleCell(triple,x,y,k,i,j,ink,rgba,changes?mask:null,flip);
+     continue;
+    }
+    if(delta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip);
+    if(i<0||j<0){
+     if(both&&!emptyAB){
+      if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+      else{
+       const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
+       if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
+       else both.pixels[k]=rgba[color];
+      }
+     }
+     continue;
+    }
+    const bit=u!==v;
+    if(both&&(!emptyAB||bit)&&pairOn('ab',u,v)){
      if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+     else if(both.dual){
+      const swapped=swapInputs(i,j);
+      both.pixels[2*k]=rgba[swapped?cb:ca];both.pixels[2*k+1]=rgba[swapped?ca:cb];
+     }
+     else if(rowColors&&!emptyAB)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
      else{
-      const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
-      if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
-      else both.pixels[k]=rgba[color];
+      const color=rowColors?ca:changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
+      both.pixels[k]=rgba[color];
      }
     }
-    continue;
-   }
-   const bit=u!==v;
-   if(showBoth&&(!emptyAB||bit)&&pairOn('ab',u,v)){
-    if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
-    else if(both.dual){
-     const swapped=swapInputs(i,j);
-     both.pixels[2*k]=rgba[swapped?cb:ca];both.pixels[2*k+1]=rgba[swapped?ca:cb];
+    if(xorViews.length&&pairOn('xor',u,v))for(const target of xorViews){
+     if(target.dense){
+      const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?slot.xor1:slot.xor0);
+      target.pixels[k]=rgba[color];
+     }else deltaCell(target,x,y,i,j,ink,rgba,mask,flip);
     }
-    else if(rowColors&&!emptyAB)both.pixels[k]=rowPaint.blend(rgba[ca],rgba[cb]);
-    else{
-     const color=rowColors?ca:changes?mask^(flip?3:0):((u==='1')!==flip?2:0)+((v==='1')!==flip?1:0);
-     both.pixels[k]=rgba[color];
-    }
-   }
-   if(xorViews.length&&pairOn('xor',u,v))for(const target of xorViews){
-    if(target.dense){
-     const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?slot.xor1:slot.xor0);
-     target.pixels[k]=rgba[color];
-    }else deltaCell(target,x,y,i,j,ink,rgba,mask,flip);
    }
   }
+  paintSquares(targets,x0,y0,x1,y1);
+  triangles.draw(targets,side,paintSquares);
   syncScale();
   for(const field of fields)flush(field);
   inspector.project(visible);
@@ -2027,6 +2038,7 @@ const kvSpiral=(()=>{
    if(f.corners)for(const tile of f.corners)drawCentre(tile,tile.cols,tile.rows);
   }
   inspector.outline(fields);
+  triangles.highlight();
   highlight();
   if(optics.lensVisible)optics.refresh();
  }
@@ -2135,7 +2147,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','304');params.set('grid',cellGrid?'1':'0');
+  params.set('v','305');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2235,6 +2247,7 @@ const kvSpiral=(()=>{
   setOrder(params.get('order')==='source');
   setArrows(params.get('arrows')==='1');
   setCompare(params.get('compare'),false);
+  triangles.set(params.get('triangles')==='1');
   enclosures.load(params);
   setPitch(0,params.get('overview')==='1');
   const requested=(params.get('levels')||'').split(',').map(Number);

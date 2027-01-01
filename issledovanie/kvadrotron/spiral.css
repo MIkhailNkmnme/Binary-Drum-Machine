@@ -349,7 +349,8 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:12}
+#spiral #sp-window-keys{--squares:13}
+#spiral #sp-window-keys #sp-triangles{--ink:#ffce88;font-size:min(15px,calc(var(--edge)*.38))}
 #spiral.sp-assembling #sp-levels{display:none}
 #spiral :is(#sp-window-keys,#sp-levels){
  --span:var(--rail-height,100dvh);
@@ -557,6 +558,36 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  #spiral .sp-panes.six:has(#sp-source-pane:not([hidden])) [data-pane=xor2]{grid-area:2/3/4/5}
 }
 #spiral .sp-panes.many{background:#0b1721;gap:0}
+
+/* The triangle strip has its own row, outside the zoomable canvas. */
+#spiral .sp-triangle-row{display:none}
+#spiral:not(.sp-clean) .sp-panes.sp-triangles{
+ margin:var(--sp-top-row,24px) var(--rail-right,0px) var(--rail-bottom,0px) var(--rail-left,0px)
+}
+#spiral:not(.sp-clean) .sp-panes.sp-triangles[data-player-bottom]{
+ margin-bottom:calc(var(--rail-bottom,0px) + min(35vh,var(--sp-player-height,0px)) + 5px)
+}
+#spiral .sp-panes.sp-triangles section:not(:first-child){
+ container-type:size;grid-template-rows:minmax(0,1fr) auto
+}
+#spiral .sp-triangles .sp-triangle-row:not([hidden]){
+ --piece:min(23cqw,43cqh);
+ display:grid;grid-template-columns:repeat(4,var(--piece));justify-content:center;
+ gap:min(1.5cqw,12px);padding:clamp(1px,1.5cqh,9px) 0;
+ border-top:1px solid color-mix(in srgb,var(--tint) 22%,transparent);color:var(--tint)
+}
+#spiral .sp-triangles .sp-triangle-row>div{
+ display:flex;flex-direction:column;align-items:center;min-width:0
+}
+#spiral .sp-triangles .sp-triangle-row canvas{
+ width:100%;height:calc(var(--piece) / 2);cursor:default;image-rendering:pixelated
+}
+#spiral .sp-triangle-row>div::after{
+ content:attr(data-direction);font:600 clamp(10px,4cqh,16px)/1.1 system-ui
+}
+@container (height < 110px){
+ #spiral .sp-triangle-row>div::after{display:none}
+}
 
 #spiral #sp-find{
  position:fixed;z-index:3;box-sizing:border-box;top:38px;left:0;
