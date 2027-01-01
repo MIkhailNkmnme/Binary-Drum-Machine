@@ -2050,7 +2050,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #sq-shell-list{max-width:min(100%,44vw,646px);overflow-x:auto;scrollbar-width:thin}
 #sq-shell-list button{flex-shrink:0}
 #scale-squares-25 #sq-shell-list button[aria-pressed=false]{color:#a2afbf;text-decoration:line-through}
-.sq-shell-layers,#sq-shell-slice,.sq-shell-move,#sq-shell-corners:not([hidden]),#sq-shell-corners>div{
+.sq-shell-layers,#sq-shell-slice,.sq-shell-move,#sq-shell-corners>div{
  display:flex;align-items:center;gap:2px;max-width:100%;min-width:0
 }
 #sq-shell-slice{--c:#ffcd65;flex-wrap:wrap}
@@ -2058,18 +2058,46 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 #sq-shell-common:not([hidden]){display:flex;align-items:center;gap:3px;flex-wrap:wrap;--c:#ffcd65}
 #scale-squares-25 #sq-shells #sq-shell-common button{width:auto;padding-inline:6px;white-space:nowrap}
 #scale-squares-25 #sq-shell-common button:disabled{color:#74818e;border-color:#293846;cursor:default}
+#sq-shell-holes,#sq-shell-outer{--c:#9be4ff}
 #sq-shell-selection{padding-inline:4px;font:600 11px/1.4 system-ui;color:#b8cce0}
 #sq-shell-directions{--c:#b9aaff}
 #scale-squares-25 #sq-shells #sq-shell-directions[aria-expanded=true]{background:#b9aaff;color:#111322}
-#sq-shell-corners{flex-wrap:wrap;gap:4px 10px;flex-basis:100%}
-#sq-shell-corners>div{border-left:2px solid var(--c);padding-left:2px}
-#scale-squares-25 #sq-shell-corners button:first-child{width:auto;padding-inline:5px}
+/* Из центра · одинаковые столбцы для A–F и их направлений. */
+#scale-squares-25[data-center-shells] #sq-abcdef-pieces{
+ --shell-key:clamp(26px,var(--view-size),32px);
+ --shell-gap:2px;
+ --shell-step:calc(var(--shell-key) + var(--shell-gap));
+ position:relative;
+ & .sq-abc-keys,& #sq-shell-corners:not([hidden]){
+  display:grid;grid-template-columns:repeat(6,var(--shell-key));gap:var(--shell-gap)
+ }
+ & #sq-shell-corners>div{flex-direction:column;gap:var(--shell-gap)}
+ & :is(.sq-abc-keys,#sq-shell-corners) button{
+  width:var(--shell-key);height:var(--shell-key);padding:0;font-size:min(11px,calc(var(--shell-key) * .39))
+ }
+ & #sq-shell-corners button:disabled{opacity:.5}
+}
+@media(min-width:761px){
+ #scale-squares-25[data-center-shells] #sq-abcdef-pieces{
+  flex-basis:100%;margin-left:28px;max-width:calc(100% - 28px);
+  padding-left:calc(6 * var(--shell-step));min-height:var(--shell-key);
+  & .sq-abc-keys,& #sq-shell-corners{position:absolute;left:0;background:#1c1931}
+  & .sq-abc-keys{top:0}
+  & #sq-shell-corners{top:var(--shell-step)}
+ }
+}
+@media(max-width:760px){
+ #scale-squares-25[data-center-shells] #sq-abcdef-pieces{
+  --shell-key:clamp(26px,var(--view-size),28px);
+  & .sq-abc-keys,& #sq-shell-directions,& #sq-shell-corners{order:-1}
+  & #sq-shell-corners{flex-basis:100%}
+ }
+}
 @media(max-width:680px){
  #sq-shell-list{max-width:calc(100vw - 144px)}
  #sq-shell-slice>span{padding-inline:3px}
- #scale-squares-25 #sq-shells :is(#sq-shell-slice,#sq-shell-corners) button{width:27px;height:28px;font-size:10px}
+ #scale-squares-25 #sq-shells #sq-shell-slice button{width:27px;height:28px;font-size:10px}
  #scale-squares-25 #sq-shells #sq-shell-slice #sq-shell-zero{width:auto;padding-inline:4px}
- #sq-shell-corners{gap:3px}
  #sq-shell-offset{width:54px;font-size:12px}
 }
 #scale-squares-25[data-center-shells] :is(.kv-send,.kv-count,[data-panel=levels],#sq-levels-toggle,#sq-player-panel,#sq-player-toggle){display:none!important}

@@ -52,7 +52,7 @@ const CenterShells=(()=>{
   const offset=sliceOffset(saved.offset,radius,even);
   const choices=parseCorners(saved.corners);
   const common=validCommon(saved.common,mask,choices);
-  return {radius,even,mask,hidden,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
+  return {radius,even,mask,hidden,holes:saved.holes===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
  }
  const size=(layer,even=false)=>{
   const r=layer+center(even);
@@ -89,7 +89,7 @@ const CenterShells=(()=>{
   for(let i=0;hits;i++,hits>>>=4)if(hits&15)bits|=1<<i;
   return bits;
  }
- function build({radius,even,mask,hidden,slice,axis,offset,choices,common},colors,opaque=false){
+ function build({radius,even,mask,hidden,holes=false,includeOuter=false,slice,axis,offset,choices,common},colors,opaque=false){
   const cubes=[],styles=new Map();
   let count=0;
   // При сплошной непрозрачной внешней оболочке внутренние клетки
@@ -101,36 +101,52 @@ const CenterShells=(()=>{
   const membership=limited||byCorner?(u,v,r)=>directed(u,v,r,active,byCorner):face;
   // Раздвигаем восемь октантов на полребра. У ±0,5 общий исходный
   // адрес 0, поэтому выбор A–F и углов одинаков по обе стороны стыка.
-  const onFace=even?(u,v,r)=>membership(Math.trunc(u),Math.trunc(v),r-.5):membership;
-  const closed=opaque&&mask===63&&!slice&&!limited&&!common;
-  for(let layer=radius;layer>=0&&mask;layer--){
+  const mapFace=fn=>even?(u,v,r)=>fn(Math.trunc(u),Math.trunc(v),r-.5):fn;
+  const onFace=mapFace(membership),fullFace=mapFace(face);
+  const solid=mask===63&&!limited&&!common;
+  if(holes?solid:!mask)return {cubes,count};
+  const outer=holes&&!includeOuter?radius-1:radius;
+  let enclosed=false;
+  for(let layer=outer;layer>=0;layer--){
    const r=layer+center(even);
    if(hidden.has(layer)||slice&&r<Math.abs(offset))continue;
-   if(closed&&cubes.length){count+=size(layer,even);continue}
+   if(enclosed&&(solid||!mask)){count+=size(layer,even);continue}
+   const before=count;
    const band={first:layer+1,last:layer+1},phase=layer%2+1;
    // Когда работают все буквы, выбор углов влияет лишь на клетки
    // у рёбер. На расстоянии ≥4 от них даже со сдвигом старта C–F
    // все шесть соседей заняты, если обе соседние оболочки включены.
-   const interior=opaque&&!slice&&!common&&mask===63&&limited&&layer<radius&&layer>=4&&
+   const interior=opaque&&!slice&&!common&&mask===63&&limited&&layer<outer&&layer>=4&&
     !hidden.has(layer-1)&&!hidden.has(layer+1);
+   function at(fn,x,y,z){
+    return (Math.abs(y)===r?fn(x,z,r):0)|
+     (Math.abs(x)===r?fn(y,z,r):0)|
+     (Math.abs(z)===r?fn(x,y,r):0);
+   }
    function add(x,y,z){
     if(interior&&Number(Math.abs(x)>r-4)+Number(Math.abs(y)>r-4)+Number(Math.abs(z)>r-4)===1){
-     count++;return;
+     if(!holes)count++;
+     return;
     }
-    const hits=(Math.abs(y)===r?onFace(x,z,r):0)|
-     (Math.abs(x)===r?onFace(y,z,r):0)|
-     (Math.abs(z)===r?onFace(x,y,r):0);
-    const bits=byCorner?letterMask(hits):hits&mask;
-    if(common==='all'&&(byCorner?hits!==required:bits!==mask))return;
-    if(!bits||common==='any'&&!(bits&(bits-1)))return;
+    const hits=at(onFace,x,y,z);
+    const selected=byCorner?letterMask(hits):hits&mask;
+    const occupied=common==='all'?(byCorner?hits===required:selected===mask):
+     common==='any'?!!(selected&(selected-1)):!!selected;
+    // Дополнение берём после выбора углов и пересечений, только в
+    // видимых слоях. Цвет границ восстанавливаем по полной сборке.
+    if(occupied===holes)return;
+    count++;
+    if(enclosed)return;
+    const bits=holes?(membership===face?hits:at(fullFace,x,y,z)):selected;
     let style=styles.get(bits);
     if(!style){
      const name=[...letters].filter((_,i)=>bits&(1<<i)).join('');
      const tint=name.length===1?colors[letters.indexOf(name)]:name==='CD'?'#ffa887':name==='EF'?'#e8ceff':'#ffcd65';
      style={name,tint};styles.set(bits,style);
     }
-    cubes.push({x,y,z,bit:1,phase,band,shell:layer,members:style.name,tint:style.tint});
-    count++;
+    const cell={x,y,z,bit:1,phase,band,shell:layer,members:style.name,tint:style.tint};
+    if(holes)cell.hole=true;
+    cubes.push(cell);
    }
    if(!r){add(0,0,0);continue}
    if(slice){
@@ -157,6 +173,7 @@ const CenterShells=(()=>{
      for(let x=1-r;x<r;x++)add(x,y,a);
     }
    }
+   if(opaque&&count-before===size(layer,even))enclosed=true;
   }
   return {cubes,count};
  }
@@ -206,6 +223,9 @@ const CenterShells=(()=>{
    get('zero').title=even?'Вернуться к +0,5. Соседний центральный срез слева на −0,5':'Вернуть срез в центр по выбранной оси';
    get('offset').textContent=slice?axis+'='+(offset>0?'+':'')+String(offset).replace('.',','):'—';
    groups.hidden=!expanded;
+   pressed(get('holes'),current.holes);
+   get('outer').hidden=!current.holes;
+   pressed(get('outer'),current.includeOuter);
    const active=activeChoices(current.mask,choices);
    const selected=cornerNames(active),total=active.filter(Boolean).length;
    const boards=[...letters].filter((_,i)=>current.mask&(1<<i)).join('');
@@ -274,6 +294,8 @@ const CenterShells=(()=>{
    if(e.key==='Escape')input.value=current.radius;
    if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();input.blur()}
   };
+  get('holes').onclick=()=>{current.holes=!current.holes;commit()};
+  get('outer').onclick=()=>{current.includeOuter=!current.includeOuter;commit()};
   get('all').onclick=()=>{current.hidden.clear();commit()};
   for(const b of axes)b.onclick=()=>{
    current.axis=b.dataset.axis;current.slice=true;commit();

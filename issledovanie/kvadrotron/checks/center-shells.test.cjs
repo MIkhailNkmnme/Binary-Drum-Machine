@@ -291,3 +291,64 @@ test('Из центра · чётные срезы по полуцелым ко�
   assert.deepEqual(model({...edge,hidden:[4]}),{count:0,cubes:[]});
  }
 });
+test('Из центра · «Дырки» с внешней оболочкой у A и E дополняют 359 кубиков до 729',()=>{
+ assert.equal(state().holes,false);
+ assert.equal(state({holes:true}).holes,true);
+ assert.equal(state({holes:true}).includeOuter,false);
+ assert.equal(state({holes:true,includeOuter:true}).includeOuter,true);
+ const params={radius:4,mask:17};
+ for(const opaque of [false,true]){
+  assert.equal(model(params,opaque).count,359);
+  assert.equal(model({...params,holes:true,includeOuter:true},opaque).count,370);
+  for(const even of [false,true])for(const radius of [0,4]){
+   const empty={radius,even,mask:0,holes:true};
+   const inside=radius?(2*radius-1+Number(even))**3:0;
+   assert.equal(model(empty,opaque).count,inside);
+   assert.equal(model({...empty,hidden:[radius]},opaque).count,inside);
+   assert.equal(model({...empty,includeOuter:true},opaque).count,(2*radius+1+Number(even))**3);
+  }
+ }
+});
+test('Из центра · «Дырки» точно дополняют выбор в видимых оболочках и срезах',()=>{
+ const key=c=>[c.x,c.y,c.z].join();
+ const filters=[{mask:0},{mask:63},{mask:17},{mask:37,corners:'A1.C2.F3'},
+  {corners:'A1.B2.C3.D4.E1.F2'}];
+ for(const common of ['any','all']){
+  filters.push({common},{mask:12,common},{mask:60,common,corners:'C1.C2.D1.E3.F2'},
+   {mask:12,common,corners:'C1.D1'},{common,corners:'A1.B1'});
+ }
+ for(const even of [false,true]){
+  const radius=5,mid=even ? .5 : 0;
+  const full=model({radius,even}).cubes;
+  for(const view of [{},{hidden:[0,2,5]},{slice:true,axis:'X',offset:mid},
+    {slice:true,axis:'Y',offset:-2-mid,hidden:[3,5]},{slice:true,axis:'Z',offset:5+mid},
+    {slice:true,axis:'X',offset:5+mid,hidden:[5]}]){
+   const visible=full.filter(c=>!view.hidden?.includes(c.shell)&&
+    (!view.slice||c[view.axis.toLowerCase()]===view.offset));
+   for(const filter of filters){
+    const params={radius,even,...view,...filter},label=JSON.stringify(params);
+    // Вычитаем занятые адреса из полного вида до оптимизации непрозрачных граней.
+    const unused=new Map(visible.map(c=>[key(c),c]));
+    const selected=model(params,false);
+    for(const c of selected.cubes)assert.ok(unused.delete(key(c)),label);
+    assert.equal(selected.count+unused.size,visible.length,label);
+    assert.equal(model(params,true).count,selected.count,label);
+    for(const includeOuter of [false,true])for(const opaque of [false,true]){
+     const remaining=new Map();
+     for(const [id,c] of unused)if(includeOuter||c.shell<radius)remaining.set(id,c.tint);
+     const {count,cubes}=model({...params,holes:true,includeOuter},opaque);
+     assert.equal(count,remaining.size,label);
+     for(const d of cubes){
+      const id=key(d);
+      assert.equal(d.hole,true,label);
+      assert.equal(d.tint,remaining.get(id),label);
+      assert.ok(remaining.delete(id),label);
+     }
+     // Непрозрачная оболочка может закрывать внутренние кубики.
+     if(!opaque||view.slice)assert.equal(remaining.size,0,label);
+     else if(count)assert.ok(cubes.length>0,label);
+    }
+   }
+  }
+ }
+});
