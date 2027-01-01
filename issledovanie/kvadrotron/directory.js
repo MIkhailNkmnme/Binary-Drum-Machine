@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=298',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=299',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.

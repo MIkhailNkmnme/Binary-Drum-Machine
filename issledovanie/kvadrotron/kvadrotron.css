@@ -1833,7 +1833,9 @@ html:not([data-edition=quarters]) #scale-squares-25 {
  }
  & #sq-views-panel {
    --button:clamp(26px,var(--view-size),30px);
-   width:calc(5 * var(--button) + 12px);min-width:0;
+   /* В 1,5 раза увеличиваем только манипулятор, сохраняя размер кнопок по краям. */
+   --ring-size:calc(1.5 * (var(--button) + 64px));
+   width:calc(var(--ring-size) + 2 * var(--button) + 4px);min-width:0;
    @media (hover:hover) and (pointer:fine){
      &:not(:hover,:active,:has(:focus-visible,#sq-origin input:focus)){
        background:transparent;box-shadow:none;
@@ -1846,7 +1848,7 @@ html:not([data-edition=quarters]) #scale-squares-25 {
    }
    --origin-row:0px;
    &:has(#sq-origin:not([hidden])){--origin-row:28px}
-   & #sq-rings{height:calc(3 * var(--button) + 68px + var(--origin-row));padding-block:calc(var(--button) + 2px)}
+   & #sq-rings{height:calc(var(--ring-size) + 2 * var(--button) + 4px + var(--origin-row));padding-block:calc(var(--button) + 2px)}
    & :is(#sq-origin-lock,#sq-lock,#sq-axes,#sq-pan){width:var(--button);height:var(--button)}
    & #sq-origin-lock{left:auto;right:calc(var(--button) + 3px)}
    & :is(#sq-axes,#sq-pan){position:absolute;z-index:2;bottom:1px;top:auto;right:1px}

@@ -93,7 +93,7 @@
   const caption=document.createElement('span');
   caption.id='sq-button-name';caption.hidden=true;caption.setAttribute('aria-hidden','true');
   const shortNames={
-    'sq-scale-toggle':'Таблица','sq-axes':'Оси X, Y, Z','sq-pan':'Перемещение','sq-zen':'Дзен','sq-factor':'Масштаб',
+    'sq-scale-toggle':'Таблица','sq-axes':'Оси X, Y, Z','sq-pan':kvCatalog.classic?'Сдвиг поля · Shift — перенос кнопки':'Перемещение','sq-zen':'Дзен','sq-factor':'Масштаб',
     'sq-branch-add':'Пирамида от куба','sq-branch-undo':'Убрать пирамиду',
     'sq-part-save':'Сохранить в каталог','sq-part-reset':'Сбросить сдвиг','sq-cut-face':'Срез по грани',
     'sq-share':'Скопировать ссылку','sq-row-all':'Все ряды','sq-fit':'Целиком','sq-edit':'Правка'
@@ -484,7 +484,8 @@
     const button=movableAt(e.target);
     skipClick=null;
     if(!origins.has(button)||e.button!==0||!e.isPrimary||moving)return;
-    if(button===panKey&&e.pointerType==='touch')return;
+    // В I мышь сдвигает поле. Только Shift передаёт жест перестановке кнопки.
+    if(button===panKey&&(e.pointerType==='touch'||kvCatalog.classic&&!e.shiftKey))return;
     const key=e.target.closest('button')||button;
     moving={button,key,id:e.pointerId,x:e.clientX,y:e.clientY,pinned:!!button.dataset.dockEdge,
       pair:panelGestures.get(button),rect:button.getBoundingClientRect()};

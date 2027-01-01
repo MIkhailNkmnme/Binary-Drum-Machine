@@ -7824,9 +7824,10 @@ panButton.addEventListener('dockpan',cancelPanClick);
 panButton.onpointerdown=e=>{
  if(e.button!==0||!e.isPrimary||panDrag||orbit||grab||cutDrag||gapDrag)return;
  panMoved=false;
- if(e.pointerType!=='touch')return;
+ const touch=e.pointerType==='touch';
+ if(!touch&&(!classic||e.shiftKey))return;
  const scroll=mode==='grid'&&!zoom?scroller:null;
- panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll,left:scroll?.scrollLeft,top:scroll?.scrollTop,
+ panDrag={id:e.pointerId,x:e.clientX,y:e.clientY,threshold:touch?7:3,scroll,left:scroll?.scrollLeft,top:scroll?.scrollTop,
   surface:mode==='grid'?canvas:volume};
  panButton.setPointerCapture(e.pointerId);
 };
@@ -7834,7 +7835,7 @@ panButton.onpointermove=e=>{
  const g=panDrag;
  if(!g||g.id!==e.pointerId)return;
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
- if(!panMoved&&Math.hypot(dx,dy)<7)return;
+ if(!panMoved&&Math.hypot(dx,dy)<g.threshold)return;
  if(!panMoved)cancelPanClick();
  panMoved=true;
  previewPan(g,dx,dy);
