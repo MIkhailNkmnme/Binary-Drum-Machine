@@ -1,3 +1,15 @@
+## Из центра · Общие кубики направлений разных шахматок · v0.292
+
+[Общие ≥2 · 86 кубиков](https://1001100.online/issledovanie/kvadrotron/?v=292&radius=4&corners=C1.C2.D1&common=any#abcdef-center) · [У всех · 50 кубиков](https://1001100.online/issledovanie/kvadrotron/?v=292&radius=4&corners=C1.C2.D1&common=all#abcdef-center)
+
+Откройте «Из центра» → «4 угла». Выберите C1, C2 и D1. Под кнопками направлений появятся числа выбранных углов и шахматок. В сравнении участвуют только явно выбранные углы включённых букв.
+
+- «Общие ≥2» оставляет кубики, для которых совпали направления хотя бы двух разных букв. В примере подходят C1 с D1 или C2 с D1. Одного совпадения C1 с C2 недостаточно.
+- «У всех» оставляет кубики, которые есть одновременно у C1, C2 и D1.
+- Повторное нажатие снимает фильтр. Кнопка «Все» у буквы снимает выбор её углов. Чтобы учесть в сравнении все четыре направления одной буквы, нажмите её четыре угла по отдельности. Если в сравнении останется меньше двух букв, фильтр отключится.
+
+Кубик на ребре или углу учитывается один раз. Оба фильтра работают со скрытыми оболочками и срезами X, Y, Z. На шаге 4 в плоскости Y = 0 для этих направлений остаются [12 кубиков](https://1001100.online/issledovanie/kvadrotron/?v=292&radius=4&corners=C1.C2.D1&common=any&slice=Y#abcdef-center) и [8 кубиков](https://1001100.online/issledovanie/kvadrotron/?v=292&radius=4&corners=C1.C2.D1&common=all&slice=Y#abcdef-center).
+
 ## Из центра · Срезы X, Y, Z и четыре направления роста · v0.291
 
 [Центральный срез X](https://1001100.online/issledovanie/kvadrotron/?v=291&radius=4&slice=X#abcdef-center) · [Y = +2 без слоёв 1 и 3](https://1001100.online/issledovanie/kvadrotron/?v=291&radius=4&hide=1.3&slice=Y&offset=2#abcdef-center) · [Z = −3](https://1001100.online/issledovanie/kvadrotron/?v=291&radius=4&slice=Z&offset=-3#abcdef-center) · [Углы A1, A3 и B2 при X = −2](https://1001100.online/issledovanie/kvadrotron/?v=291&radius=4&corners=A1.A3.B2&slice=X&offset=-2#abcdef-center)

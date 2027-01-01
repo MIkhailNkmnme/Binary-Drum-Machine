@@ -10,7 +10,9 @@ const CenterShells=(()=>{
   for(const name of String(value||'').split('.')){
    if(/^[A-F][1-4]$/.test(name))choices[letters.indexOf(name[0])]|=1<<(Number(name[1])-1);
   }
-  return choices.map(bits=>bits===15?0:bits);
+  // Выбор всех четырёх углов вручную участвует в сравнении.
+  // Кнопка «Все» возвращает шахматку к обзору без явного выбора.
+  return choices;
  }
  function cornerNames(choices){
   const names=[];
@@ -19,6 +21,13 @@ const CenterShells=(()=>{
   });
   return names.join('.');
  }
+ function activeChoices(mask,choices){
+  return choices.map((bits,i)=>mask&(1<<i)?bits:0);
+ }
+ function validCommon(common,mask,choices){
+  if(common!=='any'&&common!=='all')return '';
+  return activeChoices(mask,choices).filter(Boolean).length>=2?common:'';
+ }
  function state(saved={}){
   const radius=Number.isInteger(saved.radius)&&saved.radius>=0&&saved.radius<=maxRadius?saved.radius:0;
   const mask=Number.isInteger(saved.mask)&&saved.mask>=0&&saved.mask<=63?saved.mask:63;
@@ -26,7 +35,8 @@ const CenterShells=(()=>{
   const axis=['X','Y','Z'].includes(saved.axis)?saved.axis:'Y';
   const offset=Number.isInteger(saved.offset)?clamp(saved.offset,radius):0;
   const choices=parseCorners(saved.corners);
-  return {radius,mask,hidden,slice:saved.slice===true,axis,offset,choices,expanded:saved.expanded===true};
+  const common=validCommon(saved.common,mask,choices);
+  return {radius,mask,hidden,slice:saved.slice===true,axis,offset,choices,common,expanded:saved.expanded===true};
  }
  const size=r=>r?24*r*r+2:1;
  // Тот же ряд, что в fieldCubes. Начала C,D смещены по первой
@@ -38,26 +48,38 @@ const CenterShells=(()=>{
  }
  // Как в «4 центра», каждый угол даёт дочернюю пирамиду. Вершина
  // самой шахматки общая. Координаты отсчитываем от её собственного старта.
- function directed(u,v,r,choices){
-  let bits=face(u,v,r);
+ function directed(u,v,r,choices,common){
+  let bits=face(u,v,r),hits=0;
   for(let pending=bits;pending;pending&=pending-1){
    const i=31-Math.clz32(pending&-pending),pick=choices[i],depth=r-(i?1:0);
-   if(!pick||!depth)continue;
+   if(!pick)continue;
    const x=u-origins[i][0],z=v-origins[i][1];
    // Внутренние клетки входят в обе половины по своей оси.
    const horizontal=x===-depth?5:x===depth?10:15;
    const vertical=z===-depth?3:z===depth?12:15;
-   if(!(pick&horizontal&vertical))bits&=~(1<<i);
+   const overlap=depth?pick&horizontal&vertical:pick;
+   if(!overlap)bits&=~(1<<i);
+   // По четыре бита на букву. На стыках граней объединяем направления
+   // до проверки «У всех», не считая один угол дважды.
+   hits|=overlap<<(4*i);
   }
+  return common?hits:bits;
+ }
+ function letterMask(hits){
+  let bits=0;
+  for(let i=0;hits;i++,hits>>>=4)if(hits&15)bits|=1<<i;
   return bits;
  }
- function build({radius,mask,hidden,slice,axis,offset,choices},colors,opaque=false){
+ function build({radius,mask,hidden,slice,axis,offset,choices,common},colors,opaque=false){
   const cubes=[],styles=new Map();
   let count=0;
   // При сплошной непрозрачной внешней оболочке внутренние клетки
   // учитываются в числе занятых, но не требуют объектов для рисования.
-  const limited=choices.some(Boolean),onFace=limited?directed:face;
-  const closed=opaque&&mask===63&&!slice&&!limited;
+  const active=activeChoices(mask,choices);
+  const required=active.reduce((bits,pick,i)=>bits|(pick<<(4*i)),0);
+  const limited=active.some(pick=>pick!==0&&pick!==15);
+  const onFace=limited||common?(u,v,r)=>directed(u,v,r,active,common):face;
+  const closed=opaque&&mask===63&&!slice&&!limited&&!common;
   for(let r=radius;r>=0&&mask;r--){
    if(hidden.has(r)||slice&&r<Math.abs(offset))continue;
    if(closed&&cubes.length){count+=size(r);continue}
@@ -65,17 +87,18 @@ const CenterShells=(()=>{
    // Когда работают все буквы, выбор углов влияет лишь на клетки
    // у рёбер. На расстоянии ≥4 от них даже со сдвигом старта C–F
    // все шесть соседей заняты, если обе соседние оболочки включены.
-   const interior=opaque&&!slice&&mask===63&&limited&&r<radius&&r>=4&&
+   const interior=opaque&&!slice&&!common&&mask===63&&limited&&r<radius&&r>=4&&
     !hidden.has(r-1)&&!hidden.has(r+1);
    function add(x,y,z){
     if(interior&&Number(Math.abs(x)>r-4)+Number(Math.abs(y)>r-4)+Number(Math.abs(z)>r-4)===1){
      count++;return;
     }
-    // На ребре или в углу достаточно совпадения хотя бы на одной грани.
-    const bits=mask&((Math.abs(y)===r?onFace(x,z,r,choices):0)|
-     (Math.abs(x)===r?onFace(y,z,r,choices):0)|
-     (Math.abs(z)===r?onFace(x,y,r,choices):0));
-    if(!bits)return;
+    const hits=(Math.abs(y)===r?onFace(x,z,r):0)|
+     (Math.abs(x)===r?onFace(y,z,r):0)|
+     (Math.abs(z)===r?onFace(x,y,r):0);
+    if(common==='all'&&hits!==required)return;
+    const bits=common?letterMask(hits):hits&mask;
+    if(!bits||common==='any'&&!(bits&(bits-1)))return;
     let style=styles.get(bits);
     if(!style){
      const name=[...letters].filter((_,i)=>bits&(1<<i)).join('');
@@ -118,6 +141,7 @@ const CenterShells=(()=>{
   const slots=get('list'),input=get('radius');
   const axes=[...get('slice').querySelectorAll('[data-axis]')],groups=get('corners');
   let current=state();
+  const filters={any:get('any'),all:get('all-selected')};
   const pressed=(b,on)=>b.setAttribute('aria-pressed',String(on));
   for(const [i,letter] of [...letters].entries()){
    const group=document.createElement('div');
@@ -126,10 +150,10 @@ const CenterShells=(()=>{
    for(let j=0;j<=4;j++){
     const b=document.createElement('button');
     b.type='button';b.textContent=j?letter+j:'Все';
-    b.title=j?letter+j+' · '+['левый верхний','правый верхний','левый нижний','правый нижний'][j-1]+' угол на каждой грани':'Все четыре угла '+letter;
+    b.title=j?letter+j+' · '+['левый верхний','правый верхний','левый нижний','правый нижний'][j-1]+' угол на каждой грани':'Показать всю шахматку '+letter+' и снять её выбор для сравнения';
     b.onclick=()=>{
      const bits=j?current.choices[i]^(1<<(j-1)):0;
-     current.choices[i]=bits===15?0:bits;
+     current.choices[i]=bits;
      commit();
     };
     group.append(b);
@@ -149,6 +173,16 @@ const CenterShells=(()=>{
    get('zero').disabled=!slice||!offset;
    get('offset').textContent=slice?axis+'='+(offset>0?'+':'')+offset:'—';
    groups.hidden=!expanded;
+   const active=activeChoices(current.mask,choices);
+   const selected=cornerNames(active),total=active.filter(Boolean).length;
+   get('common').hidden=!expanded&&!current.common;
+   for(const [kind,b] of Object.entries(filters)){
+    b.disabled=total<2;
+    pressed(b,current.common===kind);
+   }
+   const note=get('selection');
+   note.textContent=total<2?'Выберите углы у двух букв':'Углов '+selected.split('.').length+' · Шахматок '+total;
+   note.title=selected.replaceAll('.',', ');
    const toggle=get('directions');
    toggle.setAttribute('aria-expanded',String(expanded));
    toggle.textContent=choices.some(Boolean)?'4 угла •':'4 угла';
@@ -172,7 +206,13 @@ const CenterShells=(()=>{
    }
    for(const b of slots.children)b.setAttribute('aria-pressed',String(!hidden.has(+b.dataset.shell)));
   }
-  function commit(resize=false){sync();changed(resize)}
+  function commit(resize=false){
+   current.common=validCommon(current.common,current.mask,current.choices);
+   sync();changed(resize);
+  }
+  for(const [kind,b] of Object.entries(filters))b.onclick=()=>{
+   current.common=current.common===kind?'':kind;commit();
+  };
   function grow(n){
    if(!Number.isInteger(n)||n<0||n>maxRadius||n===current.radius){input.value=current.radius;return}
    current.radius=n;current.offset=clamp(current.offset,n);

@@ -7,7 +7,7 @@ const kvCatalog=(()=>{
  const storage=namespace+'catalog:v1',prefix='#kv1=';
  const dialog=id('sq-catalog'),name=id('sq-build-name'),url=id('sq-url');
  const status=id('sq-catalog-status'),list=id('sq-saved');
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=291':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=292':'?v=138');
  const local=location.href.split(/[?#]/)[0];
  const home=location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
@@ -141,7 +141,7 @@ const kvCatalog=(()=>{
    initial.name='ABCDEF · Из центра';
    initial.build.modelContent={...classicStart,shape:'center',shellRadius:Number(q.get('radius')??4),shellMask:mask,
     shellSlice:['1','X','Y','Z'].includes(q.get('slice')),shellAxis:q.get('slice'),shellOffset:Number(q.get('offset')),
-    shellCorners:q.get('corners')||'',shellExpanded:!!q.get('corners'),shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
+    shellCorners:q.get('corners')||'',shellCommon:q.get('common')||'',shellExpanded:!!q.get('corners'),shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
    initial.panels={rail:'right',build:{x:1,y:0,docked:true,closed:true}};
   }
   if(location.hash==='#abcdef'||location.hash==='#abcdef-six'){

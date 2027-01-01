@@ -2053,6 +2053,9 @@ html:not([data-edition=quarters]) #scale-squares-25 {
 }
 #sq-shell-slice{--c:#ffcd65;flex-wrap:wrap}
 #sq-shell-offset{width:48px;font:600 13px monospace;text-align:center;color:var(--c)}
+#sq-shell-common:not([hidden]){display:flex;align-items:center;gap:3px;flex-wrap:wrap;--c:#ffcd65}
+#scale-squares-25 #sq-shells #sq-shell-common button{width:auto;padding-inline:6px;white-space:nowrap}
+#sq-shell-selection{padding-inline:4px;font:600 11px/1.4 system-ui;color:#b8cce0}
 #sq-shell-directions{--c:#b9aaff}
 #scale-squares-25 #sq-shells #sq-shell-directions[aria-expanded=true]{background:#b9aaff;color:#111322}
 #sq-shell-corners{flex-wrap:wrap;gap:4px 10px;flex-basis:100%}

@@ -2517,7 +2517,7 @@ function value(k){
 function snapshot(){
  const state=shells?.snapshot();
  const shellState=state?{shellRadius:state.radius,shellMask:state.mask,shellHidden:state.hidden,shellSlice:state.slice,
-  shellAxis:state.axis,shellOffset:state.offset,shellCorners:state.corners,shellExpanded:state.expanded}:{};
+  shellAxis:state.axis,shellOffset:state.offset,shellCorners:state.corners,shellCommon:state.common,shellExpanded:state.expanded}:{};
  return {modelContent:{...shellState,level,rowLimit,hideLeft,visibleRows:rowFilter?[...rowFilter]:undefined,left:fillEnabled[1],right:fillEnabled[2],start,offset,boxMask,layerMask,frameMasks:[...frameMasks],stepMode,stepX,stepY,overview:!overview.hidden,centered:true,target,fold:!result.hidden,rule:rule.value,zoom,zx,zy,mode,lastSpatial:mode==='grid'?lastSpatial:mode,viewLocked,fixedScale,viewScale,diamondTurn,diamondBelow,viewTurn,shape,abcMask,faceMask,faceOutline,...numberPath?.snapshot(),...pyramidSearch?.snapshot(),fiveOpen,fiveRow:fiveRow||undefined,tallRows:tallRows||undefined,tallFilter:tallFilter??undefined,showAxes,yaw,pitch,roll,spinBasis:spinBasis?.flat(),spinPlane:selectedPlane?(selectedPlane.axis+1)*selectedPlane.sign:0,direction:exactView?.key,snapLine:exactView?.line,magnify,depth:layerGap,faceFills:faceFills.slice(),...toolState(),pan2:{...pan2},pan3:{...pan3},figureShift:figureShift.slice(),originSteps:originSteps.slice(),originLocked,picked,scroll:[scroller.scrollLeft,scroller.scrollTop]},privateContent:{changes}};
 }
 function currentBuild(){
@@ -6252,6 +6252,10 @@ function paintSpace(state=cameraState()){
   }
   if(abc){
    c.fillStyle=fg;
+   if(shape==='center'&&shells.current.common){
+    c.fillText(shells.current.slice?'На этом срезе нет общих кубиков':'В видимых слоях нет общих кубиков',w/2,h/2,w-16);
+    return;
+   }
    c.fillText(shape==='center'?(shells.current.slice?'На этом срезе нет видимых кубиков':'Покажите оболочку и включите нужные части A–F'):rowLimit>64?'ABCDEF · выберите от 1 до 64 рядов':'Включите шахматку A–F',w/2,h/2);
    return;
   }
@@ -7946,7 +7950,7 @@ function restore(state,useQuery=true){
  // Восстанавливаем геометрию до расчёта добавленных пирамид и среза.
  shape=abcShape(m.shape)||crossShape(m.shape)||['single','layers'].includes(m.shape)?m.shape:classic?'cross':'single';
  shells?.restore({radius:m.shellRadius,mask:m.shellMask,hidden:m.shellHidden,slice:m.shellSlice,
-  axis:m.shellAxis,offset:m.shellOffset,corners:m.shellCorners,expanded:m.shellExpanded});
+  axis:m.shellAxis,offset:m.shellOffset,corners:m.shellCorners,common:m.shellCommon,expanded:m.shellExpanded});
  abcCache=null;
  fiveOpen=typeof m.fiveOpen==='boolean'?m.fiveOpen:undefined;
  fiveRow=Number.isInteger(m.fiveRow)&&m.fiveRow>=1&&m.fiveRow<=5?m.fiveRow:0;
