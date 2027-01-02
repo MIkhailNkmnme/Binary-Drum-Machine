@@ -58,7 +58,7 @@
   const path=[k,n,lab.count,'both',lab.count-1];
   if(k==='custom')path.push(text.replaceAll('\n','.'));
   if(bottom)path.push('bottom=0');
-  $('cycle').href='../spiral-1.html?v=329&triangles=joined&wide=four&historyZoom=0.26&compact=1#spiral/'+path.join('/');
+  $('cycle').href='../spiral-1.html?v=330&triangles=joined&wide=four&historyZoom=0.26&compact=1#spiral/'+path.join('/');
   $('cycle').hidden=k==='custom'?lab.count>524288||bottom&&rows.some(row=>row.length>Math.max(64,Math.ceil(Math.sqrt(text.replace(/\s/g,'').length)))):n>512;
   for(const [el,max] of [[x,w-1],[y,h-1]]){el.min=-max;el.max=max}
   slope.replaceChildren();

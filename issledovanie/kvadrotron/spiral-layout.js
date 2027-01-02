@@ -55,6 +55,26 @@ const SpiralLayout=(()=>{
    return dy<0?1:4;
   return dx>0?2:8;
  }
- return {plan,bFirst,cyclePlan,cycleRows,sector};
+ // One-based odd rows/columns come first. Each quadrant takes its
+ // own coordinates from A, B, A+B or XOR, in the original window order.
+ function checkerboard(n){
+  const half=Math.ceil(n/2);
+  const quarters=Array.from({length:4},(_,i)=>{
+   const x=i%2?half:0,y=i>=2?half:0;
+   const w=x?n-half:half,h=y?n-half:half;
+   return {id:i+1,x,y,w,h,origin:(i>>1)*n+i%2-2*(y*n+x)};
+  });
+  function source(x,y){
+   const q=quarters[2*Number(y>=half)+Number(x>=half)];
+   return {id:q.id,p:q.origin+2*(y*n+x)};
+  }
+  function place(p){
+   const x=p%n,y=Math.floor(p/n);
+   const q=quarters[2*(y%2)+x%2];
+   return {id:q.id,x:q.x+Math.floor(x/2),y:q.y+Math.floor(y/2)};
+  }
+  return {quarters,source,place};
+ }
+ return {plan,bFirst,cyclePlan,cycleRows,sector,checkerboard};
 })();
 if(typeof module!=='undefined')module.exports=SpiralLayout;

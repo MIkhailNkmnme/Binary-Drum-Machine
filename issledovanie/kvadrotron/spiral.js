@@ -31,10 +31,11 @@ const kvSpiral=(()=>{
  const isExpandedGrid=name=>name==='five'||name==='six';
  let gridMode='',homeGrid='',scrollSize='';
  const triples=['000','011','101','110'];
- const fields=['Источник','A · Спираль','B · Зеркало ↘','A + B · Вместе','A ⊕ B · XOR','A + B + XOR','A+B · Изменения','XOR ×2'].map((title,i)=>{
+ const fields=['Источник','A · Спираль','B · Зеркало ↘','A + B · Вместе','A ⊕ B · XOR','A + B + XOR','A+B · Изменения','XOR ×2'].map(createField);
+ function createField(title,i){
   const section=document.createElement('section'),canvas=document.createElement('canvas');
-  const tint=['#b6edd7','#62d4ff','#ff8fb6','#ffdb75','#cbb1ff','#8cffe3','#97efc0','#cbb1ff'][i];
-  section.dataset.pane=i===largeXorIndex?'xor2':viewNames[i];
+  const tint=['#b6edd7','#62d4ff','#ff8fb6','#ffdb75','#cbb1ff','#8cffe3','#97efc0','#cbb1ff'][i]||'#ffda82';
+  section.dataset.pane=i===largeXorIndex?'xor2':viewNames[i]||'chess';
   section.hidden=i>=tripleIndex;
   section.style.setProperty('--tint',tint);
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title);
@@ -45,7 +46,16 @@ const kvSpiral=(()=>{
   });
   return {section,canvas,markers,tint,flow:i===1||i===2?i:0,triple:i===tripleIndex,delta:i===deltaIndex,largeXor:i===largeXorIndex,pair:i===3,ctx:canvas.getContext('2d'),
    get title(){return canvas.getAttribute('aria-label')}};
- });
+ }
+ const chess=createField('Шахматка из A, B, A+B и XOR',fields.length);
+ const screens=[...fields,chess],chessButtons=[...dialog.querySelectorAll('[data-chess]')];
+ chess.section.id='sp-chess';
+ const chessKey=document.createElement('div');
+ chessKey.className='chess-key';
+ chessKey.title='Сначала строка, затем столбец. Отсчёт с 1';
+ chessKey.innerHTML='<b>Шахматка</b><span>↖ A · неч/неч</span><span>↗ B · неч/чёт</span><span>↙ A+B · чёт/неч</span><span>↘ XOR · чёт/чёт</span>';
+ chess.section.prepend(chessKey);
+ let chessMode='',board;
  const mod=(n,m)=>(n%m+m)%m;
  const number=(v,min,max,fallback)=>Number.isSafeInteger(+v)&&v!==''?Math.min(max,Math.max(min,+v)):fallback;
  const direct=()=>/^#spiral(?:\/|$)/.test(location.hash);
@@ -292,6 +302,8 @@ const kvSpiral=(()=>{
   }));
   layout=SpiralLayout.plan(n,keepSquare);
   side=layout.side;phaseMaps.clear();
+  board=SpiralLayout.checkerboard(side);
+  chessKey.firstChild.textContent='Шахматка · '+side+' × '+side;
   squareButton.setAttribute('aria-pressed',String(keepSquare));
   const squareSide=keepSquare?side:SpiralLayout.plan(n,true).side;
   const hint='Сохранить квадрат · '+squareSide+' × '+squareSide+' · После заполнения продолжать с места №0';
@@ -427,7 +439,7 @@ const kvSpiral=(()=>{
   syncKeys();
   const many=triangles.editing?'Слои':triangles.nested?'Вложения ▽':triangles.joined?'Слитно △':triangles.timeline?'История △':triangles.only?(gridMode==='six'?'6 рядов':gridMode?'5 рядов':'4 ряда'):{sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
    (gridMode==='six'?'6 · +Δ XOR ×2':gridMode?'5 · +Δ ×2':wide==='four'||sourceHidden?'4 окна':'5 окон');
-  const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.title||many;
+  const caption=assembly.active()?'Сборка':chessMode==='only'?'Шахматка':chessMode?'4 + Шахматка':focused===0?'Источник':selected?.title||many;
   const tint=!assembly.active()&&selected?selected.tint:'#a0e6ff';
   const cycling=alternate&&!assembly.active(),title=singleBar.querySelector('b');
   if(cycling){
@@ -551,6 +563,11 @@ const kvSpiral=(()=>{
   setViewHint(sourceFold,sourceFold.getAttribute('aria-label')+' · Shift + щелчок открывает один источник');
  }
  function focus(i,update=true,grid='',cycle=false){
+  if(i!==-1||grid||wide)chessMode='';
+  if(update&&(chessMode||panes.dataset.chessView))syncOverlayPlayer();
+  chess.section.hidden=!chessMode;
+  if(chessMode)panes.dataset.chessView=chessMode;else delete panes.dataset.chessView;
+  for(const b of chessButtons)b.setAttribute('aria-pressed',String(chessMode===b.dataset.chess));
   alternate=cycle&&i>=1&&i<=4?(i<=2?1:3):0;
   bar.toggleAttribute('data-alternating',!!alternate);
   pairBar.toggleAttribute('data-alternating',alternate===3);
@@ -564,6 +581,7 @@ const kvSpiral=(()=>{
   for(const mode of ['five','six'])panes.classList.toggle(mode,gridMode===mode);
   if(update&&!wide&&dialog.open){
    const url=new URL(location.href);
+   if(chessMode)url.searchParams.set('chess',chessMode);else url.searchParams.delete('chess');
    if(cycle)url.searchParams.set('alternate','1');else url.searchParams.delete('alternate');
    if(i>=0||gridMode)url.searchParams.set('pane',gridMode||viewNames[i]);else url.searchParams.delete('pane');
    if(url.href!==location.href)history.replaceState(history.state,'',url);
@@ -579,6 +597,7 @@ const kvSpiral=(()=>{
   fields.forEach(({section,canvas},k)=>{
    section.hidden=i===-1?k===tripleIndex||(k===deltaIndex&&!gridMode)||
     (k===largeXorIndex&&gridMode!=='six')||(hideSource&&k===0):k!==i;
+   if(chessMode==='only'&&k>0)section.hidden=true;
    canvas.setAttribute('aria-description',gridMode&&k===0?'Колесо или перетаскивание прокручивает исходные строки независимо от спиралей.':fieldHelp);
   });
   schedule();
@@ -586,7 +605,18 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
+ function setChess(mode){
+  if(assembly.active())assembly.toggle();
+  if(panes.classList.contains('sp-triangles'))dialog.querySelector('#sp-triangles').click();
+  if(wide)setWide('');
+  if(inspector.packed)inspector.unpack();
+  if(phases||levels.length)setPhases(false);
+  chessMode=chessMode===mode?'':mode;
+  focus(-1);setPitch(0,overview);save();
+ }
+ for(const b of chessButtons)b.onclick=()=>setChess(b.dataset.chess);
  const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
+  if(on&&chessMode){chessMode='';focus(-1)}
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
   if(on!==undefined){syncOverlayPlayer();syncSingle();syncSourceFold(focused,fields[0].section.hidden);search.projectionChanged()}
@@ -640,6 +670,7 @@ const kvSpiral=(()=>{
   setLevels(next);setPitch(0,true);save();
  };
  function setPhases(on,update=true){
+  if(update&&chessMode){chessMode='';focus(-1)}
   if(update)inspector.unpack();
   if(update&&assembly.active())assembly.toggle();
   if(update&&sideLayout())leaveSides();
@@ -779,9 +810,10 @@ const kvSpiral=(()=>{
  }
  let foldedByOverlay=false;
  function syncOverlayPlayer(){
-  if(triangles.editing&&!bar.hasAttribute('data-compact')){
+  const cover=triangles.editing||chessMode==='below'&&matchMedia('(max-width:680px) and (orientation:portrait)').matches;
+  if(cover&&!bar.hasAttribute('data-compact')){
    compactPlayer(true);foldedByOverlay=true;
-  }else if(!triangles.editing&&foldedByOverlay){
+  }else if(!cover&&foldedByOverlay){
    compactPlayer(false);foldedByOverlay=false;
   }
  }
@@ -809,7 +841,7 @@ const kvSpiral=(()=>{
   if(!wide&&!screenMode&&document.fullscreenElement===view)document.exitFullscreen().catch(()=>{});
   if(update){
    const url=new URL(location.href);
-   if(wide)url.searchParams.delete('alternate');
+   if(wide){url.searchParams.delete('alternate');url.searchParams.delete('chess')}
    if(wide)url.searchParams.set('wide',wide);else url.searchParams.delete('wide');
    if(zen)url.searchParams.set('zen','1');else url.searchParams.delete('zen');
    history.replaceState(history.state,'',url);save();
@@ -836,7 +868,7 @@ const kvSpiral=(()=>{
   view.focus({preventScroll:true});save();
  };
  function selectWindow(name){
-  if(name==='four'){foldSource(true);return}
+  if(name==='four'){chessMode='';foldSource(true);return}
   if(isExpandedGrid(name)){foldSource(false,name);return}
   if(wide)setWide('');
   focus(viewNames.indexOf(name));
@@ -969,7 +1001,7 @@ const kvSpiral=(()=>{
  // Keep the four inner corners together in side layouts and four-pane Zen.
  // A deliberate drag may inspect the outer cells until the next zoom.
  const zenInset=[0,0];
- const outward=()=>focused===-1&&(sideLayout()||zen&&wide==='four'||
+ const outward=()=>!chessMode&&focused===-1&&(sideLayout()||zen&&wide==='four'||
   inspector.tight&&!gridMode&&(wide==='four'||!wide&&sourceHidden));
  function cornerOrigin(span,length,end,inset){
   const shift=Math.min(inset,Math.max(0,length-span));
@@ -978,13 +1010,13 @@ const kvSpiral=(()=>{
  // Screen coordinates below are canvas backing pixels, including on
  // fractional-DPR displays. Only the overview may reduce a spiral below 1:1.
  let pitch=0,overview=false;
- const activeField=()=>fields[focused<0?1:focused];
+ const activeField=()=>chessMode==='only'?chess:fields[focused<0?1:focused];
  // Read only the visible raster of the selected pane, including search and phase overlays.
  const lensButton=get('lens');
  function canvasAt(x,y){
   if(triangles.only)return triangles.sheet.canvas;
   let nearest=null,distance=Infinity;
-  for(const {section,canvas} of fields){
+  for(const {section,canvas} of screens){
    if(section.hidden)continue;
    const r=canvas.getBoundingClientRect();
    if(!r.width||!r.height)continue;
@@ -1085,6 +1117,7 @@ const kvSpiral=(()=>{
    if(gridMode&&!overview)return Math.max(1,Math.min(16,Math.floor(f.W/f.cols)));
    return sourceOverview(f,fit);
   }
+  if(chessMode&&fit<1)return fit;
   if((overview&&(fit<1||levels.length))||(fit<1&&panes.classList.contains('sp-triangles')))return fit;
   return Math.min(96,Math.max(1,Math.floor(fit)));
  }
@@ -1119,7 +1152,7 @@ const kvSpiral=(()=>{
    get('fit').setAttribute('aria-label','Квадратные клетки · масштаб '+caption);
   }
   if(zenScale.textContent!==caption)zenScale.textContent=caption;
-  const canPan=fields.some(f=>!f.section.hidden&&f.u>rawFit(f));
+  const canPan=screens.some(f=>!f.section.hidden&&f.u>rawFit(f));
   panes.classList.toggle('zoomed',canPan);
   const all=sheet ? !sheet.pitch : overview;
   for(const b of [get('overview'),zenScale])if(b.getAttribute('aria-pressed')!==String(all))b.setAttribute('aria-pressed',String(all));
@@ -1183,7 +1216,7 @@ const kvSpiral=(()=>{
  digitButton.onclick=()=>setDigits(!cellDigits,true);
  get('larger').onclick=()=>zoomBy(1);
  get('smaller').onclick=()=>zoomBy(-1);
- for(const [i,f] of fields.entries()){
+ for(const [i,f] of screens.entries()){
   const c=f.canvas,contacts=new Map();
   let wheel=0,lastWheel=0;
   c.addEventListener('wheel',e=>{
@@ -1435,7 +1468,7 @@ const kvSpiral=(()=>{
   const H=field.H=field.deviceHeight||Math.max(1,Math.round(rect.height*ratio));
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   ctx.clearRect(0,0,W,H);
-  const box=inspector.packed&&field!==fields[0]?inspector.box(W,H):levels.length&&field!==fields[0]?levelBox(fields.indexOf(field),W,H):
+  const box=field===chess?phaseBox(w,h,W,H,false):inspector.packed&&field!==fields[0]?inspector.box(W,H):levels.length&&field!==fields[0]?levelBox(fields.indexOf(field),W,H):
    sideLayout()&&field!==fields[0]?sideBox(fields.indexOf(field)):
    phaseBox(w,h,W,H,phases&&field!==fields[0]);
   field.cols=box.cols;field.rows=box.rows;field.dx=box.dx;field.dy=box.dy;
@@ -1492,7 +1525,7 @@ const kvSpiral=(()=>{
    }
   }else{
    ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.font='bold '+Math.min(32,field.triple||field.delta||field.largeXor||field.pair||field===fields[4]?Math.max(6,Math.floor(u*.38)):Math.max(8,Math.floor(u*.52)))+'px monospace';
+   ctx.font='bold '+Math.min(32,field.triple||field.delta||field.largeXor||field.pair||field===fields[4]||field===chess?Math.max(6,Math.floor(u*.38)):Math.max(8,Math.floor(u*.52)))+'px monospace';
   }
  }
  // The origin of the spiral is the middle cell of its odd square.
@@ -1624,7 +1657,7 @@ const kvSpiral=(()=>{
   if(field.tile||field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
-  if(field.part)original=field.original;
+  if(field.original!==undefined)original=field.original;
   const at=field.at??step;
   if(field.sectors&&(field.part||field.sectors&SpiralLayout.sector(x,y,field.canvas?side:field.cols,field.canvas?side:field.rows))){
    const map=field.swap;
@@ -1756,7 +1789,7 @@ const kvSpiral=(()=>{
   marker.hidden=false;
  }
  function highlight(){
-  for(const f of fields){
+  for(const f of screens){
    f.used=0;
    for(const marker of f.markers)marker.hidden=true;
   }
@@ -1777,7 +1810,12 @@ const kvSpiral=(()=>{
    for(const k of new Set([pa,pb])){
     if(k<0)continue;
     const ai=indexA(k),bi=indexB(k),paired=ai>=0&&bi>=0;
-    if((!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi])))at(fields[3],k);
+    const showAB=(!emptyAB||hasPairBit(ai,bi))&&(!paired||pairOn('ab',bits[ai],bits[bi]));
+    if(chessMode){
+     const pt=board.place(k);
+     if(pt.id===1?ai>=0:pt.id===2?bi>=0:pt.id===3?showAB:paired&&pairOn('xor',bits[ai],bits[bi]))mark(chess,pt.x,pt.y);
+    }
+    if(showAB)at(fields[3],k);
     if(paired&&pairOn('xor',bits[ai],bits[bi])){
      at(fields[4],k);
      if(gridMode==='six')at(fields[largeXorIndex],k);
@@ -1807,10 +1845,14 @@ const kvSpiral=(()=>{
   if(phase)outputs.info.textContent=phase+' · '+outputs.info.textContent;
  }
  function inspect(i,e){
-  const field=fields[i];
+  const field=screens[i];
   if((zen&&!details.visible())||!field.u||field.u<=0||pending)return;
   const [px,py]=pointer(field,e);
   let x=(px-field.x)/field.u,y=Math.floor((py-field.y)/field.u);
+  if(field===chess&&x>=0&&x<side&&y>=0&&y<side){
+   const pt=board.source(Math.floor(x),y);
+   i=pt.id;x=pt.p%side;y=Math.floor(pt.p/side);
+  }
   if(field.noBase)x=-1;
   if(field.branches)for(const q of field.branches){
    const col=Math.floor((px-q.x)/q.u),row=Math.floor((py-q.y)/q.u);
@@ -1991,8 +2033,9 @@ const kvSpiral=(()=>{
     f.triangleSwap=swapPalette(id,rgba,false);
    }
   }
+  if(chessMode&&!assembly.active())prepare(chess,side,side);
   // Статистика всегда по всему потоку, при панорамировании не меняется.
-  const splitChanges=showDelta||triangles.nested||xorViews.some(f=>triangles.only||!f.dense);
+  const splitChanges=showDelta||!!chessMode&&!chess.dense||triangles.nested||xorViews.some(f=>triangles.only||!f.dense);
   const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple+'-'+splitChanges;
   if(compare!=='off')syncChangeKey(ink,flip);
   if(statsKey!==key){
@@ -2039,7 +2082,7 @@ const kvSpiral=(()=>{
    x1=Math.min(side,Math.max(x1,Math.ceil((f.W-f.x)/f.u)));
    y1=Math.min(side,Math.max(y1,Math.ceil((f.H-f.y)/f.u)));
   }
-  function paintSquares(dest,left,top,right,bottom,tile){
+  function paintSquares(dest,left,top,right,bottom,tile,quarter){
    const negate=!!tile?.negate;
    const [,A,B,both,xor,triple,delta,largeXor]=dest;
    const xorViews=[xor,largeXor].filter(Boolean);
@@ -2074,11 +2117,12 @@ const kvSpiral=(()=>{
       offset=motion==='both'?at:0;
       ref=compare==='zero'?0:mod(at-1,count);
      }
-     const p=!tile?y*side+x:tile.invert?SpiralTriangles.nestAddress(tile.part,r,tx,y,tile.turn):
+     const p=quarter?quarter.origin+2*(y*side+x):!tile?y*side+x:tile.invert?SpiralTriangles.nestAddress(tile.part,r,tx,y,tile.turn):
       SpiralTriangles.address(tile.part,r,tx,ty);
      if(p<0)continue;
      if(tile)tile.original=p;
-     const k=history?y*cols+x:p;
+     if(quarter)chess.original=p;
+     const k=quarter?y*side+x:history?y*cols+x:p;
      const a=slots[p],b=slots[mirror(p)];
      const i=a<0?-1:mod(a+offset,count),j=b<0?-1:mod(b-at,count);
      if(i<0&&j<0)continue;
@@ -2149,6 +2193,21 @@ const kvSpiral=(()=>{
    }
   }
   if(!triangles.only)paintSquares(targets,x0,y0,x1,y1);
+  if(chessMode){
+   // Select the source pane before painting. Hidden originals need no backing canvas.
+   for(const q of board.quarters){
+    const dest=[];dest[q.id]=chess;chess.flow=fields[q.id].flow;
+    let left=q.x,top=q.y,right=q.x+q.w,bottom=q.y+q.h;
+    if(!chess.dense){
+     left=Math.max(left,Math.floor(-chess.x/chess.u));
+     top=Math.max(top,Math.floor(-chess.y/chess.u));
+     right=Math.min(right,Math.ceil((chess.W-chess.x)/chess.u));
+     bottom=Math.min(bottom,Math.ceil((chess.H-chess.y)/chess.u));
+    }
+    paintSquares(dest,left,top,right,bottom,null,q);
+   }
+   flush(chess);
+  }
   if(!triangles.timeline&&triangles.alternateParity&&dialog.open)triangles.log.record(historySource,step,count,stride());
   triangles.draw(targets,side,paintSquares,triangles.timeline?historyScene(rgba,flip):null);
   syncScale();
@@ -2277,7 +2336,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','329');params.set('grid',cellGrid?'1':'0');
+  params.set('v','330');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2377,6 +2436,7 @@ const kvSpiral=(()=>{
   setOrder(params.get('order')==='source');
   setArrows(params.get('arrows')==='1');
   setCompare(params.get('compare'),false);
+  chessMode='';
   triangles.set(params.get('triangles'),params);
   enclosures.load(params);
   setPitch(0,params.get('overview')==='1');
@@ -2389,6 +2449,9 @@ const kvSpiral=(()=>{
   if(!wide&&selected>=0)focus(selected,false,'',params.get('alternate')==='1');
   else if(!wide&&isExpandedGrid(params.get('pane')))focus(-1,false,params.get('pane'));
   if(triangles.only&&focused===0)focus(-1,false);
+  if(!wide&&!phases&&!levels.length&&!panes.classList.contains('sp-triangles')&&['below','only'].includes(params.get('chess'))){
+   chessMode=params.get('chess');focus(-1,false);
+  }
   assembly.load(params,side);
   const initialPitch=Number(params.get('pitch'));
   if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96){
@@ -2963,13 +3026,13 @@ const kvSpiral=(()=>{
  for(const tool of sourceTools)sourceToolsObserver.observe(tool);
  const pixelsObserver=new ResizeObserver(entries=>{
   for(const entry of entries){
-   const field=fields.find(f=>f.canvas===entry.target);
+   const field=screens.find(f=>f.canvas===entry.target);
    const size=entry.devicePixelContentBoxSize?.[0];
    field.deviceWidth=size?.inlineSize;field.deviceHeight=size?.blockSize;
   }
   schedule();
  });
- for(const {canvas} of fields){
+ for(const {canvas} of screens){
   try{pixelsObserver.observe(canvas,{box:'device-pixel-content-box'})}
   catch{pixelsObserver.observe(canvas)}
  }

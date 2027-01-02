@@ -1,7 +1,23 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {positions,copy,groupedIndex,originalIndex,orderAt,exchangeCell,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
-const {sector}=require('../spiral-layout.js');
+const {sector,checkerboard}=require('../spiral-layout.js');
+
+test('Шахматка · чётность исходных координат и обратное наведение без потери краёв',()=>{
+ for(const n of [1,2,3,4,17,362,363]){
+  const board=checkerboard(n),seen=new Uint8Array(n*n);
+  for(const q of board.quarters)for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++){
+   const {id,p}=board.source(x,y);
+   assert.equal(id,q.id);
+   assert.equal(id,1+2*(Math.floor(p/n)%2)+p%n%2);
+   assert.equal(seen[p]++,0);
+   const pt=board.place(p);
+   assert.ok(pt.x===x&&pt.y===y&&pt.id===id);
+  }
+  assert.ok(seen.every(v=>v===1));
+ }
+ assert.deepEqual(checkerboard(363).place(181*363+181),{id:4,x:272,y:272});
+});
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
  for(const side of [1,3,5,17,91,363,1253]){

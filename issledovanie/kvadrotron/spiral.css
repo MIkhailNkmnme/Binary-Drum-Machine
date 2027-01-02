@@ -349,8 +349,8 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:18}
-#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:29}
+#spiral #sp-window-keys{--squares:20}
+#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:31}
 #spiral #sp-window-keys #sp-triangle-edge{--ink:#9cebd2;font-size:min(10px,calc(var(--edge)*.23));line-height:1.1}
 #spiral #sp-window-keys :is(#sp-triangle-left,#sp-triangle-right,#sp-triangle-up,#sp-triangle-diamond,#sp-triangle-parity,#sp-triangle-row-parity,#sp-triangle-even,#sp-triangle-row-even){--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
 #spiral #sp-window-keys :is(#sp-triangle-even,#sp-triangle-row-even){--ink:#9cebd2;font-size:min(10px,calc(var(--edge)*.23))}
@@ -929,3 +929,36 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 }
 #sp-tape-field .tape-clean [data-tape-player]{display:none}
 #sp-tape-field .tape-motion :is([data-speed],[data-phase]){width:94px}
+
+/* One square from four projections. The source keeps its own column. */
+#spiral #sp-window-keys [data-chess]{--ink:#ffda82;grid-template-rows:56% 44%;font-size:min(10px,calc(var(--edge)*.23))}
+#spiral #sp-window-keys [data-chess] span{font:700 min(19px,calc(var(--edge)*.49))/1 system-ui;align-self:end;pointer-events:none}
+#spiral .sp-view .sp-panes[data-chess-view=below]{
+ grid-template:repeat(2,minmax(0,1fr)) minmax(0,1.45fr)/minmax(0,.85fr) repeat(2,minmax(0,1fr))
+}
+#spiral .sp-view .sp-panes[data-chess-view=below].four{
+ grid-template-columns:repeat(2,minmax(0,1fr))
+}
+#spiral .sp-view .sp-panes[data-chess-view=below] #sp-source-pane{grid-area:1/1/4/2}
+#spiral .sp-panes[data-chess-view=below] #sp-chess{grid-area:3/-3/4/-1}
+#spiral .sp-view .sp-panes[data-chess-view=only]{grid-template:minmax(0,1fr)/minmax(0,.85fr) minmax(0,2fr)}
+#spiral .sp-view .sp-panes[data-chess-view=only].four{grid-template-columns:minmax(0,1fr)}
+#spiral .sp-view .sp-panes[data-chess-view=only] #sp-source-pane{grid-area:1/1/2/2}
+#spiral #sp-chess{grid-template-rows:auto minmax(0,1fr)}
+#spiral #sp-chess[hidden]{display:none}
+#spiral #sp-chess .chess-key{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 12px;background:#102432;color:#d5e8ee;min-height:24px;font:600 12px/1.4 system-ui;padding:2px 4px}
+#spiral #sp-chess .chess-key span:nth-of-type(1){color:var(--a)}
+#spiral #sp-chess .chess-key span:nth-of-type(2){color:var(--b)}
+#spiral #sp-chess .chess-key span:nth-of-type(3){color:var(--ab)}
+#spiral #sp-chess .chess-key span:nth-of-type(4){color:#cbb1ff}
+#spiral:is(.sp-clean,.sp-zen) #sp-chess .chess-key{display:none}
+#spiral:is(.sp-clean,.sp-zen) #sp-chess{grid-template-rows:minmax(0,1fr)}
+@media(max-width:680px) and (orientation:portrait){
+ #spiral .sp-view .sp-panes[data-chess-view=below]:not(.four){grid-template:repeat(3,minmax(0,1fr)) minmax(0,1.45fr)/repeat(2,minmax(0,1fr))}
+ #spiral .sp-view .sp-panes[data-chess-view=only]:not(.four){grid-template:minmax(0,1fr) minmax(0,2fr)/minmax(0,1fr)}
+ #spiral .sp-view .sp-panes[data-chess-view] #sp-source-pane{grid-area:1/1/2/-1}
+ #spiral .sp-panes[data-chess-view=below]:not(.four) #sp-chess{grid-row:4}
+ #spiral #sp-chess .chess-key{font-size:10px;gap:2px 6px;padding-inline:var(--rail-left,0px) var(--rail-right,0px)}
+ #spiral .sp-view:has([data-chess-view=below]) #sp-transport[data-floating][data-compact]{height:auto}
+ #spiral [data-chess-view=below][data-player-bottom] #sp-chess{padding-bottom:42px}
+}
