@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>12 крестов · Проверка N от 1 до 256 · Зеркалиус</title>
+<style>
+:root{color-scheme:dark;--line:#294452;--teal:#75edda;--light:#e5f4f8;--sub:#abc5cd;--gold:#ffc584}
+*{box-sizing:border-box}body{background:#07151e;color:var(--light);margin:0;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1200px,94%);margin:auto;padding-bottom:40px}
+a{color:var(--teal);text-underline-offset:4px}
+nav,header,.total,.keys,footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+nav,footer{font-size:14px;padding:15px 0;border-bottom:1px solid var(--line)}
+header{margin:16px 0}h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,35px);letter-spacing:-.025em}
+h2{font-size:19px}small,.sub{color:var(--sub)}b,output{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.good{color:var(--teal)}.gold{color:var(--gold)}
+.controls,.figs{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{display:grid;grid-template-columns:auto 76px 1fr;align-items:center;gap:10px;font-weight:bold}
+input{font:700 17px Consolas,monospace;min-width:0;width:100%;accent-color:var(--teal)}
+input[type=number]{background:#102632;border:1px solid #456879;color:var(--light);padding:7px}
+input[type=range]{cursor:pointer}
+.keys{justify-content:center;color:var(--sub);font-size:14px;margin:12px 0;gap:18px}
+.keys i{display:inline-block;width:12px;height:12px;border:1px solid #54727e;margin-right:5px}
+article{border:1px solid var(--line);background:#0c202b;min-width:0;padding:14px}
+.total{margin:6px 0 0}.total b{font-size:24px}
+.numbers{font-size:14px;color:var(--sub);min-height:28px}
+canvas{display:block;max-width:100%;width:min(100%,511px);aspect-ratio:1;margin:8px auto;background:#041019;image-rendering:pixelated;cursor:crosshair}
+.readout{text-align:center;font:14px/1.6 Consolas,monospace;min-height:24px}
+#delta{padding:12px;margin:14px 0;background:#122934;border-left:3px solid var(--gold)}
+section{margin-top:20px;max-width:92ch}p{margin:8px 0 14px;color:#c8dbe1}strong{color:var(--light)}
+summary{cursor:pointer;color:var(--teal)}details{border-top:1px solid var(--line);padding:14px 0}footer{justify-content:flex-start;gap:20px}
+@media(max-width:740px){.controls,.figs{grid-template-columns:1fr;gap:10px}.controls{position:sticky;top:0;background:#07151e;padding:6px 0;z-index:1}article{padding:10px}.numbers{font-size:13px}.keys{gap:8px}nav{font-size:13px}}
+</style>
+</head>
+<body><main>
+<nav><a href="../Zerkalius-issledovanie.html?v=405#six-crosses">← Исследования</a><a href="./?v=2&amp;arms=12">12 крестов · 3D при N = 32</a><a href="range.csv" download>Все результаты · CSV</a></nav>
+<header><h1>12 крестов · симметрия и число клеток</h1><span class="good">N от 1 до 256 · 48 из 48</span></header>
+<div class="controls">
+<label>N <input id="n" type="number" min="1" max="256" value="32" aria-label="Число рядов"><input id="nr" type="range" min="1" max="256" aria-label="Выбрать число рядов"></label>
+<label>Срез Z <input id="z" type="number" value="0" aria-label="Координата среза"><input id="zr" type="range" aria-label="Сдвинуть срез"></label>
+</div>
+<div class="keys"><output id="size"></output><span><i style="background:#75edda"></i>1</span><span><i style="background:#578bbb"></i>0</span><span><i style="background:#041019"></i>пусто</span></div>
+<div class="figs">
+<article id="cross">
+<h2>Разные оси для чётных и нечётных</h2>
+<div class="total"><span>Занято в кубе　<b></b></span><output class="good"></output></div>
+<div class="numbers"></div>
+<canvas aria-label="Срез исходной сборки"></canvas><div class="readout"></div>
+</article>
+<article id="line">
+<h2>Одна ось для обеих чётностей</h2>
+<div class="total"><span>Занято в кубе　<b class="gold"></b></span><output class="good"></output></div>
+<div class="numbers"></div>
+<canvas aria-label="Срез сборки с одной осью деления в каждом кресте"></canvas><div class="readout"></div>
+</article>
+</div>
+<div id="delta" aria-live="polite">Загрузка таблицы…</div>
+<section>
+<h2>Что именно максимально</h2>
+<p>В обоих случаях вдоль каждого из шести направлений растут две копии с поворотом на 90° друг относительно друга. В первом случае чётные и нечётные части раскрываются по разным поперечным осям. Во втором случае каждая копия раскрывается в одной плоскости, а вторая копия лежит в перпендикулярной плоскости. Начальный центр, исходные числа и число битов до объединения одинаковы.</p>
+<p><strong>Обе фигуры сохраняют все 48 симметрий куба.</strong> Перестановки осей со знаками переводят каждый крест в одну из имеющихся копий. У каждой пары одинаковые биты в общих клетках. Программа проверяет совпадение и восстанавливает исходные копии. При N = 1 все 48 преобразований действуют на единственную клетку.</p>
+<p>При фиксированном правиле разных осей поворот пары лишь переставляет её копии. Другой рисунок так получить нельзя. Смена правила даёт вторую фигуру с тем же числом симметрий. <a href="?v=1&amp;n=5&amp;z=1">Первое различие видно при N = 5</a>. В исходной паре на каждом из шести направлений четыре дополнительные единицы накладываются друг на друга. Во второй сборке они разделены. Выигрыш равен 24 клеткам.</p>
+<p><strong>Из 64 сочетаний двух правил по шести направлениям при N ≥ 5 полную симметрию сохраняют ровно два.</strong> В позиции (4, 1, 1) у первого правила стоит единица, у второго пусто. Любое другое направление можно совместить с +X поворотом куба. Поэтому смешение правил нарушит симметрию уже на пятой оболочке. Последующие ряды не затрагивают её. Для N от 1 до 4 все сочетания дают один и тот же рисунок.</p>
+<details open><summary>Доказательство границы для двух правил</summary>
+<p>Считаем занятыми и 0, и 1. Новая оболочка ряда i находится на расстоянии i − 1 по наибольшей абсолютной координате. Её ширина в одной копии равна w = 2P − 1, где P — наибольшая степень двойки, не превосходящая i. Сторона общего куба равна 2N − 1.</p>
+<p>Центр даёт одну клетку. Каждый следующий ряд даёт 12w вхождений. По каждому направлению обе копии имеют общий центр ряда. Остаётся не более 12w − 6 разных клеток. При i = 2, 4, 8, … все деления чётные. Тогда 24 конца лежат на 12 серединах рёбер новой оболочки. Надо вычесть ещё 12.</p>
+<p>У второй сборки других пересечений нет. Две прямые встречаются только в центре своей грани, а до соседней грани доходят только в рядах, равных степени двойки. Поэтому она достигает границы на каждом шаге. При фиксированном выборе осей в каждой копии и повороте внутри пары на 90° с N = 5 для достижения границы все пары должны использовать одну ось для обеих чётностей. Даже одна пара с разными осями теряет четыре клетки в пятом ряду.</p>
+<p>Граница относится к этому способу построения 12 копий с неизменными поперечными осями и полным делением. Для произвольных фигур с той же симметрией можно занять все (2N − 1)³ клеток, например заполнить куб единицами.</p>
+</details>
+<details><summary>Проверка и обозначения в таблице</summary>
+<p>Для каждой оболочки программа сравнивает биты и число наложений при всех 48 преобразованиях. Каждое из них взаимно однозначно и сохраняет оболочку. Если занятая часть переходит в себя, пустые позиции тоже переходят в пустые. Оболочки не пересекаются, поэтому проверка всех оболочек до N проверяет весь куб.</p>
+<p>В CSV cross — разные оси, line — одна ось. Поля occupied, ones, zeros, empty показывают занятые клетки, единицы, нули и пустоты. Поле shared считает общие позиции. Visits и restored — число битов до объединения и после обратной сборки. Symmetries — число точных совпадений, errors — число расхождений, bound — граница в рассмотренном классе.</p>
+</details></section>
+<footer><a href="range.csv" download>Таблица · 512 строк</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-range.cjs">Исходник проверки</a><a href="?v=1&amp;n=256&amp;z=0">N = 256</a></footer>
+</main><script src="range.js?v=1"></script></body></html>
