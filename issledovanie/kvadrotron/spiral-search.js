@@ -125,7 +125,10 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
             <div id="sp-snake-options">
               <label>Искать <select id="sp-snake-rows"><option value="initial">Строки 1–256</option><option value="query">Из поля «Поиск»</option></select></label>
               <label>Промах <select id="sp-snake-rule"><option value="invert">1 · Инверсия всей змейки</option><option value="next">2 · Инверсия следующего</option><option value="row">3 · Инверсия строки</option><option value="first">4 · Инверсия первого бита</option></select></label>
-              <small>Старт с 0. Ищем по кольцу. Находку ставим слева. При промахе дописываем инверсию справа. В растущем квадрате повторяем результат до последней клетки.</small>
+              <div class="sp-snake-paths"><label title="Горизонтали, вертикали и обе диагонали. На краю продолжать с противоположной стороны"><input type="checkbox" id="sp-snake-lines" checked>Все прямые ↻</label>
+              <label title="Читать спираль в обе стороны обхода от центра, замыкая конец на начало"><input type="checkbox" id="sp-snake-spirals">Спирали ↻ ↺</label></div>
+              <small>Кольцо змейки проверяем всегда. Затем A, B, A+B (A затем B), XOR. Прямые продолжаются с противоположного края.</small>
+              <small>Находка слева, инверсия при промахе справа. В растущем квадрате повторяем результат до края.</small>
             </div>
             <div><button type="button" id="sp-snake-first" title="Шаг 0">⇤</button>
              <button type="button" id="sp-snake-prev" title="Предыдущий шаг">← Назад</button>
@@ -1099,7 +1102,7 @@ function createSpiralSearch(dialog,host){
  const stepPosition=el('cycle-position'),stepAdded=el('cycle-added');
  const cycleKey=prefKey+':cycle';
  let cycle=null,writingCycle=false,inVolume=false;
- // «Актив 3» читает кольцо напрямую. Размер изображения не влияет на поиск.
+ // Сначала читаем кольцо, затем выбранные пути текущего кадра.
  const snakeButton=el('cycle3'),box=el('snake'),sc=id=>el('snake-'+id);
  const snakeKey=prefKey+':snake',snakeLog=sc('log'),rule=sc('rule'),edit=sc('edit');
  let snake=null,grow=false,timer=0;
@@ -1119,13 +1122,17 @@ function createSpiralSearch(dialog,host){
   const brief=t=>t.length<25?t:t.slice(0,12)+'…'+t.slice(-8);
   if(e.type==='edit')return 'Змейка изменена вручную · '+brief(e.bits);
   if(e.type==='hand')return 'Вручную '+(e.left?'слева':'справа')+' · '+brief(e.bits);
+  if(e.grid){
+   const {field,dir,x,y,layer,wrap}=e.grid;
+   return '№'+e.index+' · '+field+' '+dir+' · столбец '+(x+1)+' · строка '+(y+1)+(layer?' · с '+layer:'')+(wrap?' · через край':'')+' · добавлено слева';
+  }
   if(e.type==='hit')return '№'+e.index+' · '+brief(e.bits)+' с позиции '+(e.pos+1)+(e.wrap?' через стык':'')+' · добавлено слева';
   const extra=e.bits.slice(0,e.source.length);
   return '№'+(e.index+1)+' · промах · '+(e.rule==='invert'?'вся змейка ':'')+brief(e.source)+' → '+brief(extra)+' справа'+
    (e.side?' · повтор до '+e.side+' × '+e.side+' · +'+bitSize(e.bits.length):'');
  }
  function snakeSave(){
-  try{sessionStorage.setItem(snakeKey,JSON.stringify({grow,fullInversion:true,rule:rule.value,source:sc('rows').value,
+  try{sessionStorage.setItem(snakeKey,JSON.stringify({grow,paths:pathMode(),fullInversion:true,rule:rule.value,source:sc('rows').value,
    text:words.value,shown:snake.shown,log:snake.log}))}catch{}
  }
  function drawSnake(){
@@ -1150,7 +1157,7 @@ function createSpiralSearch(dialog,host){
    input.scrollLeft=id==='ring'&&last&&!last.left?input.scrollWidth:0;
   }
   sc('dirty').hidden=true;sc('apply').disabled=true;
-  if(last?.type==='hit'){
+  if(last?.type==='hit'&&!last.grid){
    const from=last.pos,to=Math.min(before.length,from+last.bits.length);
    sc('before').setSelectionRange(from,to);
    if(before.length>35)sc('before').scrollLeft=Math.max(0,from-5)*8;
@@ -1179,7 +1186,9 @@ function createSpiralSearch(dialog,host){
  function openSnake(saved=null){
   host.stop();stopSnake();
   try{
-   if(saved){grow=saved.grow;rule.value=saved.rule==='first'&&!saved.fullInversion?'invert':saved.rule;sc('rows').value=saved.source}
+   if(saved){
+    sc('lines').checked=!!((saved.paths??1)&1);sc('spirals').checked=!!(saved.paths&2);
+    grow=saved.grow;rule.value=saved.rule==='first'&&!saved.fullInversion?'invert':saved.rule;sc('rows').value=saved.source}
    const next=SpiralLayout.snakePlan(snakeRows(),saved?.log);
    if(saved)next.seek(saved.shown);
    cancel();leaveCycle();clearMarks();setRunning(null);clear();
@@ -1213,15 +1222,30 @@ function createSpiralSearch(dialog,host){
   if(!snake)return;
   stopSnake();host.stop();edit.value='';snake.seek(i);drawSnake();
  }
+ function pathMode(){return Number(sc('lines').checked)+2*Number(sc('spirals').checked)}
+ function findOnFields(row){
+  const mode=pathMode();
+  if(!mode)return null;
+  const a=host.plane(1),b=host.plane(2);
+  const paths=mode&2?[['↻',host.spiralPath(1,a,'cw')],['↺',host.spiralPath(1,a,'ccw')]]:[];
+  return SpiralLayout.fieldPosition(row,[
+   {...a,field:'A'},{...b,field:'B'},{...a,field:'A+B',second:b.values},{...host.plane(4),field:'XOR'}
+  ],mode&1,paths);
+ }
+ for(const id of ['lines','spirals'])sc(id).onchange=()=>{stopSnake();snakeSave()};
  function advance(auto=false){
   if(!snake||!applySnake())return;
   stopSnake();host.stop();
   try{
    const next=snake.log[snake.shown];
-   if(next?.type==='miss'&&(!!next.side!==grow||next.rule!==rule.value)){
-    snake.step(rule.value,grow);snakeLog.replaceChildren();
-   }else if(next)snake.seek(snake.shown+1);
-   else snake.step(rule.value,grow);
+   const mode=pathMode();
+   const recalculate=next?.type==='miss'&&(!!next.side!==grow||next.rule!==rule.value)||
+    (next?.type==='miss'||next?.grid)&&(next.mode??0)!==mode;
+   if(next&&!recalculate)snake.seek(snake.shown+1);
+   else{
+    snake.step(rule.value,grow,findOnFields,mode);
+    if(next)snakeLog.replaceChildren();
+   }
    drawSnake();
    if(!auto||sc('next').disabled)return;
    if(snake.misses>=Math.max(2,snake.rows[snake.index]?.length||0)){

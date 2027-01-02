@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {cyclePlan,cycleRows,snakePlan,snakePosition,snakeSide}=require('../spiral-layout.js');
+const {cyclePlan,cycleRows,snakePlan,snakePosition,snakeSide,fieldPosition}=require('../spiral-layout.js');
 const {sierpinski}=require('../spiral-sources.js');
 
 test('АктвПоиск · повтор всего цикла меняется после каждой полной строки',()=>{
@@ -172,4 +172,60 @@ test('Актив 3 · повторный промах инвертирует в�
  s.replace('0010');s.step('invert');assert.equal(s.ring,'00101101');
  s.step('invert');assert.equal(s.ring,'0010110111010010');
  s.seek(1);s.step('invert',true);assert.equal(s.ring,'001011010');
+});
+
+test('Актив 3 · замкнутые прямые через края, углы и более одного оборота',()=>{
+ const n=5;
+ for(const [dir,dx,dy,x,y] of [['→',1,0,4,1],['↓',0,1,2,4],['↘',1,1,4,4],['↗',1,-1,4,0]]){
+  const values=new Int8Array(n*n);
+  for(let i=0;i<3;i++)values[((y+i*dy+n)%n)*n+(x+i*dx)%n]=1;
+  const hit=fieldPosition('11100111001',[{field:'A',width:n,values}]);
+  assert.deepEqual(hit,{field:'A',dir,x,y,layer:'',wrap:true});
+  assert.equal(fieldPosition('111001111',[{field:'A',width:n,values}]),null);
+ }
+});
+test('Актив 3 · сверка всех прямых с прямым обходом от каждой клетки, в том числе A+B',()=>{
+ const n=5,values=Int8Array.from('1000100101100100001101011',Number);
+ const b=Int8Array.from('0110110001011010001100001',Number);
+ for(const second of [null,b]){
+  const field=second?'A+B':'B',paths=new Map();
+  for(const [dir,dx,dy] of [['→',1,0],['↓',0,1],['↘',1,1],['↗',1,-1]]){
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let start=0;start<(second?2:1);start++){
+    let text='',wrap=false,xx=x,yy=y;
+    for(let i=start;text.length<11;i++){
+     const layer=second?i%2:0;
+     text+=(layer?b:values)[yy*n+xx];
+     const key=[dir,x,y,layerName(second,start),wrap].join();
+     if(!paths.has(text))paths.set(text,new Set());
+     paths.get(text).add(key);
+     if(!second||layer){
+      xx+=dx;yy+=dy;
+      if(xx===n||yy===n||yy<0)wrap=true;
+      xx%=n;yy=(yy+n)%n;
+     }
+    }
+   }
+  }
+  function layerName(b,start){return b?start?'B':'A':''}
+  for(let value=2;value<4096;value++){
+   const row=value.toString(2).slice(1);
+   const hit=fieldPosition(row,[{field,width:n,values,second}]);
+   if(!paths.has(row))assert.equal(hit,null,row);
+   else{
+    assert.ok(hit,row);
+    assert.ok(paths.get(row).has([hit.dir,hit.x,hit.y,hit.layer,hit.wrap].join()),row);
+   }
+  }
+ }
+});
+test('Актив 3 · приоритет кольца, находка вместо инверсии, возврат, замкнутый обход спирали',()=>{
+ const grid={width:3,field:'XOR',values:Int8Array.from('100000001',Number)};
+ const path=[0,1,2,3,4,5,6,7,8];
+ const hit=fieldPosition('11',[grid],false,[['↻',path]]);
+ assert.deepEqual(hit,{field:'XOR',x:2,y:2,dir:'↻',wrap:true,layer:''});
+ const s=snakePlan(['11','11']);s.step('invert',false,()=>hit,2);
+ assert.equal(s.ring,'110');assert.equal(s.log[0].grid.field,'XOR');
+ s.step('invert',false,()=>assert.fail('уже найдено в змейке'),2);
+ assert.equal(s.ring,'11110');
+ s.seek(0);s.step('invert',false,()=>null,0);assert.equal(s.ring,'01');
 });

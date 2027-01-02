@@ -1028,3 +1028,6 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-active-rows span{min-width:0;overflow-wrap:anywhere}
 #spiral #sp-active-rows>div[aria-current]{background:#49391b;color:#ffdf83;box-shadow:inset 3px 0 #ffcf55}
 #spiral #sp-active-rows [aria-current] b{color:inherit}
+#spiral #sp-snake-options .sp-snake-paths{display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex-basis:100%;color:#9fe4ff}
+#spiral #sp-snake-options .sp-snake-paths label{display:flex;align-items:center;gap:4px;cursor:pointer}
+#spiral #sp-snake-options .sp-snake-paths input{accent-color:#78e4c6;margin:2px 0}
