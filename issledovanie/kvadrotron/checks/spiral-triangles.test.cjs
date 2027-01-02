@@ -478,3 +478,28 @@ test('Серп · ручная линия сохраняет соседний р
   }
  }
 });
+
+test('Серп · точки зафиксированы на первой и последней строках при любом прежнем сдвиге',()=>{
+ assert.equal(edges.endLine(20,15,1,0),null);
+ for(const height of [2,17,128,181])for(const level of [0,2,-10,14,{dx:31,dy:17,y:3,base:8,padding:11}]){
+  const last=height-1,padding=typeof level==='object'?level.padding:0;
+  for(const [a,b] of [[22,81],[57,9],[43,43]])for(const early of [false,true]){
+   const line=edges.endLine(a,b,height,level,early,padding);
+   assert.equal(line.y,0);assert.equal(line.dy,last);
+   const x0=a-edges.offset(level,0,height,early)+padding;
+   const x1=b-edges.offset(level,last,height,early)+padding;
+   assert.equal(x0+edges.atLine(line,0),a);
+   assert.equal(x1+edges.atLine(line,last),a);
+  }
+ }
+});
+
+test('Серп · подстройка нижней точки на одну клетку не меняет верхнюю',()=>{
+ const before=edges.endLine(1541,1350,128,4);
+ const after=edges.endLine(1541,1351,128,4);
+ assert.equal(before.dx,318);
+ assert.equal(after.dx,317);
+ assert.equal(edges.atLine(before,0),edges.atLine(after,0));
+ assert.equal(edges.atLine(before,127)-edges.atLine(after,127),1);
+ for(let y=0;y<128;y++)assert.equal(edges.atLine(before,y),Math.ceil(y*2.5));
+});

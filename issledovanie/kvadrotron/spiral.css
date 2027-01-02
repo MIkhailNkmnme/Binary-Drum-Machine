@@ -819,22 +819,29 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-edge-tools [data-line]{border-color:#9cebd2;color:#9cebd2}
 #spiral #sp-edge-tools [data-line][aria-pressed=true]{color:#071923;background:#9cebd2}
 #spiral .sp-panes.sp-draw-edge canvas:is(.sp-triangle-sheet,[data-edge-key]){touch-action:none;cursor:crosshair!important}
+
+#spiral .sp-draw-edge #sp-edge-tools>:not(:has([data-line]),#sp-line-controls),
+#spiral .sp-draw-edge [data-undo-line]{display:none!important}
+#spiral #sp-line-controls{gap:4px 10px;align-items:center}
+#spiral #sp-line-controls [data-end]{color:#ffdb75}
+#spiral #sp-line-controls [data-end="1"]{color:#87e5ff}
+#spiral #sp-line-controls output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
+#spiral #sp-line-controls [data-align]{background:#9cebd2;color:#071923;border-color:#9cebd2}
+#spiral #sp-line-controls small{color:#ffb6ba;font-size:12px}
 #spiral #sp-edge-guide{position:fixed;inset:0;pointer-events:none;z-index:10000;overflow:hidden}
-#spiral #sp-edge-guide:not(.marked)>:not(output){display:none}
-#spiral #sp-edge-guide>*{position:absolute}
-#spiral #sp-edge-guide i{transform-origin:left;background:#ff5256;height:3px;margin-top:-1.5px;box-shadow:0 0 2px #000}
-#spiral #sp-edge-guide b{border-left:2px dashed #a0ffe4;filter:drop-shadow(0 0 2px #061722)}
-#spiral #sp-edge-guide em{transform-origin:left;border-top:2px solid #ffdb75;filter:drop-shadow(0 0 2px #061722)}
-#spiral #sp-edge-guide em::after{
- content:'';position:absolute;right:0;top:-6px;width:8px;height:8px;
- border:solid #ffdb75;border-width:2px 2px 0 0;transform:rotate(45deg)
+#spiral #sp-edge-guide i{
+ position:absolute;transform-origin:left center;height:1px;margin-top:-.5px;
+ background:#ffed72;box-shadow:0 0 1px #190c00
 }
-#spiral #sp-edge-guide span{
- display:grid;place-items:center;transform:translate(-50%,-50%);background:#ff7176;color:#081922;
- border:1px solid #fff;border-radius:50%;width:18px;height:18px;font:700 12px system-ui
+#spiral #sp-edge-guide button{
+ position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;
+ background:transparent;min-width:0;margin:0;border:0;padding:0;
+ pointer-events:auto;touch-action:none;cursor:ew-resize;display:grid;place-items:center
 }
-#spiral #sp-edge-guide span:first-of-type{background:#a0ffe4;z-index:1}
-#spiral #sp-edge-guide output{
- padding:5px 9px;background:#081923;color:#bdffec;border:1px solid #9cebd2;
- font:600 12px system-ui;max-width:calc(100vw - 24px);width:max-content
+#spiral #sp-edge-guide button::before{
+ content:'';width:8px;height:8px;background:#ffdb75;border-radius:50%;
+ border:1px solid #081922;box-shadow:0 0 0 1px white
 }
+#spiral #sp-edge-guide button:last-child::before{background:#87e5ff}
+#spiral #sp-edge-guide button:is(:hover,.chosen)::before{box-shadow:0 0 0 2px white,0 0 0 3px #112939}
+#spiral #sp-edge-guide button:focus-visible{outline:1px dotted white;outline-offset:-3px}

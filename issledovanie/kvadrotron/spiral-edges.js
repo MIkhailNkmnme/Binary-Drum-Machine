@@ -43,79 +43,127 @@ const SpiralEdges=(()=>{
   if(values.length!==4||values.includes('')||!numbers.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e8)||dy<=0||y<0)return null;
   return {dx,dy,y,base};
  }
- function lineTool(panes,panel,hit,finish,pause){
-  const pen=panel.querySelector('[data-line]');
+ function endLine(top,bottom,height,level,early=false,padding=0){
+  const last=height-1;
+  if(last<1)return null;
+  return through({x:top,y:0,shift:offset(level,0,height,early)-padding},
+   {x:bottom,y:last,shift:offset(level,last,height,early)-padding});
+ }
+ function lineTool(panes,panel,hit,geometry,finish,pause){
+  const pen=panel.querySelector('[data-line]'),tools=document.createElement('div');
+  tools.id='sp-line-controls';tools.hidden=true;
+  tools.innerHTML=`
+   <div data-end="0">Верх <button data-step="-1" aria-label="Верхнюю точку влево">‹</button><output></output><button data-step="1" aria-label="Верхнюю точку вправо">›</button></div>
+   <div data-end="1">Низ <button data-step="-1" aria-label="Нижнюю точку влево">‹</button><output></output><button data-step="1" aria-label="Нижнюю точку вправо">›</button></div>
+   <button data-align>Выровнять</button><button data-cancel>Отмена</button><small role="status"></small>`;
   const guide=document.createElement('div');
   guide.id='sp-edge-guide';guide.hidden=true;
-  guide.innerHTML='<i></i><b></b><em></em><span>1</span><span>2</span><output></output>';
-  panes.append(guide);
-  const [line,vertical,arrow,dot1,dot2,hint]=guide.children;
-  let active=false,start=null,press=null;
-  const tell=message=>{hint.textContent=message};
-  function place(node,x,y){node.style.left=x+'px';node.style.top=y+'px'}
-  function preview(e){
-   const x=e.clientX,y=e.clientY;
-   place(hint,Math.min(x+14,Math.max(0,innerWidth-hint.offsetWidth-6)),y<65?y+34:y-50);
-   if(!start)return;
-   const dx=x-start.cx,dy=y-start.cy;
-   place(line,start.cx,start.cy);line.style.width=Math.hypot(dx,dy)+'px';
-   line.style.transform='rotate('+Math.atan2(dy,dx)+'rad)';
-   place(vertical,start.cx,Math.min(start.cy,y));vertical.style.height=Math.abs(dy)+'px';
-   place(arrow,x,y);arrow.style.width=Math.abs(dx)+'px';
-   arrow.style.transform=dx>0?'rotate(180deg)':'none';
-   arrow.hidden=Math.abs(dx)<12;
-   place(dot1,start.cx,start.cy);place(dot2,x,y);
+  guide.innerHTML='<i></i><button aria-label="Верхняя точка"></button><button aria-label="Нижняя точка"></button>';
+  panel.append(tools);panes.append(guide);
+  const align=tools.querySelector('[data-align]'),hint=tools.querySelector('small');
+  const dots=[...guide.querySelectorAll('button')],line=guide.querySelector('i');
+  const readouts=tools.querySelectorAll('output');
+  for(const b of [...dots,...tools.querySelectorAll('button')])b.type='button';
+  let active=false,target=null,drag=null,chosen=0,request=0,touched=false;
+  const values=[0,0];
+  const clamp=(n,w)=>Math.max(0,Math.min(w-1,n));
+  function select(piece,x){
+   target={key:piece.key,frame:piece.frame,height:piece.height};
+   const column=clamp(Math.floor(((piece.xMin+piece.xMax)/2-piece.left)/piece.ux),piece.width);
+   values.fill(x??column);
+   touched=false;
+   hint.textContent='';
+  }
+  function draw(){
+   if(!active)return;
+   const g=geometry(target);
+   if(!g||g.height<2||target&&target.height!==g.height){
+    guide.hidden=align.disabled=true;
+    hint.textContent='Выберите треугольник высотой от двух строк';
+    target=null;return;
+   }
+   if(!target)select(g);
+   const {left,top,ux,uy,width,height,clip}=g;
+   if(!touched&&g.xMax>g.xMin&&(left+values[0]*ux<g.xMin||left+values[0]*ux>=g.xMax))select(g);
+   const y0=top+uy/2,y1=top+(height-.5)*uy;
+   const x=values.map((v,i)=>{
+    values[i]=clamp(v,width);
+    const cx=left+(values[i]+.5)*ux;
+    dots[i].style.left=cx+'px';dots[i].style.top=(i?y1:y0)+'px';
+    dots[i].classList.toggle('chosen',i===chosen);
+    dots[i].title=(i?'Последняя':'Первая')+' строка · столбец '+(values[i]+1);
+    readouts[i].value=String(values[i]+1);
+    return cx;
+   });
+   // Clip to the visible camera, never move an endpoint to the viewport edge.
+   guide.style.clipPath='inset('+clip.top+'px '+(innerWidth-clip.right)+'px '+(innerHeight-clip.bottom)+'px '+clip.left+'px)';
+   line.style.left=x[0]+'px';line.style.top=y0+'px';
+   line.style.width=Math.hypot(x[1]-x[0],y1-y0)+'px';
+   line.style.transform='rotate('+Math.atan2(y1-y0,x[1]-x[0])+'rad)';
+   guide.hidden=align.disabled=false;
+  }
+  function schedule(){
+   if(active&&!request)request=requestAnimationFrame(()=>{request=0;draw()});
   }
   function toggle(on){
-   start=press=null;active=on;guide.hidden=!on;
-   guide.classList.remove('marked');
+   active=on;target=drag=null;chosen=0;
+   guide.hidden=true;tools.hidden=!on;
    pen.setAttribute('aria-pressed',String(on));
    panes.classList.toggle('sp-draw-edge',on);
-   if(on){
-    pause();tell('1 · Укажите точку, которая останется на месте');
-    const box=panel.getBoundingClientRect();
-    place(hint,box.left+4,box.bottom+4);
-   }
+   if(on){pause();align.disabled=true;schedule()}
+  }
+  function nudge(index,step){
+   if(!target)return;
+   touched=true;chosen=index;values[index]+=step;draw();
   }
   pen.onclick=()=>toggle(!active);
+  dots.forEach((dot,i)=>dot.onfocus=()=>{chosen=i;draw()});
+  tools.querySelector('[data-cancel]').onclick=()=>toggle(false);
+  for(const b of tools.querySelectorAll('[data-step]')){
+   b.onclick=()=>nudge(Number(b.parentElement.dataset.end),Number(b.dataset.step));
+  }
+  align.onclick=()=>{
+   const g=target&&geometry(target);
+   if(g&&!finish(g,...values))hint.textContent='Слишком широкий рисунок для холста';
+  };
+  function move(e){
+   if(!drag||drag.id!==e.pointerId)return;
+   const g=geometry(target);if(!g)return;
+   touched=true;
+   values[chosen]=Math.floor((e.clientX-drag.grab-g.left)/g.ux);
+   draw();
+  }
   panes.addEventListener('pointerdown',e=>{
-   if(!active||e.button||!(e.target instanceof HTMLCanvasElement))return;
+   if(!active||e.button||drag)return;
+   const index=dots.indexOf(e.target);
+   if(index<0&&!(e.target instanceof HTMLCanvasElement))return;
+   const point=index<0?hit(e):target;
+   if(!point)return;
+   const g=geometry(point);
+   if(!g||g.height<2)return;
    e.preventDefault();e.stopImmediatePropagation();
-   if(press)return;
-   const p=hit(e);
-   if(!p){tell('Укажите точку внутри треугольника');return}
-   press={id:e.pointerId,second:!!start};
+   if(!target||point.key!==target.key||point.frame!==target.frame)select(g,point.x);
+   chosen=index<0?Number(point.y>=g.height/2):index;
+   drag={id:e.pointerId,grab:index<0?0:e.clientX-g.left-(values[chosen]+.5)*g.ux};
    e.target.setPointerCapture(e.pointerId);
-   if(!start){
-    start=p;guide.classList.add('marked');
-    tell('2 · Эта точка сдвинется на вертикаль первой');
-   }
-   preview(e);
+   move(e);
   },true);
-  panes.addEventListener('pointermove',e=>{
-   if(!active||!(e.target instanceof HTMLCanvasElement))return;
-   preview(e);
+  panes.addEventListener('pointermove',move,true);
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])panes.addEventListener(type,e=>{
+   if(drag?.id!==e.pointerId)return;
+   if(type==='pointerup')move(e);
+   drag=null;
   },true);
-  panes.addEventListener('pointerup',e=>{
-   if(!active||press?.id!==e.pointerId)return;
-   e.stopImmediatePropagation();e.preventDefault();
-   const second=press.second;press=null;
-   if(!second&&Math.hypot(e.clientX-start.cx,e.clientY-start.cy)<5)return;
-   const end=hit(e);
-   if(!end||end.key!==start.key||end.frame!==start.frame||start.canvas!==end.canvas){
-    tell('Выберите вторую точку в том же треугольнике');return;
-   }
-   const slope=through(start,end);
-   if(!slope){tell('Выберите другую строку выше или ниже первой');return}
-   if(!finish(start,slope))tell('Слишком широкий рисунок. Разнесите точки по высоте.');
-  },true);
-  panes.addEventListener('pointercancel',()=>{if(active)toggle(false)},true);
   document.addEventListener('keydown',e=>{
-   if(active&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();toggle(false)}
+   if(!active||e.ctrlKey||e.metaKey||e.altKey)return;
+   if(e.key==='Escape')toggle(false);
+   else if(e.key==='Enter'&&(!e.target.closest('button')||dots.includes(e.target)||e.target===pen))align.click();
+   else if(e.key==='ArrowLeft'||e.key==='ArrowRight')nudge(chosen,e.key==='ArrowLeft'?-1:1);
+   else return;
+   e.preventDefault();e.stopImmediatePropagation();
   },true);
-  panes.addEventListener('wheel',()=>{if(active)toggle(false)},true);
-  window.addEventListener('resize',()=>{if(active)toggle(false)});
-  return ()=>{if(active)toggle(false)};
+  window.addEventListener('resize',schedule);
+  return {cancel(){if(active)toggle(false)},schedule,open:()=>toggle(true)};
  }
  function mount(panes,button,names,historySheet,single,pause,changed){
   let open=false,base=2,picked='',sign=1,signature='',list=[],extra=0;
@@ -125,7 +173,7 @@ const SpiralEdges=(()=>{
   panel.id='sp-edge-tools';panel.hidden=true;panel.setAttribute('role','group');
   panel.setAttribute('aria-label','Выравнивание по границе Серпинского');
   panel.innerHTML=`<label>Серп <select aria-label="Ряд треугольников"></select></label>
-   <div><button data-line aria-pressed="false" title="Укажите две точки или протяните линию. Esc — отменить">╱ По 2 точкам</button>
+   <div><button data-line aria-pressed="false" title="Передвигайте точки первой и последней строк. Стрелки — на клетку. Esc — отменить">╱ По 2 точкам</button>
    <button data-undo-line title="Отменить линию в выбранном ряду" aria-label="Отменить линию">↶</button></div>
    <div><button data-dir="-1" title="Сдвигать нижние строки влево">←</button><button data-dir="1" title="Сдвигать нижние строки вправо">→</button></div>
    <div data-rates></div>
@@ -164,6 +212,7 @@ const SpiralEdges=(()=>{
   };
   const lines=new Map(),previous=new Map(),rendered=new Map();
   let height=0,padding=0;
+  let openEditor=false;
   const undo=panel.querySelector('[data-undo-line]');
   const current=k=>rendered.get(k)??get(k);
   function point(e){
@@ -191,10 +240,57 @@ const SpiralEdges=(()=>{
     x=Math.floor(fx*(2*height+extra));y=Math.floor(fy*height);
    }
    if(!k||!list.includes(k))return null;
-   const shift=offset(current(k),y,height,early(k))-padding;
-   return {key:k,x,y,shift,frame,camera,canvas:c,cx:e.clientX,cy:e.clientY};
+   return {key:k,x,y,frame};
   }
-  const cancelLine=lineTool(panes,panel,point,(first,slope)=>{
+  // Logical cell centres in viewport CSS pixels, including scroll and DPR.
+  function piece(k,frame){
+   const index=list.indexOf(k);
+   if(index<0||height<2)return null;
+   const camera=!historySheet.canvas.hidden?historySheet:!single.canvas.hidden?single:null;
+   if(!camera){
+    const canvas=panes.querySelector('canvas[data-edge-key="'+k+'"]');
+    if(!canvas)return null;
+    const clip=canvas.getBoundingClientRect(),width=2*height+extra;
+    if(!clip.width||!clip.height)return null;
+    return {key:k,frame:0,canvas,clip,width,height,left:clip.left,top:clip.top,
+     ux:clip.width/width,uy:clip.height/height,xMin:clip.left,xMax:clip.right};
+   }
+   const {box,canvas}=camera;
+   if(!box||box.r!==height)return null;
+   const history=camera===historySheet,rect=canvas.getBoundingClientRect();
+   const sx=rect.width/box.W,sy=rect.height/box.H;
+   const {span,u,gap,joined}=box;
+   const row=history?index:Math.floor(index/4);
+   const dx=history?box.dx:span*u+gap,dy=history?box.dy:height*u+gap+box.line;
+   if(!history)frame=index%4;
+   else if(joined)frame=0;
+   else if(frame===undefined){
+    const first=Math.max(0,Math.floor((box.gutter-box.x)/dx));
+    frame=first+1<box.cols&&box.x+first*dx+span*u/2<box.gutter?first+1:first;
+   }
+   const width=span+(joined?box.cols-1:0);
+   const left=rect.left+(box.x+frame*dx)*sx,top=rect.top+(box.y+row*dy)*sy;
+   const clip={left:rect.left+(box.gutter||0)*sx,top:rect.top+(box.head||0)*sy,right:rect.right,bottom:rect.bottom};
+   const ux=u*sx,uy=u*sy;
+   return {key:k,frame,camera,canvas,clip,width,height,left,top,ux,uy,
+    xMin:Math.max(left,clip.left),xMax:Math.min(left+width*ux,clip.right)};
+  }
+  function geometry(target){
+   if(target)return piece(target.key,target.frame);
+   let best=null,visible=0;
+   for(const k of picked?[picked,...list]:list){
+    const g=piece(k);
+    if(!g||g.xMax<=g.xMin)continue;
+    const h=Math.min(g.top+g.height*g.uy,g.clip.bottom)-Math.max(g.top,g.clip.top);
+    if(h<=0)continue;
+    if(k===picked||h>=g.height*g.uy-.01)return g;
+    if(h>visible){best=g;visible=h}
+   }
+   return best;
+  }
+  const editor=lineTool(panes,panel,point,geometry,(first,top,bottom)=>{
+   const slope=endLine(top,bottom,height,current(first.key),early(first.key),padding);
+   if(!slope)return false;
    // Joined strips only allocate the visible interval. Individual tiles
    // need a complete raster, including the two samples used by A+B.
    const [left,right]=lineRange(slope,height);
@@ -234,7 +330,7 @@ const SpiralEdges=(()=>{
    return right+padding;
   }
   function save(){
-   cancelLine();
+   editor.cancel();
    const url=new URL(location.href);
    if(open)url.searchParams.set('serpEdge',String(base));else url.searchParams.delete('serpEdge');
    if(open&&overrides.size)url.searchParams.set('edgeRows',Array.from(overrides,([k,v])=>k+':'+v).join(','));
@@ -272,6 +368,7 @@ const SpiralEdges=(()=>{
   function load(params){
    const value=Number(params.get('serpEdge'));
    open=params.has('serpEdge')&&levels.includes(Math.abs(value));
+   openEditor=open&&params.get('edgeEdit')==='1';
    base=open?value:2;overrides.clear();
    for(const item of (params.get('edgeRows')||'').split(',',128)){
     const [k,n]=item.split(':');
@@ -290,7 +387,7 @@ const SpiralEdges=(()=>{
    picked=params.get('edgePick')||'';sign=Math.sign(get(picked))||1;
   }
   function show(hidden){
-   cancelLine();
+   editor.cancel();
    button.hidden=hidden;panel.hidden=hidden||!open;
    panel.querySelector('[data-line]').disabled=panes.classList.contains('sp-overlay');
    rail.hidden=panel.hidden||!panes.classList.contains('sp-paired')&&!panes.classList.contains('sp-joined');
@@ -300,6 +397,13 @@ const SpiralEdges=(()=>{
   }
   function prepare(rows,r){
    if(panel.hidden)return 0;
+   if(openEditor&&!panes.classList.contains('sp-overlay')){
+    openEditor=false;
+    const url=new URL(location.href);
+    url.searchParams.delete('edgeEdit');history.replaceState(history.state,'',url);
+    requestAnimationFrame(()=>{if(!panel.hidden)editor.open()});
+   }
+   editor.schedule();
    list=rows.map(({id,q,axis})=>key(id,q,axis));
    const sig=list.join(',');
    if(sig!==signature){
@@ -409,6 +513,6 @@ const SpiralEdges=(()=>{
    },
    selected:i=>!panel.hidden&&picked===list[i]};
  }
- return {extension,offset,key,label,neighbour,through,atLine,lineRange,parseLine,mount};
+ return {extension,offset,key,label,neighbour,through,atLine,lineRange,parseLine,endLine,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralEdges;
