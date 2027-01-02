@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,address,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,address,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -79,4 +79,43 @@ test('История · одна строка на сектор каждой о�
  for(const axis of axes)for(const id of [2,3,4]){
   assert.deepEqual(rows.filter(t=>t.id===id&&t.axis===axis).map(t=>t.q),[0,1,2,3]);
  }
+});
+
+test('Слитно · при каждом шаге у всех четырёх секторов появляется ровно одна левая грань',()=>{
+ for(const side of [3,5,17,61]){
+  const r=(side-1)/2;
+  for(const part of positions(side)){
+   for(let y=0;y<r;y++){
+    const edge=r-1-y;
+    let expected=Array.from(part.slice(y*(y+1),(y+1)*(y+2)));
+    for(let tick=0;tick<35;tick++){
+     if(tick)expected.unshift(tick*side*side+part[y*(y+1)]);
+     const found=[];
+     for(let x=0;x<2*r+tick;x++){
+      const age=stripAge(r,x,y,tick);
+      if(age<0)continue;
+      const p=address(part,r,x-age,y);
+      if(p>=0)found.push((tick-age)*side*side+p);
+     }
+     assert.deepEqual(found,expected);
+    }
+   }
+  }
+ }
+});
+
+test('Слитно · начальный треугольник, шаг, возврат и продолжение после 256 кадров',()=>{
+ const {steps,record,clear}=trail();
+ record('a',0,10,3);
+ assert.equal(steps.length,1);assert.equal(steps.at(0),0);
+ for(const t of [3,6,9,2,9,5])record('a',t,10,3);
+ assert.deepEqual(Array.from({length:steps.length},(_,i)=>steps.at(i)),[5,9,2,9,6,3,0]);
+ record('b',1000001,1100000,3);
+ assert.equal(steps.length,333334);
+ assert.equal(steps.at(steps.length-1),2);
+ record('b',1000001,1100000,1);
+ record('b',6,1100000,1);
+ assert.equal(steps.length,333335);assert.equal(steps.at(0),6);
+ assert.equal(steps.at(1),1000001);assert.equal(steps.at(2),999998);
+ clear();assert.equal(steps.length,0);
 });

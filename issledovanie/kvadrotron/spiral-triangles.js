@@ -43,15 +43,29 @@ const SpiralTriangles=(()=>{
  function address(part,r,x,y){
   return y<0||y>=r||x<r-y-1||x>=r+y+1?-1:part[(y+1)**2+x-r];
  }
+ // Row y starts at r-1-y. Each transition inserts one cell there,
+ // shifting everything already present one place right. Age 0 is newest.
+ function stripAge(r,x,y,last){
+  return Math.min(last,x-(r-1-y));
+ }
  // Frame numbers, not screenshots. Preserve the actual order of visits,
  // including reverse steps, jumps and the wrap from the last frame to zero.
  function trail(){
-  const frames=[];
-  let key;
-  function clear(){frames.length=0;key=null}
+  const frames=[],visits=[];
+  let key,initial=0,spacing=1;
+  // The consecutive prefix needs no allocation, even at frame one million.
+  const steps={
+   get length(){return initial+visits.length},
+   at(age){
+    const i=visits.length-1-age;
+    return i>=0?visits[i]:visits[0]+i*spacing;
+   }
+  };
+  function clear(){frames.length=visits.length=initial=0;key=null}
   function record(scene,step,count,stride){
    if(scene!==key){
     clear();key=scene;
+    spacing=stride;initial=Math.floor(step/spacing);visits.push(step);
     const seen=new Set();
     for(let i=0;i<16;i++){
      const at=((step-i*stride)%count+count)%count;
@@ -59,11 +73,12 @@ const SpiralTriangles=(()=>{
      seen.add(at);frames.push(at);
     }
    }else if(frames[0]!==step){
+    visits.push(step);
     frames.unshift(step);
     if(frames.length>256)frames.pop();
    }
   }
-  return {frames,clear,record};
+  return {frames,steps,clear,record};
  }
  function tracks(fields,axes){
   const rows=[];
@@ -109,7 +124,7 @@ const SpiralTriangles=(()=>{
    else url.searchParams.delete(panKey);
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   }
-  function layout(r,n,cols){
+  function layout(r,n,cols,joined=false){
    const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
    const W=Math.max(1,Math.round(rect.width*dpr)),H=Math.max(1,Math.round(rect.height*dpr));
    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
@@ -124,10 +139,11 @@ const SpiralTriangles=(()=>{
     const gutter=Math.min(Math.floor(W/3),Math.round(84*dpr)),head=Math.round(27*dpr);
     const gap=Math.max(2,Math.round(6*dpr)),vw=W-gutter,vh=H-head;
     const fit=Math.max(1,Math.floor(Math.min(Math.max(16*dpr,vh/Math.min(n,16)-gap),Math.max(24*dpr,vw/5))))/r;
-    const u=pitch||fit,dx=2*r*u+gap,dy=r*u+gap,w=cols*dx,h=n*dy;
+    const u=pitch||fit,dx=joined?u:2*r*u+gap,dy=r*u+gap;
+    const w=joined?(2*r+cols-1)*u+gap:cols*dx,h=n*dy;
     scrollX=clamp(scrollX,0,Math.max(0,w-vw));scrollY=clamp(scrollY,0,Math.max(0,h-vh));
     const x=gutter+Math.round(gap/2-scrollX),y=head+Math.round(gap/2-scrollY);
-    box={W,H,w,h,x,y,u,fit,gap,dpr,r,n,cols,gutter,head,dx,dy,scrollX,scrollY};
+    box={W,H,w,h,x,y,u,fit,gap,dpr,r,n,cols,joined,gutter,head,dx,dy,scrollX,scrollY};
     canvas.classList.toggle('can-pan',w>vw||h>vh);
     ctx.imageSmoothingEnabled=u<1;
     return box;
@@ -158,7 +174,7 @@ const SpiralTriangles=(()=>{
    if(timeline){
     const {gutter,head,dx,dy}=start;
     const shift=(a,b,zero,offset,oldSize,newSize)=>Math.max(0,(a-zero+offset)*newSize/oldSize+zero-b);
-    scrollX=shift(from[0],to[0],gutter,start.scrollX,dx,2*r*u+gap);
+    scrollX=shift(from[0],to[0],gutter,start.scrollX,dx,start.joined?u:2*r*u+gap);
     scrollY=shift(from[1],to[1],head,start.scrollY,dy,r*u+gap);
     if(u!==start.u)pitch=u;
     refresh();return;
@@ -217,18 +233,21 @@ const SpiralTriangles=(()=>{
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
    if(contacts.delete(e.pointerId)){drag=gesture();remember()}
   };
-  return {canvas,ctx,layout,load,zoom,reset,get pitch(){return pitch},get box(){return box}};
+  return {canvas,ctx,layout,load,zoom,reset,rewind(){scrollX=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
- function mount(panes,button,onlyButton,historyButton,refresh){
+ function mount(panes,button,onlyButton,historyButton,joinButton,refresh){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
   const log=trail();
-  let sheet=single,timeline=false;
+  let sheet=single,timeline=false,joined=false;
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
   let only=false;
   const labels=['Верхний','Правый','Нижний','Левый'];
   let side=0,parts,hover=null;
   function set(mode,params){
-   hover=null;timeline=mode==='history';only=timeline||mode==='only';
+   hover=null;
+   if(!params&&joined!==(mode==='joined'))historySheet.rewind();
+   joined=mode==='joined';timeline=joined||mode==='history';only=timeline||mode==='only';
+   joinButton.setAttribute('aria-pressed',String(joined));
    sheet=timeline?historySheet:single;
    historyButton.setAttribute('aria-pressed',String(timeline));
    const on=only||mode==='1';
@@ -239,7 +258,7 @@ const SpiralTriangles=(()=>{
    single.canvas.hidden=!only||timeline;
    historySheet.canvas.hidden=!timeline;
    if(params){single.load(params);historySheet.load(params);log.clear()}
-   if(!timeline)clearCache();
+   if(!timeline||params)clearCache();
   }
   function switchTo(mode){
    set(mode);
@@ -250,7 +269,8 @@ const SpiralTriangles=(()=>{
   }
   button.onclick=()=>switchTo(panes.classList.contains('sp-triangles')?'':'1');
   onlyButton.onclick=()=>switchTo(only&&!timeline?'1':'only');
-  historyButton.onclick=()=>switchTo(timeline?'only':'history');
+  historyButton.onclick=()=>switchTo(timeline&&!joined?'only':'history');
+  joinButton.onclick=()=>switchTo(joined?'history':'joined');
   function create(field){
    const row=document.createElement('div');
    row.className='sp-triangle-row';
@@ -305,6 +325,13 @@ const SpiralTriangles=(()=>{
   const cache=new Map(),scratch=document.createElement("canvas");
   let bytes=0,style,colors,source;
   function clearCache(){cache.clear();bytes=0}
+  function cacheImage(key,image){
+   cache.set(key,image);bytes+=image.width*image.height*4;
+   while(cache.size>512||bytes>64*1024*1024){
+    const first=cache.keys().next().value,old=cache.get(first);
+    bytes-=old.width*old.height*4;cache.delete(first);
+   }
+  }
   function thumbnail(target,id,q,r,paint){
    const factor=id===6?2:1,height=target.u>=1?r*factor:Math.ceil(r*target.u);
    const key=[id,q,target.axis.id,target.at,height].join('/');
@@ -325,19 +352,77 @@ const SpiralTriangles=(()=>{
     const ctx=image.getContext('2d');
     ctx.imageSmoothingQuality='high';ctx.drawImage(full,0,0,image.width,height);
    }else image=full;
-   cache.set(key,image);bytes+=image.width*image.height*4;
-   while(cache.size>512||bytes>48*1024*1024){
-    const first=cache.keys().next().value,old=cache.get(first);
-    bytes-=old.width*old.height*4;cache.delete(first);
-   }
+   cacheImage(key,image);
    return image;
+  }
+  function drawStrip(field,id,q,axis,py,box,paint){
+   const {canvas,ctx}=sheet,{W,H,x,u,r,gutter,head}=box;
+   const width=2*r+log.steps.length-1;
+   const first=Math.max(0,Math.floor((gutter-x)/u)),last=Math.min(width,Math.ceil((W-x)/u));
+   const cols=last-first;
+   if(cols<=0)return;
+   const target={canvas,ctx,W,H,x:x+first*u,y:py,u,flow:field.flow,part:parts[q],axis,
+    sectors:field.sectors&(1<<q),swap:field.swap,steps:log.steps,first,cols};
+   const dest=[];dest[id]=target;
+   if(u>=6){
+    ctx.font='bold '+Math.min(32,Math.max(6,Math.floor(u*(id<3 ? .52 : .38))))+'px monospace';
+    paint(dest,0,Math.max(0,Math.floor((head-py)/u)),cols,Math.min(r,Math.ceil((H-py)/u)),target);
+    return;
+   }
+   // Draw just the visible interval, even after a long playback.
+   const factor=field.delta?2:1,w=cols*factor,h=r*factor;
+   const key=['strip',id,axis.id,q].join('/'),context=scratch.getContext('2d');
+   let entry=cache.get(key);
+   if(entry&&entry.width<w){
+    cache.delete(key);bytes-=entry.width*h*4;entry=null;
+   }
+   if(!entry){
+    const width=Math.ceil(w/128)*128;
+    entry={width,height:h,data:context.createImageData(width,h)};
+    cacheImage(key,entry);
+   }
+   const pixels=new Uint32Array(entry.data.data.buffer),stride=entry.width;
+   const added=log.steps.length-entry.length;
+   const reuse=entry.first===0&&first===0&&added>=0&&added<cols&&entry.cols+added>=cols;
+   if(!reuse||added){
+    // Keep every old bit. Insert only the new diagonal at the left edge.
+    if(reuse&&!target.sectors){
+     const n=added*factor;
+     for(let i=0;i<h*stride;i+=stride){
+      pixels.copyWithin(i+n,i,i+w-n);
+      pixels.fill(0,i,i+n);
+     }
+     target.added=added;
+    }else pixels.fill(0);
+    Object.assign(target,{dense:true,pixels,dual:factor===2,pixelWidth:stride,cols:stride/factor});
+    paint(dest,0,0,cols,r,target);
+    if(target.sectors)for(let i=0;i<pixels.length;i++)pixels[i]=field.triangleSwap.get(pixels[i])??pixels[i];
+    entry.first=first;entry.length=log.steps.length;entry.cols=cols;
+   }
+   if(scratch.width!==w||scratch.height!==h){scratch.width=w;scratch.height=h}
+   context.putImageData(entry.data,0,0);
+   ctx.imageSmoothingEnabled=u<factor;
+   ctx.imageSmoothingQuality='high';
+   ctx.drawImage(scratch,target.x,py,cols*u,r*u);
+  }
+  function stripHeader(ctx,box){
+   const {x,u,head,W,gutter,dpr}=box,{steps}=log;
+   const last=steps.length-1,label=Math.ceil(62*dpr),skip=Math.max(1,Math.ceil(label/u));
+   // Tick marks align with the foot of each sloping edge.
+   for(let j=Math.max(0,Math.floor((gutter-x)/u/skip)*skip);j<=last&&x+j*u<W;j+=skip){
+    const left=x+j*u;
+    if(!j){ctx.fillStyle='#ffce88';ctx.fillRect(left,0,label-3,head)}
+    else{ctx.fillStyle='#628499';ctx.fillRect(left,head-6*dpr,1,6*dpr)}
+    ctx.fillStyle=j?'#c2d7e6':'#081721';
+    ctx.fillText(String(steps.at(j)),left+(label-3)/2,head/2,label-8);
+   }
   }
   function drawHistory(fields,r,paint,scene){
    if(style!==scene.style||colors!==scene.colors||source!==scene.source){
     clearCache();style=scene.style;colors=scene.colors;source=scene.source;
    }
    const {frames}=log,rows=tracks(fields,scene.axes);
-   const box=sheet.layout(r,rows.length,frames.length);
+   const box=sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined);
    if(!box)return;
    const {ctx,canvas}=sheet,{W,H,x,y,u,dpr,dx,dy,gutter,head,gap}=box;
    const start=Math.max(0,Math.floor((gutter-x)/dx)),end=Math.min(frames.length,Math.ceil((W-x)/dx));
@@ -347,6 +432,7 @@ const SpiralTriangles=(()=>{
    for(let i=top;i<bottom;i++){
     const {id,q,axis}=rows[i],field=fields[id],py=y+i*dy;
     if(!q){ctx.fillStyle='#385365';ctx.fillRect(gutter,py-gap/2,W,1)}
+    if(joined){drawStrip(field,id,q,axis,py,box,paint);continue}
     for(let j=start;j<end;j++){
      const left=x+j*dx;
      const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[q],axis,at:frames[j],
@@ -380,7 +466,8 @@ const SpiralTriangles=(()=>{
     ctx.fillStyle='#f7faff';ctx.fillText('↑→↓←'[q],gutter*.83,mid,gutter*.24);
    }
    ctx.restore();ctx.save();ctx.beginPath();ctx.rect(gutter,0,W-gutter,head);ctx.clip();
-   for(let j=start;j<end;j++){
+   if(joined)stripHeader(ctx,box);
+   else for(let j=start;j<end;j++){
     const left=x+j*dx;
     if(!j){ctx.fillStyle='#ffce88';ctx.fillRect(left,0,dx-gap,head)}
     ctx.fillStyle=j?'#c2d7e6':'#081721';
@@ -452,8 +539,8 @@ const SpiralTriangles=(()=>{
    }
    ctx.restore();
   }
-  return {draw,set,highlight,log,get sheet(){return sheet},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
+  return {draw,set,highlight,log,get sheet(){return sheet},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
- return {positions,address,tracks,trail,copy,mount};
+ return {positions,address,stripAge,tracks,trail,copy,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangles;

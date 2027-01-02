@@ -349,8 +349,9 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:15}
+#spiral #sp-window-keys{--squares:16}
 #spiral #sp-window-keys #sp-only-triangles{--ink:#ffce88;font-size:min(10px,calc(var(--edge)*.24));line-height:1.35}
+#spiral #sp-window-keys #sp-triangle-joined{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23))}
 #spiral #sp-window-keys #sp-triangle-history{--ink:#91e5ff;font-size:min(9px,calc(var(--edge)*.21));line-height:1.5}
 #spiral #sp-window-keys #sp-triangles{--ink:#ffce88;font-size:min(15px,calc(var(--edge)*.38))}
 #spiral.sp-assembling #sp-levels{display:none}
