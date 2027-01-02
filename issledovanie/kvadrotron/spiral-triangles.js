@@ -62,6 +62,10 @@ const SpiralTriangles=(()=>{
   if(source==='swap')return id===1?2:id===2?1:id;
   return Number(source)||id;
  }
+ // Preserve absent samples on the incomplete outer ring.
+ function opposite(bit){
+  return bit==='0'?'1':bit==='1'?'0':bit;
+ }
  function insertControls(panes,refresh){
   const panel=document.createElement('div'),values={},groups=[];
   panel.id='sp-inserts';panel.hidden=true;
@@ -98,6 +102,21 @@ const SpiralTriangles=(()=>{
   ]);
   group('Кадр','nestFrame',[['0','Слева','Кадр слева от вставки'],['1','Справа','Кадр справа от вставки']]);
   group('Вид','nestTurn',[['0','↕','Отразить сверху вниз'],['1','⟳ 180°','Повернуть на пол-оборота']]);
+  const negate=document.createElement('button');
+  negate.type='button';negate.dataset.insert='nestInvert';negate.textContent='▽ 0↔1';
+  negate.title='Поменять 0 и 1 только в перевёрнутых треугольниках. Повторное нажатие вернёт исходные биты.';
+  panel.append(negate);
+  function setNegate(on){
+   values.nestInvert=on;
+   negate.setAttribute('aria-pressed',String(on));
+  }
+  negate.onclick=()=>{
+   setNegate(!values.nestInvert);
+   const url=new URL(location.href);
+   if(values.nestInvert)url.searchParams.set('nestInvert','1');else url.searchParams.delete('nestInvert');
+   history.replaceState(history.state,'',url);refresh();
+  };
+  groups.push(params=>setNegate(params?.get('nestInvert')==='1'));
   return {panel,values,load(params){for(const select of groups)select(params)}};
  }
  // Alignment changes only the displayed column, never the source cell or time.
@@ -464,7 +483,7 @@ const SpiralTriangles=(()=>{
   }
   function thumbnail(target,id,q,r,paint){
    const factor=id===6?2:1,height=nested||target.u>=1?r*factor:Math.ceil(r*target.u);
-   const key=[id,q,target.axis.id,target.at,height,target.alignment,target.parity,target.invert?(target.turn?2:1):0].join('/');
+   const key=[id,q,target.axis.id,target.at,height,target.alignment,target.parity,target.negate,target.invert?(target.turn?2:1):0].join('/');
    let image=cache.get(key);
    if(image){cache.delete(key);cache.set(key,image);return image}
    const full=height===r*factor?document.createElement('canvas'):scratch;
@@ -566,14 +585,14 @@ const SpiralTriangles=(()=>{
   const band=document.createElement('canvas');
   function drawNested(row,py,box,paint,scene,start,end){
    const {W,H,x,u,r,gutter,head,dx}=box,{frames}=log;
-   const {nestField:source,nestSector,nestFrame,nestTurn}=inserts.values;
+   const {nestField:source,nestSector,nestFrame,nestTurn,nestInvert}=inserts.values;
    const {id,q}=row,other=nestField(id,source),sector=(q+Number(nestSector))%4;
    const axis=id===1?scene.axes.find(a=>a.id===scene.selected):row.axis;
    const {canvas,ctx}=sheet,right=Number(nestFrame);
    function tile(invert,at,left){
     const index=invert?other:id,direction=invert?sector:q,field=scene.fields[index];
     const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[direction],axis,at,
-     invert,turn:nestTurn==='1',sectors:field.sectors&(1<<direction),swap:field.swap,pixelSwap:field.triangleSwap};
+     invert,negate:invert&&nestInvert,turn:nestTurn==='1',sectors:field.sectors&(1<<direction),swap:field.swap,pixelSwap:field.triangleSwap};
     if(u<6)return thumbnail(target,index,direction,r,paint);
     const dest=[];dest[index]=target;
     ctx.font='bold '+Math.min(32,Math.max(6,Math.floor(u*(index<3 ? .52 : .38))))+'px monospace';
@@ -595,7 +614,7 @@ const SpiralTriangles=(()=>{
    ctx.imageSmoothingEnabled=false;
    for(let j=start;j<end;j++){
     const before=j?frames[j-1+right]:null,after=j+1<frames.length?frames[j+right]:null;
-    const key=[id,q,axis.id,other,sector,nestTurn,before,frames[j],after,dw,dh].join('/');
+    const key=[id,q,axis.id,other,sector,nestTurn,nestInvert,before,frames[j],after,dw,dh].join('/');
     let image=previews.get(key);
     if(image)previews.delete(key);
     else{
@@ -798,6 +817,6 @@ const SpiralTriangles=(()=>{
   }
   return {draw,set,highlight,log,clearHistory,mark,locate,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
- return {positions,groupedColumn,originalColumn,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail,copy,mount};
+ return {positions,groupedColumn,originalColumn,address,nestAddress,nestField,opposite,stripShift,columnLift,stripAge,tracks,trail,copy,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangles;

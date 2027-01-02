@@ -1,3 +1,4 @@
+<!-- v0.383 · 02.01.2027 · Правый треугольник и поворот на 180°. -->
 <!-- v0.382 · 31.12.2026 · Спирали 1 и 3 в таблицах. -->
 <!-- v0.381 · 31.12.2026 · Спираль 3 и сравнение со Спиралью 1. -->
 <!-- v0.380 · 31.12.2026 · Букварь Битполя на YouTube · 4К · 37 мин 07 с. -->
@@ -258,7 +259,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.382</title>
+<title>Zerkalius Исследования · v0.383</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -279,7 +280,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 31.12.2026　 /　 v0.382</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.383</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -311,6 +312,7 @@ document.addEventListener('error', event => {
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
+    <li><span class="nv-title"><a href="kvadrotron/right-overlay/?v=1"><img class="nv-thumb" src="kvadrotron/right-overlay/cover.png" width="60" height="39" decoding="async" alt="">Правый треугольник · Поворот на 180° и наложение</a> · <a href="#right-overlay">125 общих единиц</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="spiral-3/?v=3#spiral/serp/512/131328/both/0">Спираль 3 · Шахматки, встречи и XOR</a> · <a href="#spiral-3">Как работает и чем отличается от Спирали 1</a></span> <time datetime="2026-12-31">31.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/phases/?v=379"><img class="nv-thumb" src="kvadrotron/phases/union.png" width="60" height="39" decoding="async" alt="">Шахматки и фазы · Спираль и пирамида ABCDEF</a> · <a href="kvadrotron/phases/?v=379#frame">Кадр 1296</a> · <a href="kvadrotron/phases/?v=379#centres">Карта центров</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/serp-64/?v=2"><img class="nv-thumb" src="kvadrotron/serp-64/cover.png?v=2" width="60" height="39" decoding="async" alt="">Середины спиралей Серпинского · 2–64 строки</a> · <a href="kvadrotron/serp-64/?v=2#split">Фазы</a> · <a href="kvadrotron/serp-64/?v=2#archive">Повторы XOR</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
@@ -455,6 +457,11 @@ document.addEventListener('error', event => {
       <p><a href="filmoskop/index.html?v=4">Фильм № 01 · Девять уровней ромба</a> · 36 секунд, 72 хода. Выберите «Смотреть с музыкой» или «Без звука». Во время показа можно вращать ромб, ставить на паузу и выбирать уровни. Ноты синтезируются из движений единиц.</p>
     </li>
     <li id="kv-unfold"><b><a href="kv-unfold/?v=1">Впрямление и углы кубов</a></b> <time datetime="2026-12-27">27.12.2026</time>. Слева оригинал, справа пять способов впрямления. Маятник на 64 рядах, Ромб-2 на 64 + 63, обе ветви. Четыре угла, доля совпадений и узоры 3 × 3.</li>
+    <li id="right-overlay">
+      <b><a href="kvadrotron/right-overlay/?v=1">Правый треугольник · Поворот на 180°</a></b> <time datetime="2027-01-02">02.01.2027</time>
+      <p>В «Спирали 1» выпрямили правый край двух полос A. Из нижней взяли треугольник Серпинского, повернули внутри рамки 256 × 128 и наложили на верхнюю. Из 2 187 единиц 125 совпали. Все они лежат в первых 41 рядах, в столбцах с номерами, кратными четырём. Счёт начинается с единицы от левого верхнего угла рамки.</p>
+      <p><a href="kvadrotron/right-overlay/?v=1&amp;view=meet">Показать совпадения</a> · <a href="kvadrotron/right-overlay/?v=1&amp;invert=1">Инвертировать повёрнутый слой</a> · <a href="kvadrotron/spiral-1.html?v=316&amp;triangles=nested&amp;wide=four&amp;historyZoom=3&amp;nestInvert=1#spiral/serp/84/3570/both/1062">Инвертировать вставки ▽ в истории</a></p>
+    </li>
     <li id="spiral-3">
       <b><a href="spiral-3/?v=3#spiral/serp/512/131328/both/0">Спираль 3 · Шахматки рядов и поля</a></b> <time datetime="2026-12-31">31.12.2026</time>
       <p><strong>Спираль 1 сравнивает биты. Спираль 3 дополнительно учитывает, откуда они пришли и где встретились.</strong> Путь спиралей и правило XOR одинаковы.</p>

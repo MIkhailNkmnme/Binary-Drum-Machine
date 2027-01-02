@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Правый треугольник · Поворот на 180° · Зеркалиус</title>
+<link rel="stylesheet" href="study.css?v=1">
+<script defer src="model.js?v=1"></script>
+<script defer src="study.js?v=1"></script>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html?v=383#right-overlay">← Исследования</a>
+<a href="../spiral-1.html?v=316&amp;triangles=joined&amp;joinRight=1&amp;wide=a&amp;historyZoom=2#spiral/serp90/256/130561/both/512/bottom=0">Исходные полосы в Спирали 1 ↗</a></nav>
+<h1>Правый треугольник · Поворот на 180°</h1>
+<p>Из нижней полосы A → берём правый треугольник. Поворачиваем его внутри рамки 256 × 128 и накладываем на правый край верхней полосы A ↑.</p>
+<section id="plate" aria-label="Наложение в рамке">
+<div class="steps">
+<figure><figcaption>01　Верхняя полоса A ↑</figcaption><canvas id="top" aria-label="Правая часть верхней полосы"></canvas></figure>
+<figure><figcaption>02　Вырез из A →</figcaption><canvas id="piece" aria-label="Выбранный нижний треугольник"></canvas></figure>
+<figure><figcaption id="turn">03　Поворот на 180°</figcaption><canvas id="rotated" aria-label="Повёрнутый слой"></canvas></figure>
+</div>
+<div class="bar">
+<div role="group" aria-label="Показать слои" id="modes">
+<button data-view="both" title="Оба слоя с отдельным цветом для общих единиц">Наложение</button>
+<button data-view="top" title="Только верхняя полоса">Верх</button>
+<button data-view="turn" title="Только повёрнутый треугольник">Поворот</button>
+<button data-view="meet" title="Только клетки, в которых обе единицы совпали">Общие 1</button>
+<button data-view="xor" title="Разные биты внутри повёрнутого треугольника">XOR</button>
+</div>
+<div role="group" aria-label="Настройки">
+<button id="inv" title="Инвертировать биты только в повёрнутом треугольнике">▽ 0↔1</button>
+<button id="all" title="Показать все 509 видимых столбцов обеих полос">Вся ширина</button>
+</div>
+</div>
+<canvas id="result" aria-label="Побитовое наложение"></canvas>
+<div id="key"><span>Верхняя полоса</span><span>Поворот на 180°</span><span id="common"></span></div>
+</section>
+<p id="summary" aria-live="polite"></p>
+<p id="finding">Все 125 встреч единиц лежат в рядах с 1-го по 41-й. Номер каждого такого столбца делится на 4. Отсчёт идёт с единицы от левого верхнего угла рамки.</p>
+<details><summary>Какие клетки сравниваем</summary>
+<p>Исходный пример воспроизводится в «Спирали 1» с правилом 90 на 256 рядах и нулевым низом. Выбраны «Слитно», «Вправо» и шаг 1. Взяты 509 правых столбцов и первые 128 рядов с рисунком. Сравнение по кадру 512 даёт тот же рисунок, что на снимке. Номер кадра на снимке не виден.</p>
+<p>В рамке нумеруем клетки от нуля. Слева направо x от 0 до 255, сверху вниз y от 0 до 127. Центр находится в точке (255/2, 127/2). Берём последние 2(y + 1) клеток каждой строки, включая нули. При повороте (x, y) переходит в (255 − x, 127 − y). Вне треугольника слой пуст.</p>
+<p id="counts"></p>
+<p>«XOR» показывает расхождения внутри треугольника. Кнопка «▽ 0↔1» меняет только повёрнутый слой. В самой спирали можно <a href="../spiral-1.html?v=316&amp;triangles=nested&amp;wide=four&amp;historyZoom=3&amp;nestInvert=1#spiral/serp/84/3570/both/1062">инвертировать вставки между треугольниками</a>.</p>
+</details>
+</main>
+</html>

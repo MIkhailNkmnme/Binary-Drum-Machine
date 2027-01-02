@@ -1684,9 +1684,8 @@ const kvSpiral=(()=>{
   return isB?(one?slot.b1:slot.zoomB):(one?slot.a1:slot.zoomA);
  }
  function swapInputs(i,j){return sourceOrder&&SpiralLayout.bFirst(i,j)}
- function deltaCell(field,x,y,i,j,ink,rgba,mask,flip){
+ function deltaCell(field,x,y,i,j,ink,rgba,mask,flip,a=bits[i],b=bits[j]){
   const swapped=swapInputs(i,j);
-  const a=bits[i],b=bits[j];
   const topA=inputTone(i,a,false,flip),topB=inputTone(j,b,true,flip);
   const lowerA=inputTone(i,referenceBit(a,mask>>1),false,flip);
   const lowerB=inputTone(j,referenceBit(b,mask&1),true,flip);
@@ -1701,8 +1700,7 @@ const kvSpiral=(()=>{
  }
  // Keep the overview colours separate from the two actual input bits.
  // A+B can have a lone bit on the outer ring. Leave its partner blank.
- function pairInputs(field,x,y,i,j,ink,change,flip){
-  const a=bits[i],b=bits[j];
+ function pairInputs(field,x,y,i,j,ink,change,flip,a=bits[i],b=bits[j]){
   let topA=inputTone(i,a,false,flip),topB=inputTone(j,b,true,flip);
   if((i<0||j<0)&&!rowColors&&change===null&&pairMasks.ab!==15)topA=topB=slot.lone;
   const pair=(a??'·')+(b??'·'),swapped=swapInputs(i,j);
@@ -1714,8 +1712,7 @@ const kvSpiral=(()=>{
  }
  // One colour per valid A,B pair. A missing bit has no XOR, even if
  // the surviving bit is zero. The same projection is used for PNGs.
- function tripleCell(f,x,y,k,i,j,ink,rgba,change,flip){
-  const a=bits[i],b=bits[j];
+ function tripleCell(f,x,y,k,i,j,ink,rgba,change,flip,a=bits[i],b=bits[j]){
   if(a==null&&b==null)return;
   const missing=a==null||b==null;
   const code=missing?(a==null?1:2):2*Number(a)+Number(b);
@@ -2035,6 +2032,7 @@ const kvSpiral=(()=>{
    y1=Math.min(side,Math.max(y1,Math.ceil((f.H-f.y)/f.u)));
   }
   function paintSquares(dest,left,top,right,bottom,tile){
+   const negate=!!tile?.negate;
    const [,A,B,both,xor,triple,delta,largeXor]=dest;
    const xorViews=[xor,largeXor].filter(Boolean);
    const r=(side-1)/2,mirror=tile?.axis?.map||reflect,steps=tile?.steps;
@@ -2066,8 +2064,10 @@ const kvSpiral=(()=>{
      const a=slots[p],b=slots[mirror(p)];
      const i=a<0?-1:mod(a+offset,count),j=b<0?-1:mod(b-at,count);
      if(i<0&&j<0)continue;
-     const u=bits[i],v=bits[j];
-     const mask=changes&&!history?changes[p]:changes||splitChanges?changeMask(i,j,ref,at):0;
+     const u=negate?SpiralTriangles.opposite(bits[i]):bits[i];
+     const v=negate?SpiralTriangles.opposite(bits[j]):bits[j];
+     const changed=changes&&!history?changes[p]:changes||splitChanges?changeMask(i,j,ref,at):0;
+     const mask=negate&&changes?changed^((i>=0?2:0)|(j>=0?1:0)):changed;
      const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
      const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
      if(i>=0&&A){
@@ -2079,13 +2079,13 @@ const kvSpiral=(()=>{
       if(B.dense)B.pixels[k]=rgba[color];else cell(B,x,y,ink[color],v);
      }
      if(triple){
-      tripleCell(triple,x,y,k,i,j,ink,rgba,changes?mask:null,flip);
+      tripleCell(triple,x,y,k,i,j,ink,rgba,changes?mask:null,flip,u,v);
       continue;
      }
-     if(delta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip);
+     if(delta)deltaCell(delta,x,y,i,j,ink,rgba,mask,flip,u,v);
      if(i<0||j<0){
       if(both&&!emptyAB){
-       if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+       if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip,u,v);
        else{
         const color=rowColors?ca||cb:changes?mask^(flip?3:0):loneColor(i);
         if(both.dual)both.pixels[2*k]=both.pixels[2*k+1]=rgba[color];
@@ -2096,7 +2096,7 @@ const kvSpiral=(()=>{
      }
      const bit=u!==v;
      if(both&&(!emptyAB||bit)&&pairOn('ab',u,v)){
-      if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip);
+      if(!both.dense)pairInputs(both,x,y,i,j,ink,changes?mask:null,flip,u,v);
       else if(both.dual){
        const swapped=swapInputs(i,j);
        both.pixels[2*k]=rgba[swapped?cb:ca];both.pixels[2*k+1]=rgba[swapped?ca:cb];
@@ -2109,9 +2109,11 @@ const kvSpiral=(()=>{
      }
      if(xorViews.length&&pairOn('xor',u,v))for(const target of xorViews){
       if(target.dense){
-       const color=rowColors?rowPaint.xor(i,j,u,v,flip):changes?(deltaXor[mask]^(flip?3:0)):(bit!==flip?slot.xor1:slot.xor0);
+       // A compact XOR cell shows one output bit. Enlarged cells show the two inputs.
+       const xorFlip=flip!==negate;
+       const color=rowColors?rowPaint.xor(i,j,bits[i],bits[j],xorFlip):changes?(deltaXor[changed]^(xorFlip?3:0)):(bit!==xorFlip?slot.xor1:slot.xor0);
        target.pixels[k]=rgba[color];
-      }else deltaCell(target,x,y,i,j,ink,rgba,mask,flip);
+      }else deltaCell(target,x,y,i,j,ink,rgba,mask,flip,u,v);
      }
     }
    }
@@ -2244,7 +2246,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','315');params.set('grid',cellGrid?'1':'0');
+  params.set('v','316');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
