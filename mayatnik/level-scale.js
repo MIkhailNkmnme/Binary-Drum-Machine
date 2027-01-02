@@ -860,11 +860,17 @@
     return stamp;
   }
 
+  // Нечётный ряд — голубой, чётный — оранжевый. У нуля каждый канал ровно вдвое темнее.
+  const rowRGB=[0xfeac72,0x74defe].flatMap(rgb=>[rgb>>1,rgb]);
+  const rowPaint=rowRGB.map(rgb=>'#'+rgb.toString(16).padStart(6,'0'));
+  const rowFill=(row,bit)=>rowPaint[2*(row&1)+(bit&1)];
+  const rowInk=bit=>bit&1?'#081824':'#ffffff';
+
   // При наклоне один куб закрывает части нескольких других. Каждый пиксель
   // задаёт луч. Пересекаем его с силуэтом куба один раз, а не с каждой гранью.
   // Простой вид использует тот же контур. Для него нужен только ближний
   // куб, поэтому не накапливаем биты и не рисуем отдельные грани.
-  function drawProjection(ctx,points,faces,unit,ratio,pick,highlight,solid=false){
+  function drawProjection(ctx,points,faces,unit,ratio,pick,highlight,solid=false,rowOffset=null){
     if(!points.length)return;
     const edges=[];
     let tx=0,ty=0,halfWidth=0,halfHeight=0;
@@ -917,7 +923,8 @@
       const edge=unit>=5&&(k%w===0||front[k-1]!==id||front[k-w]!==id||
         k%w===w-1||!front[k+1]||!front[k+w]);
       const point=points[id-1];
-      const rgb=solid?(edge?point.edge:point.rgb):point.i===highlight?(edge?0x66e2ff:0x156986):bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
+      const rgb=solid?(edge?point.edge:point.rgb):
+        rowOffset!==null?(edge?0x081824:rowRGB[2*((point.i+rowOffset)&1)+bit]):point.i===highlight?(edge?0x66e2ff:0x156986):bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
       data[4*k]=rgb>>16;data[4*k+1]=(rgb>>8)&255;data[4*k+2]=rgb&255;data[4*k+3]=255;
     }
     ctx.putImageData(image,left,top);
@@ -946,7 +953,7 @@
           return front[p]===j+1&&(solid||changes[p]===changes[k]);
         };
         if(!inside(radius,0)||!inside(-radius,0)||!inside(0,radius)||!inside(0,-radius))continue;
-        ctx.fillStyle=solid?points[j].ink:changes[k]?'#d0ffe0':'#bfd4e2';
+        ctx.fillStyle=solid?points[j].ink:rowOffset!==null?rowInk(changes[k]):changes[k]?'#d0ffe0':'#bfd4e2';
         ctx.fillText(solid?points[j].digit:String(changes[k]),x,y,unit*.8);
         break;
       }
@@ -1080,7 +1087,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1338</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1339</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1485,7 +1492,17 @@
       <button type="button" data-seq-reset aria-label="Числряд" title="Основная последовательность 1, 2, 3…">Числ<br>ряд</button>
       <button type="button" data-seq-edit title="Своя последовательность, генератор или строки из поиска">Своя</button>
       <button type="button" data-seq-build title="Построение строк" aria-label="Построение строк">Постр.</button>
-      <button type="button" data-bit-numbers aria-label="Показать номера битов" title="Номера битов · сверху сквозной номер, снизу строка и позиция слева. Наведите на бит для подробностей.">№</button>`;
+      <button type="button" data-bit-numbers aria-label="Показать номера битов" title="Номера битов · сверху сквозной номер, снизу строка и позиция слева. Наведите на бит для подробностей.">№</button>
+      <button type="button" data-row-colors aria-label="Цвет битов по чётности ряда" title="Цвет по рядам · нечётные голубые, чётные оранжевые. Нули тёмные, единицы яркие.">
+        <span aria-hidden="true">0</span><span aria-hidden="true">1</span><span aria-hidden="true">0</span><span aria-hidden="true">1</span>
+      </button>`;
+    const rowColors=sources.querySelector('[data-row-colors]');
+    [...rowColors.children].forEach((cell,i)=>{
+      cell.style.background=rowFill(i<2?1:2,i);
+      cell.style.color=rowInk(i);
+    });
+    let colorRows=query?.get('excelRowColors')==='1';
+    rowColors.onclick=()=>{colorRows=!colorRows;refresh();save()};
     const bitNumbers=sources.querySelector('[data-bit-numbers]');
     let numbered=query?.get('excelBitNumbers')==='1';
     bitNumbers.onclick=()=>{numbered=!numbered;refresh();save()};
@@ -2059,7 +2076,7 @@
       part('[data-chess-row]').textContent='Ряд '+i;
       part('[data-chess-step]').textContent=fromBits()?'Битов '+lines[i-1].length+' / '+turn:(numberCross()?'Ход ':'Пар ')+k+' / '+end;
       part('[data-chess-size]').textContent=rulesActive()?
-        (ruleShape(i,k).steps.map(s=>s.axis).join(' → ')||'Центр'):crossActive()?'Крест · '+(layout?.pairs&&layout.parts>1?'Z → X':i%2?'X':'Z'):'Виток '+r+' · '+size+'×'+size;
+        (ruleShape(i,k).steps.map(s=>s.axis).join(' → ')||'Центр'):crossActive()?'Крест · '+(fromBits()?bitAxis(i):layout?.pairs&&layout.parts>1?'Z → X':i%2?'X':'Z'):'Виток '+r+' · '+size+'×'+size;
       const ctx=planCtx,half=Math.max(2,r),unit=320/(half*2+1);
       ctx.clearRect(0,0,320,320);
       if(unit>=2)for(let y=-half;y<=half;y++)for(let x=-half;x<=half;x++){
@@ -2108,6 +2125,9 @@
       if(compareTurn!==null)q.set('excelCompareTurn',compareTurn);else q.delete('excelCompareTurn');
       if(ruleOpen)q.set('excelRulesOpen','1');else q.delete('excelRulesOpen');
       if(fillCrossY)q.set('excelCrossZeros','1');else q.delete('excelCrossZeros');
+      if(bitAxes.join('')!=='XZ')q.set('excelBitAxes',bitAxes.join(''));else q.delete('excelBitAxes');
+      if(commonBitAxis)q.set('excelBitCommon',commonBitAxis);else q.delete('excelBitCommon');
+      if(singleBits)q.set('excelBitSingle','1');else q.delete('excelBitSingle');
       if(crossSigns[0]<0)q.set('excelOddX','-1');else q.delete('excelOddX');
       if(crossSigns[1]<0)q.set('excelEvenZ','-1');else q.delete('excelEvenZ');
       if(simple)q.set('excelSimple','1');else q.delete('excelSimple');
@@ -2145,6 +2165,7 @@
       if(sliceDirection<0)q.set('excelSliceView','bottom');else q.delete('excelSliceView');
       if(sliceShare!==14)q.set('excelSliceHeight',sliceShare);else q.delete('excelSliceHeight');
       if(!layerOpen)q.set('excelLayerOpen','0');else q.delete('excelLayerOpen');
+      if(colorRows)q.set('excelRowColors','1');else q.delete('excelRowColors');
       if(numbered)q.set('excelBitNumbers','1');else q.delete('excelBitNumbers');
       if(!stripOpen)q.set('excelStripOpen','0');else q.delete('excelStripOpen');
       if(layerX!==0||layerY!==1)q.set('excelLayerPos',[+layerX.toFixed(6),+layerY.toFixed(6)].join(','));else q.delete('excelLayerPos');
@@ -2271,6 +2292,12 @@
     const crossActive=()=>cross&&mirroredSnake(mode);
     const crossZerosActive=()=>crossActive()&&fillCrossY;
     const numberCross=()=>crossActive()&&!fromBits();
+    // В «Своя» чётность берём со шкалы после переноса. Порядок осей как у crossSigns.
+    const bitAxes=[...(/^[XYZ]{2}$/.test(query?.get('excelBitAxes'))?query.get('excelBitAxes'):'XZ')];
+    let commonBitAxis=/^[XYZ]$/.test(query?.get('excelBitCommon'))?query.get('excelBitCommon'):'';
+    let singleBits=query?.get('excelBitSingle')==='1';
+    const bitAxis=i=>singleBits?(commonBitAxis||bitAxes[0]):bitAxes[1-i%2];
+    const verticalBits=()=>crossActive()&&fromBits()&&turn>1&&(bitAxis(1)==='Y'||bitAxis(2)==='Y');
     const crossEven=i=>numberCross()&&i>0&&i%2===0;
     // На одном уровне все концы равны. Значения 0 и 1 больше не делятся.
     // Два равных конца и один бит дают единственное решение n = 2q + b.
@@ -2336,19 +2363,26 @@
     }
     // Каждому исходному ряду выделяем собственный диапазон Y без наложений.
     let lastStack=null;
-    function ruleStack(n,k){
-      if(lastStack?.n===n&&lastStack.k===k)return lastStack;
+    function ruleStack(n,k,bitRows=null){
+      if(lastStack?.n===n&&lastStack.k===k&&lastStack.bitRows===bitRows)return lastStack;
       const centers=new Int32Array(n+1),heights=new Int32Array(n+1);
       let height=0,flat=0,reach=0;
       for(let i=1;i<=n;i++){
-        const shape=ruleShape(i,Math.min(k,ruleEnd(i)));
-        centers[i]=height+shape.y+1;
-        heights[i]=shape.y;
-        height+=2*shape.y+1;
-        flat=Math.max(flat,shape.radius);
-        reach=Math.max(reach,shape.x,shape.z);
+        let half;
+        if(bitRows){
+          // У чётной длины в центре остаётся одна пустая клетка.
+          half=bitAxis(i)==='Y'?Math.floor(bitRows[i-1].length/2):0;
+        }else{
+          const shape=ruleShape(i,Math.min(k,ruleEnd(i)));
+          half=shape.y;
+          flat=Math.max(flat,shape.radius);
+          reach=Math.max(reach,shape.x,shape.z);
+        }
+        centers[i]=height+half+1;
+        heights[i]=half;
+        height+=2*half+1;
       }
-      return lastStack={n,k,centers,heights,height,flat,reach};
+      return lastStack={n,k,bitRows,centers,heights,height,flat,reach};
     }
     function ruleCells(i,d,emit,ones=true){
       const r=(1<<d)-1;
@@ -2371,18 +2405,21 @@
 
     // Для дополнительных нулей учитываем и внутренние уровни Y, и соседние ряды.
     function ruleZeros(i,n,emit){
-      const {centers,heights}=ruleStack(n,turn);
+      const bits=fromBits();
+      const {centers,heights}=ruleStack(n,turn,bits?lines:null);
       const center=i===0?0:i>n?centers[n]+heights[n]+1:centers[i],half=heights[i]||0;
       const used=new Set(),extra=new Map();
       for(let id=Math.max(1,i-1);id<=Math.min(n,i+1);id++){
-        ruleCells(id,Math.min(turn,ruleEnd(id)),(_,j,trail,value)=>{
-          const p=rulePoint(id,j),y=centers[id]+p.y-center;
+        const visit=(_,j,trail,value)=>{
+          const p=decrementPoint(id,j,false,mode),y=centers[id]+p.y-center;
           if(id===i)used.add([p.x,y,p.z].join());
           if(value!==1||!chessVisible(id,j,p))return;
           for(const dest of [y-1,y+1])if(Math.abs(dest)<=half){
             extra.set([p.x,dest,p.z].join(),{x:p.x,y:dest,z:p.z});
           }
-        });
+        };
+        if(bits)pairedCells(mode,id,rowEnd(id,mode),1,visit);
+        else ruleCells(id,Math.min(turn,ruleEnd(id)),visit);
       }
       for(const [key,p] of extra)if(!used.has(key))emit(i,0,p);
     }
@@ -2423,7 +2460,11 @@
         const z=Math.sign(k)*(2*Math.floor(Math.abs(k)/(2*half))+Number(offset!==0));
         return {x:(k-z*half)*crossSigns[0],z:z*crossSigns[1]};
       }
-      if(!flat&&crossActive())return i%2?{x:k*crossSigns[0],z:0}:{x:0,z:k*crossSigns[1]};
+      if(!flat&&crossActive()){
+        const axis=fromBits()?bitAxis(i):i%2?'X':'Z';
+        const d=k*crossSigns[1-i%2];
+        return {x:axis==='X'?d:0,y:axis==='Y'?d:0,z:axis==='Z'?d:0};
+      }
       if(k<0){
         const p=decrementPoint(i,-k,flat,kind);
         return {x:-p.x,z:-p.z};
@@ -2463,6 +2504,7 @@
       const unfolded=isSpiral(mode);
       sources.hidden=!unfolded;
       bitNumbers.setAttribute('aria-pressed',String(numbered));
+      rowColors.setAttribute('aria-pressed',String(colorRows));
       if(unfolded&&counter.parentElement!==flatColumn)flatColumn.append(counter);
       if(!unfolded&&counter.parentElement!==toolbar)countSlot.after(counter);
       windowButtons.classList.toggle("many",all);
@@ -2974,10 +3016,9 @@
         emit(i,-k,k<moved,1);
       }
     }
-    // В кресте соседние ряды перпендикулярны и пересекаются только на оси.
-    // Соседние ряды могут предлагать нули в одной точке с разными номерами клеток.
+    // Для параллельных и вертикальных рядов проверяем занятость каждой клетки.
     function crossZeros(y,n,emit){
-      if(rulesActive())return ruleZeros(y,n,emit);
+      if(rulesActive()||verticalBits()||(fromBits()&&bitAxis(1)===bitAxis(2)))return ruleZeros(y,n,emit);
       const centerTaken=y>=1&&y<=n&&(!fromBits()||lines[y-1].length%2);
       const used=new Set();
       function visit(id,k,trail,value){
@@ -3000,15 +3041,13 @@
       let radius=0;
       function emit(id,k,trail,value,count=1,zeroY=null){
         if(!showSpiralOnes&&(trail?value%2===1:value===1))return;
-        const {x,z}=zeroY||decrementPoint(id,k,false,mode);
+        const {x,z,y=0}=zeroY||decrementPoint(id,k,false,mode);
         if(!zeroY&&!chessVisible(id,k,{x,z}))return;
         const key=x+','+z;
         const bit=value&1,front=cells.get(key);
         if(front){
           if(sliceDepth)front.ones+=bit*count;
-          if(!rulesActive()||front.row!==id)return;
-          const y=(zeroY||rulePoint(id,k)).y;
-          if((y-front.y)*sliceDirection>=0)return;
+          if(front.row!==id||(y-front.y)*sliceDirection>=0)return;
         }
         const digit=trail||xorOn?bit:value;
         const onAxis=mirroredSnake(mode)&&!fromBits()&&k===0&&value===0;
@@ -3017,7 +3056,7 @@
           value?levelColors[Math.abs(branch(id))-1]:'#91a6b2';
         radius=Math.max(radius,Math.abs(x),Math.abs(z));
         const paint=!zeroY&&chessActive()&&!xorOn;
-        cells.set(key,{x,z,digit,color:paint&&!onAxis?chessColor(id,k):color,light:!paint&&(trail||xorOn),row:id,ones:front?.ones??bit*count,y:rulesActive()?(zeroY||rulePoint(id,k)).y:0});
+        cells.set(key,{x,z,digit,color:paint&&!onAxis?chessColor(id,k):color,light:!paint&&(trail||xorOn),row:id,ones:front?.ones??bit*count,y});
       }
       const last=rangeActive()?cutEnd:sliceDirection>0?n:first;
       for(let i=current;i>=first&&i<=n&&(i-last)*sliceDirection<=0;i+=sliceDirection){
@@ -3236,9 +3275,9 @@
         const x=left+(p.x-first)*unit;
         if(x+unit<0)continue;
         if(x>w)break;
-        ctx.fillStyle=p.fill;ctx.fillRect(x,y,unit,unit);
+        ctx.fillStyle=colorRows?rowFill(number,p.digit):p.fill;ctx.fillRect(x,y,unit,unit);
         ctx.strokeStyle='#be8414';ctx.strokeRect(x+.5,y+.5,unit-1,unit-1);
-        ctx.fillStyle='#081824';
+        ctx.fillStyle=colorRows?rowInk(p.digit):'#081824';
         if(numbered)drawBitLabel(ctx,x+unit/2,h/2,unit,p.digit,bitAddress(i,p.x));
         else ctx.fillText(p.digit,x+unit/2,h/2,unit*.86);
       }
@@ -3304,11 +3343,12 @@
         const u=cx+x*unit,v=cy+sliceDirection*z*unit;
         const gap=unit>=5?1:0;
         const result=sliceDepth==='xor'?ones%2:sliceDepth==='ones'?ones:digit;
-        ctx.globalAlpha=row===current?1:sliceDepth ? .64 : .38;
-        ctx.fillStyle=sliceDepth?(result?'#146354':'#203849'):color;
+        const shade=sliceDepth==='ones'?Number(result>0):result;
+        ctx.globalAlpha=colorRows||row===current?1:sliceDepth ? .64 : .38;
+        ctx.fillStyle=colorRows?rowFill(rowNumber(row,mode),shade):sliceDepth?(result?'#146354':'#203849'):color;
         ctx.fillRect(u-unit/2+gap/2,v-unit/2+gap/2,Math.max(1,unit-gap),Math.max(1,unit-gap));
         if(unit>=10){
-          ctx.fillStyle=sliceDepth?(result?'#dcfff0':'#a4c8de'):light?'#d9ffef':'#071922';
+          ctx.fillStyle=colorRows?rowInk(shade):sliceDepth?(result?'#dcfff0':'#a4c8de'):light?'#d9ffef':'#071922';
           ctx.fillText(String(result),u,v,unit*(sliceArrows&&row===current ? .55 : .87));
         }
       }
@@ -3584,7 +3624,7 @@
         const crop=cut?.axis===1&&tools3d.state.crop&&!chain&&layer===null;
         const verticalZeros=!flat&&crossZerosActive();
         const firstY=verticalZeros?0:Number(mirroredSnake(kind)),lastY=verticalZeros?n+1:n;
-        const stack=!flat&&rulesActive()?ruleStack(n,turn):null;
+        const stack=flat?null:rulesActive()?ruleStack(n,turn):verticalBits()?ruleStack(n,turn,lines):null;
         const yCenter=i=>!stack?i:i<1?0:i>n?stack.height+1:stack.centers[i];
         const stackLo=layer??(crop?cut.lo:firstY),stackHi=layer??(crop?cut.hi:lastY);
         const yStart=stack?yCenter(stackLo)-(stack.heights[stackLo]||0):0;
@@ -3771,8 +3811,9 @@
           ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(0,clamp(startY,1,h-1));
           ctx.lineTo(x,edge.py);ctx.stroke();ctx.restore();
         }
+        const tinted=colorRows&&!slices.hidden&&spiral;
         if(through&&!rays){
-          drawProjection(ctx,points,faces,unit,ratio,pick,spiral?highlight:null);
+          drawProjection(ctx,points,faces,unit,ratio,pick,spiral?highlight:null,false,tinted?rowNumber(0,kind):null);
           if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
           connectRow();scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
           continue;
@@ -3784,6 +3825,7 @@
           if(!palette.has(color))palette.set(color,parseInt(color.slice(1),16));
           return palette.get(color);
         }
+        if(tinted)for(const face of faces)face.light=1;
         if(!solid&&unit<3)pick.tiny=points;
         const stamp=!solid&&unit>=3&&unit<10&&points.length>1000&&!frontInset
           ?smallCubes(ctx,faces,unit,ratio,points,pick,flat):null;
@@ -3801,14 +3843,15 @@
           // Центральный ноль выделяем отдельно от нулей между единицами.
           const commonZero=paired&&!fromBits()&&!trail&&i>0&&value===0;
           const color=active?'#ffe48c':snake?(i%2?'#74dfff':'#ffad72'):base?'#91a6b2':split&&i===0?'#008a61':levelColors[chain?0:Math.abs(branch(i))-1];
-          const fill=point.chess&&!commonZero&&!over?point.chess:inSlice&&!over?selectedFill(commonZero):commonZero?'#e99aff':over?'#66e2ff':one?'#155746':trail?'#193042':color;
+          const digit=xor?point.bit:trail?+one:value;
+          const fill=tinted?rowFill(rowNumber(i,kind),digit):point.chess&&!commonZero&&!over?point.chess:inSlice&&!over?selectedFill(commonZero):commonZero?'#e99aff':over?'#66e2ff':one?'#155746':trail?'#193042':color;
           if(!solid&&unit<3){
             ctx.fillStyle=fill;
             ctx.fillRect(px-unit/2,py-unit/2,Math.max(1,unit),Math.max(1,unit));continue;
           }
-          const stroke=inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
+          const stroke=tinted?(inSlice||selected?'#ffde77':'#081824'):inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
           if(unit>=10){
-            point.ink=point.chess||inSlice||over?'#081824':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
+            point.ink=tinted?rowInk(digit):point.chess||inSlice||over?'#081824':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
             point.digit=xor?String(point.bit):chain?chainBit(i):trail?String(+one):String(value);
           }
           if(solid){
@@ -3816,7 +3859,7 @@
             point.edge=rgb(stroke);
             continue;
           }
-          const alpha=!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
+          const alpha=!tinted&&!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
           if(stamp){stamp(px,py,fill,stroke,active?1.6:.75,alpha);continue}
           const path=new Path2D();
           ctx.globalAlpha=alpha;
@@ -4002,7 +4045,16 @@
     rulesPanel.setAttribute('aria-label','Правила креста');
     rulesPanel.innerHTML='<header><strong>✥ Рекурсивный крест</strong>'+
       '<button type="button" data-rule-close aria-label="Закрыть настройки" title="Закрыть настройки без изменения режима">×</button></header>'+
-      '<div class="ls-rule-modes" role="group" aria-label="Вид креста">'+
+      '<div data-bit-rules hidden>'+
+      '<div class="ls-rule-modes" role="group" aria-label="Оси рядов">'+
+      '<button type="button" data-bit-pair title="Отдельные оси для нечётных и чётных рядов">По рядам</button>'+
+      '<button type="button" data-bit-single title="Одна общая ось для всех рядов">Одна ось</button></div>'+
+      ['Нечётные ряды','Чётные ряды','Все ряды'].map((label,index)=>
+        '<div class="ls-rule-line" data-bit-group="'+index+'"><span>'+label+'</span>'+
+        ['X','Y','Z'].map(axis=>'<button type="button" data-bit-axis="'+axis+'" title="'+label+' по оси '+axis+'" aria-label="'+label+' по оси '+axis+'">'+axis+'</button>').join('')+'</div>'
+      ).join('')+
+      '<small>Номер ряда берётся со шкалы после переноса. Знак направления меняется кнопками «Неч.» и «Чёт.» рядом с ⚙.</small></div>'+
+      '<div data-number-rules><div class="ls-rule-modes" role="group" aria-label="Вид креста">'+
       '<button type="button" data-rules-apply title="1 · Разные оси для чётных и нечётных частей">Рекурсивный</button>'+
       '<button type="button" data-rules-single title="2 · Одна ось для чётных и нечётных частей">Одноосный</button>'+
       '<button type="button" data-rules-default title="Обычный крест для сравнения">Обычный</button></div>'+
@@ -4013,11 +4065,37 @@
         '<button type="button" data-mid title="Центр '+p+' · включить или выключить группу" aria-label="'+label+' · центр '+p+'">'+p+'</button>'+
         ['X','Y','Z'].map(axis=>'<button type="button" data-axis="'+axis+'" aria-label="'+label+' по '+axis+'">'+axis+'</button>').join('')+'</div>'
       ).join('')+
-      '<small data-rule-help></small>'+
+      '<small data-rule-help></small></div>'+
       '<output></output>';
     panel.append(rulesPanel);
     const ruleLines=[...rulesPanel.querySelectorAll('[data-parity]')];
     const previewRules=rulesPanel.querySelector('output');
+    const bitRules=rulesPanel.querySelector('[data-bit-rules]');
+    const numberRules=rulesPanel.querySelector('[data-number-rules]');
+    const bitPair=bitRules.querySelector('[data-bit-pair]'),bitSingle=bitRules.querySelector('[data-bit-single]');
+    const bitGroups=bitRules.querySelectorAll('[data-bit-group]');
+    bitPair.onclick=()=>{singleBits=false;changeCross()};
+    bitSingle.onclick=()=>{singleBits=true;commonBitAxis||=bitAxes[0];changeCross()};
+    bitGroups.forEach((group,index)=>{
+      for(const button of group.querySelectorAll('[data-bit-axis]'))button.onclick=()=>{
+        if(index===2)commonBitAxis=button.dataset.bitAxis;
+        else bitAxes[index]=button.dataset.bitAxis;
+        changeCross();
+      };
+    });
+    function syncBitRules(){
+      const single=singleBits;
+      rulesPanel.querySelector('header strong').textContent='✥ Крест · Своя';
+      bitPair.setAttribute('aria-pressed',String(!single));
+      bitSingle.setAttribute('aria-pressed',String(single));
+      bitGroups.forEach((group,index)=>{
+        group.hidden=(index===2)!==single;
+        const selected=index===2?bitAxis(1):bitAxes[index];
+        for(const b of group.querySelectorAll('[data-bit-axis]'))b.setAttribute('aria-pressed',String(b.dataset.bitAxis===selected));
+      });
+      const i=currentSliceRow(1,lines.length);
+      previewRules.textContent='Ряд '+i+' · '+(crossSigns[1-i%2]>0?'+':'−')+bitAxis(i)+' · битов '+lines[i-1].length;
+    }
     const ordinaryButton=rulesPanel.querySelector('[data-rules-default]');
     const recursiveButton=rulesPanel.querySelector('[data-rules-apply]');
     const singleButton=rulesPanel.querySelector('[data-rules-single]');
@@ -4077,14 +4155,21 @@
       ruleHandle.onlostpointercapture=()=>{ruleHandle.onpointermove=null};
     };
     function syncRulePanel(){
-      settingsButton.hidden=!numberCross();
-      rulesPanel.hidden=!numberCross()||!ruleOpen;
+      settingsButton.hidden=!crossActive();
+      rulesPanel.hidden=!crossActive()||!ruleOpen;
       settingsButton.setAttribute('aria-expanded',String(!rulesPanel.hidden));
       settingsButton.setAttribute('aria-pressed',String(!rulesPanel.hidden));
+      bitRules.hidden=!fromBits();
+      numberRules.hidden=fromBits();
+      if(fromBits()){
+        crossToggle.title='Крест · нечётные ряды по '+bitAxis(1)+', чётные по '+bitAxis(2);
+        settingsButton.title='Настройки · '+crossToggle.title;
+        if(!rulesPanel.hidden)syncBitRules();
+        return;
+      }
       const name=!recursiveCross?'Обычный крест':oneAxis()?'Одноосный крест':'Рекурсивный крест';
       settingsButton.title='Настройки · '+name+(recursiveCross?' · '+ruleTitle():'');
-      crossToggle.title=fromBits()?'Крест · нечётные ряды по X, чётные по Z':
-        recursiveCross?name+' · каждый остаток делится заново · '+ruleTitle():
+      crossToggle.title=recursiveCross?name+' · каждый остаток делится заново · '+ruleTitle():
         name+' · чётные части делятся по Z, нечётные выпускают пары единиц по X';
       if(rulesPanel.hidden)return;
       rulesPanel.querySelector('header strong').textContent='✥ '+name;
@@ -4121,7 +4206,7 @@
       crossZeroButton.setAttribute('aria-pressed',String(fillCrossY));
       crossZeroButton.title=fillCrossY?'Убрать дополнительные нули по Y':'Заполнить нулями свободные клетки над и под каждой 1 по Y';
       crossAxes.forEach((button,index)=>{
-        const axis=rulesActive()?ruleAxes[1-index]:index?'Z':'X',direction=(crossSigns[index]>0?'+':'−')+axis;
+        const axis=fromBits()?bitAxis(index+1):rulesActive()?ruleAxes[1-index]:index?'Z':'X',direction=(crossSigns[index]>0?'+':'−')+axis;
         button.hidden=rulesActive()&&!ruleOn[1-index];
         button.textContent=(index?'Чёт.':'Неч.')+'\n'+direction;
         button.title=(index?'Чётные':'Нечётные')+(rulesActive()?' остатки · ':' ряды · ')+direction+' · развернуть порядок битов';
@@ -4250,6 +4335,7 @@
     edgeButton(buildToggle,'build',flatField,base('b',.16));
     edgeButton(counter,'count',flatField,base('b',.5));
     edgeButton(bitNumbers,'bitnums',flatField,base('b',.32));
+    edgeButton(rowColors,'rowcolors',flatField,base('b',.32));
     function edgeGroup(selector,prefix,area){
       panel.querySelectorAll(selector).forEach((el,i)=>edgeButton(el,prefix+i,area));
     }

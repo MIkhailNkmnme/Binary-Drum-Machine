@@ -1727,6 +1727,13 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:hover {background:#214457}
     }
     & .ls-flat-sources button[aria-pressed=true] {background:#80e1cd;color:#091a24}
+    & .ls-flat-sources button[data-row-colors] {
+      display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:3px;
+      font:700 11px monospace;user-select:none;
+      & span {display:grid;place-items:center;pointer-events:none}
+      &:hover {outline:2px solid #80e1cd;outline-offset:-2px}
+      &[aria-pressed=true] {outline:3px solid #80e1cd;outline-offset:-3px}
+    }
     & .ls-flat-sources button[data-bit-numbers] {
       font-size:18px;user-select:none;
       &:hover {outline:2px solid #80e1cd;outline-offset:-2px}
@@ -2274,7 +2281,13 @@ body.level-scale-page .level-scale-view.ls-workspace .ls-depth.ls-header-wrap:no
   body.level-scale-page .level-scale-view.ls-workspace .ls-depth.ls-header-wrap:not(.ls-in-field) .ls-depth-tools {margin-top:calc(2 * var(--brand-height))}
 }
 
-/* Правила числового креста */
+/* При переносе пульта над обоими полями холст не должен закрывать кнопки. */
+body.level-scale-page .ls-depth.ls-header-wrap.ls-full-left:not(.ls-in-field) .ls-depth-body > section:first-child {margin-top:0}
+body.level-scale-page .ls-depth .ls-layer-tools,
+body.level-scale-page .ls-depth .ls-cross-tools,
+body.level-scale-page .ls-depth .ls-cross-tools > div {max-width:100%;flex-wrap:wrap}
+
+/* Настройки креста */
 body.level-scale-page .ls-depth .ls-cross-tools [data-rule-open] {--window-color:#ffdf85;font-size:18px}
 .ls-depth .ls-cross-settings {
   --sq:var(--depth-square,40px);
@@ -2301,7 +2314,9 @@ body.level-scale-page .ls-depth .ls-cross-tools [data-rule-open] {--window-color
 .ls-depth .ls-rule-line:has(input:disabled){opacity:.5}
 .ls-depth .ls-rule-line:has(input:disabled) :is(label,button){cursor:default}
 .ls-depth .ls-rule-line{margin:3px 0;--tone:#ffad72}
-.ls-depth .ls-rule-line[data-parity="1"]{--tone:#74dfff}
+.ls-depth .ls-rule-line:is([data-parity="1"],[data-bit-group="0"]){--tone:#74dfff}
+.ls-depth .ls-rule-line[data-bit-group="2"]{--tone:#8eead5}
+.ls-depth .ls-rule-line[data-bit-group] span{flex:1;font-weight:700;color:var(--tone)}
 .ls-depth .ls-rule-line label{display:flex;align-items:center;gap:4px;color:var(--tone);font-weight:700;flex:1;cursor:pointer}
 .ls-depth .ls-rule-line input {width:16px;height:16px;margin:0;accent-color:var(--tone);cursor:pointer}
 .ls-depth .ls-rule-line button[data-axis=X]{margin-left:6px}

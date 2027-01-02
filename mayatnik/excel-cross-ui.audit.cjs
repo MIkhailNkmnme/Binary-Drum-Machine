@@ -123,6 +123,57 @@ async function check() {
     await axes('XX');
     assert(await p.locator('.ls-cross-settings').evaluate(e=>e.scrollWidth<=e.clientWidth));
     console.log('OK · три режима, ход 0, F5, оси, старая ссылка, шахматка, ширина 390');
+    await p.setViewportSize({width:1440,height:900});
+    await load('v=1339&excelBits=10101.1010.00110.10011.11010&excelTurn=5&excelOnes=1&excelLayerOpen=0&excelBitNumbers=1');
+    const settle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const images=()=>p.locator('.ls-depth-body > section > canvas:visible').evaluateAll(cs=>cs.map(c=>c.toDataURL()));
+    const palette=sel=>p.locator(sel).evaluate(canvas=>{
+      const rgba=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+      const found=new Set();
+      for(let i=0;i<rgba.length;i+=4)found.add(rgba[i]*65536+rgba[i+1]*256+rgba[i+2]);
+      return [0x3a6f7f,0x74defe,0x7f5639,0xfeac72].map(c=>found.has(c));
+    });
+    const axis=(group,name)=>p.locator('[data-bit-group="'+group+'"] [data-bit-axis="'+name+'"]').click();
+    const selected=async expected=>{
+      await settle();
+      const buttons=p.locator('[data-bit-group]:visible button[aria-pressed=true]');
+      assert.equal((await buttons.allTextContents()).join(''),expected);
+      assert.equal(await el('turn').inputValue(),'5');
+      assert.deepEqual(errors,[]);
+    };
+    await click('cross-rows');
+    await click('rule-open');
+    await selected('XZ');
+    const original=await images();
+    await axis(0,'Z');await axis(1,'Y');await selected('ZY');
+    const changed=await images();
+    assert.equal(changed[0],original[0]);
+    assert.notEqual(changed[1],original[1]);
+    await click('bit-single');await axis(2,'X');await selected('X');
+    await p.reload();await selected('X');
+    await click('bit-pair');await selected('ZY');
+    await click('bit-single');await selected('X');
+    await click('bit-pair');await axis(0,'X');await axis(1,'Z');await selected('XZ');
+    await click('row-colors');await settle();
+    const flat='.ls-depth-body > section:first-child > canvas',volume='.ls-depth-body > section:nth-child(2) > canvas';
+    const four=[true,true,true,true];
+    assert.deepEqual(await palette(flat),four);
+    assert.deepEqual(await palette(volume),four);
+    await click('xor-mode');await settle();
+    assert.deepEqual(await palette(volume),four);
+    await p.reload();await selected('XZ');
+    assert.equal(await el('row-colors').getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await palette(flat),four);
+    await click('xor-glasses');await click('row-colors');await settle();
+    assert.deepEqual((await images()).map((v,i)=>v===original[i]),[true,true]);
+    await click('rule-close');
+    for(const width of [320,390,450,540,768,1280]){
+      await p.setViewportSize({width,height:844});await settle();
+      await click('rule-open');await selected('XZ');await click('rule-close');
+      await click('row-colors');await click('row-colors');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('OK · Своя, оси по рядам и общая, F5, четыре оттенка, XOR, возврат пикселей и шесть ширин');
   } finally { await browser.close(); }
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
