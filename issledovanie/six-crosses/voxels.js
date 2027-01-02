@@ -63,7 +63,7 @@ function voxelPainter(cpuOnly=false){
   const pixels=document.createElement('canvas'),dots=pixels.getContext('2d');
   const palette=[[108,160,200],[113,230,217],[255,129,145],[255,194,115]];
   const cpu=gl?null:surface.getContext('2d');
-  function paint(ctx,w,h,d,unit,axes,cells,shared,side){
+  function paint(ctx,w,h,d,unit,axes,cells,shared,side,sponge){
     const ratio=gl?Math.max(d,Math.min(2,Math.sqrt(2600000/(w*h)))):1,W=Math.round(w*ratio),H=Math.round(h*ratio);
     // Когда целый кубик меньше пикселя, показываем ближайший центр в каждом пикселе.
     // Округление относится только к экрану. Буфер координат и битов не меняется.
@@ -80,9 +80,10 @@ function voxelPainter(cpuOnly=false){
         const k=v*width+u,depth=a[2]*x+b[2]*y+c[2]*z;
         if(depth>=depths[k])continue;
         depths[k]=depth;
-        const rgb=palette[shared?(cells[i+4]>2?2:3):cells[i+3]];
+        const rgb=palette[sponge?.solid[i/5]?2:shared?(cells[i+4]>2?2:3):cells[i+3]];
         img.data[4*k]=rgb[0];img.data[4*k+1]=rgb[1];img.data[4*k+2]=rgb[2];img.data[4*k+3]=255;
       }
+      if(sponge)Menger.overlay(img,depths,axes,unit,side,sponge.alpha);
       dots.putImageData(img,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(pixels,0,0);return;
     }
     if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
@@ -99,26 +100,30 @@ function voxelPainter(cpuOnly=false){
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells.length/5);
     }else{
       // При отключённом WebGL те же кубики выводятся через программный буфер глубины.
-      const img=cpu.createImageData(W,H),zbuf=new Float32Array(W*H).fill(Infinity);
+      const img=cpu.createImageData(W,H),zbuf=new Float64Array(W*H).fill(Infinity);
       const [a,b,c]=axes;
       for(let i=0;i<cells.length;i+=5){
         const x=cells[i],y=cells[i+1],z=cells[i+2];
         const cx=W/2+(a[0]*x+b[0]*y+c[0]*z)*unit,cy=H/2+(a[1]*x+b[1]*y+c[1]*z)*unit;
         const depth=a[2]*x+b[2]*y+c[2]*z;
-        const rgb=palette[shared?(cells[i+4]>2?2:3):cells[i+3]];
+        const rgb=palette[sponge?.solid[i/5]?2:shared?(cells[i+4]>2?2:3):cells[i+3]];
         const left=Math.max(0,Math.ceil(cx-unit*.87-.5)),right=Math.min(W-1,cx+unit*.87-.5);
         const top=Math.max(0,Math.ceil(cy-unit*.87-.5)),bottom=Math.min(H-1,cy+unit*.87-.5);
         for(let v=top;v<=bottom;v++)for(let u=left;u<=right;u++){
           const k=v*W+u;
-          if(depth>=zbuf[k])continue;
+          if(depth-0.87>=zbuf[k])continue;
           const f=faceAt(axes,(u+.5-cx)/unit,(v+.5-cy)/unit);
           if(f<0)continue;
-          zbuf[k]=depth;
+          const axis=axes[f],p=(u+.5-cx)/unit*axis[0]+(v+.5-cy)/unit*axis[1];
+          const front=depth+(-Math.sign(axis[2])*.5-p)/axis[2];
+          if(front>=zbuf[k])continue;
+          zbuf[k]=front;
           const shade=f===0 ? .87 : f===1 ? .68 : 1;
           for(let j=0;j<3;j++)img.data[4*k+j]=rgb[j]*shade;
           img.data[4*k+3]=255;
         }
       }
+      if(sponge)Menger.overlay(img,zbuf,axes,unit,side,sponge.alpha);
       cpu.putImageData(img,0,0);
     }
     ctx.imageSmoothingEnabled=true;

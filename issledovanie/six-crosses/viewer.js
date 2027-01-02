@@ -2,7 +2,7 @@
 const el=id=>document.getElementById(id);
 const canvas=el('cube'),ctx=canvas.getContext('2d');
 const params=new URLSearchParams(location.search);
-const colors=['#6ca0c8','#71e6d9','#ff8191','#ffc273'];
+const colors=['#6ca0c8','#71e6d9','#ff8191','#ffc273','#b1a2fc'];
 const modes=['before','after','diff','shared'];
 const key=p=>p.join();
 let data,points=[],yaw,pitch,zoom,drag,frame,hits=[],hint;
@@ -38,6 +38,7 @@ function transform(bits,axes){
 const value=v=>v===undefined?'пусто':String(v);
 const selected=name=>document.querySelector('input[name='+name+']:checked').value;
 const pretty=n=>n.toLocaleString('ru-RU');
+let sponge=null,spongePainter;
 let rows=32,cubeSide=63,table,models,voxels=null,paint,sharedView=false,saveTimer;
 function saveCamera(){
   clearTimeout(saveTimer);
@@ -57,16 +58,33 @@ function figure(n,mode,op){
     'Фигура 2 · Обе чётности делятся по одной поперечной оси каждой копии.',
     'Фигура 3 · Чётные поперёк, нечётные вдоль антенны. В каждом направлении вторая антенна повёрнута на 90°.'
   ][index];
-  el('count3').textContent=pretty(table.antenna[n].occupied);
-  el('count1').textContent=pretty(table.cross[n].occupied);
-  el('count2').textContent=pretty(table.line[n].occupied);
+  const fixed=el('sponge').checked&&el('nine').checked;
+  el('count3').textContent=pretty(table.antenna[fixed?3:n].occupied);
+  el('count1').textContent=pretty(table.cross[fixed?5:n].occupied);
+  el('count2').textContent=pretty(table.line[fixed?5:n].occupied);
   el('n').value=el('slider').value=n;
   el('prev').disabled=n===1;
   el('next').disabled=n===256;
   const label=sharedView?'Общих позиций '+pretty(stats.shared)+' · конфликтов 0':
     mode==='diff'?'Все '+pretty(stats.side**3)+' позиций совпали.':'Наведите на кубик, чтобы увидеть координаты, бит и число наложений.';
-  const legend=sharedView?[[3,'Два креста'],[2,'Центр · 12']]:mode==='diff'?[]:[[1,'Единица'],[0,'Ноль']];
+  const legend=sharedView?[[3,'Две копии'],[2,'Центр · 12']]:mode==='diff'?[]:[[1,'Единица'],[0,'Ноль']];
+  if(el('sponge').checked){
+    const side=Menger.size(cubeSide),only=el('only').checked;
+    const full=mode==='before'?voxels:models[index].build(n);
+    const check=Menger.classify(full,side,only);
+    sponge=full===voxels?check:Menger.classify(voxels,side,only);
+    sponge.side=side;sponge.alpha=1-el('alpha').valueAsNumber/100;
+    voxels=sponge.cells;
+    el('fit').innerHTML='Губка · '+pretty(side)+'³ · шаг '+Math.round(Math.log(side)/Math.log(3))+
+      '<br>В пустотах · <b>'+pretty(stats.occupied-check.total)+'</b>'+
+      '<br>В материале · <b style="color:var(--pink)">'+pretty(check.total)+'</b>'+
+      (check.total?' · нулей '+pretty(check.counts[0])+', единиц '+pretty(check.counts[1]):'');
+    if(only)legend.length=0;
+    if(check.total&&mode!=='diff')legend.push([2,'В материале']);
+    legend.push([4,'Губка']);
+  }
   summary(stats,stats.symmetries/2,stats.symmetries,0,legend,label);
+  if(sponge)el('score').textContent='Симметрия сохранена';
 }
 function compareSix(mode,op,mask){
   voxels=null;
@@ -101,7 +119,12 @@ function summary(stats,rot,all,count,legend,label){
 }
 function update(persist=true){
   const mask=+el('mask').value,op=+el('axis').value,mode=selected('view');
-  const paired=selected('arms')==='12',n=paired?rows:32;
+  const paired=selected('arms')==='12',on=paired&&el('sponge').checked;
+  sponge=null;
+  el('overlay').hidden=!paired;
+  el('extras').hidden=el('fit').hidden=!on;
+  if(on&&el('nine').checked)rows=selected('figure')==='3'?3:5;
+  const n=paired?rows:32;
   const antenna=paired&&selected('figure')==='3';
   cubeSide=antenna?table.antenna[n].side:2*n-1;
   el('arms12').textContent=selected('figure')==='3'?'12 антенн':'12 крестов';
@@ -117,7 +140,10 @@ function update(persist=true){
   el('singleLink').textContent=antenna?'Одна антенна ↗':'Один крест ↗';
   el('singleLink').href='../../mayatnik/excel-3d.html?v=1337&excelRulesOpen=1&excelMode=snakes&excelCross=1&excelMoves=0&n='+n+
       '&excelTurn='+Math.floor(Math.log2(n))+'&excelRules='+(antenna?'1X1Y':paired&&selected('figure')==='2'?'1Z1Z':'1Z1X');
-  params.set('v','7');params.set('arms',paired?'12':'6');
+  for(const k of ['sponge','nine','only']){
+    if(el(k).checked)params.set(k,'1');else params.delete(k);
+  }
+  params.set('v','8');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);
@@ -131,7 +157,7 @@ function draw(){
   const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
   const axes=[[c,s*v,-s*u],[s,-c*v,c*u],[0,-u,-v]];
   const extent=i=>axes.reduce((n,b)=>n+Math.abs(b[i]),0);
-  const side=cubeSide,half=side/2;
+  const side=sponge?.side||cubeSide,half=side/2;
   const scale=zoom*Math.min((w-48)/extent(0),(h-48)/extent(1))/side;
   const project=([x,y,z])=>[w/2+(x*c+y*s)*scale,h/2+((x*s-y*c)*v-z*u)*scale,(-x*s+y*c)*u-z*v];
   const path=(pts,close=false)=>{
@@ -145,7 +171,10 @@ function draw(){
   const faces=[];
   if(voxels){
     hits=[];
-    if(voxels.length){
+    if(sponge){
+      spongePainter??=voxelPainter(true);
+      spongePainter(ctx,w,h,d,scale,axes,voxels,sharedView,side,sponge);
+    }else if(voxels.length){
       if(!paint){
         try{paint=voxelPainter()}
         catch(error){console.warn('Резервная отрисовка',error);paint=voxelPainter(true)}
@@ -163,7 +192,7 @@ function draw(){
     ctx.strokeText(label,x,y);ctx.fillStyle='#e4f5ff';ctx.fillText(label,x,y);
   }
   if(!(voxels||hits).length){
-    ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText('0 различий',w/2,h/2);
+    ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText(sponge&&el('only').checked&&selected('view')!=='diff'?'В материале · 0':'0 различий',w/2,h/2);
   }
   canvas.onpointermove=e=>{
     if(drag){
@@ -172,7 +201,7 @@ function draw(){
     }
     if(voxels){
       const i=pickVoxel(voxels,axes,(e.offsetX-w/2)/scale,(e.offsetY-h/2)/scale,scale,w,h);
-      el('tip').textContent=i<0?hint:'('+voxels.subarray(i,i+3).join(', ')+') · бит '+voxels[i+3]+' · крестов '+voxels[i+4];
+      el('tip').textContent=i<0?hint:'('+voxels.subarray(i,i+3).join(', ')+') · бит '+voxels[i+3]+' · копий '+voxels[i+4]+(sponge?(sponge.solid[i/5]?' · в материале':' · в пустоте'):'');
       return;
     }
     for(let i=hits.length-1;i>=0;i--){
@@ -245,14 +274,25 @@ function init([result,stats,antennas]){
   mask.value=num('m',1,1,64)-1;
   rows=num('n',32,1,256);
   document.querySelector('input[name=figure][value="'+num('figure',1,1,3)+'"]').checked=true;
+  for(const id of ['sponge','nine','only'])el(id).checked=params.get(id)==='1';
+  el('alpha').value=num('transparency',62,0,100);
+  el('alphaValue').textContent=el('alpha').value+'%';
+  el('alpha').oninput=()=>{
+    const t=el('alpha').valueAsNumber;
+    el('alphaValue').textContent=t+'%';
+    if(sponge)sponge.alpha=1-t/100;
+    params.set('transparency',t);saveCamera();schedule();
+  };
+  el('overlay').onchange=e=>{if(e.target.id!=='alpha')update()};
   let queued=0;
   function setRows(x,persist=true){
     cancelAnimationFrame(queued);queued=0;
+    if(Number.isInteger(x)&&x!==rows)el('nine').checked=false;
     if(Number.isInteger(x))rows=Math.max(1,Math.min(256,x));
     update(persist);
   }
   el('comparison').onchange=e=>{
-    if(e.target.name==='figure')update();
+    if(e.target.name==='figure'){cancelAnimationFrame(queued);queued=0;update()}
     else if(e.target.id==='n'||e.target.id==='slider')setRows(e.target.valueAsNumber);
   };
   el('n').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};

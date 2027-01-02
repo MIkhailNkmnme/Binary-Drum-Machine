@@ -68,11 +68,21 @@ button:disabled{opacity:.45;cursor:default}
 .m-results td,.m-results th{color:inherit;width:auto;font:inherit;text-align:right;padding:8px 12px;border:1px solid #385362}
 .m-results :is(th,td):first-child{text-align:left}
 .m-results th{color:var(--teal)}
+#overlay:not([hidden]),#extras:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+#overlay{margin:0 0 12px;font-size:14px}
+#overlay label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+#overlay input{accent-color:#b9acff;margin:0;width:17px;height:17px}
+#overlay input[type=range]{width:108px}
+#overlay label:first-child{color:#d0c6ff;font-weight:600}
+#fit{color:#bbd1dc;font-size:14px}
+#alphaValue{min-width:4ch}
+#overlay a{margin-left:auto}
+@media(max-width:640px){#overlay a{margin-left:0}#extras:not([hidden]){gap:6px 12px}.legend{font-size:12px}}
 </style>
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=408#six-crosses">← Исследования</a><span class="mono">0.007 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=410#six-crosses">← Исследования</a><span class="mono">0.008 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
 <header><h1><span id="title">Кресты</span> из одного центра</h1><span id="dimensions" class="mono"></span></header>
 <div id="comparison" hidden>
   <div class="picker" role="group" aria-label="Выбор фигуры">
@@ -86,6 +96,15 @@ button:disabled{opacity:.45;cursor:default}
     <input id="slider" type="range" min="1" max="256" value="32" step="1" aria-label="Число рядов">
     <button id="next" aria-label="На один ряд больше" title="На один ряд больше">+</button>
   </div>
+</div>
+<div id="overlay" hidden>
+<label><input type="checkbox" id="sponge">Губка Менгера</label>
+<div id="extras" hidden>
+<label><input type="checkbox" id="nine">Сравнить в 9 × 9 × 9</label>
+<label>Прозрачность <input id="alpha" type="range" value="62" min="0" max="100"><output id="alphaValue"></output></label>
+<label><input type="checkbox" id="only">Только в материале</label>
+</div>
+<a href="#menger">Как сравниваем ↓</a>
 </div>
 <div class="work">
 <div class="field">
@@ -103,6 +122,7 @@ button:disabled{opacity:.45;cursor:default}
 <label>Сборка · оси чётных ветвей<select id="mask"></select></label>
 <small>Порядок направлений　+X −X　+Y −Y　+Z −Z</small>
 </div>
+<div id="fit" hidden aria-live="polite"></div>
 <small id="paired">У каждой пары общий центр.</small>
 <div class="stat"><div><small>Повороты</small><b id="rot"></b></div><div><small>Все симметрии</small><b id="all"></b></div></div>
 <label>Преобразование выбранной фигуры<select id="axis"></select></label>
@@ -111,7 +131,7 @@ button:disabled{opacity:.45;cursor:default}
 <label><input type="radio" name="view" checked value="before">Исходник</label>
 <label><input type="radio" name="view" value="after">Итог</label>
 <label><input type="radio" name="view" value="diff">До и после · Δ</label>
-<label><input type="radio" name="view" value="shared">Пересечения</label>
+<label><input type="radio" name="view" value="shared">Общие клетки</label>
 </div>
 <div id="tip"></div>
 <small>Для поворота камеры тяните куб. Колесо меняет масштаб. Клетки мельче пикселя показаны точками.</small>
@@ -127,8 +147,9 @@ button:disabled{opacity:.45;cursor:default}
 <section id="menger">
 <div class="proof"><div>
 <h2>Кресты и губка Менгера</h2>
+<p>Включите «Губка Менгера» над сценой. У всех трёх сборок единый центр. Ползунок меняет прозрачность ближайшей поверхности губки. Розовым отмечены клетки в материале. Режим «Общие клетки» показывает наложения самих крестов. В режиме 9 × 9 × 9 число рядов меняется вместе с фигурой. Выбор другого N возвращает свободный режим.</p>
 <p>В кубе 3 × 3 × 3 на первом шаге губки Менгера убирают центр и шесть центров граней. Остаются восемь углов и двенадцать середин рёбер. Затем то же правило применяют к каждому оставшемуся кубику. <a href="https://www.math.iit.edu/Menger/menger_old.html">Описание Иллинойсского технологического института</a>.</p>
-<p>При <a href="?v=7&amp;figure=3&amp;n=2&amp;arms=12">N = 2</a> все три сборки занимают 19 мест. Вырезаемый крест из семи клеток точно совпадает с центральной единицей и шестью нулями на осях. Ещё 12 единиц лежат на рёбрах губки, восемь углов пусты.</p>
+<p>При <a href="?v=8&amp;sponge=1&amp;figure=3&amp;n=2&amp;arms=12">N = 2</a> все три сборки занимают 19 мест. Вырезаемый крест из семи клеток точно совпадает с центральной единицей и шестью нулями на осях. Ещё 12 единиц лежат на рёбрах губки, восемь углов пусты.</p>
 </div>
 <div><div class="pair" aria-label="Три слоя при N = 2">
 <div>Z = -1<table><tr><td class=""></td><td class="one">1</td><td class=""></td></tr><tr><td class="one">1</td><td class="zero cut">0</td><td class="one">1</td></tr><tr><td class=""></td><td class="one">1</td><td class=""></td></tr></table></div>
@@ -140,9 +161,11 @@ button:disabled{opacity:.45;cursor:default}
 <p><strong>При любом N ≥ 3 все 12 антенн помещаются в каналах первого шага.</strong> В диапазоне 3…256 это проверено по всем занятым позициям. При N = 256 сторона сборки равна 12 611, сторона губки 19 683. В пустотах губки находится вся сборка из 516 571 клетки.</p>
 <p>В примере ниже у всех трёх фигур размер по каждой оси равен 9 клеткам. Нажмите на название, чтобы открыть соответствующее построение.</p>
 <div style="overflow-x:auto"><table class="m-results"><thead><tr><th>Сборка</th><th>В каналах первого шага</th><th>В пустотах второго шага</th><th>В материале</th></tr></thead>
-<tbody><tr><td><a href="?v=7&amp;arms=12&amp;figure=1&amp;n=5">Разные оси · N = 5</a></td><td>133</td><td>36</td><td>0</td></tr>
-<tr><td><a href="?v=7&amp;arms=12&amp;figure=2&amp;n=5">Одна ось · N = 5</a></td><td>109</td><td>60</td><td>24 нуля</td></tr>
-<tr><td><a href="?v=7&amp;arms=12&amp;figure=3&amp;n=3">Антенны · N = 3</a></td><td>37</td><td>0</td><td>0</td></tr></tbody></table></div>
+<tbody><tr><td><a href="?v=8&amp;sponge=1&amp;nine=1&amp;arms=12&amp;figure=1&amp;n=5">Разные оси · N = 5</a></td><td>133</td><td>36</td><td>0</td></tr>
+<tr><td><a href="?v=8&amp;sponge=1&amp;nine=1&amp;arms=12&amp;figure=2&amp;n=5">Одна ось · N = 5</a></td><td>109</td><td>60</td><td>24 нуля</td></tr>
+<tr><td><a href="?v=8&amp;sponge=1&amp;nine=1&amp;arms=12&amp;figure=3&amp;n=3">Антенны · N = 3</a></td><td>37</td><td>0</td><td>0</td></tr></tbody></table></div>
+<p><strong>Две схемы раскрытия, три фигуры.</strong> При поперечном раскрытии можно выбрать разные оси для двух чётностей или одну общую. У антенны нечётные части раскрываются вдоль направления роста, чётные — поперёк.</p>
+<p>В пустотах куба 9 × 9 × 9 у обеих поперечных фигур по 169 клеток. В 121 позиции совпадают и координаты, и бит. Ещё в 24 общих позициях биты противоположны. По 24 позиции уникальны для каждой фигуры. Это сравнение учитывает только клетки в пустотах.</p>
 <p>У поперечных крестов совпадение зависит от масштаба. В кубе 27 × 27 × 27 при N = 14 первая фигура пересекает материал губки в 36 единицах, вторая — в 132 единицах.</p>
 <details><summary>Почему антенны помещаются в каналах для всех N ≥ 3</summary>
 <p>Пусть 2<sup>d</sup> ≤ N &lt; 2<sup>d+1</sup>. В каждом ряду не больше d делений. При каждом поперечном делении ширина удваивается и добавляется центральная клетка. Поэтому поперечник антенны не больше 2<sup>d+1</sup> − 1. Вторая поперечная координата равна нулю.</p>
@@ -180,7 +203,8 @@ button:disabled{opacity:.45;cursor:default}
 <footer><a href="range.csv" download>Фигуры 1 и 2 · N от 1 до 256 · CSV</a><a href="cells-12.csv" download>Фигура 1 · N = 32 · CSV</a><a href="cells.csv" download>6 крестов № 1 · CSV</a><a href="results.json?v=2" download>N = 32 · JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check.cjs">Расчёт</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/mayatnik/excel-cross-cube.md">Четыре креста</a></footer>
 </main>
 <script src="geometry.js?v=6"></script>
-<script src="voxels.js?v=6"></script>
-<script src="viewer.js?v=7"></script>
+<script src="voxels.js?v=8"></script>
+<script src="sponge.js?v=1"></script>
+<script src="viewer.js?v=8"></script>
 </body>
 </html>
