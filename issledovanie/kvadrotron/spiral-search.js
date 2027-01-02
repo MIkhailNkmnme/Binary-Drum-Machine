@@ -136,6 +136,7 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
              <button type="button" id="sp-snake-next" title="Следующий шаг">Вперёд →</button>
              <button type="button" id="sp-snake-last" title="Последний шаг">⇥</button>
              <button type="button" id="sp-snake-run">▶ Пуск</button>
+             <button type="button" id="sp-snake-pause-hit" aria-pressed="false" title="Останавливать автопоиск после каждой находки в Актив 3">Пауза при находке</button>
              <button type="button" id="sp-snake-list" aria-expanded="false">Все шаги</button></div>
             <output id="sp-snake-info"></output>
             <output id="sp-snake-frames" hidden></output>
@@ -1452,7 +1453,11 @@ function createSpiralSearch(dialog,host){
   if(snake.misses>=Math.max(2,snake.rows[snake.index]?.length||0)){
    message('Пауза · Повторные промахи. Допишите биты или смените правило.');return;
   }
-  if(pressed(pause)&&snake.log[snake.shown-1]?.type==='hit')return;
+  if(pressed(sc('pause-hit'))&&snake.log[snake.shown-1]?.type==='hit'){
+   sc('run').textContent='▶ Продолжить';
+   message('Пауза · Найдена №'+snake.index+' · Далее №'+(snake.index+1));
+   return;
+  }
   sc('run').textContent='Ⅱ Пауза';timer=setTimeout(()=>advance(true),250);
  }
  for(const id of ['lines','spirals'])sc(id).onchange=()=>{stopSnake();snakeSave()};
@@ -1520,6 +1525,7 @@ function createSpiralSearch(dialog,host){
  sc('last').onclick=()=>snakeMove(snake.log.length);
  sc('prev').onclick=()=>snakeMove(snake.shown-1);
  sc('next').onclick=()=>edit.value.trim()?appendBits(true):advance();
+ sc('pause-hit').onclick=()=>setPressed(sc('pause-hit'),!pressed(sc('pause-hit')));
  sc('run').onclick=()=>timer?pauseTurn():turn?resumeTurn():advance(true);
  sc('reset').onclick=()=>openSnake();
  sc('rows').onchange=()=>openSnake();
