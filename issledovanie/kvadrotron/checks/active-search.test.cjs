@@ -123,8 +123,8 @@ test('Актив 3 · правки, возврат, новая ветка и в�
  copy.step('first');assert.equal(copy.ring,'110011');
 });
 
-test('Актив 3 · три способа продления после промаха',()=>{
- for(const [rule,expected] of [['first','011'],['next','010'],['row','0100']]){
+test('Актив 3 · четыре способа продления после промаха',()=>{
+ for(const [rule,expected] of [['invert','0110'],['first','011'],['next','010'],['row','0100']]){
   const s=snakePlan(['11']);
   s.step('first');s.step(rule);assert.equal(s.ring,expected);
   s.seek(1);assert.equal(s.misses,1);
@@ -154,4 +154,22 @@ test('Актив 3 · повторные промахи, длинная инве
  }
  s.seek(0);s.step('row',true);assert.equal(s.ring,'0'.repeat(25));
  s.replace('0001');s.step('next',true);assert.equal(s.ring,'000110001');
+});
+
+test('Актив 3 · при промахе 101 + 010, затем повтор результата в растущем поле',()=>{
+ for(const grow of [false,true]){
+  const s=snakePlan(['000']);
+  s.replace('101');s.step('invert',grow);
+  assert.equal(s.index,0);
+  assert.equal(s.ring,grow?'101010101':'101010');
+  const copy=snakePlan(s.rows,s.log);
+  copy.seek(1);assert.equal(copy.ring,'101');
+  copy.seek(2);assert.equal(copy.ring,s.ring);
+ }
+});
+test('Актив 3 · повторный промах инвертирует всю новую змейку, включая ведущие нули',()=>{
+ const s=snakePlan(['11111']);
+ s.replace('0010');s.step('invert');assert.equal(s.ring,'00101101');
+ s.step('invert');assert.equal(s.ring,'0010110111010010');
+ s.seek(1);s.step('invert',true);assert.equal(s.ring,'001011010');
 });

@@ -997,7 +997,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 
 #spiral #sp-active:not([hidden]){
  display:flex;flex-direction:column;position:fixed;z-index:9;pointer-events:auto;
- width:min(548px,100vw);height:min(418px,85dvh);min-width:min(310px,90vw);min-height:160px;
+ width:min(590px,100vw);height:min(650px,90dvh);min-width:min(310px,90vw);min-height:160px;
  box-sizing:border-box;resize:both;overflow:hidden;padding:5px;
  border:1px solid #508197;background:#10212efc;box-shadow:0 5px 20px #0008;
  font:12px/1.3 system-ui;color:#d5efff;cursor:default
@@ -1016,5 +1016,15 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral.sp-window #sp-active:not([hidden]){inset:0!important;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;resize:none}
 #spiral.sp-window #sp-active :is(#sp-active-hide,#sp-active-home){display:none}
 #spiral [data-name=cycles] .zgh-title{font-size:10px;left:18px;right:18px}
-#spiral #sp-active:has(#sp-snake-log:not([hidden])){height:min(510px,90dvh)}
-#spiral #sp-active:has(#sp-snake[hidden]):has(#sp-cycle-steps[hidden]){height:auto}
+
+#spiral #sp-active-row-title{color:#9fd9f5;padding:4px 6px;font-weight:600;border-top:1px solid #416073}
+#spiral #sp-active-rows{
+ flex:1 1 150px;min-height:min(86px,15dvh);overflow:auto;overscroll-behavior:contain;
+ background:#091721;scrollbar-gutter:stable;user-select:text;cursor:text;font:12px/17px monospace
+}
+#spiral #sp-active-rows>div{display:flex;gap:8px;padding:1px 6px;color:#cde8f8}
+#spiral #sp-active-rows>div:nth-child(even){background:#0d202d}
+#spiral #sp-active-rows b{flex:0 0 4ch;text-align:right;color:#81b5cf;user-select:none}
+#spiral #sp-active-rows span{min-width:0;overflow-wrap:anywhere}
+#spiral #sp-active-rows>div[aria-current]{background:#49391b;color:#ffdf83;box-shadow:inset 3px 0 #ffcf55}
+#spiral #sp-active-rows [aria-current] b{color:inherit}

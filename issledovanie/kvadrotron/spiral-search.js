@@ -124,8 +124,8 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
               <button type="button" id="sp-snake-settings" aria-expanded="true" aria-controls="sp-snake-options">Настройки</button></div>
             <div id="sp-snake-options">
               <label>Искать <select id="sp-snake-rows"><option value="initial">Строки 1–256</option><option value="query">Из поля «Поиск»</option></select></label>
-              <label>Промах <select id="sp-snake-rule"><option value="first">1 · Инверсия первого бита</option><option value="next">2 · Инверсия следующего</option><option value="row">3 · Инверсия строки</option></select></label>
-              <small>Змейка всегда с 0. Для 1–256 взяты строки 1–70 «Начальной», далее XOR соседей. Ищем точную строку по кольцу. Находку ставим слева, при промахе дописываем справа. В растущем квадрате повторяем новую змейку до последней клетки.</small>
+              <label>Промах <select id="sp-snake-rule"><option value="invert">1 · Инверсия всей змейки</option><option value="next">2 · Инверсия следующего</option><option value="row">3 · Инверсия строки</option><option value="first">4 · Инверсия первого бита</option></select></label>
+              <small>Старт с 0. Ищем по кольцу. Находку ставим слева. При промахе дописываем инверсию справа. В растущем квадрате повторяем результат до последней клетки.</small>
             </div>
             <div><button type="button" id="sp-snake-first" title="Шаг 0">⇤</button>
              <button type="button" id="sp-snake-prev" title="Предыдущий шаг">← Назад</button>
@@ -137,6 +137,7 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
             <output id="sp-snake-info"></output>
             <label><b id="sp-snake-before-len"></b><input id="sp-snake-before" type="text" aria-label="Змейка до шага" readonly></label>
             <label><b id="sp-snake-target-len"></b><input id="sp-snake-target" type="text" aria-label="Искомая строка этого шага" readonly></label>
+            <label hidden><b id="sp-snake-inverse-len"></b><input id="sp-snake-inverse" type="text" aria-label="Инверсия для добавления справа" readonly></label>
             <output id="sp-snake-note" aria-live="polite"></output>
             <label><b id="sp-snake-len"></b><input id="sp-snake-ring" aria-label="Змейка" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"><button type="button" id="sp-snake-apply">Применить</button></label>
             <div id="sp-snake-dirty" hidden><button type="button" id="sp-snake-cancel">Отменить ввод</button><small>Правка создаст новый шаг вместо последующих. Enter — применить, Esc — отменить.</small></div>
@@ -201,6 +202,8 @@ const kvActiveForm=`
    <output id="sp-active-count"></output>
    <output id="sp-active-result" role="status"></output>
   </div>
+  <div id="sp-active-row-title"></div>
+  <div id="sp-active-rows" role="list" tabindex="0" aria-labelledby="sp-active-row-title"></div>
  </section>`;
 if(kvSearchSlot){
  kvSearchSlot.outerHTML=kvSearchForm+kvActiveForm;
@@ -390,6 +393,36 @@ function createSpiralSearch(dialog,host){
  const activePanel=el('active'),activeToggle=el('active-toggle');
  const output=el('active-result'),activeCount=el('active-count'),activeBody=el('active-body');
  const aw=name=>el('active-'+name);
+ const rowList=aw('rows'),rowTitle=aw('row-title');
+ let displayedRows=null,currentRow=-1;
+ function displayRows(rows,index=-1,source='Из поля «Поиск»'){
+  if(!rowList)return;
+  if(rows!==displayedRows){
+   const doc=rowList.ownerDocument,fragment=doc.createDocumentFragment();
+   for(const [i,bits] of rows.entries()){
+    const item=doc.createElement('div'),num=doc.createElement('b'),value=doc.createElement('span');
+    item.setAttribute('role','listitem');
+    num.textContent=i+1;value.textContent=bits;
+    item.append(num,value);fragment.append(item);
+   }
+   rowList.replaceChildren(fragment);rowList.scrollTop=0;
+   displayedRows=rows;currentRow=-1;
+  }
+  rowTitle.textContent=source+' · '+rows.length+' стр.'+(index<0?'':index===rows.length?' · Все найдены':' · Ищем №'+(index+1));
+  if(index===currentRow)return;
+  rowList.children[currentRow]?.removeAttribute('aria-current');
+  const item=rowList.children[index];
+  if(item){
+   item.setAttribute('aria-current','step');
+   const dy=item.getBoundingClientRect().top-rowList.getBoundingClientRect().top;
+   if(dy<0||dy+item.offsetHeight>rowList.clientHeight)
+    rowList.scrollTop+=dy-Math.max(0,(rowList.clientHeight-item.offsetHeight)/2);
+  }else if(index===rows.length)rowList.scrollTop=rowList.scrollHeight;
+  currentRow=index;
+ }
+ function queryRows(){
+  return words.value.split(/\r?\n/).map(line=>line.replace(/\s/g,'')).filter(Boolean);
+ }
  let activeTool,activeResize,activePos=[1,0];
  function placeActive(){
   if(!activePanel||activePanel.hidden||activeTool?.active())return;
@@ -642,6 +675,7 @@ function createSpiralSearch(dialog,host){
    if(value===text)sequenceName=/^\d+$/.test(name)?'Правило '+name:name;
   }
   sequences.title='Выбрано · '+sequenceName;
+  if(rowList)displayRows(queryRows());
  }
  presets();
  function hideMenu(focus=false){
@@ -1075,7 +1109,7 @@ function createSpiralSearch(dialog,host){
  function closeSnake(){
   if(!snake)return;
   stopSnake();snake=null;box.hidden=true;manual.hidden=custom;
-  setPressed(snakeButton,false);snakeLog.replaceChildren();
+  setPressed(snakeButton,false);snakeLog.replaceChildren();displayRows(queryRows());
  }
  function bitSize(n){
   return n+' '+(n%100>=11&&n%100<=14?'бит':[2,3,4].includes(n%10)?'бита':'бит');
@@ -1086,11 +1120,12 @@ function createSpiralSearch(dialog,host){
   if(e.type==='edit')return 'Змейка изменена вручную · '+brief(e.bits);
   if(e.type==='hand')return 'Вручную '+(e.left?'слева':'справа')+' · '+brief(e.bits);
   if(e.type==='hit')return '№'+e.index+' · '+brief(e.bits)+' с позиции '+(e.pos+1)+(e.wrap?' через стык':'')+' · добавлено слева';
-  if(e.side)return '№'+(e.index+1)+' · промах · справа '+brief(e.extra)+' · повтор до '+e.side+' × '+e.side+' · +'+bitSize(e.bits.length);
-  return '№'+(e.index+1)+' · промах · '+brief(e.source)+' → '+brief(e.bits)+' справа';
+  const extra=e.bits.slice(0,e.source.length);
+  return '№'+(e.index+1)+' · промах · '+(e.rule==='invert'?'вся змейка ':'')+brief(e.source)+' → '+brief(extra)+' справа'+
+   (e.side?' · повтор до '+e.side+' × '+e.side+' · +'+bitSize(e.bits.length):'');
  }
  function snakeSave(){
-  try{sessionStorage.setItem(snakeKey,JSON.stringify({grow,rule:rule.value,source:sc('rows').value,
+  try{sessionStorage.setItem(snakeKey,JSON.stringify({grow,fullInversion:true,rule:rule.value,source:sc('rows').value,
    text:words.value,shown:snake.shown,log:snake.log}))}catch{}
  }
  function drawSnake(){
@@ -1098,12 +1133,14 @@ function createSpiralSearch(dialog,host){
   writingCycle=true;
   try{host.setCycle(ring,n,'cycle3')}finally{writingCycle=false}
   const last=log[shown-1],pending=rows[index];
+  displayRows(rows,index,sc('rows').value==='query'?'Из поля «Поиск»':'Начальные строки');
   sc('pos').textContent='Шаг '+shown+'/'+log.length;
   sc('info').textContent='Поле '+n+' × '+n+' · Найдено '+index+' из '+rows.length+
    (ring.length>n*n?' · В квадрате первые '+n*n+' бит':'');
   const before=last?.type==='edit'?snake.valueAt(shown-1):last?(last.left?ring.slice(last.bits.length):ring.slice(0,-last.bits.length)):ring;
   const i=last?.type==='hit'?index-1:index;
   const fields=[['before','До',before],['target','Ищем №'+(i+1),rows[i]],
+   ['inverse','Инверсия',last?.type==='miss'?last.bits.slice(0,last.source.length):''],
    ['ring','Змейка',ring],['pending','Далее №'+(index+1),pending]];
   for(const [id,label,text] of fields){
    const input=sc(id);
@@ -1137,13 +1174,12 @@ function createSpiralSearch(dialog,host){
   snakeSave();
  }
  function snakeRows(){
-  return sc('rows').value==='initial'?KvSearchSource.extend(ZZ_INITIAL_ROWS.slice(1,71),256):
-   words.value.split(/\r?\n/).map(line=>line.replace(/\s/g,'')).filter(Boolean);
+  return sc('rows').value==='initial'?KvSearchSource.extend(ZZ_INITIAL_ROWS.slice(1,71),256):queryRows();
  }
  function openSnake(saved=null){
   host.stop();stopSnake();
   try{
-   if(saved){grow=saved.grow;rule.value=saved.rule;sc('rows').value=saved.source}
+   if(saved){grow=saved.grow;rule.value=saved.rule==='first'&&!saved.fullInversion?'invert':saved.rule;sc('rows').value=saved.source}
    const next=SpiralLayout.snakePlan(snakeRows(),saved?.log);
    if(saved)next.seek(saved.shown);
    cancel();leaveCycle();clearMarks();setRunning(null);clear();
@@ -1155,10 +1191,12 @@ function createSpiralSearch(dialog,host){
  function restoreSnake(){
   const {state}=host.snapshot();
   if(custom||state[0]!=='cycle3')return false;
-  grow=state[1]!==183;sc('rows').value='initial';
+  grow=state[1]!==183;
+  const fromQuery=new URLSearchParams(location.search).get('snakeRows')==='query';
+  sc('rows').value=fromQuery?'query':'initial';
   try{
    const saved=JSON.parse(sessionStorage.getItem(snakeKey));
-   if(saved&&['initial','query'].includes(saved.source)&&
+   if(saved&&(!fromQuery||saved.source==='query'||state[5]!=='0')&&['initial','query'].includes(saved.source)&&
       (saved.source==='initial'||saved.text===words.value)){
     sc('rows').value=saved.source;
     const check=SpiralLayout.snakePlan(snakeRows(),saved.log);check.seek(saved.shown);
@@ -1167,7 +1205,7 @@ function createSpiralSearch(dialog,host){
     }
    }
   }catch{}
-  sc('rows').value='initial';
+  sc('rows').value=fromQuery?'query':'initial';
   if(state[5]==='0'){openSnake();return true}
   message('Кольцо из ссылки · «Актив 3» начнёт со змейки 0');return true;
  }
@@ -1256,6 +1294,7 @@ function createSpiralSearch(dialog,host){
   closeSnake();
   if(!cycle)return;
   if(activeCount)activeCount.textContent='';
+  displayRows(queryRows());
   cancel();cycle=null;settings=null;
   manual.hidden=custom;cycleSteps.hidden=stepLog.hidden=true;stepLog.replaceChildren();stepList.setAttribute('aria-expanded','false');
   for(const id of cycleModes.keys())setPressed(el(id),false);
@@ -1326,6 +1365,7 @@ function createSpiralSearch(dialog,host){
   stepAdded.textContent=stepDescription(i);stepAdded.title=stepAdded.textContent;
   updateStepLog();
   toggle.dataset.total=index;
+  displayRows(config.rows,i);
   activeCount.textContent=cycle.label+' · Найдено '+index+' из '+n+' · Цикл '+period.value.length+' из '+plan.total+
    ' бит · '+plan.side+' × '+plan.side+' = '+plan.side**2;
  }
