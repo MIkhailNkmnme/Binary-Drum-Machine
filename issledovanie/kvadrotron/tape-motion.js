@@ -10,6 +10,54 @@ const TapeMotion=(()=>{
   const span=hi-lo,phase=wrap(dir*(position-lo)+distance,2*span);
   return phase<span?[lo+phase,1]:[hi-(phase-span),-1];
  }
+ // Join adjacent bands at their facing edges. A painted zero is opaque.
+ // Move whole cells, including all subpixels and any internal blank rows.
+ function joinCopies(pixels,w,h,count,f=1,map=null){
+  const stride=w*f*f,band=h*stride;
+  const column=new Uint32Array(h*count*f*f);
+  const first=new Int32Array(count),length=new Int32Array(count);
+  for(let x=0;x<w;x++){
+   const left=x*f;
+   for(let b=0;b<count;b++){
+    const start=b*band+left;
+    let lo=0,hi=h;
+    while(lo<hi&&!occupied(start+lo*stride))lo++;
+    while(hi>lo&&!occupied(start+(hi-1)*stride))hi--;
+    first[b]=lo;length[b]=hi-lo;
+   }
+   // With two copies, keep the original centred and attach both neighbours.
+   let dest=(count===2?h:h+Math.floor((h-length[1])/2))-length[0];
+   column.fill(0);
+   for(let b=0;b<count;b++){
+    const source=b*h+first[b];
+    if(map){
+     const i=(x*count+b)*3;
+     map[i]=dest;map[i+1]=dest+length[b];map[i+2]=source-dest;
+    }
+    for(let r=0;r<length[b]*f;r++){
+     const p=(source*f+r)*w*f+left,q=(dest*f+r)*f;
+     column[q]=pixels[p];
+     if(f===2)column[q+1]=pixels[p+1];
+    }
+    dest+=length[b];
+   }
+   for(let y=0;y<h*count*f;y++){
+    const p=y*w*f+left;
+    pixels[p]=column[y*f];
+    if(f===2)pixels[p+1]=column[y*f+1];
+   }
+  }
+  function occupied(p){
+   return pixels[p]||f===2&&(pixels[p+1]||pixels[p+2*w]||pixels[p+2*w+1]);
+  }
+ }
+ function originalRow(map,count,x,y){
+  for(let b=0;b<count;b++){
+   const i=(x*count+b)*3;
+   if(y>=map[i]&&y<map[i+1])return y+map[i+2];
+  }
+  return -1;
+ }
  // Both the standalone field and the study use the same gestures. The
  // fullscreen target inside a modal must be an element other than <dialog>.
  function bindField(root,area,run,zen){
@@ -210,6 +258,6 @@ const TapeMotion=(()=>{
    connect(fn){notify=fn},toggle:()=>run.click(),seek,timing,reset,defaults,read,write,exitZen};
 
  }
- return {mount,advance,swing};
+ return {mount,advance,swing,joinCopies,originalRow};
 })();
 if(typeof module!=='undefined')module.exports=TapeMotion;

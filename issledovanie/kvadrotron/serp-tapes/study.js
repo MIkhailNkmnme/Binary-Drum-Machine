@@ -39,7 +39,8 @@
  let isDefault=false;
  const copyOf=key=>['turn','mirror'].includes(params.get(key))?params.get(key):'';
  const copy={top:copyOf('top'),bottom:copyOf('bottom')};
- let bands;
+ let bands,joined=params.get('tapeJoin')==='1';
+ if(joined&&!copy.top&&!copy.bottom)copy.top='mirror';
  function applySource(){
   try{
    const next=TapeLab.create(sourceParams());
@@ -58,7 +59,7 @@
   const path=[k,n,lab.count,'both',lab.count-1];
   if(k==='custom')path.push(text.replaceAll('\n','.'));
   if(bottom)path.push('bottom=0');
-  $('cycle').href='../spiral-1.html?v=330&triangles=joined&wide=four&historyZoom=0.26&compact=1#spiral/'+path.join('/');
+  $('cycle').href='../spiral-1.html?v=331&triangles=joined&wide=four&historyZoom=0.26&compact=1#spiral/'+path.join('/');
   $('cycle').hidden=k==='custom'?lab.count>524288||bottom&&rows.some(row=>row.length>Math.max(64,Math.ceil(Math.sqrt(text.replace(/\s/g,'').length)))):n>512;
   for(const [el,max] of [[x,w-1],[y,h-1]]){el.min=-max;el.max=max}
   slope.replaceChildren();
@@ -84,7 +85,7 @@
   const url=new URL(location.href);
   for(const [key,v] of Object.entries({a:a.value,b:b.value,x:x.value,y:y.value,turn:+turn,s:slope.value,early:+early,z:zoom,at:start}))url.searchParams.set(key,v);
   const {kind,n,bottom,text}=lab.input;
-  for(const [k,v] of Object.entries({v:'5',src:kind,n,zero:bottom?'1':'',bits:text.replaceAll('\n','.'),...copy})){
+  for(const [k,v] of Object.entries({v:'6',src:kind,n,zero:bottom?'1':'',bits:text.replaceAll('\n','.'),...copy,tapeJoin:joined?'1':''})){
    if(v)url.searchParams.set(k,v);else url.searchParams.delete(k);
   }
   motion.write(url.searchParams);
@@ -118,6 +119,8 @@
   visible=zoom?Math.min(w,Math.max(1,Math.floor(span/zoom))):w;
   start=Math.max(0,Math.min(start,w-visible));
   bands=copies(copy.top,copy.bottom);
+  if(bands.length===1)joined=false;
+  pressed($('joinCopies'),joined);
   for(const b of all('[data-copy]'))pressed(b,copy[b.dataset.side]===b.dataset.copy);
   $('noCopies').disabled=bands.length===1;screen.classList.toggle('copied',bands.length>1);
   const pixels=zoom||visible<=8192?visible:2*Math.ceil(span/2),displayH=h*(zoom||1);
@@ -143,7 +146,14 @@
     for(let i=0;i<5;i++)buffers[i][pos]=palette[i][1+values[i]];
     pos++;
    }
-   for(const bar of targets)bar.ctx.putImageData(bar.image,0,0);
+   for(const bar of targets){
+    if(joined){
+     const size=3*pixels*bands.length;
+     if(bar.map?.length!==size)bar.map=new Int32Array(size);
+     TapeMotion.joinCopies(bar.data,pixels,h,bands.length,1,bar.map);
+    }
+    bar.ctx.putImageData(bar.image,0,0);
+   }
   }
   const cursor=overview.lastElementChild.style;
   const first=(start+w-offset)%w,end=(first+visible-1)%w;
@@ -180,6 +190,11 @@
  for(const b of all('[data-copy]'))b.onclick=()=>{
   const {side,copy:kind}=b.dataset;copy[side]=copy[side]===kind?'':kind;show();
  };
+ $('joinCopies').onclick=()=>{
+  joined=!joined;
+  if(joined&&!copy.top&&!copy.bottom)copy.top='mirror';
+  show();
+ };
  $('noCopies').onclick=()=>{copy.top=copy.bottom='';show()};
  function render(){
   drag=null;
@@ -213,6 +228,7 @@
     name.innerHTML=titles[i]+'<small>'+legend[i]+'</small>';
     c.height=h;c.dataset.lane=l;c.setAttribute('aria-label',titles[i]+' · '+legend[i]);
     line.className='strip';line.append(name,c);screen.append(line);
+    c.dataset.strip=drawings.length;
     drawings.push({c,ctx:c.getContext('2d')});
    });
   });
@@ -221,9 +237,11 @@
  function inspect(e,c){
   const box=c.getBoundingClientRect(),x=Math.floor((e.clientX-box.left)*c.width/box.width),y=Math.floor((e.clientY-box.top)*c.height/box.height);
   if(x<0||x>=c.width||y<0||y>=c.height)return;
-  const band=bands[Math.floor(y/h)];
-  const [px,py]=sourcePoint(band,(start+sampleAt(x,c.width,visible)+w-motion.offset)%w,y%h,w,h);
-  const values=valuesAt(lanes[c.dataset.lane],band,start+sampleAt(x,c.width,visible),y%h,motion.offset);
+  const row=joined?TapeMotion.originalRow(drawings[c.dataset.strip].map,bands.length,x,y):y;
+  if(row<0){$('cell').textContent='Пусто';return}
+  const band=bands[Math.floor(row/h)];
+  const [px,py]=sourcePoint(band,(start+sampleAt(x,c.width,visible)+w-motion.offset)%w,row%h,w,h);
+  const values=valuesAt(lanes[c.dataset.lane],band,start+sampleAt(x,c.width,visible),row%h,motion.offset);
   $('cell').textContent=(band==='original'?'':band==='turn'?'180° · ':'Зеркало · ')+'x '+(px+origin)+'   y '+py+'　'+(lanes.length>1?(+c.dataset.lane?'B':'A')+'　':'')+values.map((v,i)=>titles[i]+' '+['·','0','1'][1+v]).join('　');
  }
  function move(e){

@@ -165,7 +165,7 @@ const SpiralTapeField=(()=>{
     composite(g,c,i*stride,shift,left,y,right-left,displayHeight);
    }
   }
-  return {width,release(){
+  return {width,f,stride,release(){
    if(tiles.size||buffers.size){tiles.clear();buffers.clear();raw.width=raw.height=1}
   },get height(){return height},paint,trim(top,bottom){
    const next=crop(fullHeight,top,bottom);
@@ -293,6 +293,7 @@ const SpiralTapeField=(()=>{
    <div class="tape-motion"></div><button data-player-toggle aria-pressed="true">Плеер</button>
    <div>Сверху <button data-side="top" data-copy="mirror">↕ Зеркало</button><button data-side="top" data-copy="turn">↻ 180°</button></div>
    <div>Снизу <button data-side="bottom" data-copy="mirror">↕ Зеркало</button><button data-side="bottom" data-copy="turn">↻ 180°</button></div>
+   <button data-join aria-pressed="false" title="Прижать копии к оригиналу по каждому столбцу. Без копий добавится верхнее зеркало">Совместить</button>
    <div>Серп <button data-step="-1" aria-label="Уменьшить наклон">−</button><input type="text" inputmode="decimal" data-slope aria-label="Наклон Серп" title="Сдвиг за строку, например −1,5"><button data-step="1" aria-label="Увеличить наклон">+</button>
     <button data-flat>0</button><button data-early>Шаг раньше</button></div>
    <div><button data-align="left">Влево</button><button data-align="right">Вправо</button><button data-align="up">Вверх</button><button data-align="diamond">Ромб</button></div>
@@ -305,6 +306,8 @@ const SpiralTapeField=(()=>{
    <output></output></div><canvas data-tape aria-label="Двойной щелчок запускает или останавливает ленту. Нажатие колёсика переключает Дзен. Тяните поле мышью, колесо меняет масштаб"></canvas><aside data-tape-player data-floating aria-label="Плеер лент"></aside></div>`;
   document.body.append(dialog);
   const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),surface={canvas,ctx};
+  const join=dialog.querySelector('[data-join]');
+  const joinedCanvas=document.createElement('canvas'),joinedCtx=joinedCanvas.getContext('2d',{willReadFrequently:true});
   const buttons=dialog.querySelectorAll('[data-copy]'),info=dialog.querySelector('.tape-bar>output');
   const scale=dialog.querySelector('#sp-tape-scale');
   const zoomOut=dialog.querySelector('[data-zoom=out]'),zoomIn=dialog.querySelector('[data-zoom=in]');
@@ -313,9 +316,9 @@ const SpiralTapeField=(()=>{
   const layers=new Set(),layerButtons=[...dialog.querySelectorAll('[data-layer]')];
   const append=dialog.querySelector('[data-append]'),undo=dialog.querySelector('[data-undo]'),keep=dialog.querySelector('[data-keep]');
   const previous=[];
-  let stack=[],adding=false,caption='Исходный вид',follow=false;
+  let stack=[],joined=false,adding=false,caption='Исходный вид',follow=false;
   function capture(){
-   return {data:{...data},layers:[...layers],cuts:{...cuts},trims:{...trims},stack,top,bottom,caption};
+   return {data:{...data},layers:[...layers],cuts:{...cuts},trims:{...trims},stack,top,bottom,joined,caption};
   }
   function beforeChange(label){
    if(adding){
@@ -332,7 +335,7 @@ const SpiralTapeField=(()=>{
   undo.onclick=()=>{
    const last=previous.pop();
    if(!last)return;
-   data=last.data;top=last.top;bottom=last.bottom;caption=last.caption;
+   data=last.data;joined=last.joined;top=last.top;bottom=last.bottom;caption=last.caption;
    layers.clear();for(const id of last.layers)layers.add(id);
    Object.assign(cuts,last.cuts);Object.assign(trims,last.trims);
    follow=true;rebuild();remember();draw();
@@ -377,6 +380,7 @@ const SpiralTapeField=(()=>{
    if(dialog.open&&layers.size)url.searchParams.set('tapeLayers',[...layers].join(','));
    else url.searchParams.delete('tapeLayers');
    if(dialog.open&&adding)url.searchParams.set('tapeAppend','1');else url.searchParams.delete('tapeAppend');
+   if(dialog.open&&joined)url.searchParams.set('tapeJoin','1');else url.searchParams.delete('tapeJoin');
    motion.write(url.searchParams,dialog.open);
    history.replaceState(history.state,'',url);
   }
@@ -386,7 +390,7 @@ const SpiralTapeField=(()=>{
    const W=Math.max(1,Math.round(canvas.clientWidth*dpr)),H=Math.max(1,Math.round(canvas.clientHeight*dpr));
    if(canvas.width!==W)canvas.width=W;
    if(canvas.height!==H)canvas.height=H;
-   const groups=[...previous,{stack,top,bottom,caption}];
+   const groups=[...previous,{stack,top,bottom,joined,caption}];
    const compare=previous.length>0;
    const titleH=compare&&!dialog.querySelector('.tape-clean')?Math.round(18*dpr):0;
    const tracks=[];
@@ -424,6 +428,38 @@ const SpiralTapeField=(()=>{
      x:reverse?W-x-length:x,y:flip?H-py-displayHeight:py});
     ctx.restore();
    }
+   // Join before scaling, one visible chunk at a time. A cropped viewport
+   // must not change where the first occupied cell of a column is found.
+   function renderJoined(py,group,displayHeight,track){
+    const {width,height,f,stride,paint}=track;
+    const bands=[group.top,'original',group.bottom].filter(Boolean);
+    const bh=height*f,rows=bh*bands.length;
+    const first=Math.max(0,Math.floor(-x/(u*stride)));
+    const limit=Math.min(Math.ceil(width/stride),Math.ceil((W-x)/(u*stride)));
+    const leftEdge=i=>Math.round(x+i*u);
+    const maxWidth=Math.min(width,stride)*f;
+    if(joinedCanvas.width!==maxWidth)joinedCanvas.width=maxWidth;
+    if(joinedCanvas.height!==rows)joinedCanvas.height=rows;
+    for(let i=first;i<limit;i++){
+     const from=i*stride,n=Math.min(stride,width-from),pw=n*f;
+     const left=leftEdge(from),right=leftEdge(from+n);
+     if(right<=left)continue;
+     joinedCtx.clearRect(0,0,pw,rows);
+     for(const [j,band] of bands.entries()){
+      const reverse=band==='turn',flip=band!=='original';
+      joinedCtx.save();
+      joinedCtx.setTransform(reverse?-1:1,0,0,flip?-1:1,reverse?pw:0,(j+Number(flip))*bh);
+      paint({surface:{ctx:joinedCtx},x:-(reverse?width-from-n:from)*f,y:0,W:pw,u:f,
+       displayHeight:bh,shift:reverse?-motion.displacement:motion.displacement});
+      joinedCtx.restore();
+     }
+     const image=joinedCtx.getImageData(0,0,pw,rows);
+     TapeMotion.joinCopies(new Uint32Array(image.data.buffer),n,height,bands.length,f);
+     joinedCtx.putImageData(image,0,0);
+     ctx.imageSmoothingEnabled=u<f;
+     ctx.drawImage(joinedCanvas,0,0,pw,rows,left,py,right-left,displayHeight*bands.length);
+    }
+   }
    let py=y-upper;
    for(const [i,group] of groups.entries()){
     if(titleH){
@@ -442,11 +478,13 @@ const SpiralTapeField=(()=>{
       if(i<previous.length)track.release();
       py=end;continue;
      }
+     if(group.joined){renderJoined(py,group,h,track);py=end;continue}
      if(group.top){render(py,group.top,h,track);py+=h}
      render(py,'',h,track);py+=h;
      if(group.bottom){render(py,group.bottom,h,track);py+=h}
     }
    }
+   join.setAttribute('aria-pressed',String(joined));
    undo.disabled=keep.disabled=!compare;
    append.setAttribute('aria-pressed',String(adding));
    for(const b of buttons)b.setAttribute('aria-pressed',String((b.dataset.side==='top'?top:bottom)===b.dataset.copy));
@@ -557,15 +595,23 @@ const SpiralTapeField=(()=>{
    beforeChange((above?'Сверху · ':'Снизу · ')+((above?top:bottom)===value?'без копии':b.textContent));
    if(b.dataset.side==='top')top=top===value?'':value;
    else bottom=bottom===value?'':value;
+   if(!top&&!bottom)joined=false;
+   remember();draw();
+  };
+  join.onclick=()=>{
+   beforeChange(joined?'Развести копии':'Совместить');
+   joined=!joined;
+   if(joined&&!top&&!bottom)top='mirror';
+   if(joined)cy=top&&bottom?grid.height/2:top?0:grid.height;
    remember();draw();
   };
   dialog.querySelector('[data-reset]').onclick=()=>{
    if(!top&&!bottom)return;
-   beforeChange('Без копий');top=bottom='';cy=grid.height/2;remember();draw();
+   beforeChange('Без копий');joined=false;top=bottom='';cy=grid.height/2;remember();draw();
   };
   dialog.querySelector('[data-reset-all]').onclick=()=>{
    motion.defaults();player.home();
-   previous.length=0;layers.clear();adding=follow=false;caption='Исходный вид';
+   previous.length=0;layers.clear();joined=adding=follow=false;caption='Исходный вид';
    top=bottom=cuts.rows=cuts.cols=data.alignment='';
    trims.top=trims.bottom=pitch=cx=0;
    data.override=0;data.early=false;
@@ -573,7 +619,7 @@ const SpiralTapeField=(()=>{
   };
   for(const b of dialog.querySelectorAll('[data-zoom]'))b.onclick=()=>zoom(b.dataset.zoom);
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.onclose=()=>{motion.exitZen();previous.length=0;stack=[];motion.reset();remember();drag=data=box=grid=null;canvas.width=canvas.height=1};
+  dialog.onclose=()=>{motion.exitZen();previous.length=0;stack=[];motion.reset();remember();drag=data=box=grid=null;canvas.width=canvas.height=joinedCanvas.width=joinedCanvas.height=1};
   dialog.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();dialog.close()}};
   canvas.onpointerdown=e=>{
    if(e.button||drag)return;
@@ -617,6 +663,9 @@ const SpiralTapeField=(()=>{
    rebuild();cy=grid.height/2;
    const copy=value=>['mirror','turn'].includes(value)?value:'';
    top=copy(item.top);bottom=copy(item.bottom);
+   joined=params.get('tapeJoin')==='1';
+   if(joined&&!top&&!bottom)top='mirror';
+   if(joined&&(!top||!bottom))cy=top?0:grid.height;
    dialog.querySelector('strong').textContent=item.name;
    dialog.showModal();
    const avail=Math.floor(canvas.clientHeight*(window.devicePixelRatio||1)/(3*item.height));

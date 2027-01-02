@@ -631,3 +631,41 @@ test('Лента · у каждой строки собственный пери
   assert.ok(seq.every((x,i)=>x>=3&&x<n+3&&cyclicColumn(x,3,n+3,-d)===i+3));
  }
 });
+
+test('Совместить · отражения примыкают по столбцам, нули и внутренние пустоты сохраняются',()=>{
+ const {joinCopies,originalRow}=require('../tape-motion.js');
+ const blank=0,zero=0xff405561,one=0xff123456;
+ for(const f of [1,2])for(const count of [2,3]){
+  const w=5,h=7,n=w*h*count*f*f,bits=new Uint32Array(n),map=new Int32Array(3*w*count);
+  const pos=(x,y)=>(y*w*f+x)*f;
+  for(let b=0;b<count;b++)for(let x=0;x<w-1;x++){
+   const a=(b+x)%3,end=h-1-((2*b+x)%3);
+   for(let y=a;y<=end;y++){
+    if(y===a+1&&y<end)continue;
+    bits[pos(x,b*h+y)+(f===2&&y===a?2*w+1:0)]=y===a?zero:one;
+   }
+  }
+  const src=bits.slice();
+  joinCopies(bits,w,h,count,f,map);
+  for(let x=0;x<w;x++){
+   const seen=[];
+   for(let y=0;y<h*count;y++){
+    const sy=originalRow(map,count,x,y);
+    if(sy>=0)seen.push(sy);
+    for(let i=0;i<f;i++)for(let j=0;j<f;j++){
+     const k=i*w*f+j;
+     assert.equal(bits[pos(x,y)+k],sy<0?blank:src[pos(x,sy)+k]);
+    }
+   }
+   const expected=[];
+   if(x!==w-1)for(let b=0;b<count;b++){
+    for(let y=(b+x)%3;y<h-((2*b+x)%3);y++)expected.push(b*h+y);
+   }
+   assert.deepEqual(seen,expected);
+   if(x!==w-1&&count===2){
+    assert.equal(originalRow(map,count,x,h-1),h-1-x%3);
+    assert.equal(originalRow(map,count,x,h),h+(1+x)%3);
+   }
+  }
+ }
+});
