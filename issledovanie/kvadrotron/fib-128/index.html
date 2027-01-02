@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Фибо-слово · 128 бит · Ленты Зеркалиуса</title>
+<meta name="theme-color" content="#0a1620">
+<link rel="stylesheet" href="study.css?v=1">
+<script defer src="../spiral-frame.js?v=331"></script>
+<script defer src="../spiral-sources.js?v=331"></script>
+<script defer src="../spiral-layout.js?v=331"></script>
+<script defer src="../spiral-axis.js?v=331"></script>
+<script defer src="../spiral-edges.js?v=331"></script>
+<script defer src="../spiral-triangles.js?v=331"></script>
+<script defer src="../serp-tapes/model.js?v=3"></script>
+<script defer src="model.js?v=1"></script>
+<script defer src="study.js?v=1"></script>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html?v=391#fib-128">← Исследования</a><a id="spiral">Спираль · все 52 ленты ↗</a></nav>
+<header><h1>Фибо-слово <span>128 бит</span></h1>
+<p>Один оборот за 128 кадров · 79 нулей и 49 единиц · ленты 139 × 6</p></header>
+<section aria-label="Полный цикл лент">
+<div class="bar">
+<div class="group" id="mode" role="group" aria-label="Вид ленты">
+<button data-id="1">A</button><button data-id="2">B</button><button data-id="3">A+B</button><button data-id="4">XOR</button></div>
+<label id="axes">Ось B <select id="axis" aria-label="Ось B"><option value="diag">↘</option><option value="anti">↗</option><option value="h">↔</option><option value="v">↕</option></select></label>
+<button id="diff" aria-pressed="false" title="Показать отличия в 128 кадровых столбцах при циклическом сдвиге на 34">Сдвиг 34</button>
+<div id="legend"></div>
+</div>
+<div id="tapes"></div>
+<div class="player">
+<button id="run">▶ Пуск</button><button id="prev" aria-label="Предыдущий кадр">‹</button><button id="next" aria-label="Следующий кадр">›</button>
+<label>Кадр <output id="counter" for="frame"></output></label><input id="frame" type="range" dir="rtl" min="0" max="127" value="127" aria-label="Кадр полного цикла">
+</div>
+<p id="note">Выберите клетку на ленте. Жёлтая линия отмечает вклад выбранного кадра. История идёт справа налево.</p>
+</section>
+<article>
+<div><h2>Что повторяется через 34 кадра</h2>
+<p>В каждой из четырёх лент A первые пять рядов содержат по 128 кадровых битов. Сдвиньте их по кругу на 34 позиции. В каждом ряду совпадут <b>120 из 128</b>. Оставшиеся восемь образуют четыре пары соседних битов.</p>
+<p>Кнопка «Сдвиг 34» показывает эти расхождения. Если сдвинуть на 94 в ту же сторону, получим сдвиг на 34 в обратную. Меньше восьми расхождений нет ни при одном сдвиге от 1 до 127.</p>
+</div>
+<div><h2>Где совпадают единицы A и B</h2>
+<p>Для 64 пар проверены 173 варианта наклона «Серп» с поворотом B на 180° и без него. Дополнительные сдвиги X и Y равны нулю.</p>
+<p><a id="best">A ↓ и B ↘ ← · поворот 180° · Серп −1 ↗</a><br>
+Максимум AND — <b>199</b> общих единиц из 653 общих клеток. Ещё 351 пара нулей совпадает. Всего XNOR даёт 550 совпадений, XOR — 103 различия.</p>
+<p><a id="straight">Без поворота · A ↑ и B ↘ ↑ · Серп +1 ↗</a> · 180 общих единиц.</p>
+</div>
+</article>
+<details><summary>Исходные 128 бит и точные границы</summary>
+<code id="bits"></code>
+<p>Начинаем с 0 и 01. Каждое следующее слово складываем из последнего и предпоследнего. Берём первые 128 бит полученного длинного слова один раз. Нумерация кадров и координат начинается с нуля.</p>
+<p>Квадрат 13 × 13, обе оси от 0 до 12, центр (6, 6). Заполняются 128 мест, 41 остаётся пустым. Центральная клетка не входит в треугольники.</p>
+<p>Лента занимает x от 0 до 138, y от 0 до 5. Центр (69, 5/2). В строке y кадры 127…0 начинаются с x = 5 − y. За ними остаётся хвост начального треугольника длиной 2y + 1. В шестой строке A кадровые позиции пусты, хотя в хвосте могут быть биты. Половина ячейки A+B показывает одиночный бит. При сравнении через 34 учитываются только кадровые позиции с двумя битами.</p>
+<p><a href="shifts.csv" download>Все сдвиги слова · CSV</a>　<a href="pairs.csv" download>Все 22 144 сравнения лент · CSV</a></p>
+</details>
+</main>
+</body></html>

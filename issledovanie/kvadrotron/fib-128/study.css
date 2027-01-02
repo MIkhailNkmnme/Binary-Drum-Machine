@@ -1,0 +1,46 @@
+:root{color-scheme:dark;background:#0a1620;color:#dcebf4;font:15px/1.5 system-ui,sans-serif;--line:#2b4556;--mint:#95efce}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1560px;margin:auto;padding:16px clamp(12px,3vw,48px) 42px}
+a{color:#7edbff;text-underline-offset:4px}
+nav,.bar,.group,.player,label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{justify-content:space-between;font-size:13px}
+h1{letter-spacing:-.04em;font-size:clamp(26px,3vw,40px);margin:18px 0 0}
+h1 span{font-weight:400;color:#8de4fc;margin-left:.3em}
+p{margin:.4em 0 .9em}
+header p,#note,#legend{color:#a9c1cf}
+section,article,details{border-top:1px solid var(--line);padding-top:14px}
+.bar{gap:12px;font-size:14px}
+.group{gap:3px}
+button,select{font:600 14px/1 system-ui;min-width:40px;padding:8px 12px;border:1px solid #48718a;border-radius:3px;background:#112937;color:#e5f2fc;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true]{background:var(--mint);color:#071d24;border-color:transparent}
+[data-id="1"][aria-pressed=true]{background:#55d5fe}
+[data-id="2"][aria-pressed=true]{background:#ff89a9}
+[data-id="3"][aria-pressed=true]{background:#ffda76}
+[data-id="4"][aria-pressed=true]{background:#c8adff}
+select:disabled{opacity:.6;cursor:default}
+#legend{margin-left:auto}
+#tapes{margin:14px 0 16px;display:grid;gap:9px}
+.line{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;font-size:16px;font-weight:750}
+canvas{width:100%;height:auto;background:#07121a;image-rendering:pixelated;cursor:crosshair}
+.player{font-variant-numeric:tabular-nums}
+#run{width:96px}
+#frame{flex:1;min-width:130px;accent-color:#ffda76;cursor:pointer}
+output{display:inline-block;color:#ffda76;font-weight:700;min-width:78px}
+#note{font-size:13px;margin:10px 0 16px}
+article{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,4vw,56px)}
+article p,details{color:#c2d6e0;max-width:90ch}
+h2{font-size:clamp(18px,1.4vw,22px);margin:0;color:#eff6fa}
+b,summary{color:var(--mint)}
+summary{cursor:pointer}
+code{display:block;white-space:normal;padding:12px 0;color:#ffda76;max-width:72ch}
+@media(max-width:760px){
+ article{grid-template-columns:1fr;gap:8px}
+ #legend{margin:0;font-size:12px}
+ .line{grid-template-columns:46px minmax(0,1fr);font-size:12px}
+ #frame{flex-basis:100%}
+ .bar{gap:7px}
+ button,select{padding:8px}
+ #tapes{gap:13px}
+}
