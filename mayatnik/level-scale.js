@@ -1080,7 +1080,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1337</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1338</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1197,6 +1197,8 @@
         const right=flatColumn.getBoundingClientRect().right;
         const overlap=left<right&&left+width>right-showStrip.offsetWidth;
         showStrip.style.bottom=(overlap?player.offsetHeight+2:0)+'px';
+        const overBits=numbered&&left<right-showStrip.offsetWidth;
+        slices.style.setProperty('--strip-inset',(overBits?player.offsetHeight+2:0)+'px');
       }
       if(playerDrag)schedule();
       if(!motion.hidden){
@@ -1482,7 +1484,11 @@
       </button>
       <button type="button" data-seq-reset aria-label="Числряд" title="Основная последовательность 1, 2, 3…">Числ<br>ряд</button>
       <button type="button" data-seq-edit title="Своя последовательность, генератор или строки из поиска">Своя</button>
-      <button type="button" data-seq-build title="Построение строк" aria-label="Построение строк">Постр.</button>`;
+      <button type="button" data-seq-build title="Построение строк" aria-label="Построение строк">Постр.</button>
+      <button type="button" data-bit-numbers aria-label="Показать номера битов" title="Номера битов · сверху сквозной номер, снизу строка и позиция слева. Наведите на бит для подробностей.">№</button>`;
+    const bitNumbers=sources.querySelector('[data-bit-numbers]');
+    let numbered=query?.get('excelBitNumbers')==='1';
+    bitNumbers.onclick=()=>{numbered=!numbered;refresh();save()};
     const showStrip=sources.querySelector('[data-show-strip]');
     showStrip.onclick=()=>{stripOpen=!stripOpen;refresh();save()};
     const flatHead=document.createElement('div');
@@ -2139,6 +2145,7 @@
       if(sliceDirection<0)q.set('excelSliceView','bottom');else q.delete('excelSliceView');
       if(sliceShare!==14)q.set('excelSliceHeight',sliceShare);else q.delete('excelSliceHeight');
       if(!layerOpen)q.set('excelLayerOpen','0');else q.delete('excelLayerOpen');
+      if(numbered)q.set('excelBitNumbers','1');else q.delete('excelBitNumbers');
       if(!stripOpen)q.set('excelStripOpen','0');else q.delete('excelStripOpen');
       if(layerX!==0||layerY!==1)q.set('excelLayerPos',[+layerX.toFixed(6),+layerY.toFixed(6)].join(','));else q.delete('excelLayerPos');
       tools3d.serialize(q);
@@ -2455,6 +2462,7 @@
       const all=mode==='all',split=pairMode(mode),phases=phaseNames();
       const unfolded=isSpiral(mode);
       sources.hidden=!unfolded;
+      bitNumbers.setAttribute('aria-pressed',String(numbered));
       if(unfolded&&counter.parentElement!==flatColumn)flatColumn.append(counter);
       if(!unfolded&&counter.parentElement!==toolbar)countSlot.after(counter);
       windowButtons.classList.toggle("many",all);
@@ -2818,6 +2826,7 @@
       const closing=wasSplit&&((folded.has(mode+'1')&&!canvases[1].hidden)||(!motionEnabled&&!motion.hidden));
       const keepWidth=closing?flatColumn.getBoundingClientRect().width:0;
       describeColumns(n,Math.min(turn,limit),limit);
+      if(numbered&&isSpiral(mode))indexFlatRows(n);
       refreshWinding();
       syncRowSelection(n);
       if(!builder.hidden){
@@ -3140,11 +3149,53 @@
       if(e.ctrlKey||e.metaKey||!e.deltaY||stripScroll.scrollWidth<=stripScroll.clientWidth)return;
       e.preventDefault();stripScroll.scrollLeft+=e.deltaY;
     };
+    // Считаем полные ряды до фильтров и отсечения холстом. В своей последовательности
+    // достаточно смещений исходных строк, даже если ширина переноса равна единице.
+    const bitStarts=[],leftCells=[];
+    function indexFlatRows(n){
+      let total=0;
+      if(fromBits()){
+        for(let id=0;id<sourceCount;id++){
+          bitStarts[id]=total;
+          total+=sourceRows[id].length;
+        }
+        return;
+      }
+      const paired=mirroredSnake(mode);
+      for(let i=Number(paired);i<=n;i++){
+        const moved=Math.min(turn,rowEnd(i,mode));
+        const radius=paired?pairDistance(i,moved):moved;
+        bitStarts[i]=total;
+        leftCells[i]=(paired||i%2)?-radius:0;
+        total+=1+(paired?2:1)*radius;
+      }
+    }
+    function bitAddress(i,x){
+      const row=rowNumber(i,mode);
+      if(!fromBits()){
+        const col=x-leftCells[i]+1;
+        return {serial:bitStarts[i]+col,row,col};
+      }
+      const id=owners[i-1],width=lines[i-1].length;
+      const col=x+(width-1)/2+1;
+      const sourceCol=sourceRows[id].length-(ends[id]-i)*lineWidth-width+col;
+      return {serial:bitStarts[id]+sourceCol,row,col,sourceRow:id+1,sourceCol};
+    }
+    function drawBitLabel(ctx,x,y,unit,digit,address){
+      ctx.save();
+      ctx.font='bold '+Math.min(48,Math.floor(unit*.4))+'px monospace';
+      ctx.fillText(digit,x,y,unit*.87);
+      ctx.font='bold '+clamp(Math.floor(unit*.22),9,24)+'px monospace';
+      const dy=Math.min(49,unit*.33);
+      ctx.fillText('№'+address.serial,x,y-dy,unit*.89);
+      ctx.fillText(address.row+'·'+address.col,x,y+dy,unit*.89);
+      ctx.restore();
+    }
     function drawStrip(i){
       const w=stripScroll.clientWidth;
       if(!stripOpen||!w)return;
       const number=rowNumber(i,mode),moved=Math.min(turn,rowEnd(i,mode));
-      const key=[mode,i,moved,showTrace,showSpiralOnes,chessActive()?chessMask:-1,bends.get(mode)?.get(i)?.turn].join('/');
+      const key=[mode,i,moved,numbered,showTrace,showSpiralOnes,chessActive()?chessMask:-1,bends.get(mode)?.get(i)?.turn].join('/');
       const changed=stripCache!==key;
       if(changed){
         stripCache=key;
@@ -3165,7 +3216,7 @@
         stripCanvas.setAttribute('aria-label','Ряд '+number+' · '+(stripCells.map(p=>p.digit).join(' ')||'нет видимых битов'));
       }
       const first=stripCells[0]?.x??0,span=(stripCells.at(-1)?.x??0)-first+1;
-      const unit=clamp(Math.floor(Math.min(stripScroll.offsetHeight-12,(w-8)/span)),26,96);
+      const unit=clamp(Math.floor(Math.min(stripScroll.offsetHeight-12,(w-8)/span)),numbered?46:26,96);
       const width=Math.max(w,span*unit+8);
       stripCanvas.parentElement.style.width=width+'px';
       if(changed)stripScroll.scrollLeft=(width-w)/2;
@@ -3187,7 +3238,9 @@
         if(x>w)break;
         ctx.fillStyle=p.fill;ctx.fillRect(x,y,unit,unit);
         ctx.strokeStyle='#be8414';ctx.strokeRect(x+.5,y+.5,unit-1,unit-1);
-        ctx.fillStyle='#081824';ctx.fillText(p.digit,x+unit/2,h/2,unit*.86);
+        ctx.fillStyle='#081824';
+        if(numbered)drawBitLabel(ctx,x+unit/2,h/2,unit,p.digit,bitAddress(i,p.x));
+        else ctx.fillText(p.digit,x+unit/2,h/2,unit*.86);
       }
     }
     function drawSlices(n){
@@ -3623,6 +3676,7 @@
           const py=cy+(basis[0][1]*u+basis[1][1]*v+basis[2][1]*z)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
+          if(independent&&numbered)point.flatX=x;
           if(paired&&!zeroY&&chessActive()&&!xor)point.chess=chessColor(i,row);
           if(xor)point.bit=chain?+chainBit(i):trail&&kind!=='parity'&&!decrement?0:value&1;
           if(!rays){points.push(point);return;}
@@ -3781,10 +3835,11 @@
           }
           if(unit>=10){
             ctx.fillStyle=point.ink;
-            ctx.fillText(point.digit,px+tx,py+ty,unit*.83);
+            if(point.flatX!=null&&unit>=30)drawBitLabel(ctx,px+tx,py+ty,unit,point.digit,bitAddress(i,point.flatX));
+            else ctx.fillText(point.digit,px+tx,py+ty,unit*.83);
           }
           ctx.globalAlpha=1;
-          pick.push({i,path,bit:point.bit});
+          pick.push({i,path,bit:point.bit,flatX:point.flatX});
         }
         if(solid)drawProjection(ctx,points,faces,unit,ratio,pick,highlight,true);
         if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
@@ -4194,6 +4249,7 @@
     edgeButton(get('[data-seq-edit]'),'own',flatField,base('b',0));
     edgeButton(buildToggle,'build',flatField,base('b',.16));
     edgeButton(counter,'count',flatField,base('b',.5));
+    edgeButton(bitNumbers,'bitnums',flatField,base('b',.32));
     function edgeGroup(selector,prefix,area){
       panel.querySelectorAll(selector).forEach((el,i)=>edgeButton(el,prefix+i,area));
     }
@@ -4220,11 +4276,17 @@
           }else if(pick.cellAt)hit=pick.cellAt(u,v);
           else hit=pick.findLast(t=>ctx.isPointInPath(t.path,x,y))??pick.ray?.(x,y);
         }
-        xorTip.hidden=!tip||hit?.bit==null;
+        xorTip.hidden=!tip||(hit?.bit==null&&hit?.flatX==null);
         if(!xorTip.hidden){
-          xorTip.textContent='XOR = '+hit.bit;
-          xorTip.style.left=Math.max(0,Math.min(innerWidth-84,e.clientX+14))+'px';
-          xorTip.style.top=Math.max(0,e.clientY-34)+'px';
+          if(hit.flatX!=null){
+            const a=bitAddress(hit.i,hit.flatX);
+            let text='Бит №'+a.serial+' · строка '+a.row+' · позиция '+a.col;
+            if(a.sourceRow!=null&&(a.sourceRow!==a.row||a.sourceCol!==a.col||sourceRows[a.sourceRow-1].length>lineWidth))
+              text+=' · исходная строка '+a.sourceRow+' · позиция '+a.sourceCol;
+            xorTip.textContent=text;
+          }else xorTip.textContent='XOR = '+hit.bit;
+          xorTip.style.left=Math.max(0,Math.min(innerWidth-xorTip.offsetWidth-4,e.clientX+14))+'px';
+          xorTip.style.top=Math.max(0,e.clientY-xorTip.offsetHeight-8)+'px';
         }
         return hit?.i??null;
       };
@@ -4294,7 +4356,7 @@
             const x=e.clientX-canvas.getBoundingClientRect().left;
             const ruler=canvas.clientWidth-x<=picks[index].gutter;
             canvas.style.cursor=ruler?'pointer':tools3d.state.locked?'default':'ns-resize';
-            canvas.title=ruler?'Щёлкните для выбора ряда · тяните в стороны для изменения ширины':'Тяните вверх или вниз · щёлкните для выбора ряда';
+            canvas.title=!xorTip.hidden?'':ruler?'Щёлкните для выбора ряда · тяните в стороны для изменения ширины':'Тяните вверх или вниз · щёлкните для выбора ряда';
           }
           if(index&&!pairMode(mode)&&!tools3d.state.locked){
             canvas.style.cursor=hit===null?'move':'grab';

@@ -1531,6 +1531,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
   & .ls-depth {
     & .ls-xor-tip {
       position:fixed;z-index:12;pointer-events:none;padding:4px 8px;
+      width:max-content;max-width:calc(100vw - 26px);
       font:600 13px monospace;color:#c2ffec;background:#071823;border:1px solid #83dacc;
     }
     position:fixed; inset:0; margin:0; width:100vw; height:100dvh; max-width:none; max-height:none;
@@ -1726,6 +1727,11 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:hover {background:#214457}
     }
     & .ls-flat-sources button[aria-pressed=true] {background:#80e1cd;color:#091a24}
+    & .ls-flat-sources button[data-bit-numbers] {
+      font-size:18px;user-select:none;
+      &:hover {outline:2px solid #80e1cd;outline-offset:-2px}
+      &[aria-pressed=true] {outline:3px solid #80e1cd;outline-offset:-3px}
+    }
     & .ls-source-dialog {
       & [hidden] {display:none!important}
       background:#102331;color:#d8eaf4;border:1px solid #507388; width:min(410px,92vw);
@@ -1743,7 +1749,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & output:empty {display:none}
     }
     & .ls-strip-panel {
-      display:flex; flex-direction:column; flex:0 0 14%; min-height:62px; background:#0a1721;
+      display:flex; flex-direction:column; flex:0 0 14%; background:#0a1721;
+      box-sizing:border-box;min-height:calc(62px + var(--strip-inset,0px));padding-bottom:var(--strip-inset,0px);
       &[hidden], &.ls-strip-closed {display:none}
       & .ls-strip-line {display:flex;align-items:center;flex:1;min-height:0}
       & .ls-strip-scroll {
