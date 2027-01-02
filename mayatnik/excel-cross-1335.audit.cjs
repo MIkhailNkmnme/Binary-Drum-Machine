@@ -13,7 +13,7 @@ function section(begin, end) {
 }
 
 function model(custom) {
-  const q = new URLSearchParams('excelCross=1' + (custom ? '&excelRules=1Z1X' : ''));
+  const q = new URLSearchParams('excelCross=1' + (custom ? '' : '&excelRulesOff=1'));
   return vm.runInNewContext(`
     const mode='snakes', fromBits=()=>false, showTrace=true, showSpiralOnes=true;
     const rangeActive=()=>false, chessActive=()=>false, chessVisible=()=>true;

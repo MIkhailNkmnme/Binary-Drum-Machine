@@ -1080,7 +1080,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1335</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1336</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1957,7 +1957,7 @@
         <button data-chess-solo></button>
         <button data-chess-demo title="Показать переход на второй виток в ряду 10">3×3 → 5×5</button>
       </div></div>
-      <small>Вид сверху · цифра на ветви — ход</small>
+      <small data-chess-legend></small>
       <div class="ls-chess-steps"></div>`;
     panel.append(chessPanel);
     const part=k=>chessPanel.querySelector(k);
@@ -2028,6 +2028,8 @@
       chessPanel.hidden=!chessActive();
       chessToggle.setAttribute('aria-pressed',String(chessActive()));
       if(chessPanel.hidden)return;
+      part('[data-chess-legend]').textContent=numberCross()?
+        'Вид сверху · в клетке показано её значение':'Вид сверху · цифра на ветви — ход';
       for(const b of maskButtons)b.setAttribute('aria-pressed',String(!!(chessMask&Number(b.dataset.mask))));
       demo.hidden=fromBits();
       solo.textContent=onlyRow?'Все ряды':'Только ряд';
@@ -2093,9 +2095,10 @@
     }
     function saveRows(q){
       if(cross)q.set('excelCross','1');else q.delete('excelCross');
-      const rememberRules=customRules||ruleOpen||ruleCode()!=='1Z1X';
+      const rememberRules=cross||!recursiveCross||ruleOpen||ruleCode()!=='1Z1X';
       if(rememberRules)q.set('excelRules',ruleCode());else q.delete('excelRules');
-      if(rememberRules&&!customRules)q.set('excelRulesOff','1');else q.delete('excelRulesOff');
+      if(!recursiveCross)q.set('excelRulesOff','1');else q.delete('excelRulesOff');
+      if(compareTurn!==null)q.set('excelCompareTurn',compareTurn);else q.delete('excelCompareTurn');
       if(ruleOpen)q.set('excelRulesOpen','1');else q.delete('excelRulesOpen');
       if(fillCrossY)q.set('excelCrossZeros','1');else q.delete('excelCrossZeros');
       if(crossSigns[0]<0)q.set('excelOddX','-1');else q.delete('excelOddX');
@@ -2264,10 +2267,15 @@
     // На одном уровне все концы равны. Значения 0 и 1 больше не делятся.
     // Два равных конца и один бит дают единственное решение n = 2q + b.
     const savedRules=/^([01])([XYZ])([01])([XYZ])$/.exec(query?.get('excelRules')||'');
-    let customRules=!!savedRules&&query?.get('excelRulesOff')!=='1',ruleOpen=query?.get('excelRulesOpen')==='1';
+    // До 0.1336 обычный крест с закрытой панелью сохранялся без excelRules.
+    const oldVersion=Number(query?.get('v'));
+    const legacyCross=cross&&!savedRules&&oldVersion>0&&oldVersion<=1335&&query?.has('excelTurn');
+    let recursiveCross=!legacyCross&&query?.get('excelRulesOff')!=='1',ruleOpen=query?.get('excelRulesOpen')==='1';
+    const otherTurn=query?.get('excelCompareTurn');
+    let compareTurn=/^\d+$/.test(otherTurn)&&Number.isSafeInteger(+otherTurn)?+otherTurn:null;
     const ruleAxes=[savedRules?.[2]||'Z',savedRules?.[4]||'X'];
     const ruleOn=[savedRules?.[1]!=='0',savedRules?.[3]!=='0'];
-    const rulesActive=()=>numberCross()&&customRules;
+    const rulesActive=()=>numberCross()&&recursiveCross;
     const ruleCode=()=>Number(ruleOn[0])+ruleAxes[0]+Number(ruleOn[1])+ruleAxes[1];
     const ruleTitle=()=>ruleOn.map((on,p)=>on?(p?'Неч. 1 · ':'Чёт. 0 · ')+ruleAxes[p]:'').filter(Boolean).join(' / ')||'Деление выключено';
     function ruleEnd(i){
@@ -3920,7 +3928,7 @@
     layerTools.setAttribute('aria-label','Слой, срез и крест');
     const crossTools=document.createElement('div');
     crossTools.className='ls-cross-tools';
-    crossTools.innerHTML=`<button type="button" data-cross-rows title="Крест · нечётные ряды по X, чётные по Z. В числряде каждую чётную часть снова делим пополам по Z через 0. Нечётные части раскрываются по X каждая из своего центра. При переносе короткая часть сверху, полные ряды ниже. Оси чередуются по номеру ряда на поле.">Крест</button>
+    crossTools.innerHTML=`<button type="button" data-cross-rows title="Крест">Крест</button>
       <div><button type="button" data-rule-open aria-label="Настройки креста">⚙</button><button type="button" data-cross-odd></button><button type="button" data-cross-even></button>
         <button type="button" data-cross-zeros aria-label="Нули над и под единицами по оси Y">0↕</button></div>`;
     const crossToggle=crossTools.querySelector('[data-cross-rows]');
@@ -3931,8 +3939,8 @@
     rulesPanel.className='ls-cross-settings';
     rulesPanel.hidden=true;
     rulesPanel.setAttribute('aria-label','Правила креста');
-    rulesPanel.innerHTML='<header><strong>✥ Правила креста</strong>'+
-      '<button type="button" data-rule-close aria-label="Закрыть настройки" title="Закрыть и оставить правила">×</button></header>'+
+    rulesPanel.innerHTML='<header><strong>✥ Рекурсивный крест</strong>'+
+      '<button type="button" data-rule-close aria-label="Закрыть настройки" title="Закрыть настройки без изменения режима">×</button></header>'+
       '<div class="ls-rule-head"><span>На каждом ходу</span><span>Центр</span><span>Ось раскрытия</span></div>'+
       ['Чётные','Нечётные'].map((label,p)=>
         '<div class="ls-rule-line" data-parity="'+p+'">'+
@@ -3940,27 +3948,33 @@
         '<button type="button" data-mid title="Центр '+p+' · включить или выключить группу" aria-label="'+label+' · центр '+p+'">'+p+'</button>'+
         ['X','Y','Z'].map(axis=>'<button type="button" data-axis="'+axis+'" aria-label="'+label+' по '+axis+'">'+axis+'</button>').join('')+'</div>'
       ).join('')+
-      '<small>Остаток делится поровну. Каждый конец проверяется заново. Без галочки число остаётся на месте.</small>'+
-      '<output></output><footer><button type="button" data-rules-default title="Вернуть обычный крест">Обыч.</button>'+
-      '<button type="button" data-rules-apply title="Делить остатки по выбранным правилам">Свои</button>'+
-      '<small>Сравнить с обычным крестом. × скрывает настройки.</small></footer>';
+      '<small data-rule-help></small>'+
+      '<output></output><footer><button type="button" data-rules-apply title="Рекурсивный крест" aria-label="Рекурсивный крест">Рек.</button>'+
+      '<button type="button" data-rules-default title="Обычный крест для сравнения" aria-label="Обычный крест для сравнения">Обыч.</button>'+
+      '<small>Рекурсивный крест — основной. Обычный оставлен для сравнения.</small></footer>';
     panel.append(rulesPanel);
     const ruleLines=[...rulesPanel.querySelectorAll('[data-parity]')];
     const previewRules=rulesPanel.querySelector('output');
-    const defaultButton=rulesPanel.querySelector('[data-rules-default]');
-    const applyButton=rulesPanel.querySelector('[data-rules-apply]');
+    const ordinaryButton=rulesPanel.querySelector('[data-rules-default]');
+    const recursiveButton=rulesPanel.querySelector('[data-rules-apply]');
     function useRuleSettings(enabled){
-      stop();customRules=enabled;
+      stop();
+      if(enabled!==recursiveCross){
+        const previous=turn,finished=turn>0&&turn===lastStep();
+        recursiveCross=enabled;
+        // Первое сравнение готовых фигур. Далее каждый режим помнит свой ход, включая 0.
+        turn=compareTurn??(finished?lastStep():previous);
+        compareTurn=previous;
+      }
       changeCross();
     }
     function toggleRuleWindow(){
       ruleOpen=!ruleOpen;
-      if(ruleOpen&&!customRules)useRuleSettings(true);
-      else {syncCross();save()}
+      syncCross();save();
     }
     settingsButton.onclick=rulesPanel.querySelector('[data-rule-close]').onclick=toggleRuleWindow;
-    defaultButton.onclick=()=>useRuleSettings(false);
-    applyButton.onclick=()=>useRuleSettings(true);
+    ordinaryButton.onclick=()=>useRuleSettings(false);
+    recursiveButton.onclick=()=>useRuleSettings(true);
     ruleLines.forEach((line,p)=>{
       const box=line.querySelector('input');
       box.onchange=()=>{ruleOn[p]=box.checked;useRuleSettings(true)};
@@ -3984,20 +3998,35 @@
       settingsButton.hidden=!numberCross();
       rulesPanel.hidden=!numberCross()||!ruleOpen;
       settingsButton.setAttribute('aria-expanded',String(!rulesPanel.hidden));
-      settingsButton.setAttribute('aria-pressed',String(rulesActive()));
-      settingsButton.title='Настройки креста'+(rulesActive()?' · '+ruleTitle():'');
+      settingsButton.setAttribute('aria-pressed',String(!rulesPanel.hidden));
+      const name=recursiveCross?'Рекурсивный крест':'Обычный крест';
+      settingsButton.title='Настройки · '+name+(recursiveCross?' · '+ruleTitle():'');
+      crossToggle.title=fromBits()?'Крест · нечётные ряды по X, чётные по Z':
+        recursiveCross?name+' · каждый остаток делится заново · '+ruleTitle():
+        name+' · чётные части делятся по Z, нечётные выпускают пары единиц по X';
       if(rulesPanel.hidden)return;
-      defaultButton.setAttribute('aria-pressed',String(!customRules));
-      applyButton.setAttribute('aria-pressed',String(customRules));
+      rulesPanel.querySelector('header strong').textContent='✥ '+name;
+      rulesPanel.querySelector('[data-rule-help]').textContent=recursiveCross?
+        'В центре остаётся бит чётности. Остаток делится поровну. Каждый конец проверяется заново. Без галочки деление останавливается.':
+        'Чётные части делятся пополам по Z. Нечётные отдают по единице в обе стороны по X. Для настройки осей выберите «Рек.».';
+      ordinaryButton.setAttribute('aria-pressed',String(!recursiveCross));
+      recursiveButton.setAttribute('aria-pressed',String(recursiveCross));
       ruleLines.forEach((line,p)=>{
+        for(const control of line.querySelectorAll('input,button'))control.disabled=!recursiveCross;
         line.querySelector('input').checked=ruleOn[p];
         line.querySelector('[data-mid]').setAttribute('aria-pressed',String(ruleOn[p]));
         for(const b of line.querySelectorAll('[data-axis]'))b.setAttribute('aria-pressed',String(ruleAxes[p]===b.dataset.axis));
       });
-      const i=currentSliceRow(1,scale.settings().n),k=Math.min(ruleEnd(i),turn),v=i>>k;
-      const text=v<=1?'готово':!ruleOn[v%2]?'остаток '+v+' остановлен':
+      const i=currentSliceRow(1,scale.settings().n);
+      if(!recursiveCross){
+        const end=crossEnd(i);
+        previewRules.textContent='Ряд '+i+' · '+(turn>=end?'готово · ход '+end:'ход '+turn+' из '+end);
+        return;
+      }
+      const k=Math.min(ruleEnd(i),turn),v=i>>k;
+      const text=v<=1?'готово · ход '+k:!ruleOn[v%2]?'остаток '+v+' остановлен':
         'по '+ruleAxes[v%2]+'   '+v+' → '+(v>>1)+' | '+(v%2)+' | '+(v>>1);
-      previewRules.textContent=customRules?'Ряд '+i+' · '+(v>1&&ruleOn[v%2]?'далее ':'')+text:'Обычный крест · настройки на паузе';
+      previewRules.textContent='Ряд '+i+' · '+(v>1&&ruleOn[v%2]?'далее ':'')+text;
     }
     function syncCross(){
       syncRulePanel();
@@ -4010,14 +4039,14 @@
         const axis=rulesActive()?ruleAxes[1-index]:index?'Z':'X',direction=(crossSigns[index]>0?'+':'−')+axis;
         button.hidden=rulesActive()&&!ruleOn[1-index];
         button.textContent=(index?'Чёт.':'Неч.')+'\n'+direction;
-        button.title=(index?'Чётные':'Нечётные')+' ряды · '+direction+' · развернуть порядок битов';
+        button.title=(index?'Чётные':'Нечётные')+(rulesActive()?' остатки · ':' ряды · ')+direction+' · развернуть порядок битов';
         button.setAttribute('aria-label',button.title);
       });
     }
     function changeCross(){
       motionKey=stripCache='';
       shapes.clear();lastStack=crossWidths=null;followTurn=true;
-      refresh();save();
+      refresh();sharedStep=currentStep();save();
     }
     crossToggle.onclick=()=>{cross=!cross;changeCross()};
     crossZeroButton.onclick=()=>{fillCrossY=!fillCrossY;changeCross()};

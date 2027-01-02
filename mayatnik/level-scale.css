@@ -2291,6 +2291,8 @@ body.level-scale-page .ls-depth .ls-cross-tools [data-rule-open] {--window-color
 }
 .ls-depth .ls-cross-settings button[aria-pressed=true] {background:var(--tone,#8eead5);color:#081824}
 .ls-depth .ls-cross-settings button:is(:hover,:focus-visible){outline:1px solid #fff;outline-offset:-2px}
+.ls-depth .ls-rule-line:has(input:disabled){opacity:.5}
+.ls-depth .ls-rule-line:has(input:disabled) :is(label,button){cursor:default}
 .ls-depth .ls-rule-line{margin:3px 0;--tone:#ffad72}
 .ls-depth .ls-rule-line[data-parity="1"]{--tone:#74dfff}
 .ls-depth .ls-rule-line label{display:flex;align-items:center;gap:4px;color:var(--tone);font-weight:700;flex:1;cursor:pointer}
