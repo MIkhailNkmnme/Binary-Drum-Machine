@@ -250,6 +250,53 @@ async function check() {
     await click('home');await settle();assert.equal(await el('home').textContent(),'100%');
     assert.deepEqual(errors,[]);
     console.log('OK · текст рядов, плоскость сверху и снизу, масштаб кнопками и колесом, 10%, F5');
+    await load('v=1341&excelBits=001.110.111.100.001100&excelTurn=6&excelCross=1&excelOnes=1&excelRowText=1&excelLayerOpen=0');
+    await settle();
+    const edge=p.locator('.ls-row-boundary');
+    const green=()=>p.locator(flat).evaluate(c=>{
+      const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let count=0;
+      for(let i=0;i<data.length;i+=4)if(data[i]===83&&data[i+1]===255&&data[i+2]===147)count++;
+      return count;
+    });
+    const edgeState=async(n,bits,pattern)=>{
+      await settle();
+      assert.equal(await edge.getAttribute('aria-valuenow'),String(n));
+      assert.equal(await finalText.inputValue(),bits);
+      assert.equal((await lines()).length,n);
+      assert.match(await finalText.getAttribute('title'),pattern);
+      assert.equal(await el('numbers').inputValue(),'5');
+    };
+    const pull=async delta=>{
+      const box=await edge.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+      const step=await p.locator('.ls-row-text div').evaluateAll(l=>l[1].offsetTop-l[0].offsetTop);
+      await p.mouse.move(x,y);await p.mouse.down();
+      await p.mouse.move(x,y+step*delta,{steps:5});await p.mouse.up();await settle();
+    };
+    await edgeState(5,'001100',/Последний ряд 5/);
+    const complete=await images();
+    assert.equal(await green(),0);
+    await pull(-1);
+    await edgeState(4,'001100',/Следующий ряд 5 · 2 × 3 .*1\.1 → 4\.1/);
+    assert((await green())>20);
+    assert.notEqual((await images())[1],complete[1]);
+    await p.reload();await edgeState(4,'001100',/2 × 3/);
+    await edge.press('ArrowUp');await edgeState(3,'100',/3 × 1 .*3\.1 → 2\.3 → 1\.1/);
+    await edge.press('Home');await edgeState(1,'110',/Не удалось/);
+    assert.equal(await green(),0);
+    await edge.press('ArrowDown');await pull(3);
+    await edgeState(5,'001100',/Последний ряд 5/);
+    assert.deepEqual((await images()).map((s,i)=>s===complete[i]),[true,true]);
+    assert(!new URL(p.url()).searchParams.has('excelOpenRows'));
+    await load('v=1341&excelBits=010010.010.010&excelTurn=3&excelOpenRows=3&excelRowText=1&excelOnes=1&excelLayerOpen=0');
+    await settle();
+    assert.equal(await edge.getAttribute('aria-valuemax'),'4');
+    assert.match(await finalText.getAttribute('title'),/Следующий ряд 4 · 1 × 3 .*3\.1/);
+    await edge.dblclick();await finalRow(4,'010');
+    await load('v=1341&excelTurn=5');
+    assert(await edge.isHidden());
+    assert.deepEqual(errors,[]);
+    console.log('OK · граница, перетаскивание, клавиши, точная сборка, подсветка, F5, возврат в 2D и 3D');
   } finally { await browser.close(); }
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

@@ -88,3 +88,48 @@ for(const turn of [1,2,3,4,5,6]){
   }
 }
 console.log({cases,bits});
+
+// Полный независимый перебор сборок для малых рядов с сохранением порядка поиска.
+const findParts=vm.runInNewContext(section('function* findRowParts(','function mountExcelDepth(')+'\nfindRowParts');
+function actual(rows){
+  const search=findParts(rows,rows.length-1);
+  let step;
+  do{step=search.next()}while(!step.done);
+  return Array.from(step.value,({row,col,size})=>[row,col,size]);
+}
+function brute(rows){
+  const goal=rows.at(-1),result=[];
+  for(let size=goal.length;size;size--){
+    if(goal.length%size)continue;
+    function tryNext(index){
+      if(index===goal.length)return true;
+      for(let i=rows.length-2;i>=0;i--){
+        for(let j=0;j<=rows[i].length-size;j++){
+          if(rows[i].slice(j,j+size)!==goal.slice(index,index+size))continue;
+          if(result.some(([r,c])=>r===i&&Math.abs(c-j)<Math.max(2,size)))continue;
+          result.push([i,j,size]);
+          if(tryNext(index+size))return true;
+          result.pop();
+        }
+      }
+      return false;
+    }
+    if(tryNext(0))return result;
+  }
+  return [];
+}
+const strings=n=>Array.from({length:2**(n+1)-2},(_,i)=>(i+2).toString(2).slice(1));
+let examples=0;
+for(const a of strings(3))for(const b of strings(3))for(const goal of strings(5)){
+  const rows=[a,b,goal],parts=actual(rows);
+  assert.deepEqual(parts,brute(rows),rows.join('.'));
+  if(parts.length)assert.equal(parts.map(([i,j,k])=>rows[i].slice(j,j+k)).join(''),goal);
+  examples++;
+}
+assert.deepEqual(actual(['010','01010','010']),[[1,0,3]]);
+assert.deepEqual(actual(['01','010','0110']),[[0,0,2],[1,1,2]]);
+assert.deepEqual(actual(['010','00']),[[0,0,1],[0,2,1]]);
+assert.deepEqual(actual(['01','10']),[]);
+assert.deepEqual(actual(['001','100','001100']),[[0,0,3],[1,0,3]]);
+assert.deepEqual(actual(['0',...Array(12000).fill('1'),'0']),[[0,0,1]]);
+console.log({examples});

@@ -1079,6 +1079,88 @@
     };
     const depth=mountExcelDepth(root,scale,query,save,pattern,true);
   }
+  // Строки и позиции с нуля. Цель — первая закрытая строка. Вхождение
+  // не пересекает край ряда. Для каждой части поиск начинается снизу заново.
+  function* findRowParts(rows,open){
+    const target=rows[open];
+    if(!target)return [];
+    let work=0;
+    for(let size=target.length;size>=1;size--){
+      if(target.length%size)continue;
+      const gap=Number(size===1),words=[],needed=new Map();
+      let capacity=0;
+      for(let row=open-1;row>=0&&capacity<target.length;row--){
+        if(++work%8192===0)yield;
+        capacity+=size*Math.floor((rows[row].length+gap)/(size+gap));
+      }
+      if(capacity<target.length)continue;
+      for(let start=0;start<target.length;start+=size){
+        const word=target.slice(start,start+size);
+        words.push(word);
+        needed.set(word,(needed.get(word)||0)+1);
+      }
+      // Не запускаем перебор, если даже без конкуренции за клетки не хватает
+      // вхождений одного слова. Одноразрядные части разделяет хотя бы одна клетка.
+      let possible=true;
+      for(const [word,count] of needed){
+        let left=count;
+        for(let row=open-1;row>=0&&left;row--){
+          const bits=rows[row];
+          for(let col=0;left;col+=size+gap){
+            if(++work%8192===0)yield;
+            col=bits.indexOf(word,col);
+            if(col<0)break;
+            if(size===target.length)return [{row,col,size}];
+            left--;
+          }
+        }
+        if(left){possible=false;break}
+      }
+      if(!possible)continue;
+      // Первая полная сборка. Если раннее вхождение перекрыло единственное
+      // место другой части, возвращаемся и пробуем следующее. Одинаковые
+      // части берём в порядке обхода, без перестановок одних и тех же клеток.
+      const parts=[],taken=new Map(),last=new Map(),previous=[];
+      let row=open-1,col=0;
+      while(parts.length<words.length){
+        const word=words[parts.length];
+        for(;row>=0;row--,col=0){
+          const bits=rows[row],mask=taken.get(row);
+          while(true){
+            if(++work%8192===0)yield;
+            col=bits.indexOf(word,col);
+            if(col<0||!mask)break;
+            const lo=Math.max(0,col-gap);
+            const conflict=mask.subarray(lo,col+size+gap).indexOf(1);
+            if(conflict<0)break;
+            col=lo+conflict+1+gap;
+          }
+          if(col<0)continue;
+          const used=mask||new Uint8Array(bits.length);
+          used.fill(1,col,col+size);
+          taken.set(row,used);
+          const part={row,col,size};
+          parts.push(part);
+          previous.push(last.get(word));
+          last.set(word,part);
+          break;
+        }
+        if(row<0){
+          if(!parts.length)break;
+          const part=parts.pop();
+          row=part.row;col=part.col+1;
+          taken.get(row).fill(0,part.col,part.col+size);
+          last.set(words[parts.length],previous.pop());
+        }else{
+          const prior=last.get(words[parts.length]);
+          row=prior?.row??open-1;
+          col=prior?prior.col+size+gap:0;
+        }
+      }
+      if(parts.length===words.length)return parts;
+    }
+    return [];
+  }
   function mountExcelDepth(root,scale,query,save,matchInput,standalone=false) {
     const panel=document.createElement(standalone?'section':'dialog');
     const isOpen=()=>standalone||panel.open;
@@ -1088,7 +1170,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1340</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1341</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1550,6 +1632,9 @@
     let sourceCount=0;
     // Плеер задаёт ширину в битах. Переносятся только отображаемые строки.
     let lines=[],owners=[],ends=[],lineWidth=0;
+    // Ноль означает полностью открытую последовательность.
+    let openRows=0;
+    const visibleRows=()=>openRows||lines.length;
     function wrapBits(){
       if(!fromBits()||lineWidth===turn)return;
       const rows=[],ids=[],last=[];
@@ -1571,6 +1656,7 @@
       }
       rowIndex=remap(rowIndex);
       cutEnd=remap(cutEnd);
+      if(lineWidth||openRows>=rows.length)openRows=0;
       lines=rows;owners=ids;ends=last;lineWidth=turn;
       stripCache='';
     }
@@ -1578,7 +1664,7 @@
       sourceCount=sourceRows?clamp(count,1,sourceRows.length):0;
       sourceLimit=0;
       for(let i=0;i<sourceCount;i++)sourceLimit=Math.max(sourceLimit,sourceRows[i].length);
-      lineWidth=0;lines=[];owners=[];ends=[];
+      openRows=0;lineWidth=0;lines=[];owners=[];ends=[];
     }
     function setSource(rows,key){
       sourceRows=rows;sourceKey=key;
@@ -1604,7 +1690,7 @@
       }
     }catch{}
     const fromBits=()=>!!sourceRows&&mirroredSnake(mode);
-    const depthSettings=()=>fromBits()?{...scale.settings(),n:lines.length}:scale.settings();
+    const depthSettings=()=>fromBits()?{...scale.settings(),n:visibleRows()}:scale.settings();
     const rowEnd=(i,kind)=>fromBits()?Math.floor((lines[i-1]?.length||0)/2):
       rulesActive()?ruleEnd(i):numberCross()?crossEnd(i):moveCount(i,kind);
     // Все нечётные части раскрываются одновременно. Предыдущий ряд может быть длиннее.
@@ -1664,7 +1750,53 @@
       flatPan=boundFlatPan(flatPan-delta/canvases[0].clientHeight);
       schedule();save();
     },{passive:false});
-    flatColumn.append(rowText,finalLine);
+    const boundary=document.createElement('div');
+    boundary.className='ls-row-boundary';
+    boundary.hidden=true;
+    boundary.tabIndex=0;
+    boundary.setAttribute('role','slider');
+    boundary.setAttribute('aria-label','Последний открытый ряд');
+    boundary.setAttribute('aria-orientation','vertical');
+    boundary.setAttribute('aria-valuemin','1');
+    boundary.title='Тяните вверх, чтобы скрыть ряды, вниз — открыть · ↑ ↓ по одному · двойной щелчок открывает всё';
+    flatColumn.append(rowText,finalLine,boundary);
+    let rowDrag=null,edgeY=0,rowUnit=1;
+    function revealRows(count){
+      count=clamp(count,1,lines.length);
+      const visibleBefore=visibleRows();
+      if(count===visibleBefore)return;
+      openRows=count===lines.length?0:count;
+      if(rowIndex>count)rowIndex=count;
+      // Оставляем границу доступной и при увеличенной развёртке.
+      const h=canvases[0].clientHeight;
+      const y=edgeY+(count-visibleBefore)*rowUnit;
+      const target=clamp(y,Math.min(50,h/3),Math.max(h-44,h*2/3));
+      if(h)flatPan=boundFlatPan(flatPan+(target-y)/h);
+      edgeY=target;
+      refresh();
+    }
+    boundary.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||rowDrag)return;
+      e.preventDefault();e.stopPropagation();stop();
+      rowDrag={id:e.pointerId,y:e.clientY,row:visibleRows(),unit:rowUnit};
+      boundary.focus({preventScroll:true});
+      boundary.setPointerCapture(e.pointerId);
+    };
+    boundary.onpointermove=e=>{
+      if(rowDrag?.id!==e.pointerId)return;
+      revealRows(rowDrag.row+Math.round((e.clientY-rowDrag.y)/rowDrag.unit));
+    };
+    boundary.onlostpointercapture=e=>{
+      if(rowDrag?.id!==e.pointerId)return;
+      rowDrag=null;save();
+    };
+    boundary.ondblclick=()=>{stop();revealRows(lines.length);save()};
+    boundary.onkeydown=e=>{
+      const i=visibleRows();
+      const keys={ArrowUp:i-1,ArrowDown:i+1,Home:1,End:lines.length};
+      if(!Object.hasOwn(keys,e.key))return;
+      e.preventDefault();e.stopPropagation();stop();revealRows(keys[e.key]);save();
+    };
     const counter=input.closest('.ls-count'),countSlot=document.createComment('Чисел');
     counter.before(countSlot);
     // В построении изменяется только заготовка. В развёртку попадают подтверждённые ряды.
@@ -1730,14 +1862,14 @@
       save();
     }
     function rememberSource(){
-      priorSource={rows:sourceRows,key:sourceKey,count:sourceCount,turn,row:rowIndex,mode};
+      priorSource={rows:sourceRows,key:sourceKey,count:sourceCount,openRows,turn,row:rowIndex,mode};
     }
     function leaveBuilder(){
       if(!priorSource)return;
       const prev=priorSource;
       priorSource=null;
       setSource(prev.rows,prev.key);
-      setSourceCount(prev.count);
+      setSourceCount(prev.count);openRows=prev.openRows;
       turn=sharedStep=prev.turn;rowIndex=prev.row;rowKind=mode=prev.mode;
       cutEnd=null;onlyRow=false;hover=null;tools3d.clearCut();
     }
@@ -2190,6 +2322,7 @@
       if(sliceDirection<0)q.set('excelSliceView','bottom');else q.delete('excelSliceView');
       if(sliceShare!==14)q.set('excelSliceHeight',sliceShare);else q.delete('excelSliceHeight');
       if(!layerOpen)q.set('excelLayerOpen','0');else q.delete('excelLayerOpen');
+      if(openRows)q.set('excelOpenRows',openRows);else q.delete('excelOpenRows');
       if(showRowText)q.set('excelRowText','1');else q.delete('excelRowText');
       if(colorRows)q.set('excelRowColors','1');else q.delete('excelRowColors');
       if(numbered)q.set('excelBitNumbers','1');else q.delete('excelBitNumbers');
@@ -2533,6 +2666,12 @@
       textToggle.setAttribute('aria-pressed',String(showRowText));
       rowText.hidden=!fromBits()||!showRowText;
       finalLine.hidden=!unfolded;
+      boundary.hidden=!fromBits()||lines.length<2;
+      if(!boundary.hidden){
+        boundary.setAttribute('aria-valuemax',lines.length);
+        boundary.setAttribute('aria-valuenow',n);
+        boundary.setAttribute('aria-valuetext','Открыто '+n+' из '+lines.length);
+      }
       if(unfolded)syncFinalLine(n);
       bitNumbers.setAttribute('aria-pressed',String(numbered));
       rowColors.setAttribute('aria-pressed',String(colorRows));
@@ -3263,8 +3402,33 @@
       ctx.fillText(address.row+'·'+address.col,x,y+dy,unit*.89);
       ctx.restore();
     }
-    // Последний ряд определяется переносом и счётчиком, независимо от выбора и фильтров.
+    // При закрытых рядах под границей виден только текст первого из них.
+    let matchSource=null,matchIndex=0,sourceParts=[],searchFrame=0;
+    function searchParts(n){
+      cancelAnimationFrame(searchFrame);
+      searchFrame=0;sourceParts=[];
+      if(!n)return;
+      const search=findRowParts(lines,n);
+      // Большой перебор не должен мешать перетаскиванию. При новом положении
+      // старый поиск отменяется, частичную сборку не показываем.
+      function advance(){
+        const step=search.next();
+        if(!step.done){searchFrame=requestAnimationFrame(advance);return}
+        sourceParts=step.value;
+        if(searchFrame){
+          searchFrame=0;flatFrame='';
+          syncFinalLine(n);schedule();
+        }
+      }
+      advance();
+    }
     function syncFinalLine(i){
+      const preview=fromBits()&&i<lines.length;
+      if(preview)i++;
+      if(matchSource!==lines||matchIndex!==(preview?i:0)){
+        matchSource=lines;matchIndex=preview?i:0;
+        searchParts(preview?i-1:0);
+      }
       let text;
       if(fromBits())text=lines[i-1];
       else{
@@ -3280,9 +3444,15 @@
         finalText.scrollLeft=0;
       }
       const number=rowNumber(i,mode);
-      const label='Последний ряд '+number;
+      const label=(preview?'Следующий ряд ':'Последний ряд ')+number;
+      let info='';
+      if(preview){
+        info=searchFrame?' · Ищу совпадения':sourceParts.length?' · '+sourceParts.length+' × '+sourceParts[0].size+' · ряд и позиция '+
+          sourceParts.slice(0,24).map(p=>(p.row+1)+'.'+(p.col+1)).join(' → ')+(sourceParts.length>24?' …':'')
+          :' · Не удалось собрать весь ряд';
+      }
       finalText.setAttribute('aria-label',label);
-      finalText.title=label+' · щёлкните, чтобы выделить всю строку';
+      finalText.title=label+info+' · щёлкните, чтобы выделить всю строку';
       finalLine.lastElementChild.textContent=number;
     }
     // В DOM держим только ряды, попадающие на холст. Биты читаются как в развёртке,
@@ -3290,10 +3460,10 @@
     function placeRowText(canvas,left,width,cy,offset,unit){
       const h=canvas.clientHeight;
       const first=Math.max(1,Math.ceil(offset-cy/unit-.5));
-      const end=Math.min(lines.length,Math.floor(offset+(h-cy)/unit+.5));
+      const end=Math.min(visibleRows(),Math.floor(offset+(h-cy)/unit+.5));
       const size=clamp(Math.floor(unit*.68),11,17);
       Object.assign(rowText.style,{left:left+'px',width:width+'px',top:canvas.offsetTop+'px',
-        height:Math.max(0,Math.min(h,cy+(lines.length+.5-offset)*unit))+'px',fontSize:size+'px'});
+        height:Math.max(0,Math.min(h,cy+(visibleRows()+.5-offset)*unit))+'px',fontSize:size+'px'});
       rowText.style.setProperty('--num-width',String(lines.length).length+'ch');
       let used=0;
       for(let i=first;i<=end;i++){
@@ -3535,7 +3705,7 @@
       const step=Math.max(1,Math.ceil((size+3)/unit));
       const right=w-gutter/2;
       const start=Math.ceil(offset-cy/unit);
-      const end=Math.floor(offset+(h-cy)/unit);
+      const end=Math.min(fromBits()&&openRows?n:Infinity,Math.floor(offset+(h-cy)/unit));
       const live=highlight!==null&&highlight>=first&&highlight<=n;
       const current=slices.hidden?(live?highlight:null):currentSliceRow(first,n);
       const topEdge=panel.classList.contains('ls-full-left')&&w-gutter<windowButtons.getBoundingClientRect().right
@@ -3717,7 +3887,8 @@
         const yCenter=i=>!stack?i:i<1?0:i>n?stack.height+1:stack.centers[i];
         const stackLo=layer??(crop?cut.lo:firstY),stackHi=layer??(crop?cut.hi:lastY);
         const yStart=stack?yCenter(stackLo)-(stack.heights[stackLo]||0):0;
-        const rows=stack?yCenter(stackHi)+(stack.heights[stackHi]||0)-yStart+1:crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:lastY+1-firstY;
+        // При перемещении границы открытые ячейки сохраняют координаты и масштаб.
+        const rows=flat&&fromBits()?lines.length:stack?yCenter(stackHi)+(stack.heights[stackHi]||0)-yStart+1:crop?cut.hi-cut.lo+1:layer!==null?1:kind==='down'?3:split?2:chain?1:lastY+1-firstY;
         const origin=paths[kind]?0.5:split?-0.5:chain?turn*focus:queue||decrement||!stage?0:.5;
         const hoveredKind=kindAt(hoverIndex);
         const highlight=slices.hidden&&hover!==null&&(hoveredKind==='chain')===chain&&(pairMode(hoveredKind))===split?hover:null;
@@ -3767,7 +3938,7 @@
         const bottomInset=Math.min(h*.36,footer);
         const fitH=paths[kind]&&Math.abs(Math.cos(fitPitch))<1e-8?h*.4:h-foot-insetY*(flat?1:2)-bottomInset;
         const sliceRow=independent?currentSliceRow(firstY,n):null;
-        const textWidth=independent&&!rowText.hidden?Math.min((w-gutter)*.48,24+11*(turn+String(n).length)):0;
+        const textWidth=independent&&!rowText.hidden?Math.min((w-gutter)*.48,24+11*(turn+String(lines.length).length)):0;
         const cellWidth=w-gutter-textWidth;
         const fitUnit=Math.min(split?120:70,Math.max(.001,(cellWidth-20)/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)));
         const unit=Math.max(textWidth?15:0,fitUnit*(independent?flatZoom:zoom));
@@ -3928,8 +4099,15 @@
           ctx.fillRect(0,bottom-unit,w-gutter,unit);
           // Если под рядом свободно, поднимаем подпись к нему. При прокрутке
           // и увеличении она остаётся доступна под холстом, вне зоны кнопок.
+          if(!boundary.hidden){
+            edgeY=bottom;rowUnit=unit;
+            const pinned=bottom<insetY||bottom>h;
+            boundary.classList.toggle('ls-pinned',pinned);
+            Object.assign(boundary.style,{top:canvas.offsetTop+(pinned?h:bottom)+'px',width:(w-gutter)+'px'});
+          }
           const gap=h-bottom;
-          const lift=gap>=footer+4?gap-4:0;
+          const required=openRows&&fromBits()?finalLine.offsetHeight:footer;
+          const lift=gap>=required+4&&bottom>=insetY?gap-4:0;
           finalLine.classList.toggle('ls-under-row',!!lift);
           finalLine.style.transform='translateY('+(-lift)+'px)';
         }
@@ -4005,6 +4183,25 @@
         if(solid)drawProjection(ctx,points,faces,unit,ratio,pick,highlight,true);
         if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
         stamp?.finish();
+        if(independent&&sourceParts.length){
+          // Рамка охватывает ровно найденный интервал, включая начальные нули.
+          ctx.save();
+          const edge=Math.min(3,unit*.16);
+          ctx.lineWidth=edge;ctx.strokeStyle='#53ff93';ctx.fillStyle='rgba(25,255,129,.32)';
+          for(const {row,col,size} of sourceParts){
+            const x=cx+(col-lines[row].length/2)*unit;
+            const y=cy+(row+.5-offset)*unit;
+            ctx.fillRect(x,y,size*unit,unit);
+            ctx.strokeRect(x+edge/2,y+edge/2,size*unit-edge,unit-edge);
+            if(unit>12){
+              ctx.save();
+              ctx.strokeStyle='#065031';ctx.lineWidth=1;
+              ctx.strokeRect(x+edge,y+edge,size*unit-2*edge,unit-2*edge);
+              ctx.restore();
+            }
+          }
+          ctx.restore();
+        }
         if(textWidth)ctx.restore();
         if(independent){
           const bottom=cy+(n+.5-offset)*unit;
@@ -4640,6 +4837,8 @@
       if(!query.has('excelTurn'))turn=sharedStep=sourceLimit;
       if(rowIndex===null&&turn===sourceLimit)rowIndex=sourceCount;
     }
+    const savedOpenRows=Number(query?.get('excelOpenRows'));
+    if(sourceRows&&Number.isSafeInteger(savedOpenRows)&&savedOpenRows>0)openRows=savedOpenRows;
     root.closest('dialog')?.addEventListener('close',()=>{stop();observer.disconnect();},{once:true});
     if(standalone){
       if(!useTurns()&&!pairMode(mode))sharedStep=currentStep();
