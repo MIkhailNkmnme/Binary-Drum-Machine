@@ -425,7 +425,7 @@ const kvSpiral=(()=>{
  function syncSingle(){
   const selected=fields[focused];
   syncKeys();
-  const many=triangles.nested?'Вложения ▽':triangles.joined?'Слитно △':triangles.timeline?'История △':triangles.only?(gridMode==='six'?'6 рядов':gridMode?'5 рядов':'4 ряда'):{sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
+  const many=triangles.editing?'Слои':triangles.nested?'Вложения ▽':triangles.joined?'Слитно △':triangles.timeline?'История △':triangles.only?(gridMode==='six'?'6 рядов':gridMode?'5 рядов':'4 ряда'):{sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
    (gridMode==='six'?'6 · +Δ XOR ×2':gridMode?'5 · +Δ ×2':wide==='four'||sourceHidden?'4 окна':'5 окон');
   const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.title||many;
   const tint=!assembly.active()&&selected?selected.tint:'#a0e6ff';
@@ -589,7 +589,7 @@ const kvSpiral=(()=>{
  const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
-  if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden);search.projectionChanged()}
+  if(on!==undefined){syncOverlayPlayer();syncSingle();syncSourceFold(focused,fields[0].section.hidden);search.projectionChanged()}
   schedule();
  });
  const details=mountSpiralInfo(view,byId('sp-details'));
@@ -777,7 +777,15 @@ const kvSpiral=(()=>{
   fold.setAttribute('aria-expanded',String(!compact));
   fold.setAttribute('aria-label',compact?'Развернуть плеер':'Свернуть плеер');
  }
- fold.onclick=()=>compactPlayer(!bar.hasAttribute('data-compact'));
+ let foldedByOverlay=false;
+ function syncOverlayPlayer(){
+  if(triangles.editing&&!bar.hasAttribute('data-compact')){
+   compactPlayer(true);foldedByOverlay=true;
+  }else if(!triangles.editing&&foldedByOverlay){
+   compactPlayer(false);foldedByOverlay=false;
+  }
+ }
+ fold.onclick=()=>{foldedByOverlay=false;compactPlayer(!bar.hasAttribute('data-compact'))};
  function setWide(name,update=true,clean=false){
   if(update&&assembly.active())assembly.toggle();
   cancelTouch();
@@ -878,14 +886,14 @@ const kvSpiral=(()=>{
  zenButton.onclick=()=>toggleZen();
  // Middle click toggles once, before the browser can start auto-scrolling.
  dialog.addEventListener('pointerdown',e=>{
-  if(e.button!==1||e.composedPath()[0].closest('input,textarea,select,a'))return;
+  if(e.button!==1||e.composedPath()[0].closest('input,textarea,select,a,.sp-overlay-sheet'))return;
   e.preventDefault();e.stopPropagation();toggleZen();
  },true);
  dialog.addEventListener('auxclick',e=>{
   if(e.button===1&&!e.composedPath()[0].closest('input,textarea,select,a'))e.preventDefault();
  });
  // Wait for a possible double click (play/pause) before restoring the controls.
- const onField=e=>!e.target.closest('#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,#sp-abcd-panel,#sp-pyramid,.sp-screen,button')&&(zen||e.target.closest('canvas'));
+ const onField=e=>!e.target.closest('.sp-overlay-sheet,#sp-overlay-tools,#hub-bit-lens,#sp-transport,#sp-pendulum,#sp-surround,#sp-details-panel,#sp-assembly,#sp-center-window,#sp-abcd-panel,#sp-pyramid,.sp-screen,button')&&(zen||e.target.closest('canvas'));
  let touchExit=0,lastTap=null,tap=null,ignoreDouble=false;
  const fingers=new Set();
  function cancelTouch(){
@@ -2041,13 +2049,14 @@ const kvSpiral=(()=>{
    const diamond=tile?.alignment==='diamond',last=steps?steps.length-1:0;
    const parity=tile?.parity,origin=tile?.first??0,linear=steps&&!diamond&&!parity;
    for(let y=top;y<bottom;y++){
-    const shift=tile?SpiralTriangles.stripShift(r,y,tile.alignment):0;
-    const edge=linear?r-1-y-origin-shift:0;
-    const end=linear?Math.min(right,edge+(tile.added||steps.length+2*y+1)):right;
+    const row=tile?.rowParity?SpiralTriangles.originalIndex(y,r):y;
+    const shift=tile?SpiralTriangles.stripShift(r,row,tile.alignment):0;
+    const edge=linear?r-1-row-origin-shift:0;
+    const end=linear?Math.min(right,edge+(tile.added||steps.length+2*row+1)):right;
     for(let x=Math.max(left,edge);x<end;x++){
      // Undo the block order before looking up the source cell and its frame.
-     let tx=(parity?SpiralTriangles.originalColumn(x+origin,2*r+last):x+origin)+shift;
-     const ty=diamond?y+SpiralTriangles.columnLift(r,tx,last):y;
+     let tx=(parity?SpiralTriangles.originalIndex(x+origin,2*r+last):x+origin)+shift;
+     const ty=diamond?row+SpiralTriangles.columnLift(r,tx,last):row;
      if(steps){
       const age=SpiralTriangles.stripAge(r,tx,ty,last);
       if(age<0)continue;
@@ -2246,7 +2255,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','316');params.set('grid',cellGrid?'1':'0');
+  params.set('v','317');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2374,6 +2383,7 @@ const kvSpiral=(()=>{
   if(!restoring){search.opened();center.opened(params);paletteEditor.show(params.get('palette')==='1')}
   if(!restoring&&!transfer){
    if(params.get('compact')==='1')compactPlayer(true);
+   syncOverlayPlayer();
    // One clean view for shared phase examples. A tap restores the controls.
    if(params.get('phaseMap')==='full'&&!error&&!assembly.active()){
     const url=new URL(location.href);url.searchParams.set('phaseMap','1');
@@ -2532,6 +2542,7 @@ const kvSpiral=(()=>{
    e.preventDefault();paletteEditor.show(false);return;
   }
   if(target.closest('#sp-palette'))return;
+  if(triangles.editing&&!target.matches('input,textarea,select')&&!target.isContentEditable&&triangles.sheet.keydown(e))return;
   if(e.key==='Escape'&&blink.mode){e.preventDefault();blink.stop();return}
   if(e.key==='Escape'&&screenMode){e.preventDefault();leaveScreenMode();return}
   if(e.key==='Escape'&&center.escape()){e.preventDefault();return}
@@ -2552,7 +2563,7 @@ const kvSpiral=(()=>{
    }
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(sideLayout()||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys,#sp-levels,#sp-pair-filters')){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys,#sp-levels,#sp-pair-filters,#sp-overlay-tools')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}

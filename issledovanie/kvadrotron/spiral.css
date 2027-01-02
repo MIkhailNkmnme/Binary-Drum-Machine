@@ -349,9 +349,9 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:17}
-#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:21}
-#spiral #sp-window-keys :is(#sp-triangle-left,#sp-triangle-right,#sp-triangle-diamond,#sp-triangle-parity){--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
+#spiral #sp-window-keys{--squares:18}
+#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:23}
+#spiral #sp-window-keys :is(#sp-triangle-left,#sp-triangle-right,#sp-triangle-diamond,#sp-triangle-parity,#sp-triangle-row-parity){--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
 #spiral #sp-window-keys #sp-only-triangles{--ink:#ffce88;font-size:min(10px,calc(var(--edge)*.24));line-height:1.35}
 #spiral #sp-window-keys #sp-triangle-nest{--ink:#9cebd2;font-size:min(9px,calc(var(--edge)*.205));line-height:1.5}
 #spiral #sp-window-keys #sp-triangle-joined{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23))}
@@ -727,3 +727,27 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-window-keys #sp-tight-toggle{--ink:#cbb1ff}
 #spiral #sp-window-keys #sp-tight-toggle svg{width:60%;height:60%;pointer-events:none}
 #spiral #sp-window-keys #sp-cross-search{--ink:#8ff0cb;font-size:min(15px,calc(var(--edge)*.38))}
+
+#spiral #sp-window-keys #sp-triangle-overlay{--ink:#ffdb75;font-size:min(10px,calc(var(--edge)*.24));line-height:1.1}
+#spiral .sp-panes.sp-overlay{grid-template:auto minmax(0,1fr)/minmax(0,1fr)!important}
+#spiral .sp-panes.sp-overlay>canvas.sp-overlay-sheet{grid-area:2/1;cursor:grab;touch-action:none}
+#spiral #sp-overlay-tools{
+ grid-area:1/1;display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;max-height:27dvh;overflow:auto;
+ padding:4px 6px;background:#0f2230;color:#b6cede;font:600 12px system-ui;border-bottom:1px solid #35556a
+}
+#spiral #sp-overlay-tools :is(div,label){display:flex;flex-wrap:nowrap;align-items:center;gap:3px;white-space:nowrap}
+#spiral #sp-overlay-tools :is(button,select,input){height:26px;min-width:0;margin:0;font:600 12px system-ui}
+#spiral #sp-overlay-tools :is(select,button,input[type=number]){background:#102a3b;border:1px solid #477087;color:#d7f2ff;padding:1px 6px;border-radius:2px}
+#spiral #sp-overlay-tools button{min-width:26px}
+#spiral #sp-overlay-tools output{min-width:34px;color:#ffdb75;text-align:center}
+#spiral #sp-overlay-tools select{color:#ffdb75}
+#spiral #sp-overlay-tools input[type=number]{width:66px;padding-right:0}
+#spiral #sp-overlay-tools input[type=range]{flex:none;width:90px;accent-color:#ffdb75}
+#spiral #sp-overlay-tools button:enabled:is(:hover,:focus-visible){background:#91e5ff;color:#071923}
+#spiral #sp-overlay-tools button:disabled{opacity:.5}
+@media(max-width:650px){
+ #spiral #sp-overlay-tools{gap:3px 6px;padding:3px}
+ #spiral #sp-overlay-tools :is(select,button,input[type=number]){font-size:11px;padding:1px 3px;height:24px}
+ #spiral #sp-overlay-tools input[type=number]{width:54px}
+ #spiral #sp-overlay-tools input[type=range]{width:70px}
+}

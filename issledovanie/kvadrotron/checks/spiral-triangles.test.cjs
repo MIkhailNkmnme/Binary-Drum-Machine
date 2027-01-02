@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,groupedColumn,originalColumn,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,groupedIndex,originalIndex,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -245,8 +245,8 @@ test('Нечёт / Чёт · порядок столбцов и обратный
  for(const width of [1,2,3,4,7,61,1024,1025]){
   const cols=Array.from({length:width},(_,i)=>i);
   const order=cols.filter(i=>i%2===0).concat(cols.filter(i=>i%2===1));
-  assert.deepEqual(cols.map(i=>originalColumn(i,width)),order);
-  assert.deepEqual(order.map(i=>groupedColumn(i,width)),cols);
+  assert.deepEqual(cols.map(i=>originalIndex(i,width)),order);
+  assert.deepEqual(order.map(i=>groupedIndex(i,width)),cols);
  }
 });
 
@@ -263,6 +263,23 @@ test('Нечёт / Чёт · все сектора и выравнивания �
     for(const start of [0,sx])for(let offset=start;offset<w;offset+=2*sx){
      for(let i=0;i<sx;i++)assert.equal(grouped[dest++],normal[row+offset+i]);
     }
+   }
+  }
+ }
+});
+
+test('Вертикальная чётность · переставляются целые строки, включая двойные клетки и пустоту',()=>{
+ for(const r of [1,2,5,6,15,30,181]){
+  const side=2*r+1,part=positions(side)[1];
+  for(const alignment of ['','left','right','diamond'])for(const horizontal of [false,true]){
+   const w=4*r,source=Uint32Array.from({length:4*side*side},(_,i)=>i+1);
+   const before=new Uint32Array(w*2*r),after=new Uint32Array(before.length);
+   copy(source,before,part,side,2,2,null,alignment,horizontal);
+   copy(source,after,part,side,2,2,null,alignment,horizontal,true);
+   let j=0;
+   for(const start of [0,1])for(let i=start;i<r;i+=2){
+    assert.deepEqual(after.subarray(j,j+2*w),before.subarray(i*2*w,(i+1)*2*w));
+    j+=2*w;
    }
   }
  }
