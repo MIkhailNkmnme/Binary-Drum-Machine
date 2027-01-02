@@ -1734,6 +1734,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:hover {outline:2px solid #80e1cd;outline-offset:-2px}
       &[aria-pressed=true] {outline:3px solid #80e1cd;outline-offset:-3px}
     }
+    & .ls-flat-sources button[data-row-text] {font-size:clamp(8px,1.1vw,10px);letter-spacing:-.03em}
     & .ls-flat-sources button[data-bit-numbers] {
       font-size:18px;user-select:none;
       &:hover {outline:2px solid #80e1cd;outline-offset:-2px}
@@ -1754,6 +1755,26 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & [data-seq-use] {background:#80e1cd;color:#091a24}
       & output,& small[role=alert] {color:#ffc58c}
       & output:empty {display:none}
+    }
+    & .ls-row-text {
+      position:absolute;z-index:1;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#76838b transparent;
+      text-align:left;font:500 14px/1 monospace;color:#c1c1c1;overscroll-behavior:contain;
+      & div {display:flex;gap:.7ch;position:absolute;transform:translateY(-50%);padding:0 5px}
+      & span {width:var(--num-width);text-align:right;color:#969696;user-select:none}
+      & code {font:inherit;white-space:pre;user-select:all;cursor:text}
+    }
+    & .ls-final-line {
+      flex:none;display:flex;align-items:center;min-width:0;height:34px;position:relative;
+      color:#ffacf0;background:#251d32;box-shadow:inset 0 -1px #623b61;
+      & input {
+        flex:1;min-width:0;width:0;height:100%;box-sizing:border-box;user-select:text;cursor:text;
+        font:700 18px/1 monospace;letter-spacing:.07em;color:inherit;background:transparent;
+        text-align:center;border:0;padding:0 6px;
+        &:focus-visible {outline:1px solid #ff83db;outline-offset:-2px}
+      }
+      & span {width:var(--depth-square);font:700 12px monospace;overflow-wrap:anywhere}
+      &.ls-under-row {margin-right:var(--depth-square)}
+      &.ls-under-row span {display:none}
     }
     & .ls-strip-panel {
       display:flex; flex-direction:column; flex:0 0 14%; background:#0a1721;
@@ -1994,6 +2015,14 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & .ls-direction:has([data-play]) {flex-wrap:nowrap}
     }
     & .depth-tray{flex:none;max-height:37dvh;overflow:auto}
+    & .depth-scale {
+      position:fixed;z-index:7;padding:0;width:var(--depth-square);background:transparent;
+      border:none;--window-color:#ccadff;
+      &[hidden] {display:none!important}
+      & .ls-direction {flex-direction:column-reverse;flex-wrap:nowrap;gap:2px}
+      & button {outline:1px solid var(--window-color);outline-offset:-1px}
+      & button:focus-visible {outline:2px solid #fff;outline-offset:-2px}
+    }
     & .depth-view-toggle, & .depth-view-box {
       box-sizing:border-box; background:transparent; border:0;
       width:var(--depth-square);

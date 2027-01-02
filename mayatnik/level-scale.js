@@ -865,6 +865,7 @@
   const rowPaint=rowRGB.map(rgb=>'#'+rgb.toString(16).padStart(6,'0'));
   const rowFill=(row,bit)=>rowPaint[2*(row&1)+(bit&1)];
   const rowInk=bit=>bit&1?'#081824':'#ffffff';
+  const finalRowColor='#ff83db';
 
   // При наклоне один куб закрывает части нескольких других. Каждый пиксель
   // задаёт луч. Пересекаем его с силуэтом куба один раз, а не с каждой гранью.
@@ -923,7 +924,7 @@
       const edge=unit>=5&&(k%w===0||front[k-1]!==id||front[k-w]!==id||
         k%w===w-1||!front[k+1]||!front[k+w]);
       const point=points[id-1];
-      const rgb=solid?(edge?point.edge:point.rgb):
+      const rgb=edge&&point.finalRow?0xff83db:solid?(edge?point.edge:point.rgb):
         rowOffset!==null?(edge?0x081824:rowRGB[2*((point.i+rowOffset)&1)+bit]):point.i===highlight?(edge?0x66e2ff:0x156986):bit?(edge?0x66d4a6:0x155746):(edge?0x3d6175:0x193042);
       data[4*k]=rgb>>16;data[4*k+1]=(rgb>>8)&255;data[4*k+2]=rgb&255;data[4*k+3]=255;
     }
@@ -1087,7 +1088,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1339</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1340</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1204,7 +1205,9 @@
         const right=flatColumn.getBoundingClientRect().right;
         const overlap=left<right&&left+width>right-showStrip.offsetWidth;
         showStrip.style.bottom=(overlap?player.offsetHeight+2:0)+'px';
-        const overBits=numbered&&left<right-showStrip.offsetWidth;
+        const coversFlat=left<right-showStrip.offsetWidth;
+        finalLine.style.marginBottom=(!stripOpen&&builder.hidden&&coversFlat?player.offsetHeight+2:0)+'px';
+        const overBits=numbered&&coversFlat;
         slices.style.setProperty('--strip-inset',(overBits?player.offsetHeight+2:0)+'px');
       }
       if(playerDrag)schedule();
@@ -1493,9 +1496,13 @@
       <button type="button" data-seq-edit title="Своя последовательность, генератор или строки из поиска">Своя</button>
       <button type="button" data-seq-build title="Построение строк" aria-label="Построение строк">Постр.</button>
       <button type="button" data-bit-numbers aria-label="Показать номера битов" title="Номера битов · сверху сквозной номер, снизу строка и позиция слева. Наведите на бит для подробностей.">№</button>
+      <button type="button" data-row-text aria-label="Показать текст рядов" title="Номер и биты каждого ряда справа от ячеек · колесо над текстом прокручивает ряды">Текстъ</button>
       <button type="button" data-row-colors aria-label="Цвет битов по чётности ряда" title="Цвет по рядам · нечётные голубые, чётные оранжевые. Нули тёмные, единицы яркие.">
         <span aria-hidden="true">0</span><span aria-hidden="true">1</span><span aria-hidden="true">0</span><span aria-hidden="true">1</span>
       </button>`;
+    const textToggle=sources.querySelector('[data-row-text]');
+    let showRowText=query?.get('excelRowText')==='1';
+    textToggle.onclick=()=>{showRowText=!showRowText;refresh();save()};
     const rowColors=sources.querySelector('[data-row-colors]');
     [...rowColors.children].forEach((cell,i)=>{
       cell.style.background=rowFill(i<2?1:2,i);
@@ -1640,6 +1647,24 @@
       previousStep=null;onlyRow=false;rowIndex=null;cutEnd=null;tools3d.clearCut();refresh();save();
     };
     const flatColumn=columns[0].section;
+    const finalLine=document.createElement('label');
+    finalLine.className='ls-final-line';
+    finalLine.hidden=true;
+    finalLine.innerHTML='<input type="text" readonly spellcheck="false" autocomplete="off"><span></span>';
+    const finalText=finalLine.firstElementChild;
+    finalText.onmousedown=e=>{if(e.button===0)e.preventDefault()};
+    finalText.onclick=()=>{finalText.focus();finalText.select()};
+    const rowText=document.createElement('div');
+    rowText.className='ls-row-text';
+    rowText.hidden=true;
+    rowText.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY||tools3d.state.locked)return;
+      e.preventDefault();
+      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvases[0].clientHeight:1);
+      flatPan=boundFlatPan(flatPan-delta/canvases[0].clientHeight);
+      schedule();save();
+    },{passive:false});
+    flatColumn.append(rowText,finalLine);
     const counter=input.closest('.ls-count'),countSlot=document.createComment('Чисел');
     counter.before(countSlot);
     // В построении изменяется только заготовка. В развёртку попадают подтверждённые ряды.
@@ -1795,7 +1820,7 @@
       schedule();save();
     },{passive:false});
     let flatZoom=clamp(Number(query?.get('excelFlatZoom'))||1,.25,20);
-    let flatPan=clamp(Number(query?.get('excelFlatPan'))||0,-10,10),flatHalfHeight=0;
+    let flatPan=Number(query?.get('excelFlatPan'))||0,flatHalfHeight=0;
     // Крайние ряды могут дойти до середины окна. Ось X остаётся по центру.
     const boundFlatPan=pan=>clamp(pan,-flatHalfHeight*flatZoom,flatHalfHeight*flatZoom);
     function zoomFlat(from,pan,anchor,next){
@@ -2165,6 +2190,7 @@
       if(sliceDirection<0)q.set('excelSliceView','bottom');else q.delete('excelSliceView');
       if(sliceShare!==14)q.set('excelSliceHeight',sliceShare);else q.delete('excelSliceHeight');
       if(!layerOpen)q.set('excelLayerOpen','0');else q.delete('excelLayerOpen');
+      if(showRowText)q.set('excelRowText','1');else q.delete('excelRowText');
       if(colorRows)q.set('excelRowColors','1');else q.delete('excelRowColors');
       if(numbered)q.set('excelBitNumbers','1');else q.delete('excelBitNumbers');
       if(!stripOpen)q.set('excelStripOpen','0');else q.delete('excelStripOpen');
@@ -2384,11 +2410,11 @@
       }
       return lastStack={n,k,bitRows,centers,heights,height,flat,reach};
     }
-    function ruleCells(i,d,emit,ones=true){
+    function ruleCells(i,d,emit,ones=true,trace=showTrace){
       const r=(1<<d)-1;
       for(let j=-r;j<=r;j++){
         const trail=j!==0&&!(j&1),value=ruleDigit(i,d,j);
-        if(trail&&!showTrace||!ones&&value===1)continue;
+        if(trail&&!trace||!ones&&value===1)continue;
         emit(i,j,trail,value);
       }
     }
@@ -2503,6 +2529,11 @@
       const all=mode==='all',split=pairMode(mode),phases=phaseNames();
       const unfolded=isSpiral(mode);
       sources.hidden=!unfolded;
+      textToggle.hidden=!fromBits();
+      textToggle.setAttribute('aria-pressed',String(showRowText));
+      rowText.hidden=!fromBits()||!showRowText;
+      finalLine.hidden=!unfolded;
+      if(unfolded)syncFinalLine(n);
       bitNumbers.setAttribute('aria-pressed',String(numbered));
       rowColors.setAttribute('aria-pressed',String(colorRows));
       if(unfolded&&counter.parentElement!==flatColumn)flatColumn.append(counter);
@@ -2598,7 +2629,9 @@
     }
     const [a,b,q,t,f]=String(query?.get('excelCamera')||'').split(',').map(Number);
     let [yaw,pitch]=Number.isFinite(a)&&Number.isFinite(b)?[a,clamp(b,-Math.PI/2,Math.PI/2)]:views.iso;
-    let zoom=q>=1&&q<=20?q:1,showTrace=mode==='stairs'?t===1:t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
+    const minZoom=.1,maxZoom=20;
+    let zoom=q>=minZoom&&q<=maxZoom?q:1,showTrace=mode==='stairs'?t===1:t!==0,focus=f>=0&&f<=1?f:.5,hover=null,drag=null,frame=0,timer=0;
+    if(zoom<1)focus=.5;
     // Пример с лестницей открывается только с концами. Не меняем след в других режимах.
     let otherTrace=mode==='stairs';
     const motionButton=get('[data-motion]');
@@ -2978,7 +3011,7 @@
     }
     // У шкал и поля «Ряд» одна нумерация. Координаты в CSS-пикселях.
     // Одна и та же пара симметричных клеток для 3D, развёртки и срезов.
-    function pairedCells(kind,i,moved,first,emit,includeOnes=showSpiralOnes){
+    function pairedCells(kind,i,moved,first,emit,includeOnes=showSpiralOnes,trace=showTrace){
       if(fromBits()){
         const bits=lines[i-1],mid=Math.floor(bits.length/2),odd=bits.length%2;
         if(odd)emit(i,0,false,+bits[mid]);
@@ -2988,16 +3021,16 @@
         }
         return;
       }
-      if(rulesActive())return ruleCells(i,moved,emit,includeOnes);
+      if(rulesActive())return ruleCells(i,moved,emit,includeOnes,trace);
       if(numberCross()){
         const {splits,parts,pairs,value,half}=crossStep(i,moved);
         for(let z=1-parts;z<parts;z+=2){
           const c=z*half;
-          if(z>1-parts&&(showTrace||z===1))emit(i,c-half,z!==1,0);
+          if(z>1-parts&&(trace||z===1))emit(i,c-half,z!==1,0);
           if(includeOnes||value!==1||!c)emit(i,c,false,value);
           for(let j=Math.max(1,first-splits);j<=pairs;j++){
             const d=2*j;
-            if(showTrace){
+            if(trace){
               emit(i,c-d+1,true,0);
               emit(i,c+d-1,true,0);
             }
@@ -3230,7 +3263,53 @@
       ctx.fillText(address.row+'·'+address.col,x,y+dy,unit*.89);
       ctx.restore();
     }
-    function drawStrip(i){
+    // Последний ряд определяется переносом и счётчиком, независимо от выбора и фильтров.
+    function syncFinalLine(i){
+      let text;
+      if(fromBits())text=lines[i-1];
+      else{
+        const cells=[],moved=Math.min(turn,rowEnd(i,mode));
+        const add=(id,k,trail,value)=>cells.push({x:decrementPoint(id,k,true,mode).x,value:trail?value%2:value});
+        if(mirroredSnake(mode))pairedCells(mode,i,moved,1,add,true,true);
+        else for(let k=0;k<=moved;k++)add(i,k,k<moved,i-k);
+        const values=cells.sort((a,b)=>a.x-b.x).map(cell=>cell.value);
+        text=values.join(values.some(v=>v>1)?' ':'');
+      }
+      if(finalText.value!==text){
+        finalText.value=text;
+        finalText.scrollLeft=0;
+      }
+      const number=rowNumber(i,mode);
+      const label='Последний ряд '+number;
+      finalText.setAttribute('aria-label',label);
+      finalText.title=label+' · щёлкните, чтобы выделить всю строку';
+      finalLine.lastElementChild.textContent=number;
+    }
+    // В DOM держим только ряды, попадающие на холст. Биты читаются как в развёртке,
+    // независимо от знака оси в 3D и скрытия нулей или единиц.
+    function placeRowText(canvas,left,width,cy,offset,unit){
+      const h=canvas.clientHeight;
+      const first=Math.max(1,Math.ceil(offset-cy/unit-.5));
+      const end=Math.min(lines.length,Math.floor(offset+(h-cy)/unit+.5));
+      const size=clamp(Math.floor(unit*.68),11,17);
+      Object.assign(rowText.style,{left:left+'px',width:width+'px',top:canvas.offsetTop+'px',
+        height:Math.max(0,Math.min(h,cy+(lines.length+.5-offset)*unit))+'px',fontSize:size+'px'});
+      rowText.style.setProperty('--num-width',String(lines.length).length+'ch');
+      let used=0;
+      for(let i=first;i<=end;i++){
+        let line=rowText.children[used++];
+        if(!line){
+          line=document.createElement('div');
+          line.append(document.createElement('span'),document.createElement('code'));
+          rowText.append(line);
+        }
+        line.style.top=(cy+(i-offset)*unit)+'px';
+        if(line.firstChild.textContent!==String(i))line.firstChild.textContent=i;
+        if(line.lastChild.textContent!==lines[i-1])line.lastChild.textContent=lines[i-1];
+      }
+      while(rowText.childElementCount>used)rowText.lastChild.remove();
+    }
+    function drawStrip(i,n){
       const w=stripScroll.clientWidth;
       if(!stripOpen||!w)return;
       const number=rowNumber(i,mode),moved=Math.min(turn,rowEnd(i,mode));
@@ -3276,7 +3355,7 @@
         if(x+unit<0)continue;
         if(x>w)break;
         ctx.fillStyle=colorRows?rowFill(number,p.digit):p.fill;ctx.fillRect(x,y,unit,unit);
-        ctx.strokeStyle='#be8414';ctx.strokeRect(x+.5,y+.5,unit-1,unit-1);
+        ctx.strokeStyle=i===n?finalRowColor:'#be8414';ctx.strokeRect(x+.5,y+.5,unit-1,unit-1);
         ctx.fillStyle=colorRows?rowInk(p.digit):'#081824';
         if(numbered)drawBitLabel(ctx,x+unit/2,h/2,unit,p.digit,bitAddress(i,p.x));
         else ctx.fillText(p.digit,x+unit/2,h/2,unit*.86);
@@ -3286,7 +3365,7 @@
       if(slices.hidden&&slicePanel.hidden)return;
       const first=Number(mirroredSnake(mode)),current=currentSliceRow(first,n);
       if(!slices.hidden){
-        drawStrip(current);
+        drawStrip(current,n);
       }
       if(slicePanel.hidden)return;
       positionLayer();
@@ -3347,6 +3426,10 @@
         ctx.globalAlpha=colorRows||row===current?1:sliceDepth ? .64 : .38;
         ctx.fillStyle=colorRows?rowFill(rowNumber(row,mode),shade):sliceDepth?(result?'#146354':'#203849'):color;
         ctx.fillRect(u-unit/2+gap/2,v-unit/2+gap/2,Math.max(1,unit-gap),Math.max(1,unit-gap));
+        if(row===n&&unit>=5){
+          ctx.strokeStyle=finalRowColor;ctx.lineWidth=Math.min(2,unit/5);
+          ctx.strokeRect(u-unit/2+1,v-unit/2+1,unit-2,unit-2);
+        }
         if(unit>=10){
           ctx.fillStyle=colorRows?rowInk(shade):sliceDepth?(result?'#dcfff0':'#a4c8de'):light?'#d9ffef':'#071922';
           ctx.fillText(String(result),u,v,unit*(sliceArrows&&row===current ? .55 : .87));
@@ -3504,6 +3587,12 @@
         const a=Math.round(yAt(i-.5)),b=Math.round(yAt(i+.5));
         ctx.fillRect(w-gutter,a,gutter,b-a);
       }
+      if(!slices.hidden){
+        ctx.fillStyle='#643253';
+        ctx.fillRect(w-gutter,yAt(n-.5),gutter,unit);
+        ctx.fillStyle=finalRowColor;
+        ctx.fillRect(w-gutter,yAt(n+.5)-1,gutter,2);
+      }
       ctx.font='600 '+size+'px monospace';
       // Сохраняем равный шаг и у выбранной строки. Стрелка лежит под подписями.
       const anchor=current!==null&&current>=start&&current<=end?current:first;
@@ -3527,7 +3616,7 @@
           ctx.strokeText(rowNumber(i,kind),right,pos,gutter-3);
         }
         const real=i>=first&&i<=n;
-        ctx.fillStyle=underArrow?'#ffffff':marked?'#ffcb54':real?'#98b9cb':'#7897ab';
+        ctx.fillStyle=underArrow?'#ffffff':marked?'#ffcb54':i===n&&!slices.hidden?finalRowColor:real?'#98b9cb':'#7897ab';
         ctx.fillText(rowNumber(i,kind),right,pos,gutter-3);
         if(real)ticks.push({i,pos});
       }
@@ -3670,26 +3759,37 @@
         const height=Math.max(1,rows)*Math.cos(fitPitch)+2*Math.abs(Math.sin(fitPitch))*(rx*fs+rz*fc);
         const insetY=flat&&fullLeft?Math.min(h*.25,brand.offsetHeight)
           :inField&&index===1?Math.min(h*.25,Math.max(player.offsetHeight,fieldTools.offsetTop+toolbar.offsetHeight+6)):0;
-        const fitH=paths[kind]&&Math.abs(Math.cos(fitPitch))<1e-8?h*.4:h-foot-insetY*(flat?1:2);
         const gutter=flat&&spiral&&w>=80?get('[data-seq-edit]').offsetWidth:0;
         const independent=flat&&!slices.hidden;
+        // Под вписанным полем оставляем место для записи и нижнего ряда кнопок.
+        const toolRows=independent&&w-gutter<counter.offsetWidth+(textToggle.hidden?5:6)*(gutter+2)+4?2:1;
+        const footer=independent?finalLine.offsetHeight+toolRows*(gutter+2)+4:0;
+        const bottomInset=Math.min(h*.36,footer);
+        const fitH=paths[kind]&&Math.abs(Math.cos(fitPitch))<1e-8?h*.4:h-foot-insetY*(flat?1:2)-bottomInset;
         const sliceRow=independent?currentSliceRow(firstY,n):null;
-        const unit=Math.min(split?120:70,Math.max(.001,(w-20-gutter)/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)))*(independent?flatZoom:zoom);
+        const textWidth=independent&&!rowText.hidden?Math.min((w-gutter)*.48,24+11*(turn+String(n).length)):0;
+        const cellWidth=w-gutter-textWidth;
+        const fitUnit=Math.min(split?120:70,Math.max(.001,(cellWidth-20)/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)));
+        const unit=Math.max(textWidth?15:0,fitUnit*(independent?flatZoom:zoom));
         const offset=stack?yStart+(rows-1)*(layer===null?focus:.5):layer??(split?(rows-1)/2:(crop?cut.lo:firstY)+(independent?.5:focus)*(rows-1));
         const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot,focus);
         const basis=scene?.vectors||axes;
-        let [cx,cy]=scene?.center||[(w-gutter)/2,mainH/2];
+        let [cx,cy]=scene?.center||[cellWidth/2,mainH/2];
         if(independent){
           flatHalfHeight=(rows-1)*unit/(2*h*flatZoom);
           flatPan=boundFlatPan(flatPan);
-          cy+=flatPan*h+insetY/2;
+          cy+=flatPan*h+(insetY-bottomInset)/2;
+          if(textWidth){
+            const left=Math.min(cellWidth,cx+turn*unit/2+7);
+            placeRowText(canvas,left,w-gutter-left,cy,offset,unit);
+          }
         }else if(flat){
           cx+=tools3d.state.panX*w;
           cy+=tools3d.state.panY*h;
         }
         const faces=cubeFaces(basis,unit);
         const points=[],pick=picks[index]=[];
-        pick.viewport={w:w-gutter,h:mainH,top:foot};
+        pick.viewport={w:w-gutter,h:mainH,top:independent?(insetY-bottomInset)/2:foot};
         const paired=mirroredSnake(kind);
         // On an axial view a trail and a number may share the entire face.
         // Keep the nearest number, or a bit if only trails occupy this ray.
@@ -3716,6 +3816,7 @@
           const py=cy+(basis[0][1]*u+basis[1][1]*v+basis[2][1]*z)*unit;
           if(px<-unit||px>w+unit||py<-unit||py>h+unit)return;
           const point={px,py,d:(s*u+c*z)*cp-v*sp,i,trail,value};
+          if(spiral&&!slices.hidden&&i===n&&!zeroY)point.finalRow=true;
           if(independent&&numbered)point.flatX=x;
           if(paired&&!zeroY&&chessActive()&&!xor)point.chess=chessColor(i,row);
           if(xor)point.bit=chain?+chainBit(i):trail&&kind!=='parity'&&!decrement?0:value&1;
@@ -3811,19 +3912,35 @@
           ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(0,clamp(startY,1,h-1));
           ctx.lineTo(x,edge.py);ctx.stroke();ctx.restore();
         }
+        const planeRow=scene&&spiral&&!slicePanel.hidden?currentSliceRow(Number(paired),n):null;
+        const planeY=planeRow===null?null:yCenter(planeRow)-sliceDirection*((stack?.heights[planeRow]||0)+.5);
         const tinted=colorRows&&!slices.hidden&&spiral;
         if(through&&!rays){
           drawProjection(ctx,points,faces,unit,ratio,pick,spiral?highlight:null,false,tinted?rowNumber(0,kind):null);
           if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
-          connectRow();scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
+          connectRow();scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null),planeY);
           continue;
         }
         if(gutter)drawRowBands(ctx,unit,w-gutter,h,offset,cy);
+        if(independent){
+          const bottom=cy+(n+.5-offset)*unit;
+          ctx.fillStyle='rgba(255,131,219,.14)';
+          ctx.fillRect(0,bottom-unit,w-gutter,unit);
+          // Если под рядом свободно, поднимаем подпись к нему. При прокрутке
+          // и увеличении она остаётся доступна под холстом, вне зоны кнопок.
+          const gap=h-bottom;
+          const lift=gap>=footer+4?gap-4:0;
+          finalLine.classList.toggle('ls-under-row',!!lift);
+          finalLine.style.transform='translateY('+(-lift)+'px)';
+        }
         const solid=simple&&!flat;
         const palette=solid?new Map():null;
         function rgb(color){
           if(!palette.has(color))palette.set(color,parseInt(color.slice(1),16));
           return palette.get(color);
+        }
+        if(textWidth){
+          ctx.save();ctx.beginPath();ctx.rect(0,0,cellWidth,h);ctx.clip();
         }
         if(tinted)for(const face of faces)face.light=1;
         if(!solid&&unit<3)pick.tiny=points;
@@ -3849,7 +3966,7 @@
             ctx.fillStyle=fill;
             ctx.fillRect(px-unit/2,py-unit/2,Math.max(1,unit),Math.max(1,unit));continue;
           }
-          const stroke=tinted?(inSlice||selected?'#ffde77':'#081824'):inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
+          const stroke=point.finalRow&&!flat?finalRowColor:tinted?(inSlice||selected?'#ffde77':'#081824'):inSlice?(over?'#238aa1':'#be8414'):selected?'#ffcb54':over?'#cefbff':active?'#fff2bd':one?'#66d4a6':trail?'#3d6175':'#081824';
           if(unit>=10){
             point.ink=tinted?rowInk(digit):point.chess||inSlice||over?'#081824':one?'#d0ffe0':trail?'#9eb9ca':active||base||snake?'#101820':'#ffffff';
             point.digit=xor?String(point.bit):chain?chainBit(i):trail?String(+one):String(value);
@@ -3859,8 +3976,9 @@
             point.edge=rgb(stroke);
             continue;
           }
-          const alpha=!tinted&&!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
-          if(stamp){stamp(px,py,fill,stroke,active?1.6:.75,alpha);continue}
+          const alpha=!point.finalRow&&!tinted&&!over&&!xor&&trail&&!flat ? (kind==='parity'||decrement ? .78:.45) : 1;
+          const lineWidth=point.finalRow&&!flat?Math.min(2,unit/4):active?1.6:.75;
+          if(stamp){stamp(px,py,fill,stroke,lineWidth,alpha);continue}
           const path=new Path2D();
           ctx.globalAlpha=alpha;
           let tx=0,ty=0;
@@ -3874,7 +3992,7 @@
             ctx.fillStyle=fill;ctx.fill(poly);
             ctx.fillStyle='rgba(0,8,18,'+(flat?0:1-face.light)+')';ctx.fill(poly);
             ctx.strokeStyle=stroke;
-            ctx.lineWidth=active?1.6:.75;ctx.stroke(poly);
+            ctx.lineWidth=lineWidth;ctx.stroke(poly);
           }
           if(unit>=10){
             ctx.fillStyle=point.ink;
@@ -3887,9 +4005,15 @@
         if(solid)drawProjection(ctx,points,faces,unit,ratio,pick,highlight,true);
         if(frontInset)drawFront(ctx,cells,rows,w,h,mainH,pick,highlight);
         stamp?.finish();
+        if(textWidth)ctx.restore();
+        if(independent){
+          const bottom=cy+(n+.5-offset)*unit;
+          ctx.fillStyle=finalRowColor;
+          ctx.fillRect(0,bottom-1,w-gutter,2);
+        }
         if(gutter)guideY=drawRowScale(ctx,pick,kind,n,firstY,unit,offset,cy,gutter,w,h,highlight,points);
         else connectRow();
-        scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null));
+        scene?.overlay(layer??(spiral&&rowKind===kind?rowIndex:null),planeY);
       }
       tools3d.placeView();
       drawSlices(n);
@@ -4015,11 +4139,20 @@
       else tools3d.setView(...views[button.dataset.view]);
     };
     get('[data-fit-depth]').onclick=()=>{zoom=1;focus=.5;tools3d.refit();tools3d.reset();schedule();save();};
-    const tools3d=window.createLevelDepthControls({panel,query,save,schedule,
+    function zoomBy(factor,u=0,v=0){
+      const next=clamp(zoom*factor,minZoom,maxZoom);
+      const state=tools3d.state;
+      if(state.locked||zoom===next)return;
+      state.panX=zoomAt(state.panX,u,next/zoom);
+      state.panY=zoomAt(state.panY,v,next/zoom);
+      zoom=next;
+      focus=zoom<=1?.5:clamp(focus,.5/zoom,1-.5/zoom);
+    }
+    const tools3d=window.createLevelDepthControls({panel,query,save,schedule,zoomBy,minZoom,maxZoom,
       read:()=>({yaw,pitch,zoom,flat:mode==='flat',n:depthSettings().n}),
       update:p=>{
         yaw=p.yaw??yaw;pitch=p.pitch??pitch;zoom=p.zoom??zoom;
-        focus=clamp(p.focus??focus,.5/zoom,1-.5/zoom);schedule();
+        focus=zoom<=1?.5:clamp(p.focus??focus,.5/zoom,1-.5/zoom);schedule();
       },
       clearLayer:()=>{cutEnd=null;onlyRow=false;syncRowSelection(depthSettings().n);lastSlice='';}
     });
@@ -4252,7 +4385,8 @@
       return base(y-top<bottom-y?'t':'b',(x-left)/Math.max(1,right-left));
     }
     function placeEdgeButtons(){
-      const occupied=[brand,windowButtons,player,get(".depth-view-stack"),get("[data-fit-depth]")].map(el=>el.getBoundingClientRect());
+      const occupied=[brand,windowButtons,player,get(".depth-view-stack"),get(".depth-scale"),get("[data-fit-depth]")].map(el=>el.getBoundingClientRect());
+      if(!finalLine.hidden)occupied.push(finalLine.getBoundingClientRect());
       const pinned=[];
       for(const item of edgeItems.values()){
         const {el,id}=item;
@@ -4336,6 +4470,7 @@
     edgeButton(counter,'count',flatField,base('b',.5));
     edgeButton(bitNumbers,'bitnums',flatField,base('b',.32));
     edgeButton(rowColors,'rowcolors',flatField,base('b',.32));
+    edgeButton(textToggle,'rowtext',flatField,base('b',.68));
     function edgeGroup(selector,prefix,area){
       panel.querySelectorAll(selector).forEach((el,i)=>edgeButton(el,prefix+i,area));
     }
@@ -4476,11 +4611,7 @@
           const next=clamp(flatZoom*factor,.25,20);
           zoomFlat(flatZoom,flatPan,v,next);
         }else{
-          const next=clamp(zoom*factor,1,20);
-          const state=tools3d.state;
-          state.panX=zoomAt(state.panX,u,next/zoom);
-          state.panY=zoomAt(state.panY,v,next/zoom);
-          zoom=next;schedule();
+          zoomBy(factor,u,v);schedule();
         }
         save();
       },{passive:false});

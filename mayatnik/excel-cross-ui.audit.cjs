@@ -174,6 +174,82 @@ async function check() {
     }
     assert.deepEqual(errors,[]);
     console.log('OK · Своя, оси по рядам и общая, F5, четыре оттенка, XOR, возврат пикселей и шесть ширин');
+    await p.setViewportSize({width:1440,height:900});
+    const finalText=p.locator('.ls-final-line input');
+    const finalRow=async (row,text)=>{
+      await settle();
+      assert.equal(await finalText.getAttribute('aria-label'),'Последний ряд '+row);
+      assert.equal(await finalText.inputValue(),text);
+      assert(await finalText.isEditable()===false);
+      await finalText.click();
+      assert.equal(await finalText.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),text);
+    };
+    await load('v=1340&excelBits=0110.00101.010001&excelTurn=4&excelCross=1&excelOnes=1&excelRowColors=1&excelLayerOpen=0');
+    await finalRow(5,'0001');
+    const hasEdge=sel=>p.locator(sel).evaluate(c=>{
+      const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      for(let i=0;i<bytes.length;i+=4)if(bytes[i]===255&&bytes[i+1]===131&&bytes[i+2]===219)return true;
+      return false;
+    });
+    assert(await hasEdge(flat));assert(await hasEdge(volume));
+    await click('spiral-ones');await finalRow(5,'0001');
+    await click('spiral-ones');await move(3);await finalRow(6,'001');
+    await el('numbers').fill('2');await el('numbers').press('Tab');await finalRow(4,'101');
+    await p.reload();await finalRow(4,'101');
+    await click('xor-mode');await settle();assert(await hasEdge(volume));
+    await p.setViewportSize({width:390,height:844});
+    const long='00101'.repeat(50);
+    await load('v=1340&excelBits='+long+'&excelTurn=250&excelStripOpen=0&excelLayerOpen=0');
+    await finalRow(1,long);
+    await move(5);await finalRow(50,'00101');
+    await load('v=1340&excelBits=11.00&excelTurn=2&excelFlatZoom=20&excelLayerOpen=0');
+    await finalRow(2,'00');
+    await load('v=1340&excelCross=1&excelTurn=2&excelRules=1Z1X');
+    await finalRow(34,'8 1 8 0 8 1 8');
+    await move(5);assert.match(await finalText.inputValue(),/^[01]{63}$/);
+    assert.deepEqual(errors,[]);
+    console.log('OK · последний ряд, текст, выделение, перенос, счётчик, фильтры, F5 и XOR');
+    await p.setViewportSize({width:1440,height:900});
+    await load('v=1340&excelBits=0110.00101.010001&excelTurn=4&excelCross=1&excelOnes=1&excelRowColors=1&excelLayerOpen=0');
+    await click('row-text');await settle();
+    const lines=()=>p.locator('.ls-row-text div').evaluateAll(nodes=>nodes.map(node=>[node.firstChild.textContent,node.lastChild.textContent]));
+    const expected=[['1','0110'],['2','0'],['3','0101'],['4','01'],['5','0001']];
+    assert.deepEqual(await lines(),expected);
+    await click('spiral-ones');await settle();assert.deepEqual(await lines(),expected);
+    await p.reload();await settle();assert.deepEqual(await lines(),expected);
+    await click('spiral-ones');await click('row-text');await settle();
+    assert(await p.locator('.ls-row-text').isHidden());
+    const plane=()=>p.locator(volume).evaluate(c=>{
+      const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let min=c.height,max=-1;
+      for(let k=0;k<rgba.length;k+=4)if(rgba[k]===101&&rgba[k+1]===238&&rgba[k+2]===250){
+        const y=Math.floor(k/4/c.width);
+        min=Math.min(min,y);max=Math.max(max,y);
+      }
+      return max<0?null:(min+max)/2;
+    });
+    assert.equal(await plane(),null);
+    await click('layer-toggle');await settle();
+    const topY=await plane();assert.notEqual(topY,null);
+    await click('slice-side');await settle();assert((await plane())>topY);
+    await click('layer-toggle');await settle();assert.equal(await plane(),null);
+    const zoom=p.locator('.depth-scale');
+    const area=await p.locator(volume).boundingBox(),control=await zoom.boundingBox();
+    assert(Math.abs(area.y+area.height/2-control.y-control.height/2)<1);
+    assert(Math.abs(area.x+area.width-control.x-control.width-5)<1);
+    await p.locator('[data-zoom="-1"]').click();await settle();
+    assert.equal(await el('home').textContent(),'83%');
+    await p.reload();await settle();assert.equal(await el('home').textContent(),'83%');
+    await p.locator('[data-zoom="1"]').click();await settle();
+    assert.equal(await el('home').textContent(),'100%');
+    await p.locator(volume).hover();await p.mouse.wheel(0,100);
+    await p.waitForFunction(()=>document.querySelector('[data-home]').textContent==='83%');
+    await p.locator('[data-zoom="-1"]').evaluate(b=>{for(let i=0;i<20;i++)b.click()});
+    await settle();assert.equal(await el('home').textContent(),'10%');
+    await p.reload();await settle();assert.equal(await el('home').textContent(),'10%');
+    await click('home');await settle();assert.equal(await el('home').textContent(),'100%');
+    assert.deepEqual(errors,[]);
+    console.log('OK · текст рядов, плоскость сверху и снизу, масштаб кнопками и колесом, 10%, F5');
   } finally { await browser.close(); }
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,6 +1,6 @@
 // Панель общей камеры и сечений для окон Excel · 3D.
 'use strict';
-window.createLevelDepthControls=function({panel,query,save,schedule,read,update,clearLayer}){
+window.createLevelDepthControls=function({panel,query,save,schedule,read,update,clearLayer,zoomBy,minZoom,maxZoom}){
   const $=s=>panel.querySelector(s),bar=$('.ls-depth-tools'),body=$('.ls-depth-body');
   const axes='XYZ',colors=['#ff897e','#7ee8ac','#79c7ff'],halfPi=Math.PI/2;
   const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
@@ -25,7 +25,13 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     '<span class="depth-speed"><input type="number" data-speed value="0" min="-360" max="360" aria-label="Скорость вращения в градусах в секунду" title="Скорость вращения, °/с · верх — больше, низ — меньше"></span>'+
     button('data-lock','Замок','Закрепить ракурс, положение и масштаб'));
   const size=group(button('data-zoom="-1"','−','Уменьшить')+button('data-home','100%','Исходный объёмный вид')+button('data-zoom="1"','+','Увеличить'));
-  view.append(views,extra,rotation,size);
+  view.append(views,extra,rotation);
+  const zoomBox=group('','depth-line depth-scale');
+  zoomBox.hidden=true;
+  zoomBox.setAttribute('role','group');
+  zoomBox.setAttribute('aria-label','Масштаб 3D');
+  zoomBox.append(size);panel.append(zoomBox);
+  const [minus,home,plus]=size.children;
   const cut=group('','depth-line depth-section');
   const selector=group([...axes].map((a,i)=>button('data-normal="'+i+'"',a,'Сечение поперёк '+a)).join(''));
   const bounds=group('','cut-bounds'),slider=group('','cut-slider');
@@ -248,17 +254,19 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     state.panY=clamp(initial+pixels/map.h,map.minY,map.maxY);
     schedule();
   }
-  view.addEventListener('click',e=>{
+  function cameraAction(e){
     const d=e.target.closest('button')?.dataset;if(!d)return;
     if('spin' in d)return auto();
     if('view' in d)return;
     if('lock' in d){stop();state.locked=!state.locked;}
     if('oblique' in d)return setView(...paired[+d.oblique]);
     if('roll' in d)state.roll=(state.roll+4+Number(d.roll))%4;
-    if('zoom' in d)update({zoom:clamp(read().zoom*Math.pow(1.2,Number(d.zoom)),1,20)});
+    if('zoom' in d)zoomBy(Math.pow(1.2,Number(d.zoom)));
     if('home' in d){stop();reset();state.roll=0;update({yaw:-.82,pitch:.22,zoom:1,focus:.5});refit();}
     sync();schedule();save();
-  });
+  }
+  view.addEventListener('click',cameraAction);
+  zoomBox.addEventListener('click',cameraAction);
   cut.onclick=e=>{
     const d=e.target.closest('button')?.dataset;if(!d||!range)return;
     if('crop' in d){state.crop=!state.crop;reset();update({zoom:1,focus:.5});refit();}
@@ -385,9 +393,20 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
       }
       ctx.restore();
     }
-    function overlay(row){
+    function overlay(row,planeY=null){
       if(w<62||h<62)return;
       ctx.save();ctx.font='bold 11px monospace';ctx.lineWidth=1;
+      if(planeY!==null){
+        // Граница со стороны наблюдателя в окне «Слой». Та же проекция, что у кубов.
+        const corners=[[-rx,-rz],[rx,-rz],[rx,rz],[-rx,rz]].map(([x,z])=>xy([x,planeY,z]));
+        ctx.save();
+        ctx.globalCompositeOperation='destination-over';
+        shape(corners,'#55e8fb38',null);
+        ctx.restore();
+        ctx.lineWidth=1.6;
+        shape(corners,null,'#65eefaff');
+        ctx.lineWidth=1;
+      }
       if(cutOpen&&range&&state.planes){
         const bounds=[[-rx,rx],[-.5,rows-.5],[-rz,rz]];
         if(normal!==1)bounds[1]=[limits[1][0]-.5,limits[1][1]+.5];
@@ -510,7 +529,7 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
       c=>c.clientWidth&&c.clientHeight&&maps.has(c));
     viewStack.hidden=viewToggle.hidden=!canvas;
     tray.hidden=!canvas||!viewOpen;
-    fit.hidden=!canvas;
+    fit.hidden=zoomBox.hidden=!canvas;
     if(canvas){
       const r=canvas.getBoundingClientRect();
       const top=Math.max(Math.round(r.top)+5,r.right-50<$('.ls-window-buttons').getBoundingClientRect().right?40:0);
@@ -523,6 +542,8 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
       fit.style.top=Math.round(y)+'px';
       viewStack.style.left=Math.round(r.right-viewStack.offsetWidth-5)+'px';
       viewStack.style.top=top+'px';
+      zoomBox.style.left=Math.max(r.left,r.right-size-5-(viewOpen?viewStack.offsetWidth+2:0))+'px';
+      zoomBox.style.top=Math.max(top+size+2,r.top+(r.height-zoomBox.offsetHeight)/2)+'px';
       viewStack.style.maxHeight=Math.max(0,Math.floor(r.bottom)-top-5)+'px';
     }
     if(cutOpen)placeCut();
@@ -608,7 +629,13 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     leave(canvas){if(axisCanvas===canvas)preview(null);},
     closePanes(){active='';viewOpen=false;cutOpen=false;sync();},
     clearCut(){range=null;state.crop=false;cutOpen=false;},
-    paint(){ $('[data-home]').textContent=Math.round(read().zoom*100)+'%'; },
+    paint(){
+      const {zoom,flat}=read();
+      home.textContent=Math.round(zoom*100)+'%';
+      home.disabled=state.locked||flat;
+      minus.disabled=home.disabled||zoom<=minZoom;
+      plus.disabled=home.disabled||zoom>=maxZoom;
+    },
     get cut(){return cutOpen&&range?{axis:normal,lo:range[0],hi:range[1]}:null;},
     escape(){if(drag)return up(null,true);if(cutOpen){tabs.cut.click();return true;}if(viewOpen){tabs.view.click();return true;}if(active){active='';sync();schedule();return true;}return false;}
   };
