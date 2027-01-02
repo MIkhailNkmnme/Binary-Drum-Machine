@@ -349,8 +349,9 @@
  position:absolute;inset:0;z-index:5;pointer-events:none
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
-#spiral #sp-window-keys{--squares:16}
+#spiral #sp-window-keys{--squares:17}
 #spiral #sp-window-keys #sp-only-triangles{--ink:#ffce88;font-size:min(10px,calc(var(--edge)*.24));line-height:1.35}
+#spiral #sp-window-keys #sp-triangle-nest{--ink:#9cebd2;font-size:min(9px,calc(var(--edge)*.205));line-height:1.5}
 #spiral #sp-window-keys #sp-triangle-joined{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23))}
 #spiral #sp-window-keys #sp-triangle-history{--ink:#91e5ff;font-size:min(9px,calc(var(--edge)*.21));line-height:1.5}
 #spiral #sp-window-keys #sp-triangles{--ink:#ffce88;font-size:min(15px,calc(var(--edge)*.38))}
@@ -568,6 +569,21 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral .sp-panes.sp-triangles-only>section{display:none!important}
 #spiral .sp-panes.sp-triangles-only>canvas.sp-triangle-sheet{
  grid-area:1/1/-1/-1;touch-action:none;cursor:crosshair;background:var(--sp-void,#0b1721)
+}
+#spiral .sp-panes.sp-nested{grid-template:auto minmax(0,1fr)/minmax(0,1fr)!important}
+#spiral .sp-panes.sp-nested>canvas.sp-history-sheet{grid-area:2/1}
+#spiral #sp-inserts:not([hidden]){
+ grid-area:1/1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:4px 6px;
+ background:#0b1823;max-height:24vh;overflow:auto;container-type:inline-size
+}
+#spiral #sp-inserts div{display:flex;align-items:center;gap:2px}
+#spiral #sp-inserts b{padding:0 5px 0 1px;color:#a4bdce;font:600 11px system-ui}
+#spiral #sp-inserts button{font:600 11px system-ui;min-width:25px;height:26px;padding:0 6px;border-radius:2px}
+#spiral #sp-inserts button[aria-pressed=true]{background:#9cebd2;border-color:#9cebd2;color:#081721}
+@container (max-width:480px){
+ #spiral #sp-inserts div{flex-wrap:wrap}
+ #spiral #sp-inserts b{font-size:10px;padding-right:2px}
+ #spiral #sp-inserts button{min-width:21px;height:24px;font-size:10px;padding:0 4px}
 }
 #spiral .sp-panes.sp-triangles-only>canvas.can-pan{cursor:grab}
 #spiral .sp-panes.sp-triangles-only>canvas.can-pan:active{cursor:grabbing}

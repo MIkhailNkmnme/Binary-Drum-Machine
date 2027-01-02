@@ -43,6 +43,53 @@ const SpiralTriangles=(()=>{
  function address(part,r,x,y){
   return y<0||y>=r||x<r-y-1||x>=r+y+1?-1:part[(y+1)**2+x-r];
  }
+ // At height y, an upright has 2(y+1) cells and an inverted one
+ // has 2(r-y). Their centres are exactly r+1 cell widths apart.
+ function nestAddress(part,r,x,y,turn){
+  return address(part,r,turn?2*r-1-x:x,r-1-y);
+ }
+ function nestField(id,source){
+  if(source==='swap')return id===1?2:id===2?1:id;
+  return Number(source)||id;
+ }
+ function insertControls(panes,refresh){
+  const panel=document.createElement('div'),values={},groups=[];
+  panel.id='sp-inserts';panel.hidden=true;
+  panel.setAttribute('role','group');panel.setAttribute('aria-label','Вставки ▽ между треугольниками');
+  panes.append(panel);
+  function group(name,key,choices){
+   const box=document.createElement('div'),label=document.createElement('b');
+   box.setAttribute('role','group');box.setAttribute('aria-label',name);
+   label.textContent=name;box.append(label);panel.append(box);
+   const buttons=choices.map(([value,text,hint])=>{
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.title=hint;
+    b.dataset.insert=key;b.value=value;box.append(b);
+    b.onclick=()=>{
+     const url=new URL(location.href);
+     if(value===choices[0][0])url.searchParams.delete(key);else url.searchParams.set(key,value);
+     history.replaceState(history.state,'',url);select(value);refresh();
+    };
+    return b;
+   });
+   function select(value){
+    values[key]=buttons.some(b=>b.value===value)?value:choices[0][0];
+    for(const b of buttons)b.setAttribute('aria-pressed',String(b.value===values[key]));
+   }
+   groups.push(params=>select(params?.get(key)));
+  }
+  group('▽ Поле','nestField',[
+   ['0','Своё','Взять поле текущей строки'],['1','A','Вставить сектор A'],['2','B','Вставить сектор B'],
+   ['3','A+B','Вставить сектор A+B'],['4','XOR','Вставить сектор XOR'],
+   ['swap','A⇄B','Между A вставить B, между B вставить A. В остальных строках оставить своё поле']
+  ]);
+  group('Сектор','nestSector',[
+   ['0','Тот же','Тот же сектор спирали'],['1','↻ 90°','Сосед по часовой стрелке'],
+   ['2','180°','Противоположный сектор'],['3','↺ 90°','Сосед против часовой стрелки']
+  ]);
+  group('Кадр','nestFrame',[['0','Слева','Кадр слева от вставки'],['1','Справа','Кадр справа от вставки']]);
+  group('Вид','nestTurn',[['0','↕','Отразить сверху вниз'],['1','⟳ 180°','Повернуть на пол-оборота']]);
+  return {panel,values,load(params){for(const select of groups)select(params)}};
+ }
  // Row y starts at r-1-y. Each transition inserts one cell there,
  // shifting everything already present one place right. Age 0 is newest.
  function stripAge(r,x,y,last){
@@ -124,7 +171,7 @@ const SpiralTriangles=(()=>{
    else url.searchParams.delete(panKey);
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   }
-  function layout(r,n,cols,joined=false){
+  function layout(r,n,cols,joined=false,nested=false){
    const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
    const W=Math.max(1,Math.round(rect.width*dpr)),H=Math.max(1,Math.round(rect.height*dpr));
    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
@@ -139,11 +186,11 @@ const SpiralTriangles=(()=>{
     const gutter=Math.min(Math.floor(W/3),Math.round(84*dpr)),head=Math.round(27*dpr);
     const gap=Math.max(2,Math.round(6*dpr)),vw=W-gutter,vh=H-head;
     const fit=Math.max(1,Math.floor(Math.min(Math.max(16*dpr,vh/Math.min(n,16)-gap),Math.max(24*dpr,vw/5))))/r;
-    const u=pitch||fit,dx=joined?u:2*r*u+gap,dy=r*u+gap;
-    const w=joined?(2*r+cols-1)*u+gap:cols*dx,h=n*dy;
+    const u=pitch||fit,dx=joined?u:nested?2*(r+1)*u:2*r*u+gap,dy=r*u+gap;
+    const w=(cols-1)*dx+2*r*u+gap,h=n*dy;
     scrollX=clamp(scrollX,0,Math.max(0,w-vw));scrollY=clamp(scrollY,0,Math.max(0,h-vh));
     const x=gutter+Math.round(gap/2-scrollX),y=head+Math.round(gap/2-scrollY);
-    box={W,H,w,h,x,y,u,fit,gap,dpr,r,n,cols,joined,gutter,head,dx,dy,scrollX,scrollY};
+    box={W,H,w,h,x,y,u,fit,gap,dpr,r,n,cols,joined,nested,gutter,head,dx,dy,scrollX,scrollY};
     canvas.classList.toggle('can-pan',w>vw||h>vh);
     ctx.imageSmoothingEnabled=u<1;
     return box;
@@ -174,7 +221,7 @@ const SpiralTriangles=(()=>{
    if(timeline){
     const {gutter,head,dx,dy}=start;
     const shift=(a,b,zero,offset,oldSize,newSize)=>Math.max(0,(a-zero+offset)*newSize/oldSize+zero-b);
-    scrollX=shift(from[0],to[0],gutter,start.scrollX,dx,start.joined?u:2*r*u+gap);
+    scrollX=shift(from[0],to[0],gutter,start.scrollX,dx,start.joined?u:start.nested?2*(r+1)*u:2*r*u+gap);
     scrollY=shift(from[1],to[1],head,start.scrollY,dy,r*u+gap);
     if(u!==start.u)pitch=u;
     refresh();return;
@@ -235,10 +282,11 @@ const SpiralTriangles=(()=>{
   };
   return {canvas,ctx,layout,load,zoom,reset,rewind(){scrollX=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
- function mount(panes,button,onlyButton,historyButton,joinButton,refresh){
+ function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,refresh){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
   const log=trail();
-  let sheet=single,timeline=false,joined=false;
+  const inserts=insertControls(panes,refresh);
+  let sheet=single,timeline=false,joined=false,nested=false;
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
   let only=false;
   const labels=['Верхний','Правый','Нижний','Левый'];
@@ -246,7 +294,11 @@ const SpiralTriangles=(()=>{
   function set(mode,params){
    hover=null;
    if(!params&&joined!==(mode==='joined'))historySheet.rewind();
-   joined=mode==='joined';timeline=joined||mode==='history';only=timeline||mode==='only';
+   nested=mode==='nested';joined=mode==='joined';timeline=nested||joined||mode==='history';only=timeline||mode==='only';
+   nestButton.setAttribute('aria-pressed',String(nested));
+   panes.classList.toggle('sp-nested',nested);
+   inserts.panel.hidden=!nested;
+   if(params)inserts.load(params);
    joinButton.setAttribute('aria-pressed',String(joined));
    sheet=timeline?historySheet:single;
    historyButton.setAttribute('aria-pressed',String(timeline));
@@ -269,7 +321,8 @@ const SpiralTriangles=(()=>{
   }
   button.onclick=()=>switchTo(panes.classList.contains('sp-triangles')?'':'1');
   onlyButton.onclick=()=>switchTo(only&&!timeline?'1':'only');
-  historyButton.onclick=()=>switchTo(timeline&&!joined?'only':'history');
+  historyButton.onclick=()=>switchTo(timeline&&!joined&&!nested?'only':'history');
+  nestButton.onclick=()=>switchTo(nested?'history':'nested');
   joinButton.onclick=()=>switchTo(joined?'history':'joined');
   function create(field){
    const row=document.createElement('div');
@@ -322,9 +375,9 @@ const SpiralTriangles=(()=>{
   }
   // Only rasterise visible tiles. Their positions change on every tick but
   // their content is reusable until a display setting or the source changes.
-  const cache=new Map(),scratch=document.createElement("canvas");
-  let bytes=0,style,colors,source;
-  function clearCache(){cache.clear();bytes=0}
+  const cache=new Map(),previews=new Map(),scratch=document.createElement("canvas");
+  let bytes=0,previewBytes=0,style,colors,source;
+  function clearCache(){cache.clear();previews.clear();bytes=previewBytes=0}
   function cacheImage(key,image){
    cache.set(key,image);bytes+=image.width*image.height*4;
    while(cache.size>512||bytes>64*1024*1024){
@@ -333,8 +386,8 @@ const SpiralTriangles=(()=>{
    }
   }
   function thumbnail(target,id,q,r,paint){
-   const factor=id===6?2:1,height=target.u>=1?r*factor:Math.ceil(r*target.u);
-   const key=[id,q,target.axis.id,target.at,height].join('/');
+   const factor=id===6?2:1,height=nested||target.u>=1?r*factor:Math.ceil(r*target.u);
+   const key=[id,q,target.axis.id,target.at,height,target.invert?(target.turn?2:1):0].join('/');
    let image=cache.get(key);
    if(image){cache.delete(key);cache.set(key,image);return image}
    const full=height===r*factor?document.createElement('canvas'):scratch;
@@ -417,15 +470,71 @@ const SpiralTriangles=(()=>{
     ctx.fillText(String(steps.at(j)),left+(label-3)/2,head/2,label-8);
    }
   }
+  // A block is one upright with the two adjacent half-inserts. Compose
+  // the original cells first so downsampling cannot split a diagonal.
+  const band=document.createElement('canvas');
+  function drawNested(row,py,box,paint,scene,start,end){
+   const {W,H,x,u,r,gutter,head,dx}=box,{frames}=log;
+   const {nestField:source,nestSector,nestFrame,nestTurn}=inserts.values;
+   const {id,q}=row,other=nestField(id,source),sector=(q+Number(nestSector))%4;
+   const axis=id===1?scene.axes.find(a=>a.id===scene.selected):row.axis;
+   const {canvas,ctx}=sheet,right=Number(nestFrame);
+   function tile(invert,at,left){
+    const index=invert?other:id,direction=invert?sector:q,field=scene.fields[index];
+    const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[direction],axis,at,
+     invert,turn:nestTurn==='1',sectors:field.sectors&(1<<direction),swap:field.swap,pixelSwap:field.triangleSwap};
+    if(u<6)return thumbnail(target,index,direction,r,paint);
+    const dest=[];dest[index]=target;
+    ctx.font='bold '+Math.min(32,Math.max(6,Math.floor(u*(index<3 ? .52 : .38))))+'px monospace';
+    paint(dest,Math.max(0,Math.floor((gutter-left)/u)),Math.max(0,Math.floor((head-py)/u)),
+     Math.min(2*r,Math.ceil((W-left)/u)),Math.min(r,Math.ceil((H-py)/u)),target);
+   }
+   if(u>=6){
+    const first=Math.max(0,2*start-1),limit=Math.min(2*end,2*frames.length-1);
+    for(let t=first;t<limit;t++){
+     const left=x+t*dx/2,invert=!!(t%2);
+     if(left<W&&left+2*r*u>gutter)tile(invert,frames[Math.floor(t/2)+(invert?right:0)],left);
+    }
+    return;
+   }
+   const factor=scene.fields[id].delta?2:1,w=2*(r+1)*factor,h=r*factor;
+   const dw=Math.min(w,Math.ceil(dx)),dh=Math.min(h,Math.ceil(r*u));
+   if(band.width!==w||band.height!==h){band.width=w;band.height=h}
+   const g=band.getContext('2d');g.imageSmoothingEnabled=false;
+   ctx.imageSmoothingEnabled=false;
+   for(let j=start;j<end;j++){
+    const before=j?frames[j-1+right]:null,after=j+1<frames.length?frames[j+right]:null;
+    const key=[id,q,axis.id,other,sector,nestTurn,before,frames[j],after,dw,dh].join('/');
+    let image=previews.get(key);
+    if(image)previews.delete(key);
+    else{
+     g.clearRect(0,0,w,h);
+     if(before!==null)g.drawImage(tile(true,before),-r*factor,0,2*h,h);
+     g.drawImage(tile(false,frames[j]),factor,0,2*h,h);
+     if(after!==null)g.drawImage(tile(true,after),(r+2)*factor,0,2*h,h);
+     image=document.createElement('canvas');image.width=dw;image.height=dh;
+     const c=image.getContext('2d');c.imageSmoothingQuality='high';
+     c.drawImage(band,0,0,dw,dh);previewBytes+=dw*dh*4;
+    }
+    previews.set(key,image);
+    while(previews.size>2048||previewBytes>24*1024*1024){
+     const first=previews.keys().next().value,old=previews.get(first);
+     previewBytes-=old.width*old.height*4;previews.delete(first);
+    }
+    const left=Math.round(x+j*dx-u),next=Math.round(x+(j+1)*dx-u);
+    ctx.drawImage(image,left,py,next-left,r*u);
+   }
+  }
   function drawHistory(fields,r,paint,scene){
    if(style!==scene.style||colors!==scene.colors||source!==scene.source){
     clearCache();style=scene.style;colors=scene.colors;source=scene.source;
    }
    const {frames}=log,rows=tracks(fields,scene.axes);
-   const box=sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined);
+   const box=sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined,nested);
    if(!box)return;
    const {ctx,canvas}=sheet,{W,H,x,y,u,dpr,dx,dy,gutter,head,gap}=box;
-   const start=Math.max(0,Math.floor((gutter-x)/dx)),end=Math.min(frames.length,Math.ceil((W-x)/dx));
+   const origin=nested&&u<6?x-u:x;
+   const start=Math.max(0,Math.floor((gutter-origin)/dx)),end=Math.min(frames.length,Math.ceil((W-origin)/dx));
    const top=Math.max(0,Math.floor((head-y)/dy)),bottom=Math.min(rows.length,Math.ceil((H-y)/dy));
    const size=Math.max(1,Math.floor(12*dpr)),font='600 '+size+'px system-ui';
    ctx.save();ctx.beginPath();ctx.rect(gutter,head,W-gutter,H-head);ctx.clip();
@@ -433,6 +542,7 @@ const SpiralTriangles=(()=>{
     const {id,q,axis}=rows[i],field=fields[id],py=y+i*dy;
     if(!q){ctx.fillStyle='#385365';ctx.fillRect(gutter,py-gap/2,W,1)}
     if(joined){drawStrip(field,id,q,axis,py,box,paint);continue}
+    if(nested){drawNested(rows[i],py,box,paint,scene,start,end);continue}
     for(let j=start;j<end;j++){
      const left=x+j*dx;
      const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[q],axis,at:frames[j],
@@ -469,9 +579,10 @@ const SpiralTriangles=(()=>{
    if(joined)stripHeader(ctx,box);
    else for(let j=start;j<end;j++){
     const left=x+j*dx;
-    if(!j){ctx.fillStyle='#ffce88';ctx.fillRect(left,0,dx-gap,head)}
+    const span=nested?2*r*u:dx-gap;
+    if(!j){ctx.fillStyle='#ffce88';ctx.fillRect(left,0,span,head)}
     ctx.fillStyle=j?'#c2d7e6':'#081721';
-    const a=Math.max(gutter,left),b=Math.min(W,left+dx-gap);
+    const a=Math.max(gutter,left),b=Math.min(W,left+span);
     if(b>a+4*dpr)ctx.fillText(String(frames[j]),(a+b)/2,head/2,b-a);
    }
    ctx.restore();ctx.fillStyle='#91e5ff';ctx.fillText('Кадр →',gutter/2,head/2,gutter-4);
@@ -539,8 +650,8 @@ const SpiralTriangles=(()=>{
    }
    ctx.restore();
   }
-  return {draw,set,highlight,log,get sheet(){return sheet},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
+  return {draw,set,highlight,log,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
- return {positions,address,stripAge,tracks,trail,copy,mount};
+ return {positions,address,nestAddress,nestField,stripAge,tracks,trail,copy,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangles;

@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,address,stripAge,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,address,nestAddress,nestField,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -118,4 +118,32 @@ test('Слитно · начальный треугольник, шаг, воз�
  assert.equal(steps.length,333335);assert.equal(steps.at(0),6);
  assert.equal(steps.at(1),1000001);assert.equal(steps.at(2),999998);
  clear();assert.equal(steps.length,0);
+});
+
+test('Вложить · две границы каждого перевёрнутого сектора стыкуются без пропуска и наложения',()=>{
+ for(const r of [1,2,14,30,91,181,626]){
+  const parts=positions(2*r+1),pitch=2*(r+1);
+  for(const turn of [false,true]){
+   const seen=new Set();
+   for(let y=0;y<r;y++)for(let x=0;x<2*r;x++){
+    const p=nestAddress(parts[2],r,x,y,turn),column=x+r+1;
+    const a=address(parts[0],r,column,y),b=address(parts[1],r,column-pitch,y);
+    assert.equal(Number(a>=0)+Number(b>=0)+Number(p>=0),1);
+    if(p<0)continue;
+    assert.equal(seen.has(p),false);
+    seen.add(p);
+    const depth=r-y;
+    assert.equal(p,parts[2][depth*(depth-1)+(turn?2*r-1-x:x)-y]);
+   }
+   assert.equal(seen.size,r*(r+1));
+  }
+ }
+});
+
+test('Вложить · поле вставки выбирается независимо, A⇄B меняет только A и B',()=>{
+ for(let id=1;id<=7;id++){
+  assert.equal(nestField(id,'0'),id);
+  assert.equal(nestField(id,'swap'),id===1?2:id===2?1:id);
+  for(let n=1;n<=4;n++)assert.equal(nestField(id,String(n)),n);
+ }
 });

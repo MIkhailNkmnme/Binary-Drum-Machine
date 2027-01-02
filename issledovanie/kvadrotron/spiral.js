@@ -403,7 +403,7 @@ const kvSpiral=(()=>{
  function syncSingle(){
   const selected=fields[focused];
   syncKeys();
-  const many=triangles.joined?'Слитно △':triangles.timeline?'История △':triangles.only?(gridMode==='six'?'6 рядов':gridMode?'5 рядов':'4 ряда'):{sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
+  const many=triangles.nested?'Вложения ▽':triangles.joined?'Слитно △':triangles.timeline?'История △':triangles.only?(gridMode==='six'?'6 рядов':gridMode?'5 рядов':'4 ряда'):{sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
    (gridMode==='six'?'6 · +Δ XOR ×2':gridMode?'5 · +Δ ×2':wide==='four'||sourceHidden?'4 окна':'5 окон');
   const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.title||many;
   const tint=!assembly.active()&&selected?selected.tint:'#a0e6ff';
@@ -564,7 +564,7 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
- const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),on=>{
+ const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),on=>{
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
   if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden)}
@@ -1919,11 +1919,11 @@ const kvSpiral=(()=>{
     id,sign:SpiralAxis.get(id).sign,map:SpiralAxis.map(side,id)
    }));
   }
-  if(arrows||!fields[3].section.hidden)for(const axis of axisMaps){
+  if(arrows||triangles.nested||!fields[3].section.hidden)for(const axis of axisMaps){
    axis.path??=SpiralArrivals.path(positions,layout.capacity,side,axis.map,count);
   }
   triangles.log.record(historySource,step,count,stride());
-  return {source:historySource,colors,axes:axisMaps,selected:bAxis.id,
+  return {source:historySource,colors,axes:axisMaps,selected:bAxis.id,fields,
    style:[flip,compare,emptyAB,rowColors,sourceOrder,pairMasks.ab,pairMasks.xor,blink.sectors].join('/')};
  }
  function render(){
@@ -1955,7 +1955,7 @@ const kvSpiral=(()=>{
   const targets=fields.map(f=>f.section.hidden?null:f);
   const visible=fields.slice(1).filter(f=>!f.section.hidden);
   const xorViews=visible.filter(f=>f===xor||f.largeXor);
-  if(!assembly.active())for(const f of visible){
+  if(!assembly.active())for(const f of triangles.nested?fields.slice(1):visible){
    if(!triangles.only){prepare(f,side,side);continue}
    const id=fields.indexOf(f);
    f.sectors=id<=4?blink.sectors:0;
@@ -1965,7 +1965,7 @@ const kvSpiral=(()=>{
    }
   }
   // Статистика всегда по всему потоку, при панорамировании не меняется.
-  const splitChanges=showDelta||xorViews.some(f=>triangles.only||!f.dense);
+  const splitChanges=showDelta||triangles.nested||xorViews.some(f=>triangles.only||!f.dense);
   const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple+'-'+splitChanges;
   if(compare!=='off')syncChangeKey(ink,flip);
   if(statsKey!==key){
@@ -2031,7 +2031,8 @@ const kvSpiral=(()=>{
       offset=motion==='both'?at:0;
       ref=compare==='zero'?0:mod(at-1,count);
      }
-     const p=tile?SpiralTriangles.address(tile.part,r,tx,y):y*side+x;
+     const p=!tile?y*side+x:tile.invert?SpiralTriangles.nestAddress(tile.part,r,tx,y,tile.turn):
+      SpiralTriangles.address(tile.part,r,tx,y);
      if(p<0)continue;
      if(tile)tile.original=p;
      const k=history?y*cols+x:p;
@@ -2215,7 +2216,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','307');params.set('grid',cellGrid?'1':'0');
+  params.set('v','308');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
