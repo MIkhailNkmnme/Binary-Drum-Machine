@@ -131,8 +131,11 @@
       base=rev.decodeRay(RayMinimum.ray(n));r=base.radius;axis=m.layout(base);ds=[];
       for(let d=1;d<=r;d++)if(axis[r+d]==='.')ds.push(d);
       cap=ds.length*3;dirty=true;zoom=1;dx=dy=0;selected=axes.indexOf(plane()[0]);
-      $('size').value=n;$('back').href='axis-pairs.html?v=2&n='+n;
-      $('volume').href='volume.html?v=2&n='+n;
+      $('size').value=n;
+      const s=2*r+1;
+      $('sideBits').textContent='(сторона куба — '+fmt(s)+(s%10===3&&s%100!==13?' бита)':' бит)');
+      $('sideBits').title='После заполнения. До записи на оси занято '+fmt(s-2*ds.length)+' из '+fmt(s)+' позиций.';$('back').href='axis-pairs.html?v=2&n='+n;
+      $('volume').href='volume.html?v=3&n='+n;
       history.replaceState(null,'','?v=2&n='+n);
     }
     const bits=$('bits').value;

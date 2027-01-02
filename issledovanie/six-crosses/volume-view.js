@@ -9,7 +9,14 @@
     $('size').value=n;
     base=Reversible.decodeRay(RayMinimum.ray(n));r=base.radius;
     m=v.map(2*r+1,Reversible.expand(base),(a,i)=>a[i+3]);
-    $('radius').textContent='Рядов '+n+' · от центра до грани '+fmt(r)+' шагов · сторона '+fmt(r)+' + 1 + '+fmt(r)+' = '+fmt(m.s);
+    const axial=RayMinimum.antenna(n),length=axial.replaceAll('.','').length;
+    const unit=k=>k%10===1&&k%100!==11?'бит':k%10>=2&&k%10<=4&&(k%100<12||k%100>14)?'бита':'бит';
+    $('length').textContent='(сторона куба — '+fmt(m.s)+' '+unit(m.s)+')';
+    const merged=RayMinimum.ray(n).length;
+    const occupied=2*merged-1;
+    $('lengths').textContent='До заполнения на центральной оси '+fmt(occupied)+' '+unit(occupied)+' и '+fmt(m.s-occupied)+' пустых позиций. После заполнения '+fmt(m.s)+' '+unit(m.s)+'.';
+    $('antenna').textContent='По продольной оси одной антенны от центра · '+(axial.length<=39?axial.replaceAll('.','·')+' · ':'')+fmt(length)+' '+unit(length)+'. На одном луче фигуры 4 · '+fmt(merged)+' '+unit(merged)+'.';
+    $('radius').textContent='От центра до грани '+fmt(r)+' шагов · сторона '+fmt(r)+' + 1 + '+fmt(r)+' = '+fmt(m.s);
     $('side').textContent=fmt(m.s);$('occupied').textContent=fmt(base.occupied);
     $('empty').textContent=fmt(m.capacity*2);$('total').textContent=fmt(m.capacity);
     $('bytes').textContent='Полных байтов '+fmt(Math.floor(m.capacity/8))+' · остаток '+m.capacity%8+' бит · всего клеток '+fmt(m.s**3);
@@ -23,7 +30,7 @@
         for(let x=2;x<=Math.min(12,r);x++)if(m.pair(candidate+x-1,()=>0)[2]>=0){d=candidate+x-1;break}
       }
     }
-    history.replaceState(null,'','?v=2&n='+n);
+    history.replaceState(null,'','?v=3&n='+n);
     draw();
   }
   function draw(){

@@ -1,7 +1,7 @@
 'use strict';
 // Луч включает центр. Индексы далее отсчитываются с нуля без пустот.
 const RayMinimum=(()=>{
-  function ray(n){
+  function antenna(n){
     if(!Number.isInteger(n)||n<1||n>256)throw Error('Нужно N от 1 до 256');
     // Продольная ось антенны. Чётное деление уводит обе ветви вбок.
     const rows=[''];
@@ -11,6 +11,10 @@ const RayMinimum=(()=>{
       rows[i]=i%2?child+'1'+child:pad+'0'+pad;
       full+=rows[i];
     }
+    return full;
+  }
+  function ray(n){
+    const full=antenna(n);
     // На первых n позициях два поперечных креста голосуют одинаково.
     return ('10'.repeat(128).slice(0,n)+full.slice(n)).replaceAll('.','');
   }
@@ -63,6 +67,6 @@ const RayMinimum=(()=>{
     for(const [word,i] of owner)fragments[i]=word;
     return {owner,fragments};
   }
-  return {ray,select,unpack,pairLayer,dictionary};
+  return {antenna,ray,select,unpack,pairLayer,dictionary};
 })();
 if(typeof module!=='undefined')module.exports=RayMinimum;

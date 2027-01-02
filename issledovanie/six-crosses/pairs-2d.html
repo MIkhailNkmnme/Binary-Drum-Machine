@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="pairs-2d.css?v=1">
 </head>
 <body>
-<nav><a href="axis-pairs.html?v=2" id="back">← Данные в пустотах</a><a href="volume.html?v=2&amp;n=6" id="volume">Весь объём куба ↗</a><span>Зеркалиус · 2D · 0.002</span><a href="axis-pairs.csv" download>Все N ↓ CSV</a></nav>
+<nav><a href="axis-pairs.html?v=2" id="back">← Данные в пустотах</a><a href="volume.html?v=3&amp;n=6" id="volume">Весь объём куба ↗</a><span>Зеркалиус · 2D · 0.002</span><a href="axis-pairs.csv" download>Все N ↓ CSV</a></nav>
 <header><h1>Пары на плоскости</h1>
 <div class="row">
-<label>N <input type="number" min="1" max="256" value="6" id="n"></label>
+<label>N <input type="number" min="1" max="256" value="6" id="n"></label><span id="sideBits"></span>
 <input type="range" min="1" max="256" value="6" id="size" aria-label="Размер N">
-<button id="demo" class="gz-hx" title="Вернуть N = 6 и сообщение 100110"><span>Пример N = 6</span></button>
+<button id="demo" class="gz-hx" title="Вернуть N = 6 и сообщение 100110"><span>Пример</span></button>
 </div></header>
 <main>
 <section>
@@ -60,6 +60,6 @@
 <footer>В равных парах 00 и 11 остаются клетки фигуры. Из 01 читаем единицу, из 10 — ноль. При восстановлении обе клетки записи снова становятся пустыми. Оси идут в порядке X, Y, Z для каждого расстояния от центра. При смене N сообщение размещается заново.</footer>
 <script src="../../_js/grozd.js"></script>
 <script src="reversible.js?v=2"></script><script src="minimum.js?v=1"></script><script src="axis-pairs.js?v=1"></script>
-<script src="pairs-2d.js?v=3"></script>
+<script src="pairs-2d.js?v=4"></script>
 </body>
 </html>

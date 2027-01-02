@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     await shot('volume');
     const picked=()=>p.locator('.picked').allTextContents();
     const total=async()=>Number((await p.textContent('#total')).replace(/\s/g,''));
-    assert.equal(await total(),5852);
+    assert.equal(await total(),5852);assert.match(await p.textContent('#length'),/23 бита/);
     const a=await picked();assert.notEqual(a[0],a[1]);
     await p.selectOption('#stage','before');
     const before=await p.textContent('main');
@@ -33,7 +33,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     await p.click('a[href*="n=39"]');await p.waitForSelector('.picked');
     assert.equal(await total(),67486042);assert.equal(await p.textContent('#side'),'513');
     assert((await p.textContent('#radius')).includes('256 + 1 + 256 = 513'));
-    await p.fill('#n','256');assert.equal(await total(),1002809098502);
+    await p.fill('#n','256');assert.equal(await total(),1002809098502);assert.match(await p.textContent('#length'),/12\s611 бит/);assert.match(await p.textContent('#lengths'),/3\s779 бит/);
     await p.fill('#bit','1002809098502');
     assert((await p.textContent('#high')).includes('(6305, 6305, 6305)'));
     await p.setViewportSize({width:360,height:815});await shot('volmob');
