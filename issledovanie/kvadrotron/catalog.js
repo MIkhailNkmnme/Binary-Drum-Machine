@@ -17,9 +17,9 @@ const kvCatalog=(()=>{
   if(kvModel.startsWith('spiral/'))url.hash=route;
   history.replaceState(history.state,'',url);
  }
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=332':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=333':'?v=138');
  const local=location.href.split(/[?#]/)[0];
- const home=kvModel!==undefined?new URL('index.html?v=332',location.href).href:location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
+ const home=kvModel!==undefined?new URL('index.html?v=333',location.href).href:location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
  const phases=new Map();
  for(const board of [1,2]){
@@ -148,9 +148,9 @@ const kvCatalog=(()=>{
   if(route==='#abcdef-center'){
    const q=new URLSearchParams(location.search),pieces=q.get('pieces')||'ABCDEF';
    const mask=/^[A-F]+$/.test(pieces)?[...pieces].reduce((m,c)=>m|1<<'ABCDEF'.indexOf(c),0):63;
-   const even=q.get('even')==='1';
-   initial.name='ABCDEF · Из центра'+(even?' · Чётный':'');
-   initial.build.modelContent={...classicStart,shape:'center',shellEven:even,shellOutline:q.get('outline')==='1',shellHoles:q.get('holes')==='1',shellContacts:q.get('contacts')==='1',shellOuter:q.get('outer')==='1',shellRadius:Number(q.get('radius')??4),shellMask:mask,
+   const menger=q.get('menger')==='1',even=!menger&&q.get('even')==='1';
+   initial.name='ABCDEF · Из центра'+(menger?' · 3×3':even?' · Чётный':'');
+   initial.build.modelContent={...classicStart,shape:'center',shellEven:even,shellMenger:menger,shellOutline:q.get('outline')==='1',shellHoles:q.get('holes')==='1',shellContacts:q.get('contacts')==='1',shellOuter:q.get('outer')==='1',shellRadius:Number(q.get('radius')??4),shellMask:mask,
     shellSlice:['1','X','Y','Z'].includes(q.get('slice')),shellAxis:q.get('slice'),shellOffset:q.has('offset')?Number(q.get('offset')):undefined,
     shellCut:q.get('cut')||(q.has('slice')&&(q.get('slice')==='1'||Number(q.get('v')??300)<300)?'eq':'gt'),
     shellCorners:q.get('corners')||'',shellCommon:q.get('common')||'',shellHidden:(q.get('hide')||'').split('.').filter(s=>/^\d+$/.test(s)).map(Number)};
@@ -362,7 +362,7 @@ const kvCatalog=(()=>{
  }
  function capture(){
   const build=api.build(),m=build.modelContent;
-  const label=name.value.trim()||((m.shape==='center'?'Из центра · '+(m.shellEven?'Чётный':'Нечётный')+' · шаг '+m.shellRadius:'Построение · '+m.rowLimit+' ряд.')+' · '+new Date().toLocaleString('ru-RU'));
+  const label=name.value.trim()||((m.shape==='center'?'Из центра · '+(m.shellMenger?'3×3':m.shellEven?'Чётный':'Нечётный')+' · шаг '+m.shellRadius:'Построение · '+m.rowLimit+' ряд.')+' · '+new Date().toLocaleString('ru-RU'));
   return {name:label,build,type:kvFonts.snapshot(),palette:kvPalette.snapshot(),
     buttons:id('sq-buttons').value,panels:api.positions};
  }
@@ -414,7 +414,7 @@ const kvCatalog=(()=>{
     const row=document.createElement('article'),a=document.createElement('a'),meta=document.createElement('small');
     a.textContent=entry.name;a.href=home+prefix+entry.code;
     a.title='Открыть в новой вкладке';a.target='_blank';a.rel='noopener';
-    meta.textContent=new Date(entry.date).toLocaleString('ru-RU')+' · '+(Number.isInteger(entry.radius)?(entry.even?'Чётный · ':'')+'шаг '+entry.radius:entry.rows+' ряд.');
+    meta.textContent=new Date(entry.date).toLocaleString('ru-RU')+' · '+(Number.isInteger(entry.radius)?(entry.menger?'3×3 · ':entry.even?'Чётный · ':'')+'шаг '+entry.radius:entry.rows+' ряд.');
     a.append(meta);
     const share=tool('Скопировать ссылку · '+entry.name,()=>copy(entry.code));
     share.innerHTML=shareIcon;
@@ -440,7 +440,7 @@ const kvCatalog=(()=>{
  function storeEntry(data,thumb){
   const saved=entries();
   const m=data.build.modelContent;
-  saved.unshift({name:data.name,rows:m.rowLimit,even:m.shape==='center'&&m.shellEven,radius:m.shape==='center'?m.shellRadius:undefined,date:Date.now(),code:encode(data),thumb});
+  saved.unshift({name:data.name,rows:m.rowLimit,even:m.shape==='center'&&m.shellEven,menger:m.shape==='center'&&m.shellMenger,radius:m.shape==='center'?m.shellRadius:undefined,date:Date.now(),code:encode(data),thumb});
   localStorage.setItem(storage,JSON.stringify(saved));
  }
  api.savePart=(label,build,thumb)=>storeEntry({...capture(),name:label,build},thumb);

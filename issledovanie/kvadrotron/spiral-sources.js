@@ -100,6 +100,6 @@ const KvSearchSource=(()=>{
   }
   return positions;
  }
- return {extend,sierpinski,squarePath,fibonacci,fibonacciWords,fibonacciWordPage};
+ return {maxCarpet:7,extend,sierpinski,squarePath,fibonacci,fibonacciWords,fibonacciWordPage};
 })();
 if(typeof module!=='undefined')module.exports=KvSearchSource;

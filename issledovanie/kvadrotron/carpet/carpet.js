@@ -3,9 +3,10 @@
  const $=id=>document.getElementById(id),url=new URL(location.href);
  const canvas=$('carpet'),cursor=$('cursor'),run=$('run');
  const fmt=n=>n.toLocaleString('ru-RU');
- let n=/^[0-5]$/.test(url.searchParams.get('n'))?+url.searchParams.get('n'):5;
+ const max=Carpet.maxLevel,level=url.searchParams.get('n');
+ let n=/^\d+$/.test(level)&&+level<=max?+level:5;
  let rows,point,timer,highlight=false,grid=false;
- const steps=Array.from({length:6},(_,i)=>{
+ const steps=Array.from({length:max+1},(_,i)=>{
   const b=document.createElement('button');b.textContent=i;b.title='Шаг '+i+' · '+3**i+' × '+3**i;
   b.onclick=()=>{select(i);pause()};
   $('steps').append(b);return b;
@@ -13,10 +14,16 @@
  function draw(c,lines,fresh){
   const size=lines.length,ctx=c.getContext('2d');
   c.width=c.height=size;
+  const image=ctx.createImageData(size,size),pixels=image.data;
+  let i=0;
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-   ctx.fillStyle=lines[y][x]==='1'?'#008768':fresh&&x%3===1&&y%3===1&&lines[y-1][x-1]==='1'?'#ffcc70':'#93a7b2';
-   ctx.fillRect(x,y,1,1);
+   const one=lines[y][x]==='1',mark=fresh&&x%3===1&&y%3===1&&lines[y-1][x-1]==='1';
+   pixels[i++]=one?0:mark?255:147;
+   pixels[i++]=one?135:mark?204:167;
+   pixels[i++]=one?104:mark?112:178;
+   pixels[i++]=255;
   }
+  ctx.putImageData(image,0,0);
  }
  function select(i){
   n=i;point=null;cursor.hidden=true;
@@ -24,7 +31,7 @@
   rows=Carpet.build(n);
   const w=rows.length,p=Math.max(1,n);
   draw(canvas,rows,highlight);
-  draw($('before'),Carpet.build(p-1),false);draw($('after'),Carpet.build(p),false);
+  draw($('before'),Carpet.build(p-1),false);draw($('after'),n?rows:Carpet.build(p),false);
   $('from').textContent='Шаг '+(p-1);
   $('to').textContent='Шаг '+p;
   $('size').textContent='Шаг '+n+' · '+w+' × '+w;
@@ -35,18 +42,18 @@
   $('guide').hidden=!grid||!n;$('newKey').hidden=!highlight||!n;
   steps.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===n)));
   $('spiral').hidden=!n;
-  $('spiral').href='../spiral-1.html?v=332&grid=0&digits=0&overview=1#spiral/serp-carpet/'+n+'/'+w*w+'/both/0';
+  $('spiral').href='../spiral-1.html?v=333&grid=0&digits=0&overview=1#spiral/serp-carpet/'+n+'/'+w*w+'/both/0';
   url.searchParams.set('n',n);history.replaceState(null,'',url);
  }
  function pause(){
   clearInterval(timer);timer=null;
-  run.textContent=n===5?'▶ С начала':'▶ Пуск';
+  run.textContent=n===max?'▶ С начала':'▶ Пуск';
  }
  run.onclick=()=>{
   if(timer){pause();return}
-  if(n===5)select(0);
+  if(n===max)select(0);
   run.textContent='Ⅱ Пауза';
-  timer=setInterval(()=>{select(n+1);if(n===5)pause()},1100);
+  timer=setInterval(()=>{select(n+1);if(n===max)pause()},1100);
  };
  $('grid').onclick=()=>{
   grid=!grid;$('guide').hidden=!grid;$('grid').setAttribute('aria-pressed',String(grid));

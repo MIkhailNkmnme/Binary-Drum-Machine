@@ -482,3 +482,66 @@ test('Из центра · возврат к точной плоскости и 
   }
  }
 });
+
+test('Из центра · 3×3 · шесть граней по восемь, сквозные оси и семь пустот',()=>{
+ const p={menger:true},block=model(p);
+ assert.equal(block.count,20);
+ for(const k of 'xyz')for(const i of [-1,0,1]){
+  const layer=block.cubes.filter(c=>c[k]===i);
+  assert.equal(layer.length,i?8:4);
+  assert.deepEqual(model({...p,slice:true,axis:k.toUpperCase(),cut:'eq',offset:i}).cubes.sort(byPosition),layer.sort(byPosition));
+ }
+ const holes=model({...p,holes:true,contacts:true,includeOuter:true});
+ assert.equal(holes.count,7);
+ for(const {x,y,z,contacts} of holes.cubes){
+  assert.ok(Math.abs(x)+Math.abs(y)+Math.abs(z)<=1);
+  assert.equal(contacts.filter(Boolean).length,x||y||z?4:0);
+ }
+ const whole=model({menger:true,radius:4},true);
+ assert.equal(whole.count,14580);
+ assert.equal(whole.cubes.length,14580);
+});
+test('Из центра · 3×3 · обратная сборка по каждой ячейке пирамид A–F и углам',()=>{
+ const {side,edges}=require('../center-shells.js');
+ for(const filter of [{},{mask:1},{mask:19,hidden:[1]},{mask:60,common:'any'},{mask:45,corners:'C1.D2',common:'any'}]){
+  const p={radius:2,...filter},m={...p,menger:true};
+  assert.equal(side(m),15);
+  assert.deepEqual(edges(m).map(pair=>pair.map(pt=>pt.map(v=>v/3))),edges(p));
+  const parents=model(p).cubes,expected=new Map();
+  for(const c of parents)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+   if(Math.abs(i)+Math.abs(j)+Math.abs(k)<2)continue;
+   expected.set([3*c.x+i,3*c.y+j,3*c.z+k].join(),c);
+  }
+  const volume=model(m,true);
+  assert.equal(volume.count,20*parents.length);
+  for(const {x,y,z,...rest} of volume.cubes){
+   const key=[x,y,z].join(),c=expected.get(key);
+   assert.ok(c);
+   assert.deepEqual({...rest,x:c.x,y:c.y,z:c.z},c);
+   expected.delete(key);
+  }
+  assert.equal(expected.size,0);
+  const holes=model({...m,holes:true,includeOuter:true},true);
+  assert.equal(volume.count+holes.count,15**3-(filter.hidden?27*size(1):0));
+  for(const axis of ['X','Y','Z']){
+   const section=cut=>model({...m,axis,cut,slice:true,offset:-2.5},true).cubes;
+   assert.deepEqual([...section('lt'),...section('gt')].sort(byPosition),volume.cubes.sort(byPosition));
+  }
+ }
+});
+test('Из центра · срез без накопления округлений через все три сетки',()=>{
+ const {switchParity,side}=require('../center-shells.js');
+ for(const first of [1,2,3])for(const cut of ['lt','gt','eq']){
+  const p={radius:2,even:first===2,menger:first===3,slice:true,cut};
+  const limit=(side(p)-Number(cut==='eq'))/2;
+  for(let offset=-limit;offset<=limit;offset++){
+   const s=state({...p,offset});
+   for(const next of [2,3,1,3,2,1,first]){
+    switchParity(s,next);
+    const edge=(side(s)-Number(cut==='eq'))/2;
+    assert.ok(Math.abs(s.offset)<=edge&&Number.isInteger(edge+s.offset));
+    if(next===first)assert.equal(s.offset,offset);
+   }
+  }
+ }
+});

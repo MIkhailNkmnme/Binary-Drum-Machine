@@ -9,6 +9,6 @@ const Carpet=(()=>{
   }
   return 0;
  }
- return {build,zeroAt};
+ return {build,zeroAt,maxLevel:source.maxCarpet};
 })();
 if(typeof module!=='undefined')module.exports=Carpet;

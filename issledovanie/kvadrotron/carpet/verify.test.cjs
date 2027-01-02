@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),test=require('node:test');
-const {build,zeroAt}=require('./model.js');
-test('Ковёр · пять шагов, маска замены и проверка всех координат',()=>{
+const {build,zeroAt,maxLevel}=require('./model.js');
+test('Ковёр · все шаги, маска замены и проверка всех координат',()=>{
  let previous;
- for(let n=0;n<=5;n++){
+ for(let n=0;n<=maxLevel;n++){
   const grid=build(n),w=3**n;
   assert.equal(grid.length,w);
   let ones=0,fresh=0;

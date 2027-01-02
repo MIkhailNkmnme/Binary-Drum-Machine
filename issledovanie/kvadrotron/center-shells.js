@@ -1,5 +1,5 @@
 // Кватроскоп I. Шесть квадратных пирамид с одной вершиной (0,0,0).
-// Все координаты — центры клеток в рёбрах кубика. Шаг 0 — один кубик или блок 2×2×2.
+// Все координаты — центры клеток в рёбрах кубика. Шаг 0 — один кубик или блок 2×2×2 либо 3×3×3 с тремя проходами.
 const CenterShells=(()=>{
  'use strict';
  const maxRadius=63,letters='ABCDEF';
@@ -8,43 +8,46 @@ const CenterShells=(()=>{
  // Грани исходной ячейки n лежат в n ± 1/2. В удвоенной сетке
  // её центры 2n ± 1/2, границы 2n ± 1. Общий центр остаётся нулём.
  const parent=v=>Math.floor((v+1)/2);
- const extent=({radius,even})=>even?2*radius+.5:radius;
+ const factor=s=>s.menger?3:s.even?2:1;
+ const extent=s=>factor(s)*(s.radius+.5)-.5;
+ // В каждом блоке 3³ убираем центры шести граней и общий центр.
+ // Остаток 0 означает среднюю координату и при отрицательном адресе.
+ const third=v=>Math.floor((v+1)/3);
+ const tunnel=(x,y,z)=>Number(x%3===0)+Number(y%3===0)+Number(z%3===0)>=2;
  const side=state=>2*extent(state)+1;
  // В чётном кубе две середины. Точные полуцелые адреса сохраняют шаг 1.
- function sliceOffset(value,radius,even){
+ function sliceOffset(value,s){
   const n=Number.isFinite(value)?value:0;
-  const signed=(n<0?-1:1)*(Math.floor(Math.abs(n))+center(even));
-  return clamp(signed,extent({radius,even}));
+  const signed=(n<0?-1:1)*(Math.floor(Math.abs(n))+center(s.even));
+  return clamp(signed,extent(s));
  }
  // Отсечение идёт по граням, одиночный слой — по центрам.
  // В нечётном кубе ближайшая грань оставляет центральный кубик видимым.
  const cutCenter=({cut,even})=>cut==='eq'?center(even):even?0:cut==='gt'?-.5:.5;
  const cutLimit=s=>extent(s)+(s.cut==='eq'?0:.5);
  function position(s,value){
-  if(s.cut==='eq')return sliceOffset(value,s.radius,s.even);
+  if(s.cut==='eq')return sliceOffset(value,s);
   const limit=cutLimit(s);
   return Number.isFinite(value)&&Number.isInteger(value+limit)?clamp(value,limit):cutCenter(s);
  }
- // На крупной сетке оставляем целой ячейку, которую секла мелкая плоскость.
- function coarseOffset(fine,cut){
-  if(cut==='eq')return parent(fine);
-  return fine/2+(fine%2===0?cutCenter({cut,even:false}):0);
- }
- function switchParity(s){
-  const {offset,cut,even,slice}=s;
-  s.even=!even;
-  if(!slice)s.offset=cutCenter(s);
-  else if(even){
-   s.fineOffset=offset;
-   s.offset=coarseOffset(offset,cut);
-   return;
-  }else{
-   // После обратного переключения возвращаем точную границу или подслой.
-   const fine=position(s,s.fineOffset);
-   s.offset=Number.isFinite(s.fineOffset)&&coarseOffset(fine,cut)===offset?
-    fine:2*offset+(cut==='eq' ? .5 : 0);
+ // Храним исходное сечение, чтобы при смене сетки не накапливать округления.
+ // Если плоскость попала внутрь ячейки, оставляем эту ячейку целой.
+ function switchParity(s,next=s.even?1:2){
+  const previous=factor(s);
+  if(previous===next)return;
+  if(s.slice&&!Number.isFinite(s.fineOffset)){
+   s.fineOffset=s.offset;s.fineScale=previous;
   }
-  delete s.fineOffset;
+  s.even=next===2;s.menger=next===3;
+  if(!s.slice){
+   s.offset=cutCenter(s);delete s.fineOffset;delete s.fineScale;
+   return;
+  }
+  const v=s.fineOffset*next/(s.fineScale||2);
+  const bias=center(s.even);
+  const snapped=s.cut==='eq'?Math.floor(v+.5-bias)+bias:
+   (s.cut==='lt'?Math.ceil:Math.floor)(v+.5-bias)-.5+bias;
+  s.offset=clamp(snapped,cutLimit(s));
  }
  const origins=[[0,0],[0,0],[-1,0],[1,0],[0,-1],[0,1]];
  function parseCorners(value){
@@ -99,16 +102,16 @@ const CenterShells=(()=>{
   const mask=Number.isInteger(saved.mask)&&saved.mask>=0&&saved.mask<=63?saved.mask:63;
   const hidden=new Set((Array.isArray(saved.hidden)?saved.hidden:[]).filter(n=>Number.isInteger(n)&&n>=0&&n<=radius));
   const axis=['X','Y','Z'].includes(saved.axis)?saved.axis:'Y';
-  const even=saved.even===true;
+  const menger=saved.menger===true,even=!menger&&saved.even===true;
   // До v0.300 сохранённый срез всегда означал один слой.
   const cut=['lt','gt','eq'].includes(saved.cut)?saved.cut:saved.slice?'eq':'gt';
-  const offset=position({radius,even,cut},saved.offset);
+  const offset=position({radius,even,menger,cut},saved.offset);
   const choices=parseCorners(saved.corners);
   const common=validCommon(saved.common,mask,choices);
-  return {radius,even,mask,hidden,outline:saved.outline===true,holes:saved.holes===true,contacts:saved.contacts===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,cut,fineOffset:saved.fineOffset,choices,common};
+  return {radius,even,menger,mask,hidden,outline:saved.outline===true,holes:saved.holes===true,contacts:saved.contacts===true,includeOuter:saved.includeOuter===true,slice:saved.slice===true,axis,offset,cut,fineOffset:saved.fineOffset,fineScale:[1,2,3].includes(saved.fineScale)?saved.fineScale:undefined,choices,common};
  }
  const shellSize=r=>r?24*r*r+2:1;
- const size=(layer,even=false)=>shellSize(layer)*(even?8:1);
+ const size=(layer,even=false,menger=false)=>shellSize(layer)*(menger?20:even?8:1);
  // Тот же ряд, что в fieldCubes. Начала C,D смещены по первой
  // поперечной оси, начала E,F — по второй. Внутри пары возможны наложения.
  function face(u,v,r){
@@ -140,7 +143,7 @@ const CenterShells=(()=>{
   for(let i=0;hits;i++,hits>>>=4)if(hits&15)bits|=1<<i;
   return bits;
  }
- function build({radius,even,mask,hidden,holes=false,contacts=false,includeOuter=false,slice,axis,offset,cut='eq',choices,common},colors,opaque=false){
+ function build({radius,even,menger=false,mask,hidden,holes=false,contacts=false,includeOuter=false,slice,axis,offset,cut='eq',choices,common},colors,opaque=false){
   const cubes=[],styles=new Map();
   let count=0;
   // При сплошной непрозрачной внешней оболочке внутренние клетки
@@ -150,12 +153,13 @@ const CenterShells=(()=>{
   const limited=active.some(pick=>pick!==0&&pick!==15);
   const byCorner=!!common&&required!==0;
   const membership=limited||byCorner?(u,v,r)=>directed(u,v,r,active,byCorner):face;
-  const solid=mask===63&&!limited&&!common;
+  const solid=!menger&&mask===63&&!limited&&!common;
+  const layerOf=menger?third:even?parent:r=>r;
   if(holes?solid:!mask)return {cubes,count};
   function at(fn,x,y,z,r){
    // Сначала определяем исходную ячейку по всем трём осям.
-   // На ребре все восемь частей наследуют одно объединение меток.
-   if(even){x=parent(x);y=parent(y);z=parent(z)}
+   // На ребре все части наследуют одно объединение меток.
+   if(even||menger){x=layerOf(x);y=layerOf(y);z=layerOf(z)}
    return (Math.abs(y)===r?fn(x,z,r):0)|
     (Math.abs(x)===r?fn(y,z,r):0)|
     (Math.abs(z)===r?fn(x,y,r):0);
@@ -180,8 +184,8 @@ const CenterShells=(()=>{
   const contactsByMask=new Map();
   function neighbor(x,y,z){
    const r=Math.max(Math.abs(x),Math.abs(y),Math.abs(z));
-   const layer=even?parent(r):r;
-   return layer>radius||hidden.has(layer)?0:selection(at(membership,x,y,z,layer));
+   const layer=layerOf(r);
+   return layer>radius||hidden.has(layer)||menger&&tunnel(x,y,z)?0:selection(at(membership,x,y,z,layer));
   }
   function contactColors(x,y,z){
    // Шесть масок по шесть бит помещаются в точное целое Number.
@@ -198,9 +202,9 @@ const CenterShells=(()=>{
   const sign=cut==='gt'?1:-1;
   let enclosed=false;
   // В чётном варианте один шаг роста добавляет две тонкие оболочки.
-  const outside=extent({radius:outer,even});
+  const outside=extent({radius:outer,even,menger});
   for(let r=outside;r>=0;r--){
-   const layer=even?parent(r):r;
+   const layer=layerOf(r);
    if(hidden.has(layer)||single&&r<Math.abs(offset)||clip&&r<=sign*offset)continue;
    if(enclosed&&(solid||!mask)){count+=shellSize(r);continue}
    const before=count;
@@ -209,12 +213,12 @@ const CenterShells=(()=>{
    // у рёбер. На расстоянии ≥4 от них даже со сдвигом старта C–F
    // все шесть соседей заняты, если обе соседние оболочки включены.
    const margin=even?9:4;
-   const interior=opaque&&!slice&&!common&&mask===63&&limited&&layer<outer&&layer>=4&&
+   const interior=!menger&&opaque&&!slice&&!common&&mask===63&&limited&&layer<outer&&layer>=4&&
     !hidden.has(layer-1)&&!hidden.has(layer+1);
    // Под непрозрачной оболочкой сохраняем открытую грань сечения.
    // Пропускаем только клетки, закрытые со всех шести сторон.
    const buried=clip&&opaque&&(solid||!mask)&&r<outside&&
-    !hidden.has(even?parent(r+1):r+1)&&!hidden.has(even?parent(r-1):r-1);
+    !hidden.has(layerOf(r+1))&&!hidden.has(layerOf(r-1));
    function add(x,y,z){
     if(clip){
      const distance=sign*((axis==='X'?x:axis==='Y'?y:z)-offset);
@@ -225,7 +229,9 @@ const CenterShells=(()=>{
      if(!holes)count++;
      return;
     }
-    const hits=at(membership,x,y,z,layer),selected=selection(hits);
+    const gap=menger&&tunnel(x,y,z);
+    if(gap&&!holes)return;
+    const hits=at(membership,x,y,z,layer),selected=gap?0:selection(hits);
     if(!!selected===holes)return;
     count++;
     if(enclosed)return;
@@ -348,10 +354,10 @@ const CenterShells=(()=>{
    groups.append(group);
   }
   function sync(){
-   const {radius,even,hidden,slice}=current;
+   const {radius,even,menger,hidden,slice}=current;
    const limit=cutLimit(current);
-   pressed(get('odd'),!even);pressed(get('even'),even);
-   input.title='Шаг от 0 до 63 · Начало — '+(even?'блок 2×2×2':'один кубик');
+   pressed(get('odd'),!even&&!menger);pressed(get('even'),even);pressed(get('menger'),menger);
+   input.title='Шаг от 0 до 63 · Начало — '+(menger?'блок 3×3×3 · 20 кубиков':even?'блок 2×2×2':'один кубик');
    input.value=radius;
    get('minus').disabled=!radius;get('plus').disabled=radius===maxRadius;
    get('all').setAttribute('aria-pressed',String(!hidden.size));
@@ -393,14 +399,14 @@ const CenterShells=(()=>{
      pressed(b,!!(directions(current,i)&(1<<j)));
     }
    }
-   if(slots.childElementCount!==radius+1||slots.dataset.even!==String(even)){
-    slots.dataset.even=String(even);
+   if(slots.childElementCount!==radius+1||slots.dataset.factor!==String(factor(current))){
+    slots.dataset.factor=String(factor(current));
     const group=document.createDocumentFragment();
     for(let r=0;r<=radius;r++){
      const b=document.createElement('button');
      b.type='button';b.dataset.shell=r;b.textContent=r;
-     const core=even?'Центральный блок 2×2×2 · 8 кубиков':'Центральный кубик';
-     b.title=(r?'Оболочка '+r+' · '+size(r,even)+' кубиков':core)+' · показать или скрыть';
+     const core=menger?'Блок 3×3×3 · 20 кубиков':even?'Центральный блок 2×2×2 · 8 кубиков':'Центральный кубик';
+     b.title=(r?'Оболочка '+r+' · '+size(r,even,menger)+' кубиков':core)+' · показать или скрыть';
      b.setAttribute('aria-label',r?'Оболочка '+r:'Центр');
      group.append(b);
     }
@@ -415,16 +421,19 @@ const CenterShells=(()=>{
   for(const [kind,b] of Object.entries(filters))b.onclick=()=>{
    current.common=current.common===kind?'':kind;commit();
   };
-  function parity(even){
-   if(current.even===even)return;
-   switchParity(current);
-   sync();changed(false,false,even ? .5 : 2);
+  function parity(next){
+   const previous=factor(current);
+   if(previous===next)return;
+   switchParity(current,next);
+   sync();changed(false,false,previous/next);
   }
-  get('odd').onclick=()=>parity(false);
-  get('even').onclick=()=>parity(true);
+  get('odd').onclick=()=>parity(1);
+  get('even').onclick=()=>parity(2);
+  get('menger').onclick=()=>parity(3);
   function grow(n){
    if(!Number.isInteger(n)||n<0||n>maxRadius||n===current.radius){input.value=current.radius;return}
    current.radius=n;current.offset=clamp(current.offset,cutLimit(current));
+   delete current.fineOffset;
    for(const r of current.hidden)if(r>n)current.hidden.delete(r);
    commit(true);
    slots.scrollLeft=slots.scrollWidth;
@@ -451,7 +460,7 @@ const CenterShells=(()=>{
    // Смена стороны сохраняет плоскость. «=» берёт прилегающий слой.
    if(next==='eq')current.offset=clamp(current.offset+(current.cut==='gt' ? .5 : -.5),extent(current));
    else if(current.cut==='eq')current.offset+=next==='gt'?-.5:.5;
-   if(next==='eq'||current.cut==='eq')delete current.fineOffset;
+   delete current.fineOffset;
    current.cut=next;commit();
   };
   get('volume').onclick=()=>{current.slice=false;commit()};

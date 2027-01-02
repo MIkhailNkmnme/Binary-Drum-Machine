@@ -178,7 +178,7 @@ const kvSpiral=(()=>{
   size.type=isWord?'text':'number';
   size.inputMode='numeric';
   if(isWord||isPend)size.removeAttribute('max');
-  else size.max=isCycle(source)?1001:carpet?5:512;
+  else size.max=isCycle(source)?1001:carpet?KvSearchSource.maxCarpet:512;
   const defaults={initial:8,fib:256,'serp-carpet':3};
   const dim=isWord?(positive(n)?String(BigInt(n)):'17'):number(n,1,isPend?Number.MAX_SAFE_INTEGER:+size.max,defaults[source]??(serpi?32:39));
   size.setCustomValidity('');size.value=dim;
@@ -217,7 +217,7 @@ const kvSpiral=(()=>{
   topHeight=diamond||isPend&&pendulum.state()[2]==='rhomb'?dim:rows.length;
   if(zeroBottom){
    try{
-    rows=SpiralFrame.zeroBottom(diamond?rows.slice(0,dim):rows,isPend?Number.MAX_SAFE_INTEGER:undefined);
+    rows=SpiralFrame.zeroBottom(diamond?rows.slice(0,dim):rows,isPend||carpet?Number.MAX_SAFE_INTEGER:undefined);
     if(columns)columns=columns.concat(columns.slice(0,-1).reverse());
    }catch(error){zeroBottom=false;alert(error.message)}
   }
