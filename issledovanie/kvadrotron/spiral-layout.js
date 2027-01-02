@@ -150,12 +150,22 @@ const SpiralLayout=(()=>{
    ring=e.type==='edit'?e.bits:e.left?e.bits+ring:ring+e.bits;
    log.splice(shown);log.push({...e,index,misses,length:ring.length});shown++;
   }
-  function valueAt(i){
+  // Rebuild only the requested step. In colour mode 1 marks a bit
+  // originating in an inverted suffix, including copies in a larger square.
+  function valueAt(i,colours=false){
    if(!Number.isInteger(i)||i<0||i>log.length)throw RangeError('Нет такого шага');
    const left=[],right=[seed];
    for(let j=0;j<i;j++){
     if(log[j].type==='edit'){left.length=0;right.length=0}
-    (log[j].left?left:right).push(log[j].bits);
+    const e=log[j];
+    if(!colours){(e.left?left:right).push(e.bits);continue}
+    if(e.type!=='miss'){(e.left?left:right).push('0'.repeat(e.bits.length));continue}
+    right.push('1'.repeat(e.source.length));
+    if(e.side&&e.bits.length>e.source.length){
+     const period=left.slice().reverse().join('')+right.join('');
+     const count=e.bits.length-e.source.length;
+     right.push(period.repeat(Math.ceil(count/period.length)).slice(0,count));
+    }
    }
    return left.reverse().join('')+right.join('');
   }

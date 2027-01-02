@@ -398,7 +398,61 @@ function createSpiralSearch(dialog,host){
  const aw=name=>el('active-'+name);
  const rowList=aw('rows'),rowTitle=aw('row-title');
  let displayedRows=null,currentRow=-1;
- function displayRows(rows,index=-1,source='Из поля «Поиск»'){
+ // Keep a small visible page per attempt, even for million-bit rings.
+ const attempts=[];
+ function attemptLine(i,e){
+  const doc=rowList.ownerDocument,line=doc.createElement('div');
+  line.className='sp-attempt';
+  const make=(tag,text,where=line)=>{
+   const node=doc.createElement(tag);node.textContent=text;where.append(node);return node;
+  };
+  const jump=make('button','Шаг '+(i+1));
+  jump.type='button';jump.title='Показать результат этого шага';jump.onclick=()=>snakeMove(i+1);
+  const n=i?snake.log[i-1].length:1,extra=e.type==='miss'?e.source.length:0;
+  const action={miss:'промах',hit:'найдено',edit:'правка',hand:'ввод'}[e.type];
+  make('small',action+' · до '+bitSize(n)+(extra?' + '+extra:'')+(e.side?' ↻ '+e.length:''));
+  const bits=make('code',''),size=144,total=n+extra;
+  let offset=0,prev,next,range;
+  function page(start){
+   offset=start;
+   const end=Math.min(total,start+size),before=snake.valueAt(i),mask=snake.valueAt(i,true);
+   bits.replaceChildren();
+   const part=before.slice(start,end),colour=mask.slice(start,end);
+   for(const run of colour.matchAll(/0+|1+/g)){
+    const text=part.slice(run.index,run.index+run[0].length);
+    if(run[0][0]==='1')make('em',text,bits);
+    else bits.append(text);
+   }
+   if(end>n){
+    make('i',start>n?'… ':' + ',bits);
+    make('em',e.bits.slice(Math.max(0,start-n),end-n),bits);
+   }
+   if(range){
+    range.textContent=(start+1)+'–'+end+' / '+total;
+    prev.disabled=!start;next.disabled=end===total;
+   }
+  }
+  if(total>size){
+   prev=make('button','‹');range=make('small','');next=make('button','›');
+   prev.type=next.type='button';
+   prev.title='Предыдущие биты';next.title='Следующие биты';
+   prev.onclick=()=>page(offset-size);next.onclick=()=>page(offset+size);
+  }
+  page(0);
+  return line;
+ }
+ function showAttempts(plan){
+  const count=plan?.shown||0;
+  while(attempts.length&&(attempts.length>count||attempts.at(-1).entry!==plan.log[attempts.length-1]))
+   attempts.pop().line.remove();
+  while(attempts.length<count){
+   const i=attempts.length,entry=plan.log[i],line=attemptLine(i,entry);
+   const id=entry.index-Number(entry.type==='hit');
+   rowList.children[Math.min(id,plan.rows.length-1)].append(line);
+   attempts.push({entry,line});
+  }
+ }
+ function displayRows(rows,index=-1,source='Из поля «Поиск»',plan=null){
   if(!rowList)return;
   if(rows!==displayedRows){
    const doc=rowList.ownerDocument,fragment=doc.createDocumentFragment();
@@ -408,18 +462,25 @@ function createSpiralSearch(dialog,host){
     num.textContent=i+1;value.textContent=bits;
     item.append(num,value);fragment.append(item);
    }
-   rowList.replaceChildren(fragment);rowList.scrollTop=0;
+   attempts.length=0;rowList.replaceChildren(fragment);rowList.scrollTop=0;
    displayedRows=rows;currentRow=-1;
   }
   rowTitle.textContent=source+' · '+rows.length+' стр.'+(index<0?'':index===rows.length?' · Все найдены':' · Ищем №'+(index+1));
-  if(index===currentRow)return;
+  if(plan){
+   const legend=rowList.ownerDocument.createElement('em');
+   legend.textContent='инверсия';rowTitle.append(' · ',legend);
+  }
+  const changed=attempts.length!==(plan?.shown||0)||attempts.length&&attempts.at(-1).entry!==plan?.log[attempts.length-1];
+  showAttempts(plan);
+  if(index===currentRow&&!changed)return;
   rowList.children[currentRow]?.removeAttribute('aria-current');
   const item=rowList.children[index];
   if(item){
    item.setAttribute('aria-current','step');
-   const dy=item.getBoundingClientRect().top-rowList.getBoundingClientRect().top;
-   if(dy<0||dy+item.offsetHeight>rowList.clientHeight)
-    rowList.scrollTop+=dy-Math.max(0,(rowList.clientHeight-item.offsetHeight)/2);
+   const focus=item.querySelector('.sp-attempt:last-child')||item;
+   const dy=focus.getBoundingClientRect().top-rowList.getBoundingClientRect().top;
+   if(dy<0||dy+focus.offsetHeight>rowList.clientHeight)
+    rowList.scrollTop+=dy-Math.max(0,(rowList.clientHeight-focus.offsetHeight)/2);
   }else if(index===rows.length)rowList.scrollTop=rowList.scrollHeight;
   currentRow=index;
  }
@@ -1140,7 +1201,7 @@ function createSpiralSearch(dialog,host){
   writingCycle=true;
   try{host.setCycle(ring,n,'cycle3')}finally{writingCycle=false}
   const last=log[shown-1],pending=rows[index];
-  displayRows(rows,index,sc('rows').value==='query'?'Из поля «Поиск»':'Начальные строки');
+  displayRows(rows,index,sc('rows').value==='query'?'Из поля «Поиск»':'Начальные строки',snake);
   sc('pos').textContent='Шаг '+shown+'/'+log.length;
   sc('info').textContent='Поле '+n+' × '+n+' · Найдено '+index+' из '+rows.length+
    (ring.length>n*n?' · В квадрате первые '+n*n+' бит':'');

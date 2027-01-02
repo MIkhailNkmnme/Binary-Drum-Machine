@@ -229,3 +229,21 @@ test('Актив 3 · приоритет кольца, находка вмест
  assert.equal(s.ring,'11110');
  s.seek(0);s.step('invert',false,()=>null,0);assert.equal(s.ring,'01');
 });
+
+test('Актив 3 · цвет инверсий сохраняется при повторе квадрата, вставках и возврате',()=>{
+ const s=snakePlan(['1','11']);
+ s.step('invert',true);assert.equal(s.valueAt(1,true),'010101010');
+ s.step('invert',true);assert.equal(s.valueAt(2,true),'0010101010');
+ s.step('invert',true);assert.equal(s.valueAt(3,true),'0010101010111111111100101');
+ s.add('11',true);assert.equal(s.valueAt(4,true),'00'+s.valueAt(3,true));
+ s.replace('101');assert.equal(s.valueAt(5,true),'000');
+ s.seek(1);s.add('00');assert.equal(s.valueAt(2,true),'01010101000');
+ assert.equal(s.valueAt(2),'01010101000');
+});
+test('Актив 3 · в истории 101 и инверсия 010 окрашены раздельно',()=>{
+ const s=snakePlan(['000']);s.replace('101');s.step('invert');
+ const loaded=snakePlan(s.rows,s.log);
+ assert.equal(loaded.valueAt(1),'101');
+ assert.equal(loaded.valueAt(2),'101010');
+ assert.equal(loaded.valueAt(2,true),'000111');
+});
