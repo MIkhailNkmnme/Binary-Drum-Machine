@@ -1170,7 +1170,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1341</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1342</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1289,7 +1289,7 @@
         showStrip.style.bottom=(overlap?player.offsetHeight+2:0)+'px';
         const coversFlat=left<right-showStrip.offsetWidth;
         finalLine.style.marginBottom=(!stripOpen&&builder.hidden&&coversFlat?player.offsetHeight+2:0)+'px';
-        const overBits=numbered&&coversFlat;
+        const overBits=coversFlat&&(numbered||panel.clientWidth<=850);
         slices.style.setProperty('--strip-inset',(overBits?player.offsetHeight+2:0)+'px');
       }
       if(playerDrag)schedule();
@@ -1542,9 +1542,15 @@
       const field=panel.classList.contains('ls-in-field');
       const left=area.left+4;
       const top=area.top+4+(field?fieldTools.offsetTop+fieldTools.offsetHeight:0);
-      const width=Math.max(0,area.width-8),height=Math.max(0,area.bottom-top-4-(field?player.offsetHeight:0));
+      const bottom=Math.min(area.bottom,player.getBoundingClientRect().top)-4;
+      const width=Math.max(0,area.width-8),height=Math.max(0,bottom-top);
       const side=Math.min(350,Math.max(220,Math.min(width*.4,height*.53)));
-      const w=Math.min(width,side),h=Math.min(height,side+32);
+      // На узком поле оставляем доступ к масштабу и плееру под окном слоя.
+      const compact=width<260&&panel.clientWidth<=540;
+      const room=compact?bottom-get('.depth-scale').getBoundingClientRect().bottom-4:height;
+      const narrow=panel.clientWidth<=850&&panel.clientHeight<480;
+      const w=Math.min(width,side,narrow?Math.max(132,width/3):width);
+      const h=Math.min(height,side+32,Math.max(100,room));
       const dx=width-w,dy=height-h;
       if(x!==undefined){
         if(dx)layerX=clamp((x-left)/dx,0,1);
@@ -3839,7 +3845,8 @@
       // При свёрнутом 3D панель управления остаётся над таблицей ходов.
       const fullLeft=!slices.hidden&&fields.nodes.length>1;
       panel.classList.toggle('ls-full-left',fullLeft);
-      const inField=fullLeft&&(!vacant.hidden||canvases[1].clientWidth>=180);
+      const compact=panel.clientWidth<=540||panel.clientWidth<=850&&panel.clientHeight<480;
+      const inField=fullLeft&&!compact&&(!vacant.hidden||canvases[1].clientWidth>=180);
       panel.classList.toggle('ls-empty-field',!vacant.hidden);
       panel.classList.toggle('ls-in-field',inField);
       const header=windowButtons.getBoundingClientRect();
@@ -3908,7 +3915,7 @@
         ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
         const angle=flat?0:yaw,tilt=flat?0:pitch;
         const frontInset=paths[kind]&&Math.abs(Math.cos(tilt))<1e-8;
-        const foot=!flat&&!split&&tools3d.state.axes&&w>131&&w<320&&h>320?130:0;
+        const foot=!flat&&!split&&tools3d.state.axes&&w>131&&w<320&&h>320&&(!compact||h<480)?130:0;
         const mainH=frontInset?h*.4:h-foot;
         const phase=paths[kind]?(all?Math.min(2*turn,paths[kind].length-1):[0,live,pairEnd()][index]):0;
         const cells=paths[kind]?pairAt(kind,phase):null;
@@ -3939,11 +3946,13 @@
         const fitH=paths[kind]&&Math.abs(Math.cos(fitPitch))<1e-8?h*.4:h-foot-insetY*(flat?1:2)-bottomInset;
         const sliceRow=independent?currentSliceRow(firstY,n):null;
         const textWidth=independent&&!rowText.hidden?Math.min((w-gutter)*.48,24+11*(turn+String(lines.length).length)):0;
-        const cellWidth=w-gutter-textWidth;
-        const fitUnit=Math.min(split?120:70,Math.max(.001,(cellWidth-20)/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)));
+        // На узком телефоне правая колонка бывает шириной всего в две кнопки.
+        const zoomInset=!flat&&spiral&&w<180?Math.min(w/2,get('.depth-scale').offsetWidth+5):0;
+        const cellWidth=w-gutter-textWidth-zoomInset;
+        const fitUnit=Math.min(split?120:70,Math.max(.001,(cellWidth-(zoomInset?4:20))/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)));
         const unit=Math.max(textWidth?15:0,fitUnit*(independent?flatZoom:zoom));
         const offset=stack?yStart+(rows-1)*(layer===null?focus:.5):layer??(split?(rows-1)/2:(crop?cut.lo:firstY)+(independent?.5:focus)*(rows-1));
-        const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot,focus);
+        const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot,focus,zoomInset);
         const basis=scene?.vectors||axes;
         let [cx,cy]=scene?.center||[cellWidth/2,mainH/2];
         if(independent){

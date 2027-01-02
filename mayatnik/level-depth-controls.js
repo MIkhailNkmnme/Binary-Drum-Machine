@@ -325,11 +325,11 @@ window.createLevelDepthControls=function({panel,query,save,schedule,read,update,
     if(range&&state.crop)q.set('excelCrop','1');else q.delete('excelCrop');
   }
 
-  function project(canvas,ctx,base,w,h,unit,origin,offset,rx,rz,rows,foot,focus){
+  function project(canvas,ctx,base,w,h,unit,origin,offset,rx,rz,rows,foot,focus,zoomInset=0){
     const transforms=[(x,y)=>[x,y],(x,y)=>[-y,x],(x,y)=>[-x,-y],(x,y)=>[y,-x]];
     const vectors=base.map(([x,y,d])=>[...transforms[state.roll](x,y),d]);
     const [dx,dy,dz]=state.shift;
-    const center=[w/2,h/2].map((v,j)=>v+unit*(vectors[0][j]*dx+vectors[1][j]*dy+vectors[2][j]*dz));
+    const center=[(w-zoomInset)/2,h/2].map((v,j)=>v+unit*(vectors[0][j]*dx+vectors[1][j]*dy+vectors[2][j]*dz));
     const step=vectors[1][1]*unit;
     const projected=unit*(Math.abs(vectors[0][1])*rx+Math.abs(vectors[2][1])*rz);
     const extra=Math.max(0,(Math.abs(step)*rows-h)/2+projected);

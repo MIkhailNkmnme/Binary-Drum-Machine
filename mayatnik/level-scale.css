@@ -1771,9 +1771,17 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
         background:linear-gradient(#ff83db 3px,#451637 3px 4px,#ff83db 4px 6px,#451637 6px 7px,#ff83db 7px);
         border-radius:4px;
       }
+      &:focus-visible::before {outline:1px solid #fff}
+      @media(pointer:coarse) {
+        &::before {
+          left:0;top:-12px;width:44px;height:36px;
+          background:linear-gradient(#ff83db 3px,#451637 3px 4px,#ff83db 4px 6px,#451637 6px 7px,#ff83db 7px)
+            3px center / 24px 10px no-repeat;
+        }
+        &:focus-visible::before {outline:none}
+      }
       &.ls-pinned::after {content:"";position:absolute;inset:5px 0;border-top:2px dashed #ff83db}
       &:is(:hover,:focus-visible,:active) {background:#ff83db44}
-      &:focus-visible::before {outline:1px solid #fff}
     }
     & .ls-final-line {
       flex:none;display:flex;align-items:center;min-width:0;height:34px;position:relative;
@@ -2121,6 +2129,8 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & .ls-depth-tools > strong {display:none}
       & .ls-depth-tools .ls-direction button, & .depth-line .ls-direction button{font-size:11px;padding:0 5px}
       & .ls-depth-tools, & .depth-line{gap:3px 4px;padding:3px}
+      & .depth-scale {padding:0}
+      & > .ls-depth-brand :is(a,button) {font-size:11px;padding-inline:3px}
     }
     --depth-square:40px;
     @media(max-width:850px){--depth-square:34px}
