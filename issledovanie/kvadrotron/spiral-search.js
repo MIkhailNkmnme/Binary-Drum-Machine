@@ -127,7 +127,7 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
               <label>Промах <select id="sp-snake-rule"><option value="invert">1 · Инверсия всей змейки</option><option value="next">2 · Инверсия следующего</option><option value="row">3 · Инверсия строки</option><option value="first">4 · Инверсия первого бита</option></select></label>
               <div class="sp-snake-paths"><label title="Горизонтали, вертикали и обе диагонали. На краю продолжать с противоположной стороны"><input type="checkbox" id="sp-snake-lines" checked>Все прямые ↻</label>
               <label title="Читать спираль в обе стороны обхода от центра, замыкая конец на начало"><input type="checkbox" id="sp-snake-spirals">Спирали ↻ ↺</label></div>
-              <small>Кольцо змейки проверяем всегда. Затем A, B, A+B (A затем B), XOR. Прямые продолжаются с противоположного края.</small>
+              <small>Сначала кольцо змейки, затем кадры с 0 до первой находки в A, B, A+B и XOR. Промах только после полного оборота.</small>
               <small>Находка слева, инверсия при промахе справа. В растущем квадрате повторяем результат до края.</small>
             </div>
             <div><button type="button" id="sp-snake-first" title="Шаг 0">⇤</button>
@@ -138,10 +138,24 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
              <button type="button" id="sp-snake-run">▶ Пуск</button>
              <button type="button" id="sp-snake-list" aria-expanded="false">Все шаги</button></div>
             <output id="sp-snake-info"></output>
+            <output id="sp-snake-frames" hidden></output>
             <label><b id="sp-snake-before-len"></b><input id="sp-snake-before" type="text" aria-label="Змейка до шага" readonly></label>
             <label><b id="sp-snake-target-len"></b><input id="sp-snake-target" type="text" aria-label="Искомая строка этого шага" readonly></label>
             <label hidden><b id="sp-snake-inverse-len"></b><input id="sp-snake-inverse" type="text" aria-label="Инверсия для добавления справа" readonly></label>
             <output id="sp-snake-note" aria-live="polite"></output>
+            <div id="sp-snake-found" hidden>
+             <canvas id="sp-snake-map" width="200" height="200" title="Увеличить поле до шага"></canvas>
+             <section>
+              <strong id="sp-snake-where"></strong>
+              <div id="sp-snake-match"></div>
+              <div id="sp-snake-tools">
+               <button type="button" id="sp-snake-prevbit" aria-label="Предыдущий найденный бит">‹</button>
+               <output id="sp-snake-coordinate"></output>
+               <button type="button" id="sp-snake-nextbit" aria-label="Следующий найденный бит">›</button>
+               <button type="button" id="sp-snake-enlarge">На поле ↗</button>
+              </div>
+             </section>
+            </div>
             <label><b id="sp-snake-len"></b><input id="sp-snake-ring" aria-label="Змейка" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"><button type="button" id="sp-snake-apply">Применить</button></label>
             <div id="sp-snake-dirty" hidden><button type="button" id="sp-snake-cancel">Отменить ввод</button><small>Правка создаст новый шаг вместо последующих. Enter — применить, Esc — отменить.</small></div>
             <label><b id="sp-snake-pending-len"></b><input id="sp-snake-pending" type="text" aria-label="Следующая строка" readonly></label>
@@ -410,18 +424,21 @@ function createSpiralSearch(dialog,host){
   jump.type='button';jump.title='Показать результат этого шага';jump.onclick=()=>snakeMove(i+1);
   const n=i?snake.log[i-1].length:1,extra=e.type==='miss'?e.source.length:0;
   const action={miss:'промах',hit:'найдено',edit:'правка',hand:'ввод'}[e.type];
-  make('small',action+' · до '+bitSize(n)+(extra?' + '+extra:'')+(e.side?' ↻ '+e.length:''));
-  const bits=make('code',''),size=144,total=n+extra;
+  make('small',action+(e.grid?' · '+e.grid.field+' '+e.grid.dir:e.type==='hit'?' · №'+(e.pos+1):'')+' · до '+bitSize(n)+(extra?' + '+extra:'')+(e.side?' ↻ '+e.length:''));
+  const bits=make('code',''),size=144,total=n+extra,marks=SpiralLayout.matchRanges(e,n);
   let offset=0,prev,next,range;
   function page(start){
    offset=start;
    const end=Math.min(total,start+size),before=snake.valueAt(i),mask=snake.valueAt(i,true);
    bits.replaceChildren();
    const part=before.slice(start,end),colour=mask.slice(start,end);
-   for(const run of colour.matchAll(/0+|1+/g)){
-    const text=part.slice(run.index,run.index+run[0].length);
-    if(run[0][0]==='1')make('em',text,bits);
-    else bits.append(text);
+   const style=i=>colour[i]+Number(marks.some(([a,b])=>start+i>=a&&start+i<b));
+   for(let i=0,j;i<part.length;i=j){
+    const flag=style(i);
+    for(j=i+1;j<part.length&&style(j)===flag;j++){}
+    const container=flag[1]==='1'?make('mark','',bits):bits;
+    if(flag[0]==='1')make('em',part.slice(i,j),container);
+    else container.append(part.slice(i,j));
    }
    if(end>n){
     make('i',start>n?'… ':' + ',bits);
@@ -438,7 +455,7 @@ function createSpiralSearch(dialog,host){
    prev.title='Предыдущие биты';next.title='Следующие биты';
    prev.onclick=()=>page(offset-size);next.onclick=()=>page(offset+size);
   }
-  page(0);
+  page(marks.length?Math.floor(e.pos/size)*size:0);
   return line;
  }
  function showAttempts(plan){
@@ -1166,13 +1183,14 @@ function createSpiralSearch(dialog,host){
  // Сначала читаем кольцо, затем выбранные пути текущего кадра.
  const snakeButton=el('cycle3'),box=el('snake'),sc=id=>el('snake-'+id);
  const snakeKey=prefKey+':snake',snakeLog=sc('log'),rule=sc('rule'),edit=sc('edit');
- let snake=null,grow=false,timer=0;
+ let snake=null,grow=false,timer=0,turn=null;
  function stopSnake(){
   clearTimeout(timer);timer=0;sc('run').textContent='▶ Пуск';
+  if(turn){turn=null;sc('next').disabled=false;sc('frames').hidden=true}
  }
  function closeSnake(){
   if(!snake)return;
-  stopSnake();snake=null;box.hidden=true;manual.hidden=custom;
+  stopSnake();located=null;snake=null;box.hidden=true;manual.hidden=custom;
   setPressed(snakeButton,false);snakeLog.replaceChildren();displayRows(queryRows());
  }
  function bitSize(n){
@@ -1185,9 +1203,9 @@ function createSpiralSearch(dialog,host){
   if(e.type==='hand')return 'Вручную '+(e.left?'слева':'справа')+' · '+brief(e.bits);
   if(e.grid){
    const {field,dir,x,y,layer,wrap}=e.grid;
-   return '№'+e.index+' · '+field+' '+dir+' · столбец '+(x+1)+' · строка '+(y+1)+(layer?' · с '+layer:'')+(wrap?' · через край':'')+' · добавлено слева';
+   return '№'+e.index+' · кадр '+(e.grid.frame||0)+' · '+field+' '+dir+' · столбец '+(x+1)+' · строка '+(y+1)+(layer?' · с '+layer:'')+(wrap?' · через край':'')+' · добавлено слева';
   }
-  if(e.type==='hit')return '№'+e.index+' · '+brief(e.bits)+' с позиции '+(e.pos+1)+(e.wrap?' через стык':'')+' · добавлено слева';
+  if(e.type==='hit')return '№'+e.index+' · кольцо · '+brief(e.bits)+' с позиции '+(e.pos+1)+(e.wrap?' через стык':'')+' · добавлено слева';
   const extra=e.bits.slice(0,e.source.length);
   return '№'+(e.index+1)+' · промах · '+(e.rule==='invert'?'вся змейка ':'')+brief(e.source)+' → '+brief(extra)+' справа'+
    (e.side?' · повтор до '+e.side+' × '+e.side+' · +'+bitSize(e.bits.length):'');
@@ -1196,11 +1214,112 @@ function createSpiralSearch(dialog,host){
   try{sessionStorage.setItem(snakeKey,JSON.stringify({grow,paths:pathMode(),fullInversion:true,rule:rule.value,source:sc('rows').value,
    text:words.value,shown:snake.shown,log:snake.log}))}catch{}
  }
+ // The result square has a new prefix. Show the match on its original square.
+ const foundBox=sc('found'),mapCanvas=sc('map'),ribbon=sc('match');
+ let located=null,bitIndex=0;
+ function paintLocation(){
+  if(!located)return;
+  const {n,cells,picture}=located,ctx=mapCanvas.getContext('2d');
+  const size=mapCanvas.width=mapCanvas.height=foundBox.classList.contains('expanded')?Math.max(500,n):240;
+  const margin=14,span=size-2*margin,u=span/n;
+  ctx.fillStyle='#08141e';ctx.fillRect(0,0,size,size);
+  ctx.translate(margin,margin);ctx.imageSmoothingEnabled=false;
+  ctx.globalAlpha=.65;ctx.drawImage(picture,0,0,span,span);ctx.globalAlpha=1;
+  for(const [i,{x,y}] of cells.entries()){
+   const w=Math.max(u,7),l=(x+.5)*u-w/2,t=(y+.5)*u-w/2;
+   ctx.strokeStyle='#10191c';ctx.lineWidth=2;ctx.strokeRect(l,t,w,w);
+   ctx.fillStyle=i===bitIndex?'#71ffac':'#ffdc55';ctx.fillRect(l,t,w,w);
+  }
+  const {x,y}=cells[bitIndex],r=Math.max(12,u*.65);
+  const w=Math.max(u,7);
+  ctx.fillStyle='#71ffac';ctx.fillRect((x+.5)*u-w/2,(y+.5)*u-w/2,w,w);
+  for(const [width,color] of [[5,'#081019'],[2,'#71ffac']]){
+   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+   const cx=(x+.5)*u,cy=(y+.5)*u;
+   ctx.arc(cx,cy,r,0,Math.PI*2);
+   if(u<12){
+    ctx.moveTo(cx-r-16,cy);ctx.lineTo(cx-r,cy);ctx.moveTo(cx+r,cy);ctx.lineTo(cx+r+16,cy);
+    ctx.moveTo(cx,cy-r-16);ctx.lineTo(cx,cy-r);ctx.moveTo(cx,cy+r);ctx.lineTo(cx,cy+r+16);
+   }
+   ctx.stroke();
+  }
+ }
+ function chooseBit(i){
+  const {cells}=located;
+  bitIndex=(i+cells.length)%cells.length;
+  const {x,y,layer,bit}=cells[bitIndex];
+  sc('coordinate').textContent=(bitIndex+1)+'/'+cells.length+' · '+(layer?layer+' ':'')+bit+' · ст. '+(x+1)+' · стр. '+(y+1);
+  ribbon.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const node=ribbon.children[bitIndex];node.setAttribute('aria-current','true');
+  ribbon.scrollLeft=node.offsetLeft-ribbon.clientWidth/2;
+  paintLocation();
+ }
+ function enlargeLocation(expand){
+  foundBox.classList.toggle('expanded',expand);
+  sc('enlarge').textContent=expand?'↙ К шагу':'На поле ↗';
+  if(expand)stopSnake();
+  paintLocation();
+ }
+ sc('enlarge').onclick=mapCanvas.onclick=()=>enlargeLocation(!foundBox.classList.contains('expanded'));
+ sc('prevbit').onclick=()=>{stopSnake();chooseBit(bitIndex-1)};
+ sc('nextbit').onclick=()=>{stopSnake();chooseBit(bitIndex+1)};
+ ribbon.onclick=e=>{
+  if(located&&e.target.dataset.bit!==undefined){stopSnake();chooseBit(+e.target.dataset.bit)}
+ };
+ function showLocation(e,before){
+  located=null;enlargeLocation(false);
+  foundBox.hidden=e?.type!=='hit';
+  if(foundBox.hidden)return;
+  const doc=foundBox.ownerDocument,where=sc('where'),grid=e.grid;
+  mapCanvas.hidden=sc('tools').hidden=!grid;
+  ribbon.replaceChildren();ribbon.scrollLeft=0;
+  function write(tag,value){
+   const part=doc.createElement(tag);part.textContent=value;ribbon.append(part);return part;
+  }
+  if(!grid){
+   const n=before.length,end=(e.pos+e.bits.length-1)%n;
+   where.textContent='В змейке до шага · №'+(e.pos+1)+(e.bits.length>1?' → №'+(end+1):'')+(e.wrap?' · через стык':'');
+   if(!e.wrap)write('span',before.slice(Math.max(0,e.pos-8),e.pos));
+   for(let i=0;i<e.bits.length;){
+    const k=Math.min(e.bits.length-i,n-(e.pos+i)%n);
+    if(i)write('i','│').title='Стык кольца';
+    write('mark',e.bits.slice(i,i+k));i+=k;
+   }
+   if(!e.wrap)write('span',before.slice(end+1,end+9));
+   return;
+  }
+  const n=grid.width||SpiralLayout.snakeSide(before.length,grow);
+  where.textContent=grid.field+' '+grid.dir+' · до шага · '+n+' × '+n+' · кадр '+(grid.frame||0);
+  if(!Number.isInteger(n)||n<1||n>1001){foundBox.hidden=true;return}
+  const field=SpiralLayout.matchField(before,e,KvSearchSource.squarePath(n),SpiralAxis.map(n,grid.axis));
+  if(!field){
+   mapCanvas.hidden=sc('tools').hidden=true;
+   where.textContent='Не удалось восстановить поле этого шага';return;
+  }
+  const picture=doc.createElement('canvas');picture.width=picture.height=n;
+  const ctx=picture.getContext('2d'),image=ctx.createImageData(n,n);
+  const palette=[[35,55,68],[78,206,235],[251,126,158],[255,209,94],[186,150,250]];
+  const ink={A:1,B:2,XOR:4}[grid.field];
+  for(let p=0;p<field.pixels.length;p++){
+   const v=field.pixels[p],rgb=palette[v&&ink?ink:v];
+   image.data.set(rgb,p*4);image.data[p*4+3]=255;
+  }
+  ctx.putImageData(image,0,0);
+  located={cells:field.cells,picture,n};
+  for(const [i,c] of field.cells.entries()){
+   const tag=write('mark',c.bit);tag.dataset.bit=i;
+   tag.title=(c.layer?c.layer+' · ':'')+'Столбец '+(c.x+1)+' · строка '+(c.y+1);
+  }
+  chooseBit(0);
+ }
  function drawSnake(){
   const {index,ring,rows,log,shown}=snake,n=SpiralLayout.snakeSide(ring.length,grow);
   writingCycle=true;
   try{host.setCycle(ring,n,'cycle3')}finally{writingCycle=false}
   const last=log[shown-1],pending=rows[index];
+  sc('frames').hidden=!last?.frames;
+  if(last?.frames)sc('frames').textContent=(last.grid?'Найдено на кадре '+last.grid.frame:'Полный оборот без находки')+
+    ' · проверено '+last.frames.checked+' из '+last.frames.total;
   displayRows(rows,index,sc('rows').value==='query'?'Из поля «Поиск»':'Начальные строки',snake);
   sc('pos').textContent='Шаг '+shown+'/'+log.length;
   sc('info').textContent='Поле '+n+' × '+n+' · Найдено '+index+' из '+rows.length+
@@ -1223,6 +1342,7 @@ function createSpiralSearch(dialog,host){
    sc('before').setSelectionRange(from,to);
    if(before.length>35)sc('before').scrollLeft=Math.max(0,from-5)*8;
   }
+  showLocation(last,before);
   sc('note').textContent=snakeTitle(last)+(last?.wrap?' · '+(last.pos+1)+' → '+((last.pos+last.bits.length-1)%before.length+1):'');
   message(pending?'По кругу · Следующий поиск №'+(index+1):'Все строки найдены');
   setPressed(sc('full'),!grow);setPressed(sc('grow'),grow);
@@ -1284,37 +1404,80 @@ function createSpiralSearch(dialog,host){
   stopSnake();host.stop();edit.value='';snake.seek(i);drawSnake();
  }
  function pathMode(){return Number(sc('lines').checked)+2*Number(sc('spirals').checked)}
- function findOnFields(row){
-  const mode=pathMode();
-  if(!mode)return null;
-  const a=host.plane(1),b=host.plane(2);
-  const paths=mode&2?[['↻',host.spiralPath(1,a,'cw')],['↺',host.spiralPath(1,a,'ccw')]]:[];
-  return SpiralLayout.fieldPosition(row,[
-   {...a,field:'A'},{...b,field:'B'},{...a,field:'A+B',second:b.values},{...host.plane(4),field:'XOR'}
-  ],mode&1,paths);
+ function scanSettings(){
+  const {state}=host.snapshot();
+  const axis=state.find(s=>typeof s==='string'&&s.startsWith('bAxis='));
+  return {axis:axis?.slice(6)||'diag',both:state[3]==='both',mode:pathMode()};
+ }
+ function scanLabel(job){
+  return 'Кадр '+(job.scan.checked-1)+' · проверено '+job.scan.checked+' из '+job.scan.total+' · строка №'+(snake.index+1);
+ }
+ function pauseTurn(){
+  if(!turn){stopSnake();return}
+  clearTimeout(timer);timer=0;
+  sc('run').textContent='▶ Продолжить';
+  sc('next').disabled=false;
+  sc('frames').textContent='Пауза · '+scanLabel(turn);
+ }
+ function scanBatch(){
+  const job=turn;
+  if(!job)return;
+  const {scan,axis,both,mode,auto}=job;
+  try{
+   const end=performance.now()+14;
+   do{scan.next()}while(!scan.done&&performance.now()<end);
+   if(scan.done){
+    const hit=scan.hit&&{...scan.hit,axis};
+    const frames={checked:scan.checked,total:scan.total,axis,both};
+    stopSnake();
+    snake.step(rule.value,grow,()=>hit,mode,frames);
+    continueSnake(auto);
+    return;
+   }
+   writingCycle=true;
+   try{host.moveCycle(scan.checked-1)}finally{writingCycle=false}
+   sc('frames').hidden=false;
+   sc('frames').textContent=scanLabel(job);
+   sc('run').textContent='Ⅱ Пауза';sc('next').disabled=true;
+   timer=setTimeout(scanBatch,0);
+  }catch(err){stopSnake();message(err.message,true)}
+ }
+ function resumeTurn(){
+  host.stop();sc('next').disabled=true;
+  scanBatch();
+ }
+ function continueSnake(auto){
+  drawSnake();
+  if(!auto||sc('next').disabled)return;
+  if(snake.misses>=Math.max(2,snake.rows[snake.index]?.length||0)){
+   message('Пауза · Повторные промахи. Допишите биты или смените правило.');return;
+  }
+  if(pressed(pause)&&snake.log[snake.shown-1]?.type==='hit')return;
+  sc('run').textContent='Ⅱ Пауза';timer=setTimeout(()=>advance(true),250);
  }
  for(const id of ['lines','spirals'])sc(id).onchange=()=>{stopSnake();snakeSave()};
  function advance(auto=false){
   if(!snake||!applySnake())return;
+  if(turn&&!timer){resumeTurn();return}
   stopSnake();host.stop();
   try{
-   const next=snake.log[snake.shown];
-   const mode=pathMode();
+   const next=snake.log[snake.shown],row=snake.rows[snake.index];
+   const {mode,axis,both}=scanSettings();
    const recalculate=next?.type==='miss'&&(!!next.side!==grow||next.rule!==rule.value)||
-    (next?.type==='miss'||next?.grid)&&(next.mode??0)!==mode;
+    (next?.type==='miss'||next?.grid)&&((next.mode??0)!==mode||mode&&
+      (!next.frames||next.frames.axis!==axis||next.frames.both!==both||next.frames.total!==host.side()**2));
    if(next&&!recalculate)snake.seek(snake.shown+1);
    else{
-    snake.step(rule.value,grow,findOnFields,mode);
     if(next)snakeLog.replaceChildren();
+    if(row&&mode&&!SpiralLayout.snakePosition(snake.ring,row)){
+     const n=host.side();
+     const scan=SpiralLayout.fieldCycle(row,snake.ring,KvSearchSource.squarePath(n),SpiralAxis.map(n,axis),mode,both);
+     turn={scan,axis,both,mode,auto};scanBatch();return;
+    }
+    snake.step(rule.value,grow,null,mode);
    }
-   drawSnake();
-   if(!auto||sc('next').disabled)return;
-   if(snake.misses>=Math.max(2,snake.rows[snake.index]?.length||0)){
-    message('Пауза · Повторные промахи. Допишите биты или смените правило.');return;
-   }
-   if(pressed(pause)&&snake.log[snake.shown-1]?.type==='hit')return;
-   sc('run').textContent='Ⅱ Пауза';timer=setTimeout(()=>advance(true),250);
-  }catch(err){message(err.message,true)}
+   continueSnake(auto);
+  }catch(err){stopSnake();message(err.message,true)}
  }
  function appendBits(go){
   if(!snake||!applySnake())return;
@@ -1357,7 +1520,7 @@ function createSpiralSearch(dialog,host){
  sc('last').onclick=()=>snakeMove(snake.log.length);
  sc('prev').onclick=()=>snakeMove(snake.shown-1);
  sc('next').onclick=()=>edit.value.trim()?appendBits(true):advance();
- sc('run').onclick=()=>timer?stopSnake():advance(true);
+ sc('run').onclick=()=>timer?pauseTurn():turn?resumeTurn():advance(true);
  sc('reset').onclick=()=>openSnake();
  sc('rows').onchange=()=>openSnake();
  rule.onchange=()=>{stopSnake();snakeSave()};
@@ -1751,7 +1914,7 @@ function createSpiralSearch(dialog,host){
   if(writingCycle||inVolume)return;
   if(snake){
    const {state}=host.snapshot();
-   if(state[0]==='cycle3'&&state[5]===snake.ring)return;
+   if(state[0]==='cycle3'&&state[5]===snake.ring){if(turn)stopSnake();return}
    closeSnake();
   }
   restoring++;

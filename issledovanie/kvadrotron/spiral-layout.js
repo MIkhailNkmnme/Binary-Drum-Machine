@@ -132,6 +132,72 @@ const SpiralLayout=(()=>{
   }
   return null;
  }
+ // A ring hit may span the seam, or cover the same bit several times.
+ function matchRanges(hit,length){
+  if(hit?.type!=='hit'||hit.grid||!length)return [];
+  const end=hit.pos+hit.bits.length;
+  if(hit.bits.length>=length)return [[0,length]];
+  return end<=length?[[hit.pos,end]]:[[0,end-length],[hit.pos,length]];
+ }
+ // Reconstruct the pre-append frame, including the original axis and shifts.
+ function matchField(before,entry,path,mirror){
+  const {field,x,y,dir,layer,frame=0,both=true}=entry.grid;
+  const n=Math.sqrt(path.length),count=path.length;
+  const slots=new Int32Array(count);
+  for(let i=0;i<count;i++)slots[path[i]]=i;
+  const pair=field==='A+B',offset=Number(layer==='B');
+  const start=y*n+x,back=dir==='↺';
+  const route=slots[back?mirror(start):start];
+  const dx=dir==='↓'?0:1,dy=dir==='→'?0:dir==='↗'?-1:1;
+  const pixels=new Uint8Array(count);
+  for(let p=0;p<count;p++){
+   const a=Number(before[((slots[p]+(both?frame:0))%count)%before.length]);
+   const b=Number(before[((slots[mirror(p)]-frame+count)%count)%before.length]);
+   pixels[p]=pair?a+2*b:field==='A'?a:field==='B'?b:a^b;
+  }
+  const cells=[];
+  for(let i=0;i<entry.bits.length;i++){
+   const k=pair?Math.floor((offset+i)/2):i;
+   let p;
+   if(back||dir==='↻'){
+    p=path[(route+k)%count];
+    if(back)p=mirror(p);
+   }else p=((y+dy*(k%n)+n)%n)*n+(x+dx*k)%n;
+   const channel=pair?(offset+i)%2:0,bit=(pixels[p]>>channel)&1;
+   if(bit!==Number(entry.bits[i]))return null;
+   cells.push({x:p%n,y:Math.floor(p/n),layer:pair?(channel?'B':'A'):'',bit});
+  }
+  return {n,pixels,cells,field};
+ }
+ // At frame k, A advances by k slots (or stays fixed) and B retreats
+ // by k. Keep the search square unchanged until a hit or a complete turn.
+ function fieldCycle(row,ring,path,mirror,mode,both){
+  const total=path.length,n=Math.sqrt(total);
+  const reflected=path.map(mirror);
+  const paths=mode&2?[['↻',path],['↺',reflected]]:[];
+  const a=new Uint8Array(total),b=new Uint8Array(total),xor=new Uint8Array(total);
+  const fields=[{field:'A',width:n,values:a},{field:'B',width:n,values:b},
+   {field:'A+B',width:n,values:a,second:b},{field:'XOR',width:n,values:xor}];
+  const bits=new Uint8Array(total);
+  for(let i=0;i<total;i++)bits[i]=Number(ring[i%ring.length]);
+  // If the last copy is complete, later shifts repeat the same pair of planes.
+  const period=total%ring.length===0?ring.length:total;
+  let checked=0,hit=null;
+  function next(){
+   if(hit||checked===total)return;
+   const frame=checked++;
+   for(let p=0,i=both?frame:0,j=frame?total-frame:0;p<total;p++){
+    a[path[p]]=bits[i];b[reflected[p]]=bits[j];
+    if(++i===total)i=0;
+    if(++j===total)j=0;
+   }
+   for(let p=0;p<total;p++)xor[p]=a[p]^b[p];
+   const found=fieldPosition(row,fields,mode&1,paths);
+   if(found)hit={...found,frame,width:n,both};
+   else if(checked===period)checked=total;
+  }
+  return {total,period,next,get checked(){return checked},get hit(){return hit},get done(){return !!hit||checked===total}};
+ }
  function snakeSide(length,grow){
   return plan(grow?length:256*257/2+1).side;
  }
@@ -173,21 +239,21 @@ const SpiralLayout=(()=>{
    ring=valueAt(i);
    shown=i;index=log[i-1]?.index||0;misses=log[i-1]?.misses||0;
   }
-  function step(rule,grow=false,findField=null,mode=0){
+  function step(rule,grow=false,findField=null,mode=0,frames=null){
    const row=rows[index];
    if(!row)return;
    const hit=snakePosition(ring,row);
    const grid=hit?null:findField?.(row);
-   if(hit||grid)commit({type:'hit',bits:row,left:true,...hit,grid,mode});
+   if(hit||grid)commit({type:'hit',bits:row,left:true,...hit,grid,mode,frames});
    else {
     const source=rule==='invert'?ring:rule==='row'?row:ring[rule==='next'?misses%ring.length:0];
     const extra=source.replace(/[01]/g,b=>b==='1'?'0':'1');
-    if(!grow){commit({type:'miss',bits:extra,left:false,mode,rule,source});return}
+    if(!grow){commit({type:'miss',bits:extra,left:false,mode,frames,rule,source});return}
     // Copy the whole new period, stopping exactly at the last cell.
     const period=ring+extra,side=snakeSide(period.length,true);
     if(side*side>limit)throw Error('Следующий квадрат больше 1001 × 1001. Измените змейку или правило.');
     const bits=extra+period.repeat(Math.ceil(side*side/period.length)-1).slice(0,side*side-period.length);
-    commit({type:'miss',bits,left:false,mode,rule,source,side});
+    commit({type:'miss',bits,left:false,mode,frames,rule,source,side});
    }
   }
   for(const e of history)commit(e);
@@ -196,6 +262,6 @@ const SpiralLayout=(()=>{
    replace(bits){if(bits!==ring)commit({type:'edit',bits})},
    add(bits,left=false){commit({type:'hand',bits,left})}};
  }
- return {plan,bFirst,cyclePlan,cycleRows,sector,checkerboard,snakePlan,snakeSide,snakePosition,fieldPosition};
+ return {plan,bFirst,cyclePlan,cycleRows,sector,checkerboard,snakePlan,snakeSide,snakePosition,fieldPosition,matchRanges,matchField,fieldCycle};
 })();
 if(typeof module!=='undefined')module.exports=SpiralLayout;

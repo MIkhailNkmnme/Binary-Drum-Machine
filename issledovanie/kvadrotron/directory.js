@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=339',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=340',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -81,7 +81,7 @@
   }
   groups.append(box);
  }
- group('Кватроскоп I · Спираль','kvadrotron/spiral-1.html?v=339',[
+ group('Кватроскоп I · Спираль','kvadrotron/spiral-1.html?v=340',[
   ['&find=open#spiral/cycle3/183/33489/both/0/0','Актив 3 · Змейка с 0'],
   ['&find=open&cycleSteps=70#spiral/cycle2/51/2601/both/0/01','АктивПоиск2 · От 01 по шагам'],
   ['&grid=0&digits=0&overview=1#spiral/serp-carpet/7/4782969/both/0','Ковёр Серпинского · 2187 × 2187'],
@@ -130,13 +130,13 @@
   ['#spiral/initial/8/29/both/0','Начальная · 29 бит · Навстречу']
  ]);
  group('Кватроскоп I · Отдельные страницы','kvadrotron/',[
-  ['center.html?v=339','Из центра'],['abcdef.html?v=339','ABCDEF'],['six.html?v=339','Шесть направлений'],
-  ['layers.html?v=339','Полосы'],['cross.html?v=339','Крест'],['table.html?v=339','Таблица'],['direct.html?v=339','Прямой 3D'],
-  ['compare.html?v=339','Сравнение'],['k103.html?v=339','Квадротрон 0.103'],['dock.html?v=339','Стыковка'],
-  ['levels.html?v=339','9 уровней'],['stream.html?v=339','Поток Ромба‑2'],['nesting.html?v=339','Начало'],
-  ['../spiral-0/index.html#spiral/serp/512/131328/both/3505','Спираль 0'],['spiral-1.html?v=339','Спираль 1'],
+  ['center.html?v=340','Из центра'],['abcdef.html?v=340','ABCDEF'],['six.html?v=340','Шесть направлений'],
+  ['layers.html?v=340','Полосы'],['cross.html?v=340','Крест'],['table.html?v=340','Таблица'],['direct.html?v=340','Прямой 3D'],
+  ['compare.html?v=340','Сравнение'],['k103.html?v=340','Квадротрон 0.103'],['dock.html?v=340','Стыковка'],
+  ['levels.html?v=340','9 уровней'],['stream.html?v=340','Поток Ромба‑2'],['nesting.html?v=340','Начало'],
+  ['../spiral-0/index.html#spiral/serp/512/131328/both/3505','Спираль 0'],['spiral-1.html?v=340','Спираль 1'],
   ['../spiral-3/index.html?v=3#spiral/serp/512/131328/both/0','Спираль 3'],
-  ['spiral-four.html?v=339','Четыре спирали'],['spiral-search.html?v=339','Поиск в спирали']
+  ['spiral-four.html?v=340','Четыре спирали'],['spiral-search.html?v=340','Поиск в спирали']
  ]);
  group('Кватроскоп I · Крест',first,[
   ['#compare','Три креста рядом · I, II и 0.103'],['#cross2','Крест · Уровень 2'],['#table2','Таблица · Уровень 2'],

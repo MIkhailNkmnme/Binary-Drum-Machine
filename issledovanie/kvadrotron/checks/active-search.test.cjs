@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {cyclePlan,cycleRows,snakePlan,snakePosition,snakeSide,fieldPosition}=require('../spiral-layout.js');
+const {cyclePlan,cycleRows,snakePlan,snakePosition,snakeSide,fieldPosition,matchField,matchRanges,fieldCycle}=require('../spiral-layout.js');
 const {sierpinski}=require('../spiral-sources.js');
 
 test('АктвПоиск · повтор всего цикла меняется после каждой полной строки',()=>{
@@ -246,4 +246,59 @@ test('Актив 3 · в истории 101 и инверсия 010 окраше
  assert.equal(loaded.valueAt(1),'101');
  assert.equal(loaded.valueAt(2),'101010');
  assert.equal(loaded.valueAt(2,true),'000111');
+});
+
+const {squarePath}=require('../spiral-sources.js');
+const axis=require('../spiral-axis.js');
+test('Актив 3 · видимые части совпадения по обе стороны стыка',()=>{
+ const hit={type:'hit',pos:2,bits:'11'};
+ assert.deepEqual(matchRanges(hit,3),[[0,1],[2,3]]);
+ assert.deepEqual(matchRanges(hit,5),[[2,4]]);
+ assert.deepEqual(matchRanges({...hit,bits:'1111'},3),[[0,3]]);
+ assert.deepEqual(matchRanges({...hit,grid:{}},3),[]);
+});
+test('Актив 3 · ранняя находка на кадре 4 и достройка только после 9 промахов',()=>{
+ const path=squarePath(3),mirror=axis.map(3,'diag');
+ const job=fieldCycle('01010','110010010',path,mirror,1,true);
+ for(let i=0;i<4;i++){job.next();assert.equal(job.done,false)}
+ job.next();assert.equal(job.done,true);assert.equal(job.hit.frame,4);
+ assert.equal(job.hit.field,'A+B');assert.equal(job.hit.layer,'B');
+ const miss=fieldCycle('00000001','1010',path,mirror,1,true);
+ for(let i=1;i<=9;i++){
+  miss.next();assert.equal(miss.checked,i);assert.equal(miss.done,i===9);assert.equal(miss.hit,null);
+ }
+});
+test('Актив 3 · результат, слой и координаты совпадают с исходным кадром',()=>{
+ const n=5,path=squarePath(n),count=n*n;
+ for(const id of ['diag','anti','h','v'])for(const both of [true,false])for(const mode of [1,2,3]){
+  const mirror=axis.map(n,id),ring='10011001';
+  for(const row of ['10111','11000110','000000100','011011','1010','101110001001','00000101001111']){
+   const scan=fieldCycle(row,ring,path,mirror,mode,both);
+   let expected=null,frame=0;
+   for(;frame<count;frame++){
+    const a=new Uint8Array(count),b=new Uint8Array(count);
+    for(let i=0;i<count;i++){
+     a[path[i]]=+ring[((i+(both?frame:0))%count)%ring.length];
+     b[mirror(path[i])]=+ring[((i+count-frame)%count)%ring.length];
+    }
+    const fields=[['A',a],['B',b],['A+B',a,b],['XOR',a.map((v,i)=>v^b[i])]]
+     .map(([field,values,second])=>({field,values,second,width:n}));
+    expected=fieldPosition(row,fields,mode&1,mode&2?[['↻',path],['↺',path.map(mirror)]]:[]);
+    if(expected)break;
+   }
+   while(!scan.done)scan.next();
+   if(!expected){assert.equal(scan.hit,null);continue}
+   assert.deepEqual(scan.hit,{...expected,frame,width:n,both});
+   const picture=matchField(ring,{bits:row,grid:scan.hit},path,mirror);
+   assert.equal(picture.cells.map(c=>c.bit).join(''),row);
+   assert.equal(picture.cells[0].x,expected.x);assert.equal(picture.cells[0].y,expected.y);
+  }
+ }
+});
+test('Актив 3 · полный повтор периода и укороченная последняя копия',()=>{
+ const p=squarePath(3),m=axis.map(3,'h');
+ const full=fieldCycle('000000000001','101',p,m,1,true);
+ for(let i=0;i<3;i++)full.next();
+ assert.equal(full.period,3);assert.equal(full.checked,9);assert.equal(full.done,true);
+ assert.equal(fieldCycle('0','1010',p,m,1,true).period,9);
 });
