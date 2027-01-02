@@ -513,6 +513,13 @@ const SpiralEdges=(()=>{
    muted.delete(k);
    if(defaultSlope&&!get(k)&&!lines.has(k))overrides.set(k,2);
   }
+  function fieldButton(k,name){
+   const b=document.createElement('button');
+   b.type='button';b.dataset.tape=k;b.textContent='Поле ↗';
+   b.title='Показать отдельно · '+name;
+   b.onclick=()=>{closePopup();transforms.field(k)};
+   return b;
+  }
   function runRow(k,action){
    picked=k;
    if(action==='edge'){
@@ -546,7 +553,7 @@ const SpiralEdges=(()=>{
     b.title=name+' · '+title;b.setAttribute('aria-label',name+' · '+label);
     b.onclick=()=>runRow(k,action);tools.append(b);
    }
-   return tools;
+   tools.append(fieldButton(k,name));return tools;
   }
   function syncButtons(tools,k){
    if(!tools)return;
@@ -554,7 +561,7 @@ const SpiralEdges=(()=>{
    const flags={parity:firstX===1,even:firstX===2,'row-parity':firstY===1,'row-even':firstY===2,
     alternate,edge:open&&!!(get(k)||hasLine(k)),line:open&&hasLine(k),early:open&&get(k)%4!==0&&early(k)&&!hasLine(k)};
    for(const b of tools.children){
-    const action=b.dataset.rowAction;
+    const action=b.dataset.rowAction;if(!action)continue;
     if(action==='early')b.disabled=!open||get(k)%4===0||hasLine(k);
     if(action!=='reset'&&action!=='swap'){
      const next=String(flags[action]??(alignment===action));
@@ -602,6 +609,7 @@ const SpiralEdges=(()=>{
     stepButton(rates,1,k);
    }
    group.append(rates);
+   if(style==='small'||style==='narrow')group.insertBefore(fieldButton(k,name),rates);
    groups.set(k,group);rail.append(group);
    return group;
   }
@@ -626,6 +634,7 @@ const SpiralEdges=(()=>{
     if(group&&(group.dataset.size!==style||!!group.lastChild.childElementCount!==open)){group.remove();group=null}
     if(!group)group=makeGroup(k,style);
     group.style.top=(start+end)/(2*dpr)+'px';
+    group.classList.toggle('tiny',(end-start)/dpr<64);
     group.classList.toggle('custom',transforms.isLocal(k));
     syncButtons(group.querySelector('.sp-row-buttons'),k);
     if(!open)continue;
@@ -654,7 +663,7 @@ const SpiralEdges=(()=>{
   }
   function labelShift(height,width){
    if(rail.hidden)return 0;
-   return ({small:10,wide:96,narrow:100,buttons:81})[rowStyle(height,width)]||0;
+   return ({small:height<64?10:21,wide:96,narrow:100,buttons:81})[rowStyle(height,width)]||0;
   }
   canvas.addEventListener('pointerdown',e=>{
    const box=historySheet.box;

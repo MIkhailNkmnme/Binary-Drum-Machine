@@ -544,7 +544,9 @@ const SpiralTriangles=(()=>{
   const swapButton=bind('swap'),alternateButton=bind('alternate');
   const controls=Object.entries({left:'joinLeft',right:'joinRight',up:'joinUp',diamond:'triDiamond'}).map(([name,param])=>({name,param,node:bind(name)}));
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
-  const edges=Edge.mount(panes,joinButton.parentElement.querySelector('#sp-triangle-edge'),names,historySheet,single,pause,{options,setRow,isLocal:k=>local.has(k)},()=>{
+  const showTape=SpiralTapeField.mount();
+  let openTape=null,pendingTape=null;
+  const edges=Edge.mount(panes,joinButton.parentElement.querySelector('#sp-triangle-edge'),names,historySheet,single,pause,{options,setRow,isLocal:k=>local.has(k),field:k=>openTape?.(k)},()=>{
    clearCache();syncAlignment();refresh();
   });
   const overlay=SpiralOverlay.mount(panes,names,refresh);
@@ -557,7 +559,7 @@ const SpiralTriangles=(()=>{
    if(!params&&joined!==(mode==='joined'))historySheet.rewind();
    editing=mode==='overlay';
    overlay.show(editing);overlayButton.setAttribute('aria-pressed',String(editing));
-   if(params){overlay.load(params);edges.load(params);loadRows(params)}
+   if(params){overlay.load(params);edges.load(params);loadRows(params);pendingTape=params.get('tapeField')}
    nested=mode==='nested';joined=mode==='joined';timeline=nested||joined||mode==='history';only=editing||timeline||mode==='only';
    nestButton.setAttribute('aria-pressed',String(nested));
    panes.classList.toggle('sp-nested',nested);
@@ -709,22 +711,22 @@ const SpiralTriangles=(()=>{
   function drawStrip(field,id,q,axis,py,box,paint,settings){
    const {alignment,alternate,firstX,firstY}=settings;
    const parity=frameOrder(firstX,0,alternate),rowParity=frameOrder(firstY,0,alternate);
-   const {canvas,ctx}=sheet,{W,H,x,u,r,gutter,head}=box;
+   const {canvas,ctx}=box.surface||sheet,{W,H,x,u,r,gutter,head}=box;
    const width=box.span+log.steps.length-1;
-   const first=Math.max(0,Math.floor((gutter-x)/u)),last=Math.min(width,Math.ceil((W-x)/u));
+   const first=box.first??Math.max(0,Math.floor((gutter-x)/u)),last=box.last??Math.min(width,Math.ceil((W-x)/u));
    const cols=last-first;
    if(cols<=0)return;
    const target={canvas,ctx,W,H,x:x+first*u,y:py,u,flow:field.flow,part:parts[q],axis,
     sectors:field.sectors&(1<<q),swap:field.swap,steps:log.steps,first,cols,alignment,parity,rowParity,level:edges.level(id,q,axis),early:edges.early(id,q,axis)};
    const dest=[];dest[id]=target;
-   if(u>=6){
+   if(u>=6&&!box.surface){
     ctx.font='bold '+Math.min(32,Math.max(6,Math.floor(u*(id<3 ? .52 : .38))))+'px monospace';
     paint(dest,0,Math.max(0,Math.floor((head-py)/u)),cols,Math.min(r,Math.ceil((H-py)/u)),target);
     return;
    }
    // Draw just the visible interval, even after a long playback.
    const factor=field.delta?2:1,w=cols*factor,h=r*factor;
-   const key=['strip',id,axis.id,q,target.level,target.early].join('/'),context=scratch.getContext('2d');
+   const key=[box.surface?'field':'strip',id,axis.id,q,target.level,target.early].join('/'),context=scratch.getContext('2d');
    let entry=cache.get(key);
    if(entry&&entry.width<w){
     cache.delete(key);bytes-=entry.width*h*4;entry=null;
@@ -920,6 +922,44 @@ const SpiralTriangles=(()=>{
    }
    if(!box)return;
    const {ctx,canvas}=sheet,{W,H,x,y,u,dpr,dx,dy,gutter,head,gap}=box;
+   function historyTile(row,j,surface,left,py,unit){
+    const {id,q,axis,settings:{alignment,firstX,firstY,alternate}}=row,field=fields[id];
+    return {canvas:surface.canvas,ctx:surface.ctx,W:surface.canvas.width,H:surface.canvas.height,x:left,y:py,u:unit,
+     flow:field.flow,part:parts[q],axis,at:frames[j],alignment,cols:span,level:edges.level(id,q,axis),early:edges.early(id,q,axis),
+     parity:frameOrder(firstX,j,alternate),rowParity:frameOrder(firstY,j,alternate),
+     peer:paired?frames[j^1]:undefined,swapCols,swapRows,
+     sectors:field.sectors&(1<<q),swap:field.swap,pixelSwap:field.triangleSwap};
+   }
+   openTape=(k,top,bottom)=>{
+    const row=rows.find(t=>Edge.key(t.id,t.q,t.axis)===k);
+    if(!row||nested)return;
+    pause();
+    const {id,q,axis}=row,field=fields[id];
+    const w=joined?span+log.steps.length-1:frames.length*span;
+    const name=[names[id],id===1?'':axis.sign,'↑→↓←'[q]].filter(Boolean).join(' ');
+    showTape({key:k,top,bottom,name,width:w,height:r,zoom:u,paint(view){
+     const {surface,x,y,W,u}=view;
+     const first=Math.max(0,Math.floor(-x/u)),last=Math.min(w,Math.ceil((W-x)/u));
+     if(joined){
+      // Limit the temporary bitmap even when a long history is fitted to the screen.
+      const chunk=Math.max(1,Math.min(4096,Math.floor(4194304/(r*(field.delta?4:1)))));
+      for(let col=first;col<last;col+=chunk){
+       drawStrip(field,id,q,axis,y,{...view,r,span,first:col,last:Math.min(last,col+chunk)},paint,row.settings);
+      }
+     }else{
+      for(let j=Math.floor(first/span);j<Math.ceil(last/span);j++){
+       const left=x+j*span*u;
+       const tile=historyTile(row,j,surface,left,y,u);
+       surface.ctx.imageSmoothingEnabled=u<(field.delta?2:1);
+       surface.ctx.drawImage(thumbnail(tile,id,q,r,paint),left,y,span*u,r*u);
+      }
+     }
+    }});
+   };
+   if(pendingTape){
+    const args=pendingTape.split('.');pendingTape=null;
+    openTape(...args);
+   }
    const origin=nested&&u<6?x-u:x;
    const start=Math.max(0,Math.floor((gutter-origin)/dx)),end=Math.min(frames.length,Math.ceil((W-origin)/dx));
    const top=Math.max(0,Math.floor((head-y)/dy)),bottom=Math.min(rows.length,Math.ceil((H-y)/dy));
@@ -928,15 +968,11 @@ const SpiralTriangles=(()=>{
    for(let i=top;i<bottom;i++){
     const {id,q,axis}=rows[i],field=fields[id],py=y+i*dy;
     if(!q){ctx.fillStyle='#385365';ctx.fillRect(gutter,py-gap/2,W,1)}
-    const {alignment,firstX,firstY,alternate}=rows[i].settings;
     if(joined){drawStrip(field,id,q,axis,py,box,paint,rows[i].settings);continue}
     if(nested){drawNested(rows[i],py,box,paint,scene,start,end);continue}
     for(let j=start;j<end;j++){
      const left=x+j*dx;
-     const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[q],axis,at:frames[j],alignment,cols:span,level:edges.level(id,q,axis),early:edges.early(id,q,axis),
-      parity:frameOrder(firstX,j,alternate),rowParity:frameOrder(firstY,j,alternate),
-      peer:paired?frames[j^1]:undefined,swapCols,swapRows,
-      sectors:field.sectors&(1<<q),swap:field.swap,pixelSwap:field.triangleSwap};
+     const target=historyTile(rows[i],j,sheet,left,py,u);
      if(u<6){
       ctx.imageSmoothingEnabled=u<(field.delta?2:1);
       ctx.drawImage(thumbnail(target,id,q,r,paint),left,py,span*u,r*u);

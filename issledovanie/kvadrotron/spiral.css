@@ -827,12 +827,20 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral :is(#sp-edge-rows,#sp-row-popup) button[aria-pressed=true]{background:#ffdb75;border-color:#ffdb75;color:#071923}
 #spiral :is(#sp-edge-rows,#sp-row-popup) .sp-row-buttons button[aria-pressed=true]{background:#9cebd2;border-color:#9cebd2;color:#071923}
 #spiral :is(#sp-edge-rows,#sp-row-popup) button:enabled:is(:hover,:focus-visible){border-color:#9cebd2;color:#091722;background:#9cebd2}
-#spiral #sp-edge-rows [data-size=buttons] .sp-row-buttons button{font-size:10px;height:20px}
+#spiral #sp-edge-rows [data-size=buttons] .sp-row-buttons button{font-size:10px;height:18px}
 #spiral #sp-edge-rows [data-size=buttons] :is([data-row-action=early],[data-row-action=alternate]){font-size:9px}
-#spiral #sp-edge-rows [data-size=wide] .sp-row-buttons button{height:24px}
+#spiral #sp-edge-rows [data-size=wide] .sp-row-buttons button{height:21px}
 #spiral #sp-edge-rows [data-size=small] button{height:18px;font-size:10px}
 #spiral #sp-edge-rows [data-rate=pick]{color:#ffdb75;font-size:10px}
 #spiral #sp-edge-rows [data-size=small] .sp-row-rates{grid-template-columns:1fr minmax(0,2.2fr) 1fr}
+#spiral :is(#sp-edge-rows,#sp-row-popup) [data-tape]{grid-column:1/-1;color:#81e6fa;border-color:#50a6c0}
+#spiral #sp-edge-rows [data-size=narrow]{grid-template-columns:1fr 1.3fr}
+#spiral #sp-edge-rows [data-size=narrow] [data-tape]{grid-column:2}
+#spiral #sp-edge-rows [data-size=narrow] [data-show-row]{font-size:9px}
+#spiral #sp-edge-rows [data-size=narrow] .sp-row-rates{grid-column:1/-1}
+#spiral #sp-edge-rows [data-size=small]:not(.tiny){grid-template-columns:20px 1fr;grid-auto-flow:row}
+#spiral #sp-edge-rows [data-size=small] [data-tape]{grid-row:2}
+#spiral #sp-edge-rows [data-size=small].tiny [data-tape]{display:none}
 #spiral #sp-row-popup{
  position:fixed;z-index:1000;width:158px;max-height:90dvh;overflow:auto;padding:5px;
  border:1px solid #598596;background:#102333;box-shadow:0 4px 16px #03121ddd
@@ -870,3 +878,22 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-edge-guide button:last-child::before{background:#87e5ff}
 #spiral #sp-edge-guide button:is(:hover,.chosen)::before{box-shadow:0 0 0 2px white,0 0 0 3px #112939}
 #spiral #sp-edge-guide button:focus-visible{outline:1px dotted white;outline-offset:-3px}
+
+#sp-tape-field[open]{
+ position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;
+ padding:0;margin:0;border:0;display:grid;grid-template-rows:auto minmax(0,1fr);
+ color:#bed5e2;background:#0a1620;font:600 13px/1.3 system-ui
+}
+#sp-tape-field .tape-bar,#sp-tape-field .tape-bar div{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#sp-tape-field .tape-bar{gap:6px 16px;padding:7px;background:#122736;border-bottom:1px solid #3c596e}
+#sp-tape-field strong{color:#ffdc78}
+#sp-tape-field output{color:#9ac2d9}
+#sp-tape-field button{min-width:30px;background:#0d1f2b;color:#c9e4f1;font:inherit;padding:6px 9px;border:1px solid #487087;border-radius:3px;cursor:pointer}
+#sp-tape-field button:hover{border-color:#9cebd2}
+#sp-tape-field button[aria-pressed=true]{background:#9cebd2;color:#08161f}
+#sp-tape-field canvas{width:100%;height:100%;min-height:0;min-width:0;touch-action:none;cursor:grab}
+#sp-tape-field canvas:active{cursor:grabbing}
+@media(max-width:650px){
+ #sp-tape-field .tape-bar{font-size:12px;gap:5px 10px}
+ #sp-tape-field button{padding:5px}
+}
