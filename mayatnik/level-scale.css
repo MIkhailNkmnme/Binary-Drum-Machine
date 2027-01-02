@@ -1605,6 +1605,10 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       position:fixed;z-index:5;transform:translateX(-50%);width:9px;
       cursor:ew-resize;touch-action:none;user-select:none;
       &::after {content:"";position:absolute;inset:calc(50% - 16px) 3px;background:#7397aa}
+      @media(pointer:coarse) {
+        &::before {content:"";position:absolute;inset:calc(50% - 32px) -10px;touch-action:none}
+        &::after {inset:calc(50% - 22px) 2px;border-radius:3px;background:#8db8cd}
+      }
       &:hover, &:focus-visible, &.moving {
         background:#62dffc30;outline:0;
         &::after {inset:0 3px;background:#62dffc}
@@ -1674,6 +1678,19 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       &:hover, &:focus-visible {background:#b4f6e9}
     }
     & .ls-flat-heading {display:contents}
+    & .ls-slim-flat {
+      box-sizing:border-box;overflow:clip;padding-bottom:var(--flat-inset-bottom,0px);
+      & .ls-flat-heading {
+        display:flex;flex:none;gap:2px;order:1;overflow-x:auto;overflow-y:hidden;
+        scrollbar-width:thin;scrollbar-color:#507388 transparent;overscroll-behavior-x:contain;
+        & [data-edge-key], & [data-show-strip] {flex:none;touch-action:pan-x}
+        & [data-show-strip] {position:static;order:2}
+      }
+      & .ls-builder, & .ls-strip-panel {order:2}
+      & .ls-builder {overflow-x:auto;justify-content:flex-start}
+      & .ls-strip-line::after {display:none}
+      &.ls-flat-rail :is(.ls-flat-heading,.ls-final-line,.ls-row-boundary,.ls-builder,.ls-strip-panel,.ls-ruler-handle) {display:none}
+    }
     & .ls-flat-sources {display:contents}
     & .ls-builder {
       container:build-tools / inline-size;
@@ -1705,7 +1722,7 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       pointer-events:auto;
     }
     & [data-edge-key].ls-dragging {outline:2px solid #ffda73!important;cursor:grabbing!important}
-    & section > .ls-count {
+    & .ls-flat-heading > .ls-count {
       background:transparent;display:flex;border:0;padding:0;
       & [data-count-label] {display:none}
       & button {width:var(--depth-square);height:var(--depth-square);padding:0}

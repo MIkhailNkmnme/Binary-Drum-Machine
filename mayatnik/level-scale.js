@@ -1170,7 +1170,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1343</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1344</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -1288,8 +1288,11 @@
         const overlap=left<right&&left+width>right-showStrip.offsetWidth;
         showStrip.style.bottom=(overlap?player.offsetHeight+2:0)+'px';
         const coversFlat=left<right-showStrip.offsetWidth;
-        finalLine.style.marginBottom=(!stripOpen&&builder.hidden&&coversFlat?player.offsetHeight+2:0)+'px';
-        const overBits=coversFlat&&(numbered||panel.clientWidth<=850);
+        const slim=flatColumn.classList.contains('ls-slim-flat');
+        const inset=coversFlat?player.offsetHeight+2:0;
+        finalLine.style.marginBottom=(!slim&&!stripOpen&&builder.hidden?inset:0)+'px';
+        flatColumn.style.setProperty('--flat-inset-bottom',(!stripOpen||flatColumn.classList.contains('ls-flat-rail')?inset:0)+'px');
+        const overBits=coversFlat&&(slim||numbered||panel.clientWidth<=850);
         slices.style.setProperty('--strip-inset',(overBits?player.offsetHeight+2:0)+'px');
       }
       if(playerDrag)schedule();
@@ -2673,8 +2676,9 @@
     const twisted=kind=>kind==='twist'||kind==='parity';
     const rowAt=(i,stage)=>mode==='all'?clamp(branch(i||2),-stage,stage):scale.excelRow(i||2);
     const kindAt=index=>mode==='all'?columns[index].kind:mode;
-    function fieldTrack(weight,index){
-      const min=index===0&&isSpiral(mode)?'min(var(--brand-width),74%)':'0';
+    function fieldTrack(weight,index,manual=false){
+      // При ручном сдвиге оставляем место только для шкалы номеров.
+      const min=index===0&&isSpiral(mode)?(manual?'var(--depth-square)':'min(var(--brand-width),74%)'):'0';
       return 'minmax('+min+','+weight+'fr)';
     }
     function describeColumns(n,stage,limit){
@@ -2693,7 +2697,7 @@
       if(unfolded)syncFinalLine(n);
       bitNumbers.setAttribute('aria-pressed',String(numbered));
       rowColors.setAttribute('aria-pressed',String(colorRows));
-      if(unfolded&&counter.parentElement!==flatColumn)flatColumn.append(counter);
+      if(unfolded&&counter.parentElement!==flatHead)flatHead.append(counter);
       if(!unfolded&&counter.parentElement!==toolbar)countSlot.after(counter);
       windowButtons.classList.toggle("many",all);
       flatHead.classList.toggle('with-sources',!sources.hidden);
@@ -3634,9 +3638,10 @@
       if(!state)return;
       const {key,index:i,widths}=state;
       const left=widths[i],right=widths[i+1],pair=left+right;
-      const min=Math.min(110,pair/3,left,right);
+      const unfold=i===0&&isSpiral(mode);
+      const min=Math.min(unfold?80:Math.min(110,left),pair/3,right);
       const next=widths.slice();
-      const lower=i===0&&isSpiral(mode)?Math.min(brand.offsetWidth,body.clientWidth*.74):min;
+      const lower=unfold?parseFloat(getComputedStyle(panel).getPropertyValue('--depth-square')):min;
       next[i]=clamp(left+dx,lower,pair-min);
       next[i+1]=pair-next[i];
       layouts.set(key,next.map(w=>+w.toFixed(3)));
@@ -3721,7 +3726,7 @@
       const current=slices.hidden?(live?highlight:null):currentSliceRow(first,n);
       const topEdge=panel.classList.contains('ls-full-left')&&w-gutter<windowButtons.getBoundingClientRect().right
         ?Math.min(windowButtons.getBoundingClientRect().bottom,Math.max(0,h-18)):0;
-      const bottomEdge=Math.max(topEdge+18,Math.min(h,showStrip.offsetTop));
+      const bottomEdge=Math.max(topEdge+18,Math.min(h,showStrip.offsetTop||h));
       const y=current===null?null:clamp(yAt(current),topEdge+9,bottomEdge-9);
       const accent=live?'#66e2ff':'#ffcb54';
       // Наконечник, линия шкалы и пунктир лежат на одной границе ряда.
@@ -3844,11 +3849,15 @@
       // Слева поле начинается у верхней кромки окна. Высота панели справа
       // меняется при открытии групп и переносе кнопок на новую строку.
       const fields=visibleFields();
-      const widths=layouts.get(fields.key)??(vacant.hidden?null:[flatShare,100-flatShare]);
-      const grid=widths?widths.map(fieldTrack).join(' '):'';
+      const manual=layouts.get(fields.key);
+      const widths=manual??(vacant.hidden?null:[flatShare,100-flatShare]);
+      const grid=widths?widths.map((weight,i)=>fieldTrack(weight,i,!!manual)).join(' '):'';
       if(body.style.gridTemplateColumns!==grid)body.style.gridTemplateColumns=grid;
       // При свёрнутом 3D панель управления остаётся над таблицей ходов.
       const fullLeft=!slices.hidden&&fields.nodes.length>1;
+      const slim=fullLeft&&flatColumn.clientWidth<brand.offsetWidth;
+      flatColumn.classList.toggle('ls-slim-flat',slim);
+      flatColumn.classList.toggle('ls-flat-rail',slim&&flatColumn.clientWidth<80);
       panel.classList.toggle('ls-full-left',fullLeft);
       const compact=panel.clientWidth<=540||panel.clientWidth<=850&&panel.clientHeight<480;
       const inField=fullLeft&&!compact&&(!vacant.hidden||canvases[1].clientWidth>=180);
@@ -3942,18 +3951,19 @@
         const height=Math.max(1,rows)*Math.cos(fitPitch)+2*Math.abs(Math.sin(fitPitch))*(rx*fs+rz*fc);
         const insetY=flat&&fullLeft?Math.min(h*.25,brand.offsetHeight)
           :inField&&index===1?Math.min(h*.25,Math.max(player.offsetHeight,fieldTools.offsetTop+toolbar.offsetHeight+6)):0;
-        const gutter=flat&&spiral&&w>=80?get('[data-seq-edit]').offsetWidth:0;
+        const rail=flat&&slim&&w<80;
+        const gutter=rail?w:flat&&spiral&&w>=80?get('[data-seq-edit]').offsetWidth:0;
         const independent=flat&&!slices.hidden;
         // Под вписанным полем оставляем место для записи и нижнего ряда кнопок.
         const toolRows=independent&&w-gutter<counter.offsetWidth+(textToggle.hidden?5:6)*(gutter+2)+4?2:1;
-        const footer=independent?finalLine.offsetHeight+toolRows*(gutter+2)+4:0;
+        const footer=independent?finalLine.offsetHeight+(slim?0:toolRows*(gutter+2))+4:0;
         const bottomInset=Math.min(h*.36,footer);
         const fitH=paths[kind]&&Math.abs(Math.cos(fitPitch))<1e-8?h*.4:h-foot-insetY*(flat?1:2)-bottomInset;
         const sliceRow=independent?currentSliceRow(firstY,n):null;
         // На узком телефоне правая колонка бывает шириной всего в две кнопки.
         const zoomInset=!flat&&spiral&&w<180?Math.min(w/2,get('.depth-scale').offsetWidth+5):0;
         const cellWidth=w-gutter-zoomInset;
-        const fitUnit=Math.min(split?120:70,Math.max(.001,(cellWidth-(zoomInset?4:20))/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)));
+        const fitUnit=Math.min(split?120:70,rail?70:Math.max(.001,(cellWidth-(zoomInset?4:20))/(fitRoll%2?height:width)),Math.max(.001,(fitH-14)/(fitRoll%2?width:height)));
         const unit=fitUnit*(independent?flatZoom:zoom);
         const offset=stack?yStart+(rows-1)*(layer===null?focus:.5):layer??(split?(rows-1)/2:(crop?cut.lo:firstY)+(independent?.5:focus)*(rows-1));
         const scene=flat?null:tools3d.project(canvas,ctx,axes,w,mainH,unit,origin,offset,rx,rz,rows,foot,focus,zoomInset);
@@ -3970,6 +3980,10 @@
         const faces=cubeFaces(basis,unit);
         const points=[],pick=picks[index]=[];
         pick.viewport={w:w-gutter,h:mainH,top:independent?(insetY-bottomInset)/2:foot};
+        if(rail){
+          guideY=drawRowScale(ctx,pick,kind,n,firstY,unit,offset,cy,gutter,w,h,highlight,[]);
+          continue;
+        }
         const paired=mirroredSnake(kind);
         // On an axial view a trail and a number may share the entire face.
         // Keep the nearest number, or a bit if only trails occupy this ray.
@@ -4594,7 +4608,8 @@
       for(const item of edgeItems.values()){
         const {el,id}=item;
         const dock=item===movingEdge?.item?movingEdge.dock:docks.get(id)??item.initial;
-        const enabled=dock&&(el!==counter||!sources.hidden);
+        const enabled=dock&&(el!==counter||!sources.hidden)&&
+          !(item.area===flatField&&flatColumn.classList.contains('ls-slim-flat'));
         el.classList.toggle('ls-docked',!!enabled);
         if(!el.offsetWidth||!el.offsetHeight)continue;
         if(enabled)pinned.push({item,dock});
@@ -4640,6 +4655,7 @@
       el.addEventListener('pointerdown',e=>{
         if(e.button!==0||!e.isPrimary||el===counter&&sources.hidden)return;
         swallow=false;
+        if(area===flatField&&flatColumn.classList.contains('ls-slim-flat'))return;
         pressed={id:e.pointerId,x:e.clientX,y:e.clientY,target:e.target.closest('button,input')||el};
         pressed.target.setPointerCapture(e.pointerId);
       });
@@ -4806,6 +4822,7 @@
         const viewport=picks[index]?.viewport;
         if(!viewport)return;
         const {w,h,top}=viewport;
+        if(!w||!h)return;
         const u=clamp((e.clientX-rect.left)/w,0,1)-.5;
         const v=clamp((e.clientY-rect.top-top)/h,0,1)-.5;
         const factor=e.deltaY<0?1.2:1/1.2;
