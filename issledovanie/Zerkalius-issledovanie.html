@@ -1,3 +1,4 @@
+<!-- v0.392 · 02.01.2027 · Выпрямление лент фибо-слова. -->
 <!-- v0.391 · 02.01.2027 · Полный цикл фибо-слова на 128 бит. -->
 <!-- v0.390 · 02.01.2027 · Совмещение ленты с отражением. -->
 <!-- v0.389 · 02.01.2027 · Шахматка из четырёх спиралей. -->
@@ -267,7 +268,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.391</title>
+<title>Zerkalius Исследования · v0.392</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -288,7 +289,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.391</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.392</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -320,7 +321,7 @@ document.addEventListener('error', event => {
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><span class="nv-title"><a href="kvadrotron/fib-128/?v=1"><img class="nv-thumb" src="kvadrotron/fib-128/cover.png" width="60" height="39" decoding="async" alt="">Фибо-слово · 128 бит · Ленты полного цикла</a> · <a href="kvadrotron/fib-128/?v=1&amp;shift=34">Сдвиг 34</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/fib-128/?v=2"><img class="nv-thumb" src="kvadrotron/fib-128/cover.png" width="60" height="39" decoding="async" alt="">Фибо-слово · 128 бит · Ленты полного цикла</a> · <a href="kvadrotron/fib-128/?v=2&amp;shift=34">Сдвиг 34</a> · <a href="kvadrotron/fib-128/serp.html?v=1">Выпрямление «Серп»</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="kvadrotron/serp-tapes/?v=6"><img class="nv-thumb" src="kvadrotron/serp-tapes/cover.png" width="60" height="39" decoding="async" alt="">Серп 90 · 64 строки · Наложение лент</a> · <a href="kvadrotron/spiral-1.html?v=331&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл</a> · <a href="kvadrotron/serp-tapes/?v=6#scan">813 наклонов</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="kvadrotron/right-overlay/?v=1"><img class="nv-thumb" src="kvadrotron/right-overlay/cover.png" width="60" height="39" decoding="async" alt="">Правый треугольник · Поворот на 180° и наложение</a> · <a href="#right-overlay">125 общих единиц</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="spiral-3/?v=3#spiral/serp/512/131328/both/0">Спираль 3 · Шахматки, встречи и XOR</a> · <a href="#spiral-3">Как работает и чем отличается от Спирали 1</a></span> <time datetime="2026-12-31">31.12.2026</time></li>
@@ -468,8 +469,9 @@ document.addEventListener('error', event => {
     </li>
     <li id="kv-unfold"><b><a href="kv-unfold/?v=1">Впрямление и углы кубов</a></b> <time datetime="2026-12-27">27.12.2026</time>. Слева оригинал, справа пять способов впрямления. Маятник на 64 рядах, Ромб-2 на 64 + 63, обе ветви. Четыре угла, доля совпадений и узоры 3 × 3.</li>
     <li id="fib-128">
-      <b><a href="kvadrotron/fib-128/?v=1">Фибо-слово · 128 бит · Ленты полного цикла</a></b> <time datetime="2027-01-02">02.01.2027</time>
-      <p>Первые 128 бит слова Фибоначчи, шаг 1. В каждом из пяти заполненных рядов ленты A <a href="kvadrotron/fib-128/?v=1&amp;shift=34">при сдвиге на 34 кадра</a> совпадают 120 бит из 128. На странице можно пройти кадры, сравнить четыре направления и открыть наложение A и B с 199 общими единицами.</p>
+      <b><a href="kvadrotron/fib-128/?v=2">Фибо-слово · 128 бит · Ленты полного цикла</a></b> <time datetime="2027-01-02">02.01.2027</time>
+      <p>Первые 128 бит слова Фибоначчи, шаг 1. В каждом из пяти заполненных рядов ленты A <a href="kvadrotron/fib-128/?v=2&amp;shift=34">при сдвиге на 34 кадра</a> совпадают 120 бит из 128. На странице можно пройти кадры, сравнить четыре направления и открыть наложение A и B с 199 общими единицами.</p>
+      <p><a href="kvadrotron/fib-128/serp.html?v=1">Выпрямление «Серп»</a> · У XOR ↗ ← наклон +3 даёт 367 одинаковых пар по вертикали, а при −167 соседние строки полностью расходятся. Проверены 1 007 вариантов для каждой из 52 лент.</p>
     </li>
     <li id="spiral-chess">
       <b><a href="kvadrotron/spiral-1.html?v=331&amp;chess=below&amp;bAxis=h#spiral/serp/512/131328/both/936">Шахматка · четыре четверти из A, B, A+B и XOR</a></b> <time datetime="2027-01-02">02.01.2027</time>

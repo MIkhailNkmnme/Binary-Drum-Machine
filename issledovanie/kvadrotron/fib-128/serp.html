@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Фибо-слово · Выпрямление «Серп» · 128 бит</title>
+<meta name="theme-color" content="#0a1620">
+<link rel="stylesheet" href="study.css?v=2">
+<link rel="stylesheet" href="serp.css?v=1">
+<script defer src="../spiral-frame.js?v=331"></script>
+<script defer src="../spiral-sources.js?v=331"></script>
+<script defer src="../spiral-layout.js?v=331"></script>
+<script defer src="../spiral-axis.js?v=331"></script>
+<script defer src="../spiral-edges.js?v=331"></script>
+<script defer src="../spiral-triangles.js?v=331"></script>
+<script defer src="../serp-tapes/model.js?v=3"></script>
+<script defer src="model.js?v=1"></script>
+<script defer src="shear.js?v=1"></script>
+<script defer src="serp.js?v=1"></script>
+</head>
+<body><main>
+<nav><a href="./?v=2">← Фибо-слово · полный цикл</a><a href="../../Zerkalius-issledovanie.html?v=392#fib-128">Исследования</a></nav>
+<header><h1>Выпрямление «Серп» <span>Фибо-слово · 128 бит</span></h1>
+<p>Каждый ряд сдвигается целиком. Биты внутри ряда сохраняют порядок. Меняются соседи по вертикали.</p></header>
+<section>
+<div class="bar">
+<label>Лента <select id="track"></select></label>
+<div class="group">
+<button id="less" aria-label="Уменьшить наклон">−</button>
+<label>Серп <input id="slope" type="text" inputmode="decimal" value="-167" aria-label="Серп от −167 до 167"></label>
+<button id="more" aria-label="Увеличить наклон">+</button>
+<button id="early" title="Начать дробный сдвиг на шаг раньше">Шаг раньше</button>
+</div>
+<label>Масштаб <select id="scale"><option value="0">Вписать</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label>
+<a id="field">В поле с зеркалом ↗</a>
+</div>
+<div id="quick" class="bar">
+<button data-s="-668">−167</button><button data-s="-4">−1</button><button data-s="0">0</button><button data-s="12">+3</button><button data-s="668">+167</button>
+<button data-peak="best">Совпадения</button><button data-peak="contrast">Различия</button><button data-peak="tall">Пять подряд</button>
+</div>
+<div id="examples"></div>
+<p id="effect" aria-live="polite"></p>
+<p id="trim"></p>
+<div class="bar chart-title"><h2>Соседи по вертикали</h2>
+<span class="match">■ Одинаковые</span><span class="contrast">■ Разные</span>
+<label>Диапазон <select id="range"><option value="167">−167 … +167</option><option value="10">−10 … +10</option></select></label>
+</div>
+<canvas id="plot" height="120" aria-label="Число одинаковых и разных вертикальных пар по наклонам. Выберите точку или воспользуйтесь кнопками шага."></canvas>
+<div class="ends"><span id="start"></span><output id="probe"></output><span id="end"></span></div>
+</section>
+<article>
+<div><h2>Почему рисунок распадается</h2>
+<p>Ширина исходной ленты — 139 клеток. При −167 каждый следующий ряд уходит влево на 167 клеток. Даже при полной ширине рядов между их краями останется 28 пустых столбцов. Соседних по вертикали битов нет.</p>
+<p>В поле с зеркалом «Совместить» прижимает копии по столбцам уже после сдвига. Здесь измеряется одна лента до добавления копий.</p></div>
+<div><h2><a href="?v=1&amp;t=27&amp;s=3">XOR ↗ ←</a> · где видны полосы</h2>
+<p>При +3 одинаковых пар больше всего — 367 из 520. При −1 больше всего вертикальных цепочек из пяти одинаковых битов — 27. Без сдвига таких цепочек всего две.</p>
+<p>Чтобы увидеть, как меняется рисунок, переключайтесь между −1, 0 и +3. Число нулей и единиц в этой ленте остаётся прежним — 321 и 344.</p></div>
+</article>
+<details><summary>Как считались варианты · 52 ленты</summary>
+<p>Для каждой ленты проверены 1 007 вариантов от −167 до +167 с шагом ½, включая 0 и дополнительно ±¼. Для дробных наклонов учтены оба положения «Шаг раньше». При больших наклонах вертикальных соседей тоже нет. На графике каждый шаг соответствует одному варианту. Для каждого дробного уровня сначала идёт обычный сдвиг, затем «Шаг раньше».</p>
+<p>Координаты исходника от x = 0 до 138, от y = 0 до 5. Центр (69, 5/2). Сдвиг относительно верхнего ряда равен знаку наклона, умноженному на целую часть |Серп| × y. «Шаг раньше» округляет вверх. При отрицательном наклоне добавляется общий отступ, чтобы не потерять левый край. У поля ширины W центр ((W − 1)/2, 5/2).</p>
+<p>Сравниваются две клетки друг под другом в соседних рядах. Пустые места пропускаются. В A+B счёт ведётся отдельно для обоих каналов и складывается. Рейтинг идёт по числу пар. Знаменатель рядом показывает, сколько пар осталось после сдвига. Для цепочек учитываются все отрезки длиной пять.</p>
+<a id="csv" download="fib-128-serp.csv" href="serp.csv">Скачать 52 364 проверки · CSV</a>
+</details>
+</main></body></html>
