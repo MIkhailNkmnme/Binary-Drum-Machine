@@ -815,3 +815,26 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-edge-rows>div.compact{grid-template-columns:1fr 1.8fr 1fr;transform:translateY(-50%) translateY(8px)}
 #spiral #sp-edge-rows .compact button{height:18px}
 #spiral #sp-edge-rows .compact button:nth-child(2){color:#ffdb75;background:#152e42}
+
+#spiral #sp-edge-tools [data-line]{border-color:#9cebd2;color:#9cebd2}
+#spiral #sp-edge-tools [data-line][aria-pressed=true]{color:#071923;background:#9cebd2}
+#spiral .sp-panes.sp-draw-edge canvas:is(.sp-triangle-sheet,[data-edge-key]){touch-action:none;cursor:crosshair!important}
+#spiral #sp-edge-guide{position:fixed;inset:0;pointer-events:none;z-index:10000;overflow:hidden}
+#spiral #sp-edge-guide:not(.marked)>:not(output){display:none}
+#spiral #sp-edge-guide>*{position:absolute}
+#spiral #sp-edge-guide i{transform-origin:left;background:#ff5256;height:3px;margin-top:-1.5px;box-shadow:0 0 2px #000}
+#spiral #sp-edge-guide b{border-left:2px dashed #a0ffe4;filter:drop-shadow(0 0 2px #061722)}
+#spiral #sp-edge-guide em{transform-origin:left;border-top:2px solid #ffdb75;filter:drop-shadow(0 0 2px #061722)}
+#spiral #sp-edge-guide em::after{
+ content:'';position:absolute;right:0;top:-6px;width:8px;height:8px;
+ border:solid #ffdb75;border-width:2px 2px 0 0;transform:rotate(45deg)
+}
+#spiral #sp-edge-guide span{
+ display:grid;place-items:center;transform:translate(-50%,-50%);background:#ff7176;color:#081922;
+ border:1px solid #fff;border-radius:50%;width:18px;height:18px;font:700 12px system-ui
+}
+#spiral #sp-edge-guide span:first-of-type{background:#a0ffe4;z-index:1}
+#spiral #sp-edge-guide output{
+ padding:5px 9px;background:#081923;color:#bdffec;border:1px solid #9cebd2;
+ font:600 12px system-ui;max-width:calc(100vw - 24px);width:max-content
+}

@@ -439,3 +439,42 @@ test('Серп · сдвиг на строку раньше сохраняет �
   }
  }
 });
+
+test('Серп · вторая точка переходит в столбец первой с учётом прежнего наклона',()=>{
+ for(const [y,z] of [[0,127],[23,94],[115,8]])for(const level of [0,4,-10,22]){
+  for(const early of [false,true])for(const x of [61,345,841]){
+   const a={x:345,y,shift:edges.offset(level,y,128,early)};
+   const b={x,y:z,shift:edges.offset(level,z,128,early)};
+   const line=edges.through(a,b);
+   assert.equal(edges.atLine(line,y),a.shift);
+   assert.equal(b.x-b.shift+edges.atLine(line,z),a.x);
+   const [min,max]=edges.lineRange(line,128);
+   const padding=Math.max(0,-min);
+   for(let i=0;i<128;i++){
+    const shift=edges.offset({...line,padding},i,128);
+    assert.ok(shift>=0&&shift<=padding+max);
+   }
+   assert.deepEqual(edges.parseLine([line.dx,line.dy,line.y,line.base].map(String)),line);
+  }
+ }
+ assert.equal(edges.through({y:3},{y:3}),null);
+ for(const bad of [['2','0','8','1'],['4','5','x','1'],['2','3','-1','3'],['0','3','4'],['1','','3','0']])
+  assert.equal(edges.parseLine(bad),null);
+});
+
+test('Серп · ручная линия сохраняет соседний ряд и целые биты при расширении влево',()=>{
+ const side=17,r=8,part=positions(side)[2],w=2*r;
+ const source=Uint32Array.from({length:side*side},(_,i)=>i+1);
+ const args=[part,side,1,1,null,'',1,2],orig=new Uint32Array(w*r);
+ copy(source,orig,...args);
+ const model=edges.through({x:4,y:1,shift:0},{x:9,y:6,shift:0});
+ const padding=6,extra=10;
+ for(const level of [{...model,padding},{preset:2,padding}]){
+  const dest=new Uint32Array((w+extra)*r);
+  copy(source,dest,...args,level,extra);
+  for(let i=0;i<r;i++){
+   const x=(w+extra)*i+padding+(level.preset?Math.floor(i/2):1-i);
+   assert.deepEqual(dest.slice(x,x+w),orig.slice(i*w,i*w+w));
+  }
+ }
+});

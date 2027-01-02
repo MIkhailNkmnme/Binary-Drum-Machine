@@ -246,7 +246,7 @@ const SpiralTriangles=(()=>{
   observer.observe(canvas);
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   let pitch=0,cx=.5,cy=.5,box=null;
-  let scrollX=0,scrollY=0,autoEdge=true,edgeInset=null,edgePadding=0;
+  let scrollX=0,scrollY=0,autoEdge=true,edgeInset=null,edgePadding=0,pin=null;
   const zoomKey=timeline?'historyZoom':'triZoom',panKey=timeline?'historyPan':'triPan';
   function load(params){
    const value=Number(params?.get(zoomKey));
@@ -278,7 +278,7 @@ const SpiralTriangles=(()=>{
    else url.searchParams.delete(panKey);
    if(url.href!==location.href)history.replaceState(history.state,'',url);
   }
-  function layout(r,n,cols,joined=false,nested=false,fromRight=false,span=2*r,pivot=r-1){
+  function layout(r,n,cols,joined=false,nested=false,fromRight=false,span=2*r,pivot=r-1,padding=0){
    const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
    const W=Math.max(1,Math.round(rect.width*dpr)),H=Math.max(1,Math.round(rect.height*dpr));
    if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
@@ -289,6 +289,8 @@ const SpiralTriangles=(()=>{
     return null;
    }
    ctx.textAlign='center';ctx.textBaseline='middle';
+   const lock=pin;pin=null;
+   const shift=lock?padding-lock.padding+lock.frame*(span-lock.span):0;
    if(timeline){
     const gutter=Math.min(Math.floor(W/3),Math.round(84*dpr)),head=Math.round(27*dpr);
     const gap=Math.max(2,Math.round(6*dpr)),vw=W-gutter,vh=H-head;
@@ -299,7 +301,14 @@ const SpiralTriangles=(()=>{
     // A negative horizontal pan in a link restores this space on reload.
     const extension=(span-2*r)*u;
     if(autoEdge)scrollX=joined&&extension?Math.max(0,extension+pivot*u-vw*.60):0;
-    const anchored=edgeInset!==null&&fromRight&&extension>0;
+    if(lock){
+     // Keep the first endpoint at the same screen x, including when the
+     // new line adds columns to the left or switches the camera origin.
+     const origin=lock.x-shift*u;
+     if(fromRight)edgeInset=origin-W+gap/2+(cols-1+2*r)*u;
+     else{scrollX=gutter+gap/2-origin;autoEdge=false}
+    }
+    const anchored=edgeInset!==null&&fromRight&&(extension>0||lock);
     if(anchored){
      const offset=extension+edgeInset;
      edgePadding=Math.max(0,-offset);
@@ -307,14 +316,14 @@ const SpiralTriangles=(()=>{
      autoEdge=false;
     }
     edgeInset=null;
-    edgePadding=Math.min(edgePadding,vw*.85);
+    edgePadding=Math.min(edgePadding,vw);
     const w=(cols-1)*dx+span*u+gap+edgePadding,h=n*dy;
     scrollX=clamp(scrollX,0,Math.max(0,w-vw));scrollY=clamp(scrollY,0,Math.max(0,h-vh));
     // Measure horizontal travel from the aligned edge, even as the strip grows.
     const offsetX=fromRight?w-vw-scrollX:scrollX;
     const x=gutter+Math.round(gap/2-offsetX),y=head+Math.round(gap/2-scrollY);
     box={W,H,w,h,x,y,u,fit,gap,dpr,r,span,n,cols,joined,nested,gutter,head,dx,dy,scrollX,scrollY,offsetX,fromRight};
-    if(anchored)remember();
+    if(anchored||lock)remember();
     canvas.classList.toggle('can-pan',w>vw||h>vh);
     ctx.imageSmoothingEnabled=u<1;
     return box;
@@ -324,10 +333,12 @@ const SpiralTriangles=(()=>{
    const fit=Math.max(.001,Math.min((W-5*gap)/(4*span),(H-(n+1)*gap-n*line)/(n*r)));
    const u=pitch||fit,w=4*span*u+3*gap,h=n*(r*u+line)+(n-1)*gap;
    const origin=(span,len,c)=>Math.round(len<=span?(span-len)/2:clamp(span/2-len*c,span-len,0));
+   if(lock)cx=(W/2-lock.x+shift*u)/w;
    const x=origin(W,w,cx),y=origin(H,h,cy);
    ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.imageSmoothingEnabled=u<1;
    box={W,H,w,h,x,y,u,fit,gap,line,dpr,r,span,n};
+   if(lock)remember();
    canvas.classList.toggle('can-pan',w>W||h>H);
    return box;
   }
@@ -421,9 +432,14 @@ const SpiralTriangles=(()=>{
   function keepEdge(){
    if(box?.joined&&box.fromRight)edgeInset=box.scrollX-edgePadding-(box.span-2*box.r)*box.u;
   }
-  return {canvas,ctx,layout,load,zoom,reset,centerHit,remember,keepEdge,rewind(top=false){autoEdge=true;edgePadding=scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
+  function pinLine(frame,padding){
+   if(!box)return;
+   pin={frame,padding,x:box.x,span:box.span};
+   if(!pitch)pitch=box.u;
+  }
+  return {canvas,ctx,layout,load,zoom,reset,centerHit,remember,keepEdge,pinLine,rewind(top=false){autoEdge=true;edgePadding=scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
- function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,restart,refresh){
+ function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,restart,refresh,pause){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
   const log=trail();
   const startButton=document.createElement('button');
@@ -487,7 +503,7 @@ const SpiralTriangles=(()=>{
    return {name,param,node};
   });
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
-  const edges=Edge.mount(panes,joinButton.parentElement.querySelector('#sp-triangle-edge'),names,historySheet,()=>{
+  const edges=Edge.mount(panes,joinButton.parentElement.querySelector('#sp-triangle-edge'),names,historySheet,single,pause,()=>{
    clearCache();syncAlignment();refresh();
   });
   const overlay=SpiralOverlay.mount(panes,names,refresh);
@@ -852,7 +868,7 @@ const SpiralTriangles=(()=>{
    const span=2*r+edges.prepare(rows,r);
    const pivot=(r-1+stripShift(r,0,alignment))/(parity?2:1);
    const layout=()=>sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined,nested,
-    joined&&(alignment==='right'||edges.extra>0),span,pivot);
+    joined&&(alignment==='right'||edges.extra>0),span,pivot,edges.padding);
    let box=layout();
    if(box&&pendingHit){
     const {hit,cells,axis}=pendingHit;pendingHit=null;
@@ -950,7 +966,7 @@ const SpiralTriangles=(()=>{
    if(timeline){drawHistory(fields,r,paint,scene);return}
    visibleRows=fields.map((f,id)=>id&&f?{id}:null).filter(Boolean);
    const span=2*r+edges.prepare(visibleRows.flatMap(({id})=>[0,1,2,3].map(q=>({id,q}))),r);
-   const box=only&&!editing&&sheet.layout(r,visibleRows.length,1,false,false,false,span);
+   const box=only&&!editing&&sheet.layout(r,visibleRows.length,1,false,false,false,span,r-1,edges.padding);
    if(editing&&!r){overlay.draw(fields,r);return}
    if(only&&!editing&&!box)return;
    if(box&&box.u>=6){drawSheet(fields,box,paint);return}
@@ -978,6 +994,8 @@ const SpiralTriangles=(()=>{
     if(row.getAttribute('aria-label')!==f.title)row.setAttribute('aria-label',f.title);
     tiles.forEach((tile,q)=>{
      const {canvas,ctx}=tile;
+     const k=Edge.key(i,q);
+     if(canvas.dataset.edgeKey!==k)canvas.dataset.edgeKey=k;
      if(!tile.image||canvas.width!==w||canvas.height!==h){
       canvas.width=w;canvas.height=h;
       tile.image=ctx.createImageData(w,h);
