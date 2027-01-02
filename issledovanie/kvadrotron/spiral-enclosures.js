@@ -32,7 +32,7 @@ const SpiralEnclosures=(()=>{
      else if(other===bit&&!state[q]){state[q]=1;queue[n++]=q}
     }
    }
-   if(area&&(typeof area==='number'?area!==n:!area[n]))closed=false;
+   if(area&&(typeof area==='number'?area!==n:typeof area==='function'?!area(n):!area[n]))closed=false;
    // Only now is membership known. A diagonal of the same region is
    // internal. Count each distinct outside cell once for the entire region.
    for(let j=0;closed&&j<n;j++){
@@ -108,7 +108,7 @@ const SpiralEnclosures=(()=>{
   ctx.restore();
  }
 
- const max=1568771; // 512 rows, frame 1023, reflected about the last row.
+ const max=Number.MAX_SAFE_INTEGER;
  function rangesOf(text,min=1){
   if(!text.trim())return [];
   const entries=text.trim().replace(/\s*(?:[-–—−]|\.\.)\s*/g,'-').split(/[\s,;]+/);
@@ -309,15 +309,15 @@ const SpiralEnclosures=(()=>{
    size.setAttribute('aria-invalid',String(!next));amount.setAttribute('aria-invalid',String(!counts));
    error.hidden=!!next&&!!counts;
    if(!error.hidden){
-    error.textContent=(!counts?'Прорехи от 0 до 1568771, например 1, 3–5, 8.':'Размеры от 1 до 1568771, например 2, 5–8, 12.')+' Пока действует предыдущий фильтр.';
+    error.textContent=(!counts?'Прорехи от 0, например 1, 3–5, 8.':'Размеры от 1, например 2, 5–8, 12.')+' Пока действует предыдущий фильтр.';
     return;
    }
    exact=useExact||counts.length!==1||counts[0][0]!==counts[0][1];
    limit=exact?counts:counts[0][0];
    if(exact&&includes(limit,0,max))limit=[];
    ranges=next;
-   area=ranges.length?new Uint8Array(ranges.at(-1)[1]+1):0;
-   for(const [a,b] of ranges)area.fill(1,a,b+1);
+   // An open interval (51+) must not allocate a table up to its upper end.
+   area=ranges.length?n=>includes(ranges,n):0;
    sync(save);
   }
   function load(params){

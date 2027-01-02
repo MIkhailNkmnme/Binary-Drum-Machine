@@ -45,9 +45,9 @@ const SpiralFrame=(()=>{
   if(!count||count>maxBits||code)throw Error('Неверные данные кадра');
   return {token,width,frame,rows,columns,count};
  }
- function zeroBottom(rows){
+ function zeroBottom(rows,limit=maxBits){
   const total=rows.reduce((sum,row)=>sum+row.length,0)*2-rows.at(-1).length;
-  if(total>maxBits)throw Error('Для достройки до ромба уменьшите число рядов. Предел — '+maxBits+' бит.');
+  if(total>limit)throw Error('Для достройки до ромба уменьшите число рядов. Предел — '+limit+' бит.');
   return rows.concat(rows.slice(0,-1).reverse().map(row=>'0'.repeat(row.length)));
  }
  return {encode,decode,zeroBottom};

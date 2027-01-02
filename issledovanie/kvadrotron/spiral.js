@@ -132,9 +132,30 @@ const kvSpiral=(()=>{
   if(!total)throw Error('Введите нули и единицы.');
   return out;
  }
+ // The path and slot indices are signed 32-bit. Check the current frame
+ // before allocating the cone or replacing a working player. Count the
+ // source string and row map, both indices and the four arrival maps.
+ let lastPendulum;
+ function pendulumFits(n,take){
+  const [frame,,shape]=pendulum.state();
+  const total=spiralPendulumLength(n,Math.min(2*n-1,Math.max(1,frame)),shape==='rhomb'||zeroBottom);
+  const used=number(take,1,total,total);
+  const cells=SpiralLayout.plan(used,keepSquare).side**2;
+  const bytes=3*total+12*cells;
+  return cells<=0x7fffffff&&bytes<=(performance.memory?.jsHeapSizeLimit||0xffffffff);
+ }
  // A moving source replaces the bit stream without resetting the spiral
  // clock, its zoom or the selected comparison. Advance both in one render.
  function readSource(kind,n,take,liveStep,page){
+  if(kind==='pend'&&Number.isSafeInteger(+n)&&+n>0&&!pendulumFits(+n,take)){
+   pendulum.stopAll();
+   alert('Кадр Маятника слишком велик для памяти браузера. Уменьшите число рядов.');
+   if(source==='pend'&&lastPendulum){
+    n=lastPendulum.n;take=count;liveStep=step;zeroBottom=lastPendulum.bottom;
+    pendLimit=lastPendulum.limit;
+    pendulum.configure(lastPendulum.state);
+   }else n=32;
+  }
   if(liveStep===undefined){setPitch(0,overview);pendulum.stopAll()}
   source=kind==='custom'||kinds.has(kind)||tableKinds.has(kind)?kind:'triangle';
   const fromTable=tableKinds.has(source),isPend=source==='pend';
@@ -146,10 +167,10 @@ const kvSpiral=(()=>{
   // Храним большое число рядов десятичной строкой, включая ссылки и F5.
   size.type=isWord?'text':'number';
   size.inputMode='numeric';
-  if(isWord)size.removeAttribute('max');
+  if(isWord||isPend)size.removeAttribute('max');
   else size.max=isCycle(source)?1001:carpet?5:512;
   const defaults={initial:8,fib:256,'serp-carpet':3};
-  const dim=isWord?(positive(n)?String(BigInt(n)):'17'):number(n,1,+size.max,defaults[source]??(serpi?32:39));
+  const dim=isWord?(positive(n)?String(BigInt(n)):'17'):number(n,1,isPend?Number.MAX_SAFE_INTEGER:+size.max,defaults[source]??(serpi?32:39));
   size.setCustomValidity('');size.value=dim;
   get('dimension').hidden=source==='may-frame'||source==='custom'||isCycle(source)||fromTable;
   get('size-label').textContent=carpet?'Порядок':source==='triangle'?'До числа':source==='serp-rhomb'||source==='serp-down'||isPend&&pendulum.state()[2]==='rhomb'?'До середины':'Рядов';
@@ -186,7 +207,7 @@ const kvSpiral=(()=>{
   topHeight=diamond||isPend&&pendulum.state()[2]==='rhomb'?dim:rows.length;
   if(zeroBottom){
    try{
-    rows=SpiralFrame.zeroBottom(diamond?rows.slice(0,dim):rows);
+    rows=SpiralFrame.zeroBottom(diamond?rows.slice(0,dim):rows,isPend?Number.MAX_SAFE_INTEGER:undefined);
     if(columns)columns=columns.concat(columns.slice(0,-1).reverse());
    }catch(error){zeroBottom=false;alert(error.message)}
   }
@@ -217,6 +238,7 @@ const kvSpiral=(()=>{
   const used=number(take,1,bits.length,bits.length);
   if(liveStep===undefined)pendLimit=isPend&&used<bits.length?used:undefined;
   build(used,liveStep??0,liveStep===undefined?'seek':liveStep===step?'hold':'turn');
+  if(isPend)lastPendulum={n:dim,state:stateOfFrame(),bottom:zeroBottom,limit:pendLimit};
  }
  // Оси экрана: X вправо, Y вниз. Начало (0,0), границы от −r до +r.
  // По умолчанию отражаем относительно диагонали ↘.
@@ -2217,7 +2239,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','310');params.set('grid',cellGrid?'1':'0');
+  params.set('v','311');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2297,7 +2319,7 @@ const kvSpiral=(()=>{
   setMotion(mode);readSource(error?'triangle':src,n,take,undefined,page);
   if(restoring||squareTag)history.replaceState(history.state,'',layout.write(new URL(location.href)));
   if(source==='pend'&&state[8]!==undefined&&count===bits.length){
-   pendLimit=number(state[8],count,1568771,undefined);
+   pendLimit=number(state[8],count,Number.MAX_SAFE_INTEGER,undefined);
   }
   move(number(at,0,count-1,0));
   if(!dialog.open){

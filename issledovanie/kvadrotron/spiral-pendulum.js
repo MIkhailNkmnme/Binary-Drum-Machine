@@ -1,46 +1,61 @@
-// Occupied cells of the ordinary XOR pendulum, in the same order as
-// «Стыковка». Keep a small number of checkpoints for backwards seeking.
-function spiralPendulumSource(){
+// Ordinary XOR pendulum. Each vertex touches one parity of the lattice.
+// Row y, column c uses bit (c+y)/2 rounded down. Its parents in the
+// previous row are bits i-1 and i in the same parity plane. The occupied
+// span is known separately, so zero bits never create new cells in a gap.
+function spiralPendulumSource(core){
  'use strict';
- let field,anchor,height,direction,current,interval;
+ core??=MAYATNIK;
+ let field,anchor,height,direction,current,interval,stride;
  const checkpoints=new Map();
+ function cone(a){
+  const start=a>>>1,first=start>>>5,low=~0<<(start&31);
+  let row=(a&1)*height*stride;
+  field[row+first]|=1<<(start&31);
+  for(let y=1;y<height;y++){
+   const last=(start+y)>>>5,high=~0>>>(31-((start+y)&31));
+   // A parent immediately outside the cone also contributes at the edge.
+   let carry=first?field[row+first-1]>>>31:0;
+   for(let j=first;j<=last;j++){
+    const word=field[row+j],incoming=word^((word<<1)|carry);
+    field[row+stride+j]^=incoming&(j===first?low:~0)&(j===last?high:~0);
+    carry=word>>>31;
+   }
+   row+=stride;
+  }
+ }
  function seek(n,order,k){
   const limit=2*n-1;
   if(n!==height||order!==direction){
-   height=n;direction=order;
-   const geometry=MAYATNIK.geometry(order,limit,n);
+   const geometry=core.geometry(order,limit,n);
    anchor=geometry.anchor;
-   field=MAYATNIK.field(geometry.W,n,'empty');
-   current=0;checkpoints.clear();
-   interval=Math.ceil(limit/16);
+   stride=Math.ceil((geometry.W+n-1)/64);
+   checkpoints.clear();
+   field=new Uint32Array(2*n*stride);
+   height=n;direction=order;current=0;
+   // Keep checkpoint storage bounded even for long runs on large fields.
+   const copies=Math.min(16,Math.floor(64*1024*1024/field.byteLength));
+   interval=copies?Math.ceil(limit/copies):limit+1;
   }
   const start=k-k%interval;
   if(k<current||current<start&&checkpoints.has(start)){
-   if(start)field.val.set(checkpoints.get(start));else field.val.fill(-1);
+   if(start)field.set(checkpoints.get(start));else field.fill(0);
    current=start;
   }
   while(current<k){
-   MAYATNIK.cone(field,anchor+MAYATNIK.offset(order,current),n);
+   cone(anchor+core.offset(order,current));
    current++;
-   if(current%interval===0&&!checkpoints.has(current))checkpoints.set(current,field.val.slice());
+   if(current%interval===0&&!checkpoints.has(current))checkpoints.set(current,field.slice());
   }
-  // Vertices occupy adjacent columns. On frame one, the unoccupied
-  // cells between neighbours have no bit and must not enter the stream.
-  const last=MAYATNIK.offset(order,k-1);
-  const first=anchor+Math.min(last,k>1?MAYATNIK.offset(order,k-2):0);
+  const last=core.offset(order,k-1);
+  const first=anchor+Math.min(last,k>1?core.offset(order,k-2):0);
   const gap=k===1?2:1;
   const lines=[],buffer=new Uint8Array(k+2*(n-1)),decoder=new TextDecoder();
   for(let y=0;y<n;y++){
-   const left=first-y,length=k+2*y;
+   const end=first+k+2*y,row=y*stride;
    let count=0;
-   for(let x=0;x<length;x++){
-    const bit=field.val[y*field.W+left+x];
-    if(x%gap){
-     if(bit!==-1)throw Error('Маятник · ожидалась пустая клетка');
-     continue;
-    }
-    if(bit!==0&&bit!==1)throw Error('Маятник · отсутствует бит в строке '+(y+1));
-    buffer[count++]=48+bit;
+   for(let c=first;c<end;c+=gap){
+    const i=row+(c&1)*height*stride+(c>>>6);
+    buffer[count++]=48+((field[i]>>>(c>>>1))&1);
    }
    lines.push(decoder.decode(buffer.subarray(0,count)));
   }
@@ -139,7 +154,9 @@ function mountSpiralPendulum(dialog,host){
  frame.onchange=()=>seek(Number.isSafeInteger(frame.valueAsNumber)?frame.valueAsNumber:k);
  rows.onchange=()=>resize(rows.valueAsNumber);
  function resize(value){
-  pause();host.update(Number.isSafeInteger(value)?clamp(value,1,512):n,0);host.save();
+  pause();
+  const requested=Number.isSafeInteger(value)&&value>=1?value:n;
+  host.update(requested,0);host.save();
  }
  for(const input of [frame,rows]){
   input.onfocus=()=>{if(running()){pause();host.save()}};
@@ -212,3 +229,4 @@ function mountSpiralPendulum(dialog,host){
   expand(){prefs.fold=false;compact(false);savePrefs()}
  };
 }
+if(typeof module!=='undefined')module.exports={spiralPendulumSource,spiralPendulumLength};

@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const id=name=>document.getElementById(name);
- const first='kvadrotron/index.html?v=310',second='kvadrotron-quarters/index.html?v=167';
+ const first='kvadrotron/index.html?v=311',second='kvadrotron-quarters/index.html?v=167';
  const rows=n=>n+(n%10===1&&n%100!==11?' ряд':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?' ряда':' рядов');
  const left=id('left'),right=id('right'),pair=document.querySelector('.pair-link'),scene=document.querySelector('.scene');
  // Заполненный ромб 1t4 и квадрат 1×4 из шести шахматок.
@@ -81,9 +81,9 @@
   }
   groups.append(box);
  }
- group('Кватроскоп I · Спираль','kvadrotron/spiral-1.html?v=310',[
+ group('Кватроскоп I · Спираль','kvadrotron/spiral-1.html?v=311',[
   ['&triangles=history&wide=four&historyZoom=2&stride=16&find=open&field=1&triRows=3#spiral/serp/128/8256/both/7277','Поиск · Первые N строк треугольника'],
-  ['&triangles=joined&wide=four&historyZoom=1#spiral/pend/256/131072/both/0/1/pend/rhomb','Маятник · Слитная история'],
+  ['&triangles=joined&wide=four&historyZoom=1#spiral/pend/1024/1048576/both/0/1/pend/rhomb','Маятник · 1024 ряда · Слитная история'],
   ['&triangles=nested&wide=four&historyZoom=2&nestField=swap&nestSector=2&overview=1#spiral/serp/256/32896/both/241','Вложить · Противоположные секторы A и B'],
   ['&triangles=joined&wide=four&historyZoom=1&overview=1#spiral/serp/84/3570/both/880','Слитная история · Левая грань'],
   ['&triangles=history&wide=b&overview=1#spiral/serp/128/8256/both/241','История треугольников · Все оси B'],
@@ -101,13 +101,13 @@
   ['#spiral/initial/8/29/both/0','Начальная · 29 бит · Навстречу']
  ]);
  group('Кватроскоп I · Отдельные страницы','kvadrotron/',[
-  ['center.html?v=310','Из центра'],['abcdef.html?v=310','ABCDEF'],['six.html?v=310','Шесть направлений'],
-  ['layers.html?v=310','Полосы'],['cross.html?v=310','Крест'],['table.html?v=310','Таблица'],['direct.html?v=310','Прямой 3D'],
-  ['compare.html?v=310','Сравнение'],['k103.html?v=310','Квадротрон 0.103'],['dock.html?v=310','Стыковка'],
-  ['levels.html?v=310','9 уровней'],['stream.html?v=310','Поток Ромба‑2'],['nesting.html?v=310','Начало'],
-  ['../spiral-0/index.html#spiral/serp/512/131328/both/3505','Спираль 0'],['spiral-1.html?v=310','Спираль 1'],
+  ['center.html?v=311','Из центра'],['abcdef.html?v=311','ABCDEF'],['six.html?v=311','Шесть направлений'],
+  ['layers.html?v=311','Полосы'],['cross.html?v=311','Крест'],['table.html?v=311','Таблица'],['direct.html?v=311','Прямой 3D'],
+  ['compare.html?v=311','Сравнение'],['k103.html?v=311','Квадротрон 0.103'],['dock.html?v=311','Стыковка'],
+  ['levels.html?v=311','9 уровней'],['stream.html?v=311','Поток Ромба‑2'],['nesting.html?v=311','Начало'],
+  ['../spiral-0/index.html#spiral/serp/512/131328/both/3505','Спираль 0'],['spiral-1.html?v=311','Спираль 1'],
   ['../spiral-3/index.html?v=3#spiral/serp/512/131328/both/0','Спираль 3'],
-  ['spiral-four.html?v=310','Четыре спирали'],['spiral-search.html?v=310','Поиск в спирали']
+  ['spiral-four.html?v=311','Четыре спирали'],['spiral-search.html?v=311','Поиск в спирали']
  ]);
  group('Кватроскоп I · Крест',first,[
   ['#compare','Три креста рядом · I, II и 0.103'],['#cross2','Крест · Уровень 2'],['#table2','Таблица · Уровень 2'],
