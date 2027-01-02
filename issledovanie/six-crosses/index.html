@@ -62,11 +62,17 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 button:disabled{opacity:.45;cursor:default}
 #paired{min-height:3em}
 @media(max-width:870px){#comparison:not([hidden]){grid-template-columns:1fr;gap:6px}#comparison .picker label{font-size:clamp(11px,3.25vw,14px);padding:7px 2px}#comparison .picker small{width:100%}.range{gap:5px}#cube{height:clamp(290px,83vw,520px)}}
+#menger{border-top:1px solid var(--line);scroll-margin-top:16px}
+#menger .cut{box-shadow:inset 0 0 0 2px #ffc273}
+.m-results{margin:12px 0 20px;max-width:820px}
+.m-results td,.m-results th{color:inherit;width:auto;font:inherit;text-align:right;padding:8px 12px;border:1px solid #385362}
+.m-results :is(th,td):first-child{text-align:left}
+.m-results th{color:var(--teal)}
 </style>
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=407#six-crosses">← Исследования</a><span class="mono">0.006 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=408#six-crosses">← Исследования</a><span class="mono">0.007 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
 <header><h1><span id="title">Кресты</span> из одного центра</h1><span id="dimensions" class="mono"></span></header>
 <div id="comparison" hidden>
   <div class="picker" role="group" aria-label="Выбор фигуры">
@@ -112,12 +118,39 @@ button:disabled{opacity:.45;cursor:default}
 </aside>
 </div>
 <section class="proof" id="antennas"><div>
-<h2>12 антенн · проверка от N = 1 до 256</h2>
+<a href="#menger">Связь с губкой Менгера ↓</a><h2>12 антенн · проверка от N = 1 до 256</h2>
 <p>Вдоль +Y первая антенна делит чётные части по X, нечётные по Y. Поворот на 90° вокруг Y меняет поперечную ось на Z. Такие же пары растут из центральной единицы вдоль −Y, ±X и ±Z. Сохраняются все промежуточные нули.</p>
 <p>Один ряд числа может занять несколько уровней вдоль антенны. Как в «Excel · 3D», следующий ряд начинается сразу за последним уровнем предыдущего. Поэтому при N = 32 сторона куба равна 423 клеткам, при N = 256 достигает 12 611. Для каждой фигуры масштаб 1× показывает весь её куб.</p>
 <p>Все 256 сборок прошли 24 поворота и 24 преобразования со сменой ориентации. Каждое из них переставляет антенны. Разворот поперечной оси сохраняет одинаковые половины каждого деления. Совпали позиции, биты и число наложений. Преобразования взаимно однозначны, поэтому пустые клетки тоже переходят в пустые.</p>
 <p>При N = 256 из 527 352 вхождений получилось 516 571 занятое место. В 10 770 местах совпали по два бита, в центре — все двенадцать. Конфликтов между нулём и единицей нет. <a href="antennas.csv?v=1" download>Все 256 строк проверки · CSV</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-antennas.cjs">Код проверки</a></p>
 </div></section>
+<section id="menger">
+<div class="proof"><div>
+<h2>Кресты и губка Менгера</h2>
+<p>В кубе 3 × 3 × 3 на первом шаге губки Менгера убирают центр и шесть центров граней. Остаются восемь углов и двенадцать середин рёбер. Затем то же правило применяют к каждому оставшемуся кубику. <a href="https://www.math.iit.edu/Menger/menger_old.html">Описание Иллинойсского технологического института</a>.</p>
+<p>При <a href="?v=7&amp;figure=3&amp;n=2&amp;arms=12">N = 2</a> все три сборки занимают 19 мест. Вырезаемый крест из семи клеток точно совпадает с центральной единицей и шестью нулями на осях. Ещё 12 единиц лежат на рёбрах губки, восемь углов пусты.</p>
+</div>
+<div><div class="pair" aria-label="Три слоя при N = 2">
+<div>Z = -1<table><tr><td class=""></td><td class="one">1</td><td class=""></td></tr><tr><td class="one">1</td><td class="zero cut">0</td><td class="one">1</td></tr><tr><td class=""></td><td class="one">1</td><td class=""></td></tr></table></div>
+<div>Z = 0<table><tr><td class="one">1</td><td class="zero cut">0</td><td class="one">1</td></tr><tr><td class="zero cut">0</td><td class="one cut">1</td><td class="zero cut">0</td></tr><tr><td class="one">1</td><td class="zero cut">0</td><td class="one">1</td></tr></table></div>
+<div>Z = 1<table><tr><td class=""></td><td class="one">1</td><td class=""></td></tr><tr><td class="one">1</td><td class="zero cut">0</td><td class="one">1</td></tr><tr><td class=""></td><td class="one">1</td><td class=""></td></tr></table></div>
+</div><small>Золотая рамка отмечает удаляемые клетки.</small></div></div>
+<h2>Какие фигуры помещаются в каналах</h2>
+<p>Совмещаем центры и оставляем единичный размер клетки. Для каждой сборки выбираем наименьший охватывающий куб со стороной 3<sup>k</sup>, k ≥ 1. Проверяем губку после k шагов. И ноль, и единица занимают место.</p>
+<p><strong>При любом N ≥ 3 все 12 антенн помещаются в каналах первого шага.</strong> В диапазоне 3…256 это проверено по всем занятым позициям. При N = 256 сторона сборки равна 12 611, сторона губки 19 683. В пустотах губки находится вся сборка из 516 571 клетки.</p>
+<p>В примере ниже у всех трёх фигур размер по каждой оси равен 9 клеткам. Нажмите на название, чтобы открыть соответствующее построение.</p>
+<div style="overflow-x:auto"><table class="m-results"><thead><tr><th>Сборка</th><th>В каналах первого шага</th><th>В пустотах второго шага</th><th>В материале</th></tr></thead>
+<tbody><tr><td><a href="?v=7&amp;arms=12&amp;figure=1&amp;n=5">Разные оси · N = 5</a></td><td>133</td><td>36</td><td>0</td></tr>
+<tr><td><a href="?v=7&amp;arms=12&amp;figure=2&amp;n=5">Одна ось · N = 5</a></td><td>109</td><td>60</td><td>24 нуля</td></tr>
+<tr><td><a href="?v=7&amp;arms=12&amp;figure=3&amp;n=3">Антенны · N = 3</a></td><td>37</td><td>0</td><td>0</td></tr></tbody></table></div>
+<p>У поперечных крестов совпадение зависит от масштаба. В кубе 27 × 27 × 27 при N = 14 первая фигура пересекает материал губки в 36 единицах, вторая — в 132 единицах.</p>
+<details><summary>Почему антенны помещаются в каналах для всех N ≥ 3</summary>
+<p>Пусть 2<sup>d</sup> ≤ N &lt; 2<sup>d+1</sup>. В каждом ряду не больше d делений. При каждом поперечном делении ширина удваивается и добавляется центральная клетка. Поэтому поперечник антенны не больше 2<sup>d+1</sup> − 1. Вторая поперечная координата равна нулю.</p>
+<p>Если в двоичной записи номера ряда i ровно b единиц, то нечётных делений b − 1. Старшая единица завершает деление. Высота ряда равна 2<sup>b</sup> − 1. Сумма этих высот до ряда 2<sup>d</sup> без него равна 3<sup>d</sup> − 2<sup>d</sup>. Действительно, для каждого из d двоичных разрядов вклад нуля в множитель равен 1, вклад единицы равен 2. После суммирования вычитаем по единице за каждую из 2<sup>d</sup> записей, включая нулевую с нулевой высотой.</p>
+<p>Ряд 2<sup>d</sup> занимает один уровень, поэтому сторона сборки не меньше 2(3<sup>d</sup> − 2<sup>d</sup>) + 1. При d ≥ 4 эта величина не меньше трёх максимальных поперечников, поскольку (3/2)<sup>d</sup> ≥ 4. Ширина канала равна трети стороны губки. Для N = 3, N = 4…7 и N = 8…15 наименьшие ширины каналов равны 3, 9 и 27 при максимальных поперечниках 3, 7 и 15. Этого достаточно для всех шести направлений.</p>
+</details>
+<p><a href="menger.csv" download>Все 768 сравнений · CSV</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-menger.cjs">Код проверки</a></p>
+</section>
 <section class="proof" id="example">
 <div>
 <h2>Почему у 12 крестов есть поворот на 90°</h2>
@@ -148,6 +181,6 @@ button:disabled{opacity:.45;cursor:default}
 </main>
 <script src="geometry.js?v=6"></script>
 <script src="voxels.js?v=6"></script>
-<script src="viewer.js?v=6"></script>
+<script src="viewer.js?v=7"></script>
 </body>
 </html>

@@ -117,7 +117,7 @@ function update(persist=true){
   el('singleLink').textContent=antenna?'Одна антенна ↗':'Один крест ↗';
   el('singleLink').href='../../mayatnik/excel-3d.html?v=1337&excelRulesOpen=1&excelMode=snakes&excelCross=1&excelMoves=0&n='+n+
       '&excelTurn='+Math.floor(Math.log2(n))+'&excelRules='+(antenna?'1X1Y':paired&&selected('figure')==='2'?'1Z1Z':'1Z1X');
-  params.set('v','6');params.set('arms',paired?'12':'6');
+  params.set('v','7');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);
