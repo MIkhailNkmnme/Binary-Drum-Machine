@@ -11185,6 +11185,18 @@
     try {
       if (builder?.active) builder.clearCamera();
       fieldTurn?.begin();
+      if (ternary?.inline.active && !privateRunDepth) {
+        const rect=canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;
+        const w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));
+        resizeFieldRaster(w,h);
+        const area=ternary.inline.paint(context,rect,w,h);
+        updateZoomReadout(area.scale);
+        syncFrameSlider();
+        playbackBounds.set(canvas,{left:rect.left+area.x/ratio,top:rect.top+area.y/ratio,
+          right:rect.left+(area.x+area.width)/ratio,bottom:rect.top+(area.y+area.height)/ratio});
+        fieldTurn?.finish();
+        return;
+      }
       if (!hubScene) hubOptics?.beginFrame();
       const maskView=paintScene();
       if (mirrorJoin && !privateRunDepth && !fieldResize && !pending) {
@@ -17432,7 +17444,7 @@
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
-      const unit = constructionFrames?.first===0 ? "Кадр К " : constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
+      const unit = ternary?.inline.active ? "Троичный ход " : constructionFrames?.first===0 ? "Кадр К " : constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
       frameSlider.setAttribute("aria-valuetext", unit + actualFrame + (targetFrame === null ? "" : ", намечен " + targetFrame));
     }
     if (wave||constructionFrames) return end;
@@ -23694,6 +23706,7 @@
 
   // The Serp and XOR players start at 1. The four layers also have an empty frame 0.
   function setConstruction(last, draw = null, at = 1, first = 1){
+    if(ternary?.inline.active&&draw!==ternary.inline.show)ternary.inline.close(false);
     if(!last&&!constructionFrames)return;
     if(last&&!constructionFrames){
       if(fieldWave?.values)fieldWave.pause();
@@ -23702,7 +23715,7 @@
     constructionFrames=last?{at,first,last,running:false,next:0,draw}:null;
     fieldStage.toggleAttribute("data-xor-rows",!!last);
     stepSize.disabled=!!last;
-    frameSlider.setAttribute("aria-label",first===0?"Квадроромб · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
+    frameSlider.setAttribute("aria-label",ternary?.inline.active?"Ход троичного маятника":first===0?"Квадроромб · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
     frameSlider.min=String(last?first:0);
     syncTransport();syncFrameSlider();
     if (draw) draw(at,false);
@@ -25502,6 +25515,7 @@
       save();
     }
     function zoomTo(physicalScale, px = 0, py = 0, anchorPointer = false) {
+      if (element===canvas && ternary?.inline.active) return ternary.inline.zoom(physicalScale,px,py,true);
       if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(physicalScale,px,py,true);
       if (element===canvas && stripShownScale!==null) {
         stripZoom=stripShownScale=limitPixelScale(physicalScale,view);
@@ -25555,6 +25569,7 @@
     }
 
     function zoomBy(factor, px = 0, py = 0, anchorPointer = false) {
+      if (element===canvas && ternary?.inline.active) return ternary.inline.zoom(factor,px,py);
       if (element===canvas && fieldStack?.active) return fieldStack.camera.zoom(factor,px,py);
       if (element===canvas && historyVisible()) return phaseHistory.zoom(Math.sign(factor-1));
       if (element===canvas && compactPhaseView()) return freeHalfPhases.zoomPhases(Math.sign(factor-1));
@@ -25591,6 +25606,7 @@
     }
 
     function fitView() {
+      if (element===canvas && ternary?.inline.active) return ternary.inline.fit();
       if (element===canvas && fieldStack?.active) return fieldStack.camera.fit();
       releaseSamplePhase();
       fitCamera();
@@ -26503,6 +26519,7 @@
   root.querySelectorAll("[data-romb-zoom]").forEach(button => {
     button.addEventListener("click", () => {
       const factor = Number(button.dataset.rombZoom);
+      if (ternary?.inline.active) return ternary.inline.zoom(factor);
       if (fieldStage.hasAttribute("data-live-3d")) { liveRelief.zoom(factor); return; }
       // Only the rail changes the reduction setting. Wheel and pinch just zoom.
       if (separateHalfPhases && zoomMode !== "compare" && !fieldStack?.active && !zoomWorkspace()) {
@@ -26836,6 +26853,7 @@
     else zoomTo(1);
   });
   function restoreExactScale() {
+    if (ternary?.inline.active) return ternary.inline.zoom(1,0,0,true);
     if (fieldStack?.active) return fieldStack.camera.zoom(1,0,0,true);
     samplePhaseFactor = 0;
     if (separateHalfPhases) leaveBook();
@@ -26847,6 +26865,7 @@
     redraw();
   }
   exactZoomButton?.addEventListener("click", () => {
+    if (ternary?.inline.active) return ternary.inline.zoom(1,0,0,true);
     const workspace=zoomWorkspace();
     if (workspace) {
       const lock=allowsReduction(workspace);
@@ -31124,6 +31143,13 @@
     if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && !inline && !variantPane && !ringComparisonPane) {
       fieldMask=window.RhombSelection?.mount({anchor:byId("romb-thinning-group"),canvas,pause:pauseForPicker,redraw});
       ternary=window.RhombTernary?.mount({
+        host:{
+          canvas,stage:fieldStage,depth:()=>depth,frame:()=>frame,digits:()=>showBitDigits,
+          available:draw=>!constructionFrames||constructionFrames.draw===draw,
+          bind:(last,draw,at)=>setConstruction(last,draw,at,1),
+          release(draw){if(constructionFrames?.draw===draw)setConstruction(0)},
+          move:moveConstruction,play:togglePlay
+        },
         anchor:byId("romb-join-group") || byId("romb-field-view-group"),storageKey,pause:stop,redraw,getPaint:currentSettings,
         shades({W,H,val,frame},diagonal){
           const local={W,H,val,phaseRaster:true};
@@ -31170,7 +31196,7 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     const previewGroups = !ringComparisonPane && window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
-    if (ternary && ["1","pendulum"].includes(query.get("ternary"))) requestAnimationFrame(()=>{
+    if (ternary && ["1","pendulum","field"].includes(query.get("ternary"))) requestAnimationFrame(()=>{
       const head=byId("romb-ternary-group").querySelector(".zgh-head");
       if(head?.getAttribute("aria-expanded")==="false")head.click();
     });

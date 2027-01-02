@@ -1,9 +1,9 @@
 /* Общий ход для семи независимых троичных маятников. */
 window.RhombTernaryView=(()=>{
   "use strict";
-  const palette=[[49,76,104],[88,246,206],[255,164,77]];
+  const {palette}=window.RhombTernaryPaint;
   const format=n=>n.toLocaleString("ru-RU");
-  function mount({rules,storageKey,pause,getCode,getPaint,shades}){
+  function mount({rules,storageKey,pause,getCode,getPaint,shades,onField}){
     const key=storageKey+".pendulum.v1";
     let saved;
     try{saved=JSON.parse(localStorage.getItem(key))}catch{}
@@ -103,19 +103,7 @@ window.RhombTernaryView=(()=>{
         buffer.width=m.W;buffer.height=m.H;
         raster=ctx.createImageData(m.W,m.H);
       }
-      const style=settings();
-      if(style){
-        window.RhombTernaryPaint.paint(m,style,raster.data,shades);
-        return;
-      }
-      const pixels=raster.data;
-      for(let i=0,k=0;i<m.val.length;i++,k+=4){
-        const v=m.val[i];
-        if(v<0){pixels[k]=pixels[k+1]=pixels[k+2]=pixels[k+3]=0;continue}
-        const c=palette[v];
-        pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=255;
-      }
-
+      window.RhombTernaryPaint.render(m,settings(),raster.data,shades);
     }
     function scale(){
       if(!dialog.open)return;
@@ -243,6 +231,10 @@ window.RhombTernaryView=(()=>{
       if(i<3)item.firstChild.style.background="rgb("+palette[i].join(",")+")";
       $("legend").append(item);
     }
+    control("exports","field","◇ На поле","Открыть выбранное правило на поле Ромба 2",()=>{
+      dialog.close();
+      onField({rule:code,height:H,turns:N,step:frame,paint:paint.value});
+    });
     control("exports","png","↓ PNG","Сохранить выбранное поле, пиксель на клетку",()=>download("png"));
     control("exports","txt","↓ TXT","Сохранить состояния и пустоты",()=>download("txt"));
     control("exports","close","✕ Назадъ","Вернуться к исходному полю Черновика 2",()=>dialog.close());
@@ -279,10 +271,15 @@ window.RhombTernaryView=(()=>{
       for(const {canvas} of nodes.values())canvas.width=0;
     };
     window.addEventListener("pagehide",()=>{if(dialog.open)setRunning(false)});
-    function open(link=false){
+    function open(link=false,fromField){
       pause();
       draft=getPaint();
-      if(!link)code=getCode();
+      if(!link){
+        code=getCode();all=true;
+        if(fromField){
+          H=fromField.height;N=fromField.turns;frame=fromField.step;paint.value=fromField.paint;
+        }
+      }
       dialog.showModal();
       observer.observe(stage);setup();setRunning(false);
       $("play").focus({preventScroll:true});

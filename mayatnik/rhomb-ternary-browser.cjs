@@ -8,7 +8,7 @@ const path=require("node:path"),fs=require("node:fs");
   const base="https://1001100.online";
   try{
     const p=await browser.newPage({viewport:{width:1440,height:900}});
-    p.setDefaultTimeout(8000);
+    p.setDefaultTimeout(live?30000:12000);
     const errors=[];
     p.on("pageerror",e=>{errors.push(e.message);console.log(e.message)});
     if(!live)await p.route(base+"/**",async route=>{
@@ -25,7 +25,7 @@ const path=require("node:path"),fs=require("node:fs");
     const click=async id=>{await p.click("#romb-t3-"+id);await wait()};
     const info=()=>p.getAttribute("#romb-t3-info","title");
     const image=()=>p.evaluate(()=>document.getElementById("romb-field").toDataURL());
-    await p.goto(base+"/mayatnik/romb-2.html?v=1300&ternary=1&romb-frame=32");
+    await p.goto(base+"/mayatnik/romb-2.html?v=1301&ternary=1&romb-frame=32");
     await p.waitForSelector("#romb-t3-play:visible");await p.waitForTimeout(800);
     const baseline=await image();
     if(!live)await p.evaluate(()=>window.snapshotTest=frameTest().field.val.slice());
@@ -90,7 +90,36 @@ const path=require("node:path"),fs=require("node:fs");
     await click("off");
     const original=await image();assert.ok(fire!==original);
     await open();
-    await click("pendulum");await wait();
+    const slider=p.locator("#romb-frame-slider");
+    const native=async id=>{await p.locator("#romb-"+id).evaluate(el=>el.click());await wait()};
+    await click("pendulum");
+    assert.equal(await p.isVisible("#t3-pendulum"),false);
+    assert.ok(original!==await image());
+    assert.equal(await slider.getAttribute("aria-label"),"Ход троичного маятника");
+    await slider.evaluate(e=>{e.value=16;e.dispatchEvent(new Event("input",{bubbles:true}))});
+    await wait();assert.match(await info(),/Ход 16\//);
+    await native("step");assert.match(await info(),/Ход 17\//);
+    await native("step-back");assert.match(await info(),/Ход 16\//);
+    const moving=await image();
+    await native("zoom-in");assert.ok(moving!==await image());
+    await open();await click("fit");assert.ok(moving===await image());
+    await preset("ice");assert.ok(moving!==await image());
+    await preset("fire");assert.ok(moving===await image());
+    const mainImages=new Set();
+    for(const rule of [1635,993,600,1599,2040,588,1749]){
+      await click(rule);mainImages.add(await image());
+    }
+    assert.equal(mainImages.size,7);assert.ok(moving===await image());
+    await native("play");await p.waitForFunction(()=>+document.querySelector("#romb-frame-slider").value>16);
+    await native("play");
+    const at=await slider.inputValue();await p.waitForTimeout(300);assert.equal(await slider.inputValue(),at);
+    await open();await click("compare");await wait();
+    assert.equal(await p.inputValue("#t3-step"),at);
+    await p.click("#t3-field");await wait();
+    assert.equal(await slider.inputValue(),at);
+    await open();await click("off");assert.ok(original===await image(),"Main canvas pixels must return");
+    console.log("OK · main canvas, 7 rules, native transport, zoom, colors, transfer, original pixels");
+    await click("compare");await wait();
     assert.equal(await p.textContent("#t3-name"),"Правило 1749");
     const selected=()=>p.locator("#t3-stage .selected canvas").evaluate(c=>c.toDataURL());
     const inherited=await selected();
@@ -100,7 +129,7 @@ const path=require("node:path"),fs=require("node:fs");
     assert.ok(inherited!==await selected());
     await p.click("#t3-close");await wait();
     assert.ok(original===await image(),"The main frame must survive the separate construction");
-    await p.goto(base+"/mayatnik/romb-2.html?v=1300&ternary=pendulum&all=1&height=64&turns=16&step=16&rule=588&paint=raw");
+    await p.goto(base+"/mayatnik/romb-2.html?v=1301&ternary=pendulum&all=1&height=64&turns=16&step=16&rule=588&paint=raw");
     await p.waitForSelector("#t3-pendulum[open]");
     assert.equal(await p.locator("#t3-stage canvas:visible").count(),7);
     const own=require("./rhomb-ternary-pendulum.js");
@@ -160,6 +189,34 @@ const path=require("node:path"),fs=require("node:fs");
     console.log("OK · 7 exact ternary fields, player, selected rule, TXT, PNG, F5, mobile, return");
     await p.setViewportSize({width:1040,height:680});await wait();await open();
     await click("binary");await click("play");await click("off");
+    await p.setViewportSize({width:1440,height:900});
+    await p.goto(base+"/mayatnik/romb-2.html?v=1301&ternary=field&height=128&turns=64&step=32&rule=588&paint=raw");
+    await p.waitForSelector("#romb-field-stage[data-t3-field]");
+    await wait();
+    assert.equal(await p.isVisible("#romb-fit-measures"),false);
+    assert.equal(await p.isVisible("#t3-pendulum"),false);
+    const trits=await p.locator("#romb-field").evaluate(c=>{
+      const W=318,H=128,scale=4,x=Math.round((c.width-W*scale)/2),y=Math.round((c.height-H*scale)/2);
+      const pixels=c.getContext("2d").getImageData(x,y,W*scale,H*scale).data;
+      const text=[];
+      for(let r=0;r<H;r++)for(let col=0;col<W;col++){
+        const k=(r*W*scale+col)*scale*4;
+        text.push(!pixels[k+3]?".":({49:"0",88:"1",255:"2"})[pixels[k]]??"!");
+      }
+      return text.join("");
+    });
+    assert.ok(trits===own.create(588,128,64).seek(32).val.join("").replaceAll("-1","."),"Exact trits in main canvas");
+    await open();await click("993");await click("next");
+    await p.reload();await p.waitForSelector("#romb-field-stage[data-t3-field]");await wait();
+    assert.equal(await info(),"Правило 993 · Ход 33/64");
+    await open();
+    for(const [i,v] of ["72","28"].entries()){
+      const input=p.locator("#romb-t3-size input").nth(i);
+      await input.fill(v);await input.press("Enter");await wait();
+    }
+    assert.equal(await info(),"Правило 993 · Ход 28/28");
+    await click("rows");assert.match(await info(),/^Y /);
+    console.log("OK · exact trits on main canvas, direct URL, F5, H/N, switch to rows");
     assert.deepEqual(errors,[]);
     console.log("OK · "+(live?"live":"local")+" · both animations, 7 rules, pause, steps, mask, original pixels, F5");
   }finally{await browser.close()}

@@ -75,3 +75,13 @@
 }
 #t3-pendulum .t3-color-label{display:flex;align-items:center;gap:8px;color:#a4f9e2}
 #t3-pendulum #t3-paint{background:#102939;border:1px solid #528b9a;color:#f2f9ff;padding:4px 6px;font-size:15px}
+
+#romb-ternary-group:not([data-t3-field]) :is(#romb-t3-size,#romb-t3-paint,#romb-t3-fit),
+#romb-ternary-group[data-t3-field] :is(#romb-t3-bits,#romb-t3-color,#romb-t3-speed),
+#romb-field-stage[data-t3-field] :is(#romb-vertex-overlay,#romb-field-axis,#romb-vertex-measures,#romb-overview,#romb-field-actions,#romb-measure-tip){display:none!important}
+#romb-t3-size{display:flex;gap:4px;justify-content:center;width:var(--gz-w,120px)}
+#romb-t3-size label{display:flex;align-items:center;gap:2px;font:12px monospace;color:#84ebd6}
+#romb-t3-size input,#romb-t3-paint{box-sizing:border-box;height:26px;font:13px monospace;background:#101921;color:#e6f6ff;border:1px solid #456073;border-radius:3px}
+#romb-t3-size input{width:44px;appearance:textfield;text-align:center}
+#romb-t3-size input::-webkit-inner-spin-button{appearance:none}
+#romb-t3-paint{width:var(--gz-w,120px)}

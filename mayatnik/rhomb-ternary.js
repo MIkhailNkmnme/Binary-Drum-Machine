@@ -68,7 +68,7 @@
     return s;
   }
 
-  function mount({anchor,storageKey,pause,redraw,getPaint,shades}){
+  function mount({anchor,storageKey,pause,redraw,getPaint,shades,host}){
     const key=storageKey+".ternary.v1";
     let prefs;
     try{prefs=JSON.parse(localStorage.getItem(key))}catch{}
@@ -141,29 +141,46 @@
       }
     }
     function choose(m){
-      mode=m;index=0;binary="1";start();
+      inline.close();mode=m;index=0;binary="1";start();
     }
     let standalone;
+    function onField(config){
+      clear();
+      if(rules.includes(config.rule))code=config.rule;
+      if(!inline.open(code,config))report("Завершите","построение");
+    }
     function openPendulum(link=false){
-      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,getPaint,shades,pause(){
+      inline.pause();
+      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,getPaint,shades,onField,pause(){
         halt();pause();sync();
       }});
-      standalone.open(link);
+      standalone.open(link,inline.state());
     }
-    button("pendulum","◇ Маятник 3","Самостоятельный троичный маятник · сумма конусов по модулю 3",()=>openPendulum());
+    button("pendulum","◇ Маятник 3","Троичный маятник на основном поле · повторно вернуться к кадру",()=>{
+      if(inline.active)inline.close();else onField({rule:code});
+    },()=>inline.active);
+    button("compare","▦ Все 7","Сравнить семь троичных маятников в отдельном окне",()=>openPendulum());
+    const inline=window.RhombTernaryField.mount({host,group,getPaint,shades,redraw,key,update(m){
+      if(m)report("Правило "+m.code,"Ход "+m.frame+"/"+m.N);
+      else report("Исходный кадр","");
+      sync();
+    }});
+    if(inline.initial)requestAnimationFrame(()=>requestAnimationFrame(()=>onField(inline.initial)));
     if(new URLSearchParams(location.search).get("ternary")==="pendulum")requestAnimationFrame(()=>openPendulum(true));
-    button("binary","1  10  11…","Зерно по порядку · двоичный счёт с единицы",()=>choose("binary"),()=>mode==="binary");
-    button("rows","↧ Строки","Зерно из строк этого кадра сверху вниз, начиная с первой непустой строки",()=>choose("rows"),()=>mode==="rows");
-    button("play",()=>playing?"Ⅱ Пауза":"▶ Пускъ","Пуск или пауза перебора зерна на неподвижном кадре",()=>{
+    button("fit","↔ Вписать","Показать целиком троичное поле",()=>inline.fit());
+    button("binary","1  10  11…","Зерно по порядку · двоичный счёт с единицы",()=>choose("binary"),()=>!inline.active&&mode==="binary");
+    button("rows","↧ Строки","Зерно из строк этого кадра сверху вниз, начиная с первой непустой строки",()=>choose("rows"),()=>!inline.active&&mode==="rows");
+    button("play",()=>playing||inline.running?"Ⅱ Пауза":"▶ Пускъ","Пуск или пауза маятника либо перебора зерна",()=>{
+      if(inline.active)return inline.play();
       if(playing)halt();else if(start())playing=true;
-    },()=>playing);
-    button("prev","◀ Шагъ","Предыдущее зерно",()=>{halt();if(start())move(-1)});
-    button("next","Шагъ ▶","Следующее зерно",()=>{halt();if(start())move(1)});
-    button("first","↤ Сначала","Пауза и возврат к первому зерну",()=>{halt();choose(mode)});
+    },()=>playing||inline.running);
+    button("prev","◀ Шагъ","Предыдущий ход или зерно",()=>{if(inline.active)return inline.step(-1);halt();if(start())move(-1)});
+    button("next","Шагъ ▶","Следующий ход или зерно",()=>{if(inline.active)return inline.step(1);halt();if(start())move(1)});
+    button("first","↤ Сначала","Пауза и возврат к первому ходу или зерну",()=>{if(inline.active)return inline.step(0);halt();choose(mode)});
     button("speed",()=>"◷ "+rate+" / с","Скорость перебора · 1, 2, 4, 8 или 16 зёрен в секунду",()=>{
       rate=rates[(rates.indexOf(rate)+1)%rates.length];clearTimeout(timer);timer=0;
     });
-    button("off","◇ Кадръ","Выключить автомат и показать исходный кадр",()=>clear(),()=>!scene);
+    button("off","◇ Кадръ","Выключить автомат и показать исходный кадр",()=>{inline.close();clear()},()=>!inline.active&&!scene);
     const info=document.createElement("output");
     info.id="romb-t3-info";
     info.style.cssText="display:block;width:100%;max-width:var(--gz-w,120px);font:12px/15px monospace!important;text-align:center;color:#84ebd6;white-space:pre;overflow:hidden;background:#101921";
@@ -180,10 +197,11 @@
       "Инверсия копии кадра · нажимайте для выбора состояний 1+2, 1, 2 или 0",()=>{
         mask=({0:6,6:2,2:4,4:1,1:6})[mask];start();
       },()=>!!mask);
-    for(const n of rules)button(String(n),"△ "+n,"Троичный автомат "+n,()=>{code=n;start()},()=>code===n);
+    for(const n of rules)button(String(n),"△ "+n,"Троичный автомат "+n,()=>{code=n;if(inline.active)inline.rule(n);else start()},()=>code===n);
     report("Исходный кадр","");sync();
     window.addEventListener("pagehide",()=>{halt();sync()});
     return {
+      inline,
       prepare(field,key){
         if(scene){
           let changed=stamp!==key||field!==current||scene.W!==field.W||scene.H!==field.H;

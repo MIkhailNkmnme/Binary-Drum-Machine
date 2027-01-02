@@ -56,5 +56,15 @@ window.RhombTernaryPaint=(()=>{
       if(out[i]&&s.alternateRowColors&&(Math.floor(i/W)&1))out[i]^=0x00ffffff;
     }
   }
-  return {paint};
+  const palette=[[49,76,104],[88,246,206],[255,164,77]];
+  function render(m,style,pixels,shades){
+    if(style)return paint(m,style,pixels,shades);
+    for(let i=0,k=0;i<m.val.length;i++,k+=4){
+      const v=m.val[i];
+      if(v<0){pixels[k]=pixels[k+1]=pixels[k+2]=pixels[k+3]=0;continue}
+      const c=palette[v];
+      pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=255;
+    }
+  }
+  return {paint,render,palette};
 })();
