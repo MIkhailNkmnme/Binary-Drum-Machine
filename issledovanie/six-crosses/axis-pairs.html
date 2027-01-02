@@ -41,15 +41,16 @@ td b{color:var(--teal)}td i{color:var(--amber);font-style:normal}
 </style>
 </head>
 <body>
-<nav><a href="minimum.html?v=2">← Минимум одного луча</a><span>Зеркалиус · 0.001</span><a href="axis-pairs.csv" download>Все 256 проверок ↓ CSV</a></nav>
+<nav><a href="minimum.html?v=2">← Минимум одного луча</a><span>Зеркалиус · 0.002</span><a href="axis-pairs.csv" download>Все 256 проверок ↓ CSV</a></nav>
 <main>
 <h1>Данные в пустотах трёх осей</h1>
+<p><a href="pairs-2d.html?v=1&amp;n=6">Разобрать пример в 2D · N = 6, биты 100110 ↗</a></p>
 <p>Запишите сообщение в четвёртую фигуру. Пара <code>10</code> хранит ноль, <code>01</code> хранит единицу. Первым читаем минусовой луч, вторым — плюсовой.</p>
 <section>
 <div class="row">
 <label>N <input id="n" value="256" type="number" min="1" max="256"></label>
 <input id="bar" aria-label="Номер построения" type="range" min="1" max="256" value="256">
-<a id="space">Исходный куб в 3D ↗</a>
+<a id="flat">Срез в 2D ↗</a><a id="space">Исходный куб в 3D ↗</a>
 </div>
 <div class="grid">
 <div>На каждой оси, пар<output id="per"></output></div>
@@ -93,6 +94,6 @@ td b{color:var(--teal)}td i{color:var(--amber);font-style:normal}
 <script src="reversible.js?v=2"></script>
 <script src="minimum.js?v=1"></script>
 <script src="axis-pairs.js?v=1"></script>
-<script src="axis-pairs-view.js?v=1"></script>
+<script src="axis-pairs-view.js?v=2"></script>
 </body>
 </html>

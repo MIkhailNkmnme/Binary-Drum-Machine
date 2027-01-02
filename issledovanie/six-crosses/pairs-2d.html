@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пары в 2D · Зеркалиус</title>
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="pairs-2d.css?v=1">
+</head>
+<body>
+<nav><a href="axis-pairs.html?v=2" id="back">← Данные в пустотах</a><span>Зеркалиус · 2D · 0.001</span><a href="axis-pairs.csv" download>Все N ↓ CSV</a></nav>
+<header><h1>Пары на плоскости</h1>
+<div class="row">
+<label>N <input type="number" min="1" max="256" value="6" id="n"></label>
+<input type="range" min="1" max="256" value="6" id="size" aria-label="Размер N">
+<button id="demo" class="gz-hx" title="Вернуть N = 6 и сообщение 100110"><span>Пример N = 6</span></button>
+</div></header>
+<main>
+<section>
+<div class="bar">
+<select id="layer" aria-label="Фигура">
+<option value="1">1 · Разные оси</option><option value="2">2 · Одна ось</option><option value="3">3 · Антенны</option>
+<option value="4" selected>4 · С записью</option><option value="before">4 · До записи</option><option value="after">4 · Восстановлена</option>
+</select>
+<label>Срез <select id="plane"><option>XY</option><option>XZ</option><option>YZ</option></select></label>
+<span id="slice"></span>
+</div>
+<canvas id="field" aria-label="Центральный срез. Выберите цветную пару, чтобы увидеть её в таблице"></canvas>
+<div class="bar key">
+<span><i class="zero">0</i><i class="one">1</i> фигура</span>
+<span><i class="hole">·</i> пустота оси</span>
+<span><i class="neg">−</i><i class="pos">+</i> запись</span>
+</div>
+<div class="row tools">
+<button class="gz-hx" id="fit"><span>Весь срез</span></button>
+<button class="gz-hx" id="focus"><span>К биту (+)</span></button>
+<span id="coord"></span>
+</div>
+<small>Колесо меняет масштаб. Тяните поле для сдвига. Координаты отсчитываются от центра.</small>
+</section>
+<aside>
+<h2>Запись по шагам</h2>
+<div class="row input"><label for="bits">Биты</label><input id="bits" spellcheck="false" autocomplete="off" value="100110"><span id="limit"></span></div>
+<div class="row step">
+<button id="prev" class="gz-hx" aria-label="Шаг назад"><span>−</span></button>
+<input type="range" min="0" max="6" value="6" id="step" aria-label="Сколько битов записано">
+<button id="next" class="gz-hx" aria-label="Шаг вперёд"><span>+</span></button>
+<output id="progress"></output>
+</div>
+<div id="error" role="alert"></div>
+<p id="help">Нажмите пару в таблице, чтобы увидеть её на срезе. Бирюзовый бит стоит на минусовом луче, жёлтый — на плюсовом.</p>
+<div id="matrix"></div>
+<div class="row" id="picker"><label>Номер бита <input id="index" type="number" min="1" value="1"></label><span id="detail"></span></div>
+<div id="trace"></div>
+<div class="bar read"><b>Извлечено</b><output id="out"></output></div>
+<small id="verify" aria-live="polite"></small>
+<div class="row files"><label class="gz-hx" id="open" tabindex="0" for="file"><span>Открыть TXT</span></label><input id="file" type="file" accept=".txt" hidden><a id="save" download="xyz.txt">Скачать три оси ↓</a></div>
+</aside>
+</main>
+<footer>В равных парах 00 и 11 остаются клетки фигуры. Из 01 читаем единицу, из 10 — ноль. При восстановлении обе клетки записи снова становятся пустыми. Оси идут в порядке X, Y, Z для каждого расстояния от центра. При смене N сообщение размещается заново.</footer>
+<script src="../../_js/grozd.js"></script>
+<script src="reversible.js?v=2"></script><script src="minimum.js?v=1"></script><script src="axis-pairs.js?v=1"></script>
+<script src="pairs-2d.js?v=1"></script>
+</body>
+</html>

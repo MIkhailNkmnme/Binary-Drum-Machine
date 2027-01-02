@@ -48,7 +48,7 @@
     if(!Number.isInteger(n)||n<1||n>256){
       $('error').textContent='Введите N от 1 до 256';
       for(const key of ['per','cells','total','bytes'])$(key).textContent='—';
-      $('ray').hidden=$('space').hidden=true;$('bounds').textContent='';$('fill').disabled=true;base=null;
+      $('ray').hidden=$('space').hidden=$('flat').hidden=true;$('bounds').textContent='';$('fill').disabled=true;base=null;
       return;
     }
     if(base?.n!==n){
@@ -56,10 +56,11 @@
       base=Reversible.decodeRay(ray);axis=m.layout(base);capacity=m.capacity(axis);
       $('bar').value=n;
       $('fill').disabled=capacity===0;
-      $('ray').hidden=$('space').hidden=false;
+      $('ray').hidden=$('space').hidden=$('flat').hidden=false;
       $('space').href='space.html?v=1&mode=4&n='+n;
       $('ray').href='data:text/plain,'+ray;$('ray').download='ray-'+n+'.txt';
-      history.replaceState(null,'','?v=1&n='+n);
+      $('flat').href='pairs-2d.html?v=1&n='+n;
+      history.replaceState(null,'','?v=2&n='+n);
     }
     $('per').textContent=fmt(capacity/3);$('cells').textContent=fmt(2*capacity);
     $('total').textContent=fmt(capacity);$('bytes').textContent=fmt(Math.floor(capacity/8));
@@ -77,6 +78,16 @@
       draw(file);
     }catch(e){$('error').textContent=e.message;draw(m.encode(axis,''))}
   }
+  $('flat').onclick=e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
+    try{
+      const bits=read();
+      if(bits.length>capacity)throw Error('Сообщение не помещается в этот срез');
+      sessionStorage.setItem('pairs-2d-transfer',m.encode(axis,bits));
+      location.assign($('flat').href+'#transfer');
+    }catch(err){$('error').textContent=err.message}
+  };
   $('mode').onchange=()=>{
     try{
       const bits=read();
