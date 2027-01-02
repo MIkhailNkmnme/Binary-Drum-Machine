@@ -365,3 +365,39 @@ test('Обмен · одинаковые номера у соседей, пер�
   assert.deepEqual(swap(result),source);
  }
 });
+
+const edges=require('../spiral-edges.js');
+test('Серп · дробные наклоны двигают целые клетки и выпрямляют выбранную границу',()=>{
+ assert.deepEqual(Array.from({length:6},(_,y)=>edges.offset(2,y,6)),[0,0,1,1,2,2]);
+ assert.deepEqual(Array.from({length:5},(_,y)=>edges.offset(10,y,5)),[0,2,5,7,10]);
+ assert.equal(edges.extension(10,128),317);
+ for(const r of [1,2,30,128,181])for(const k of [0,1,2,4,6,8,10,12,14,16,20]){
+  const extra=edges.extension(k,r);
+  for(let y=0;y<r;y++){
+   const x=extra-Math.floor(y*k/4);
+   assert.equal(x+edges.offset(k,y,r),extra);
+   assert.equal(edges.offset(-k,y,r),x);
+  }
+ }
+});
+
+test('Серп · после выравнивания и группировки каждый ряд сохраняется до последней клетки',()=>{
+ const r=17,side=2*r+1,part=positions(side)[1];
+ for(const [sx,sy] of [[1,1],[2,1],[2,2]]){
+  const source=Uint32Array.from({length:side*side*sx*sy},(_,i)=>i+1);
+  for(const align of ['','left','right','up','diamond'])for(const parity of [0,1,2]){
+   const w=2*r*sx,prev=new Uint32Array(w*r*sy),args=[part,side,sx,sy,null,align,parity,2];
+   copy(source,prev,...args);
+   for(const level of [2,-2,10,-10,20]){
+    const width=w+Math.floor((r-1)*Math.abs(level)/4)*sx;
+    const next=new Uint32Array(width*r*sy),expected=new Uint32Array(next.length);
+    copy(source,next,...args,level);
+    for(let i=0;i<r*sy;i++){
+     const step=Math.floor(Math.floor(i/sy)*Math.abs(level)/4)*sx;
+     expected.set(prev.subarray(i*w,(i+1)*w),i*width+(level<0?width-w-step:step));
+    }
+    assert.deepEqual(next,expected);
+   }
+  }
+ }
+});

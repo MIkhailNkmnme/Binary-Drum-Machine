@@ -2048,15 +2048,18 @@ const kvSpiral=(()=>{
    const ownFrame=tile?.at??step,peer=tile?.peer;
    let at=ownFrame,offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
    const lifted=tile?.alignment==='diamond'||tile?.alignment==='up',last=steps?steps.length-1:0;
+   const level=tile?.level||0;
    const parity=tile?.parity,origin=tile?.first??0,linear=steps&&!lifted&&!parity;
    for(let y=top;y<bottom;y++){
+    const start=(level?SpiralEdges.offset(level,y,r):0)-origin;
     const row=tile?.rowParity?SpiralTriangles.originalIndex(y,r,tile.rowParity):y;
     const shift=tile?SpiralTriangles.stripShift(r,row,tile.alignment):0;
-    const edge=linear?r-1-row-origin-shift:0;
-    const end=linear?Math.min(right,edge+(tile.added||steps.length+2*row+1)):right;
+    const edge=linear?r-1-row+start-shift:start;
+    const end=linear?Math.min(right,edge+(tile.added||steps.length+2*row+1)):
+     tile?Math.min(right,start+2*r+last):right;
     for(let x=Math.max(left,edge);x<end;x++){
      // Undo the block order before looking up the source cell and its frame.
-     const column=parity?SpiralTriangles.originalIndex(x+origin,2*r+last,parity):x+origin;
+     const column=parity?SpiralTriangles.originalIndex(x-start,2*r+last,parity):x-start;
      let tx=column+shift;
      const ty=lifted?row+SpiralTriangles.columnLift(r,tx,last,tile.alignment):row;
      if(steps){
@@ -2262,7 +2265,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','318');params.set('grid',cellGrid?'1':'0');
+  params.set('v','319');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');

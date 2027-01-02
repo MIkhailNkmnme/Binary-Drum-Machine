@@ -296,7 +296,7 @@ function mountSpiralGroups(dialog,enclosures){
  }
  function placeFilters(left,right){
   const keys=strips[0].node;
-  if(filters.hidden||!keys.offsetWidth||filters.closest('#sp-exchange'))return;
+  if(filters.hidden||!keys.offsetWidth||filters.closest('#sp-exchange,#sp-edge-tools'))return;
   const button=keys.querySelector('[data-wide="'+filters.dataset.anchor+'"]');
   const edge=keys.dataset.edge,r=button.getBoundingClientRect(),home=single.getBoundingClientRect();
   const vertical=edge==='left'||edge==='right';

@@ -133,7 +133,7 @@ const SpiralOverlay=(()=>{
     ctx.stroke();
    }
   }
-  function draw(fields,r){
+  function draw(fields,r,span=2*r){
    const size=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1;
    const W=Math.max(1,Math.round(size.width*dpr)),H=Math.max(1,Math.round(size.height*dpr));
    if(canvas.width!==W)canvas.width=W;
@@ -143,10 +143,10 @@ const SpiralOverlay=(()=>{
    fields.forEach((f,id)=>{
     if(!id||!f||!r)return;
     f.triangles.tiles.forEach((tile,q)=>layers.push({key:id*4+q,label:names[id]+' '+'↑→↓←'[q],
-     x:spacing+q*(2*r+spacing),y:spacing+row*(r+gap),w:2*r,h:r,tile,tint:f.tint}));
+     x:spacing+q*(span+spacing),y:spacing+row*(r+gap),w:span,h:r,tile,tint:f.tint}));
     row++;
    });
-   bounds={w:8*r+5*spacing,h:row*(r+gap)+spacing,gap};
+   bounds={w:4*span+5*spacing,h:row*(r+gap)+spacing,gap};
    if(!layers.length){
     ctx.clearRect(0,0,W,H);ctx.fillStyle='#b6cede';ctx.font='14px system-ui';
     ctx.textAlign='center';ctx.fillText('Выберите спираль от 3 × 3',W/2,H/2,W);
