@@ -59,7 +59,7 @@ const kvSpiral=(()=>{
  const mod=(n,m)=>(n%m+m)%m;
  const number=(v,min,max,fallback)=>Number.isSafeInteger(+v)&&v!==''?Math.min(max,Math.max(min,+v)):fallback;
  const direct=()=>/^#spiral(?:\/|$)/.test(location.hash);
- const key='kvadrotron:classic:spiral:v1';
+ const key='kvadrotron:classic:spiral:v1'+(new URLSearchParams(location.search).get('cycleSteps')==='70'?':steps70':'');
  const customKey=key+':custom',maxBits=524288;
  let custom=['1001100'],cyclePeriod='010',temporaryVolume=false;
  kinds.set('cycle','АктвПоиск');

@@ -74,3 +74,21 @@ test('Оба цикла · реверс, инверсия и совместны�
  }
  assert.deepEqual(rows,['100','101','001','000']);
 });
+
+test('АктивПоиск2 · возврат от 212 бит к 01 и повтор 20 шагов без потери найденных вариантов',()=>{
+ const added='0 11 111 1000 10101 110001 1100110 00011111 111010011 1011111110 10010000011 101001111011 0101110011111 11110011011010 110100011110011 1001001101101100 10111011001001111 101100000001000011 1010111010010011111 01010101110010110100'.split(' ');
+ const rows=Array.from({length:70},(_,i)=>'1'.repeat(i+1));
+ const plan=cyclePlan(rows,'01');
+ assert.equal(plan.side,51);assert.equal(plan.total,2487);
+ added.forEach((word,i)=>plan.append(i,word));
+ for(const direction of [-1,1])for(let k=0;k<=20;k++){
+  const n=direction<0?20-k:k,period=plan.prefix(n);
+  assert.equal(period,'01'+added.slice(0,n).join(''));
+  assert.equal(period.length,2+n*(n+1)/2);
+  const cells=cycleRows(period,plan.side).join('');
+  assert.equal(cells.length,2601);
+  for(let i=0;i<cells.length;i++)assert.equal(cells[i],period[i%period.length]);
+ }
+ plan.append(20,'0'.repeat(21));
+ assert.equal(plan.prefix(21),plan.prefix(20)+'0'.repeat(21));
+});

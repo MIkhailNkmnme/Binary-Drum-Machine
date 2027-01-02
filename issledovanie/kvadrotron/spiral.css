@@ -140,12 +140,21 @@
 #spiral #sp-find :is(#sp-run,#sp-sequences){--key-color:#85ffaf}
 #spiral #sp-find #sp-pause-hit{font:600 11px/1 Arial,sans-serif;padding:0}
 #spiral #sp-find .sp-cycle{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
-#spiral #sp-find :is(#sp-cycle,#sp-cycle2){--key-color:#85ffaf}
+#spiral #sp-find :is(#sp-cycle,#sp-cycle2,#sp-cycle-manual){--key-color:#85ffaf}
 #spiral #sp-find #sp-period{
  flex:1 1 130px;min-width:0;height:24px;border:1px solid #496980;border-radius:0;
  background:#09141d;color:#b7e7ff;font:12px/1 monospace;user-select:text;cursor:text
 }
-#spiral #sp-period:not([hidden]) + #sp-remaining{flex-basis:100%}
+#spiral #sp-period:not([hidden]) ~ #sp-remaining{flex-basis:100%}
+#spiral #sp-cycle-steps:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:2px;flex:1 0 100%;min-width:0}
+#spiral #sp-find #sp-cycle-steps button{--key-color:#85ffaf;color:#95f7cc;font-size:16px}
+#spiral #sp-find #sp-cycle-steps button:disabled{color:#607b89;border-color:#253d4d}
+#spiral #sp-find #sp-cycle-steps #sp-cycle-list{width:auto;font-size:11px;padding:0 6px}
+#spiral #sp-cycle-position{color:#d5efff;padding:0 4px;font-variant-numeric:tabular-nums}
+#spiral #sp-cycle-added{flex:1 1 140px;min-width:0;margin-left:4px;font:12px monospace;color:#ffdc83;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#spiral #sp-cycle-log{flex:1 0 100%;min-width:0;max-height:142px;overflow:auto;overscroll-behavior:contain}
+#spiral #sp-find #sp-cycle-log button{display:block;text-align:left;width:100%;height:auto;min-height:24px;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;font:12px/1.4 monospace}
+#spiral #sp-find #sp-cycle-log button[aria-current]{color:#ffe197;border-color:#ffe197;background:#263949}
 #spiral #sp-find #sp-remaining:empty{display:none}
 #spiral #sp-find .sp-cycle:has(#sp-cycle[hidden]):has(#sp-remaining:empty){display:none}
 #spiral #sp-find :is(.sp-options,.sp-hits){grid-template-columns:minmax(0,1fr)}
@@ -572,7 +581,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-find #sp-tri-query{flex-wrap:wrap}
 #spiral #sp-find #sp-tri-hint{color:#9cebd2}
 #spiral #sp-find.sp-prefix .sp-find-row:has(#sp-phase-scope,[data-flag=skipFirstBit],[data-flag=unmasked]),
-#spiral #sp-find.sp-prefix :is(#sp-direction,#sp-cycle,#sp-cycle2){display:none}
+#spiral #sp-find.sp-prefix :is(#sp-direction,#sp-cycle,#sp-cycle2,#sp-cycle-manual,#sp-cycle-steps:not([hidden]),#sp-cycle-log){display:none}
 #spiral #sp-hit-nav:not([hidden]){
  position:absolute;z-index:7;top:calc(var(--sp-top-row,24px) + 30px);right:calc(var(--rail-right,0px) + 4px);
  display:flex;gap:2px;align-items:center;background:#081721;padding:2px;max-width:calc(100% - 130px)

@@ -115,7 +115,18 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
         <div class="sp-cycle">
           <button type="button" id="sp-cycle" aria-pressed="false" title="Начать с 010. Искать строго по порядку и после каждой находки дописывать найденный вариант и повторять цикл на всём квадрате. Повторное нажатие — пауза или продолжение.">АктивПоиск</button>
           <button type="button" id="sp-cycle2" aria-pressed="false" title="Начать с 01. После каждой находки дописать найденный вариант справа и заново заполнить квадрат. Повторное нажатие ставит поиск на паузу или продолжает его.">АктивПоиск2</button>
+          <button type="button" id="sp-cycle-manual" aria-pressed="false" title="Остановиться на начальном квадрате 010 или 01. Затем нажимайте → для поиска по одной строке">С шага 0</button>
           <input id="sp-period" type="text" readonly hidden aria-label="Цикл Спирали с найденными строками">
+          <div id="sp-cycle-steps" role="group" aria-label="Шаги построения цикла" hidden>
+            <button type="button" class="sp-square-key" id="sp-cycle-first" title="К началу · Показать исходный цикл, сохранив находки" aria-label="К началу построения">⇤</button>
+            <button type="button" class="sp-square-key" id="sp-cycle-prev" title="Предыдущий шаг построения" aria-label="Предыдущий шаг построения">←</button>
+            <output id="sp-cycle-position"></output>
+            <button type="button" class="sp-square-key" id="sp-cycle-next" title="Следующий шаг · В конце искать до одной новой находки" aria-label="Следующий шаг построения">→</button>
+            <button type="button" class="sp-square-key" id="sp-cycle-last" title="К последней находке" aria-label="К последней находке">⇥</button>
+            <button type="button" id="sp-cycle-list" aria-controls="sp-cycle-log" aria-expanded="false" title="Показать или скрыть все шаги построения">Все шаги</button>
+            <output id="sp-cycle-added"></output>
+          </div>
+          <div id="sp-cycle-log" hidden role="group" aria-label="Все шаги построения"></div>
           <output id="sp-remaining"></output>
         </div>
       </div>
@@ -295,7 +306,8 @@ function createSpiralSearch(dialog,host){
  const frames=el('frames'),restore=el('restore'),storage=el('storage');
  const labels=host.labels||['Источник','A','B','A+B','XOR'],arrows={0:'→',2:'↓',1:'↘','-1':'↙',cw:'↻',ccw:'↺'};
  const spiralModes={spiral:['cw','ccw'],cw:['cw'],ccw:['ccw']};
- const prefKey=host.prefKey||'kvadrotron:spiral:search:v1';
+ const example70=!custom&&new URLSearchParams(location.search).get('cycleSteps')==='70';
+ const prefKey=host.prefKey||'kvadrotron:spiral:search:v1'+(example70?':steps70':'');
  const workers=[];
  const hasPair=id=>!custom&&(id==='3'||id==='every');
  const readings={empty:'01=0, 10=1',pair:'A затем B',or:'ИЛИ',and:'И',separate:'Раздельно',all:'Все сразу'};
@@ -900,11 +912,18 @@ function createSpiralSearch(dialog,host){
  // Both seeds use the variant actually matched by the worker.
  const cycleModes=new Map([['cycle','010'],['cycle2','01']]);
  const period=el('period'),origin=el('origin'),originRow=el('origin-row');
+ const manual=el('cycle-manual');
+ manual.hidden=custom;
+ manual.onclick=()=>setPressed(manual,!pressed(manual));
+ const cycleSteps=el('cycle-steps'),stepLog=el('cycle-log'),stepList=el('cycle-list');
+ const firstStep=el('cycle-first'),prevStep=el('cycle-prev'),nextStep=el('cycle-next'),lastStep=el('cycle-last');
+ const stepPosition=el('cycle-position'),stepAdded=el('cycle-added');
  const cycleKey=prefKey+':cycle';
  let cycle=null,writingCycle=false,inVolume=false;
  function leaveCycle(){
   if(!cycle)return;
   cancel();cycle=null;settings=null;
+  manual.hidden=custom;cycleSteps.hidden=stepLog.hidden=true;stepLog.replaceChildren();stepList.setAttribute('aria-expanded','false');
   for(const id of cycleModes.keys())setPressed(el(id),false);
   toggle.classList.remove('on');
   query.removeAttribute('data-cycle');origin.parentElement.hidden=period.hidden=true;
@@ -935,17 +954,52 @@ function createSpiralSearch(dialog,host){
   originRow.max=i+1;
   if(follow&&(i===0||+originRow.value===i&&origin.ownerDocument.activeElement!==origin))showOrigin(i);
  }
+ // index — число находок. При просмотре меняется только shown, журнал остаётся целым.
+ function stepDescription(i){
+  if(!i)return 'Начало · '+cycleModes.get(cycle.kind);
+  const {hit,step,added}=cycle.log[i-1],row=cycle.config.rows[i-1];
+  const phase=hit.joinedLabel||(hit.phaseName?SpiralPhases.label(hit.phaseName):'');
+  const field=hit.reading==='and'?'A И B':hit.reading==='or'?'A ИЛИ B':
+   hit.reading==='empty'?'A≠B':labels[hit.field];
+  return [row+' → '+(added??row),hit.variantLabel,field,phase,arrows[hit.dir],'кадр '+step].filter(Boolean).join(' · ');
+ }
+ function updateStepLog(){
+  if(stepLog.hidden)return;
+  for(let i=stepLog.childElementCount;i<=cycle.index;i++){
+   const b=document.createElement('button');
+   b.type='button';b.dataset.step=i;
+   b.textContent='Шаг '+i+' · '+cycle.plan.prefix(i).length+' бит · '+stepDescription(i);
+   stepLog.append(b);
+  }
+  stepLog.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const b=stepLog.children[cycle.shown];
+  b.setAttribute('aria-current','step');
+  const y=b.getBoundingClientRect().top-stepLog.getBoundingClientRect().top;
+  if(y<0||y+b.offsetHeight>stepLog.clientHeight)stepLog.scrollTop+=y;
+ }
+ function showStep(i){
+  const row=Math.max(0,i-1);
+  showOrigin(row);pointToRow(row);
+ }
  function cycleProgress(){
   const {index,plan,config}=cycle,n=config.rows.length;
+  const i=cycle.shown;
+  manual.hidden=true;cycleSteps.hidden=false;
+  stepPosition.textContent='Шаг '+i+'/'+index;
+  firstStep.disabled=prevStep.disabled=i===0&&!cycle.running;
+  nextStep.disabled=i===n||cycle.running&&cycle.single;
+  lastStep.disabled=i===index&&!cycle.running;
+  stepAdded.textContent=stepDescription(i);stepAdded.title=stepAdded.textContent;
+  updateStepLog();
   toggle.dataset.total=index;
   remaining.textContent=cycle.label+' · Найдено '+index+' из '+n+' · Цикл '+period.value.length+' из '+plan.total+
    ' бит · '+plan.side+' × '+plan.side+' = '+plan.side**2;
  }
  function saveCycle(){
-  try{sessionStorage.setItem(cycleKey,JSON.stringify({kind:cycle.kind,text:cycle.config.text,log:cycle.log,retry:cycle.retry}))}catch{}
+  try{sessionStorage.setItem(cycleKey,JSON.stringify({kind:cycle.kind,text:cycle.config.text,log:cycle.log,shown:cycle.shown,retry:cycle.retry}))}catch{}
  }
  function pauseCycle(note){
-  cancel();cycle.running=false;
+  cancel();cycle.running=false;cycleProgress();
   for(const id of cycleModes.keys())setPressed(el(id),false);
   toggle.classList.remove('on');
   settings=null;host.saveCycle();saveCycle();remember();message(note);
@@ -954,13 +1008,41 @@ function createSpiralSearch(dialog,host){
   writingCycle=true;
   try{
    if(reset){
-    period.value=cycle.plan.prefix(cycle.index);
+    period.value=cycle.plan.prefix(cycle.shown);
     period.scrollLeft=period.scrollWidth;
     host.setCycle(period.value,cycle.plan.side,cycle.kind);
     cycleProgress();saveCycle();
    }else host.moveCycle(cycle.step);
   }finally{writingCycle=false}
  }
+ function seekCycle(i){
+  host.stop();
+  if(cycle.running)pauseCycle('Пауза');
+  cycle.shown=i;cycle.step=0;cycle.retry=false;
+  writeCycle(true);showStep(i);
+  message('Шаг '+i+' · '+stepDescription(i));
+ }
+ firstStep.onclick=()=>seekCycle(0);
+ prevStep.onclick=()=>seekCycle(Math.max(0,cycle.shown-1));
+ lastStep.onclick=()=>seekCycle(cycle.index);
+ nextStep.onclick=()=>{
+  if(cycle.shown<cycle.index)seekCycle(cycle.shown+1);
+  else if(cycle.running){cycle.single=true;cycleProgress()}
+  else startCycle(cycle.kind,false,true);
+ };
+ stepList.onclick=()=>{
+  if(cycle.running)pauseCycle('Пауза');
+  stepLog.hidden=!stepLog.hidden;
+  stepList.setAttribute('aria-expanded',String(!stepLog.hidden));updateStepLog();
+  if(!stepLog.hidden){
+   const overflow=remaining.getBoundingClientRect().bottom-body.getBoundingClientRect().bottom;
+   if(overflow>0)body.scrollTop+=Math.ceil(overflow)+4;
+  }
+ };
+ stepLog.onclick=e=>{
+  const b=e.target.closest('button[data-step]');
+  if(b)seekCycle(+b.dataset.step);
+ };
  function showCycleHit(hit,step){
   const mark=lineMarks[hit.i];
   addMatch(mark,hit,step);mark.classList.add('found');marked.set(hit.i,mark);
@@ -981,7 +1063,7 @@ function createSpiralSearch(dialog,host){
   cancel();leaveCycle();clearMarks();pass=null;series=null;
   settings=config;clear();
   const plan=planCycle(config,kind,log);
-  cycle={kind,label:el(kind).textContent,plan,config,log,step:0,index:log.length,running:false};
+  cycle={kind,label:el(kind).textContent,plan,config,log,step:0,index:log.length,shown:log.length,running:false};
   query.removeAttribute('data-pend');query.setAttribute('data-cycle','');
   origin.parentElement.hidden=period.hidden=false;
   for(let i=0;i<log.length;i++){
@@ -999,26 +1081,40 @@ function createSpiralSearch(dialog,host){
   if(!cycleModes.has(kind))return false;
   try{
    const saved=JSON.parse(sessionStorage.getItem(cycleKey));
-   const fresh=kind==='cycle2'&&state[5]==='01'&&!(saved?.kind===kind&&saved.text===words.value&&!saved.log.length);
+   const fresh=state[5]===cycleModes.get(kind)&&!(saved?.kind===kind&&saved.text===words.value&&
+    (saved.shown??saved.log.length)===0);
    const data=fresh?{log:[]}:saved;
    if(!fresh&&(!data||(data.kind??'cycle')!==kind||data.text!==words.value))return false;
-   const config=options(true),plan=planCycle(config,kind,data.log);
+   const config=options(true),plan=planCycle(config,kind,data.log),shown=data.shown??data.log.length;
    if(state[1]!==plan.side||state[2]!==plan.side**2||data.log.length>config.rows.length||
-      state[5]!==plan.prefix(data.log.length))return false;
+      !Number.isInteger(shown)||shown<0||shown>data.log.length||state[5]!==plan.prefix(shown))return false;
    setupCycle(config,kind,data.log);cycle.step=step;cycle.retry=data.retry;settings=null;
+   if(shown<cycle.index){
+    cycle.shown=shown;period.value=plan.prefix(shown);period.scrollLeft=period.scrollWidth;
+    cycleProgress();showStep(shown);message('Шаг '+shown+' · '+stepDescription(shown));return true;
+   }
    message(cycle.index===config.rows.length?'Все строки найдены':cycle.label+' · Пауза · №'+(cycle.index+1));
    return true;
   }catch{return false}
  }
- function startCycle(kind,reset=false){
+ function startCycle(kind,reset=false,single=false){
   host.stop();words.removeAttribute('aria-invalid');
   try{
+   if(!reset&&cycle?.kind===kind&&cycle.shown<cycle.index){
+    seekCycle(cycle.index);
+    if(cycle.index===cycle.config.rows.length)return;
+   }
    if(reset||cycle?.kind!==kind||cycle.index===cycle.config.rows.length){
+    const manualStart=!cycle&&pressed(manual);
     setupCycle(options(true),kind);writeCycle(true);
+    if(manualStart){
+     setPressed(manual,false);setPressed(run,false);run.firstElementChild.textContent='Искать';
+     pauseCycle('Шаг 0 · Начало '+period.value+' · Нажмите → для поиска первой строки');return;
+    }
    }else if(cycle.retry){
     cycle.step=0;cycle.retry=false;writeCycle(false);
    }
-   settings=cycle.config;cycle.running=true;
+   settings=cycle.config;cycle.running=true;cycle.single=single;cycleProgress();
    setPressed(el(kind),true);setPressed(run,false);
    run.firstElementChild.textContent='Искать';toggle.classList.add('on');
    remember();queued=setTimeout(scan,0);
@@ -1043,12 +1139,13 @@ function createSpiralSearch(dialog,host){
    plan.append(index,added);
    cycle.log.push({step,added,hit:{i:index,phaseName:hit.phaseName,joinedLabel:hit.joinedLabel,field,reading,dir,variantFlags,variantLabel,c,r,scale,layers:layers?.[0]}});
    showCycleHit(hit,step);
-   cycle.index++;cycle.step=0;
+   cycle.index++;cycle.shown=cycle.index;cycle.step=0;
    if(cycle.index<config.rows.length)markOrigin(cycle.index);
    pointToRow(Math.min(cycle.index,config.rows.length-1));
    writeCycle(true);
+   if(cycle.single)showStep(cycle.index);
    if(cycle.index===config.rows.length){pauseCycle('Все строки найдены · '+config.rows.length+(hit.joinedLabel?' · '+hit.joinedLabel:''));return}
-   if(pressed(pause)){pauseCycle('Найдена №'+(index+1)+(hit.joinedLabel?' · '+hit.joinedLabel:hit.phaseName?' · Фаза '+SpiralPhases.label(hit.phaseName):'')+' · Пауза перед №'+(index+2));return}
+   if(cycle.single||pressed(pause)){pauseCycle('Найдена №'+(index+1)+(hit.joinedLabel?' · '+hit.joinedLabel:hit.phaseName?' · Фаза '+SpiralPhases.label(hit.phaseName):'')+' · Пауза перед №'+(index+2));return}
   }else{
    // A static source, or stationary A, cannot change on later shifts.
    if(step+1===plan.side**2||config.target==='0'||config.target==='1'&&state[3]!=='both'){
@@ -1550,7 +1647,13 @@ function createSpiralSearch(dialog,host){
    // Upgrade the previous built-in default once, preserving hand-entered lists.
    if(saved&&!saved.default90&&saved.text===ZZ_INITIAL_ROWS.join('\n')){saved.text=defaultRows.join('\n');saved.skipFirstBit=false}
    if(saved&&!saved.combined&&saved.target==='all')saved.target='3';
-   if(saved)apply({...saved,phaseStart:saved.phaseStart||'both'});
+   // Пример из начальных строк 1…70 хранится отдельно от рабочего списка.
+   if(example70&&(!saved||host.snapshot().state[5]==='01')){
+    saved=null;
+    apply({text:ZZ_INITIAL_ROWS.slice(1,71).join('\n'),phaseSearch:'only',phaseKind:'abcd16',
+     phaseStep:0,phaseCells:'all',phaseStart:'center',target:'every',pairMode:'all',mode:'all',
+     unmasked:true,mask01:true,mask10:true,reverse:true,inverse:true});
+   }else if(saved)apply({...saved,phaseStart:saved.phaseStart||'both'});
    else if(inspector)syncStep();
    const params=new URLSearchParams(custom?'':location.search);
    if(inspector){
