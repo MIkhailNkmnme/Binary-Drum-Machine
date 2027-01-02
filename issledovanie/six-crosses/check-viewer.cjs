@@ -106,8 +106,30 @@ const assert=require('node:assert/strict');
     await page.check('#sponge');await checkJoined(4,199);
     await page.click('[data-match=same]');await checkJoined(4,25);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await page.uncheck('#sponge');
+    await page.click('#mergeMode');await checkJoined(4,199);
+    const savedFile=page.waitForEvent('download');await page.click('#saveCube');
+    const cubePath=await (await savedFile).path();
+    assert.match(require('node:fs').readFileSync(cubePath,'utf8'),/^x,y,z,bit\n/);
+    await page.fill('#n','5');await page.press('#n','Enter');await checkJoined(5,361);
+    for(const [layer,n] of [[1,169],[2,193],[3,181],[0,361]]){
+      await page.click('[data-layer="'+layer+'"]');await checkJoined(5,n);
+    }
+    await page.setInputFiles('#cubeFile',cubePath);
+    await page.waitForFunction(()=>document.querySelector('#proofCount').textContent.includes('Из файла'));
+    await checkJoined(4,199);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+    await page.click('[data-layer="3"]');await checkJoined(4,115);
+    await page.reload();await page.waitForFunction(()=>document.querySelector('#proofCount')?.textContent.includes('расхождений 0'));
+    await checkJoined(4,115);
+    await page.setInputFiles('#cubeFile',path.join(__dirname,'cube-256.csv'));
+    await page.waitForFunction(()=>document.querySelector('#proofCount').textContent.includes('N = 256'));
+    await checkJoined(256,1458127);
+    await page.click('[data-layer="2"]');await checkJoined(256,525715);
+    await page.fill('#n','4');await page.press('#n','Enter');
+    await page.click('#compareMode');await checkJoined(4,25);
     await pick('figure',3);assert.equal((await state())[2],115);
     assert.deepEqual(errors,[]);
-    console.log('OK · 3D · совмещение, губка и три фигуры · N=1, 2, 32, 64, 256 · 6/12 · F5 · 390');
+    console.log('OK · 3D · восстановление, совмещение, губка и три фигуры · N=1, 2, 32, 64, 256 · 6/12 · F5 · 390');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

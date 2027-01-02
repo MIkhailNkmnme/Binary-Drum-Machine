@@ -48,17 +48,76 @@ function saveCamera(){
   },120);
 }
 let joined=false,combinedModel,match='all',combination;
+let folded=null,showCube=false,layer=0;
+function downloadCsv(parts,filename){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(parts,{type:'text/csv'}));
+  a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function setupRecovery(){
+  showCube=params.get('merge')==='1';
+  layer=Number(params.get('layer'))||0;
+  if(![0,1,2,3].includes(layer))layer=0;
+  el('compareMode').onclick=()=>{showCube=false;update()};
+  el('mergeMode').onclick=()=>{showCube=true;layer=0;update()};
+  for(const b of el('layers').querySelectorAll('button'))b.onclick=()=>{
+    layer=Number(b.dataset.layer);update();
+  };
+  el('saveCube').onclick=()=>downloadCsv([folded.file],'cube-'+rows+'.csv');
+  el('loadCube').onclick=()=>el('cubeFile').click();
+  el('cubeFile').onchange=async e=>{
+    e.stopPropagation();
+    const file=e.target.files[0];e.target.value='';
+    if(!file)return;
+    try{
+      if(file.size>2000000)throw Error('Слишком большой файл');
+      const text=await file.text(),result=Reversible.decode(text);
+      Reversible.verify(result,combinedModel.get(result.n).cells);
+      folded={file:text,result,loaded:true};
+      rows=result.n;layer=0;showCube=true;
+      document.querySelector('input[name=arms][value="12"]').checked=true;
+      document.querySelector('input[name=figure][value="4"]').checked=true;
+      el('cubeError').textContent='';update();
+    }catch(err){
+      combinedModel.get(rows);el('cubeError').textContent=err.message;
+    }
+  };
+}
+function restore(n,cells,conflicts){
+  if(folded?.result.n!==n){
+    const file=Reversible.encode(cells),result=Reversible.decode(file);
+    Reversible.verify(result,cells);
+    folded={file,result,loaded:false};
+    el('cubeError').textContent='';
+  }
+  const {result,loaded}=folded;
+  voxels=Reversible.expand(result,layer);
+  for(const b of el('layers').querySelectorAll('button')){
+    const i=Number(b.dataset.layer);
+    b.setAttribute('aria-pressed',String(i===layer));
+    b.querySelector('b').textContent=pretty(i?result.counts[i-1]:result.occupied);
+  }
+  el('proofCount').textContent=(loaded?'Из файла · ':'')+'N = '+n+' · расхождений 0';
+  el('cubeStats').textContent='В объединении '+pretty(result.ones)+' единиц и '+pretty(result.occupied-result.ones)+' нулей. Разрешено конфликтов · '+pretty(conflicts)+'.';
+  el('tip').textContent=hint=layer?'Из куба восстановлена фигура '+layer+'. Наведите на клетку, чтобы увидеть тройку.':
+    'Один бит на занятую клетку. Наведите на кубик, чтобы увидеть, из каких значений он получен.';
+  el('legend').innerHTML='<span><b style="background:'+colors[1]+'"></b>Единица</span><span><b style="background:'+colors[0]+'"></b>Ноль</span>';
+}
 function describePoint(x,y,z,code){
   const digits=Combined.types[code].bits.join(' ');
-  return '('+[x,y,z].join(', ')+') → '+digits;
+  const prefix='('+[x,y,z].join(', ')+') → ';
+  if(!showCube||!code)return prefix+digits;
+  const bit=folded.result.cube.get(Reversible.canonical(x,y,z));
+  return prefix+digits+' → '+bit+(layer?' · №'+layer+' = '+Combined.types[code].bits[layer-1]:'');
 }
 function inspectPoint(){
   if(!joined)return;
   const p=[...el('lookup').querySelectorAll('input')].map(i=>i.valueAsNumber);
   el('pointInfo').textContent=p.every(x=>Number.isInteger(x)&&Math.abs(x)<=Math.floor(cubeSide/2))?
-    describePoint(...p,combinedModel.lookup(...p)):'Вне куба фигуры';
+    describePoint(...p,showCube?(folded.result.original.get(Reversible.canonical(...p))||0):combinedModel.lookup(...p)):'Вне куба фигуры';
 }
 function initializeCombined(){
+  setupRecovery();
   const names=Combined.groups;
   const options=['all',...Combined.types.slice(1).map(t=>t.pattern)];
   if([...names,...options].includes(params.get('match')))match=params.get('match');
@@ -79,25 +138,22 @@ function initializeCombined(){
     zoom=Math.min(512,(sponge?.side||cubeSide)/(2*r+1));schedule();saveCamera();
   };
   el('exportCells').onclick=()=>{
-    const parts=['x,y,z,different_axes,one_axis,antennas\r\n'];
+    const parts=[showCube?'x,y,z,bit\r\n':'x,y,z,different_axes,one_axis,antennas\r\n'];
     let part='';
     for(let i=0;i<voxels.length;i+=5){
       const b=Combined.types[voxels[i+4]].bits;
-      part+=voxels[i]+','+voxels[i+1]+','+voxels[i+2]+','+b.join(',').replaceAll('·','')+'\r\n';
+      part+=voxels[i]+','+voxels[i+1]+','+voxels[i+2]+','+(showCube?voxels[i+3]:b.join(',').replaceAll('·',''))+'\r\n';
       if(part.length>500000){parts.push(part);part=''}
     }
     parts.push(part);
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(new Blob(parts,{type:'text/csv'}));
-    link.download='three-N'+rows+'-'+match.replaceAll('·','_')+'.csv';
-    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    downloadCsv(parts,showCube?'expanded-'+rows+'-'+layer+'.csv':'three-N'+rows+'-'+match.replaceAll('·','_')+'.csv');
   };
 }
 function combine(n){
   combinedModel??=Combined.make(models,[table.cross,table.line,table.antenna]);
   combination=combinedModel.get(n);
   const {hist,cells,counts,pairs}=combination;
-  voxels=Combined.filter(cells,match);
+  if(!showCube)voxels=Combined.filter(cells,match);
   points=[];sharedView=false;
   el('count4').textContent=pretty(counts[0]);
   const group=Combined.groups.indexOf(match);
@@ -110,10 +166,15 @@ function combine(n){
   for(let i=1;i<27;i++)options[i].textContent=Combined.types[i].pattern.split('').join(' ')+'　·　'+pretty(hist[i]);
   el('bits').value=group<0?match:'all';
   el('pairCounts').innerHTML=pairs.map(([same,diff],i)=>'<tr><td>'+['1 + 2','1 + 3','2 + 3'][i]+'</td><td>'+pretty(same)+'</td><td>'+pretty(diff)+'</td></tr>').join('');
-  el('focusCells').disabled=el('exportCells').disabled=!voxels.length;
-  el('tip').textContent=hint='Показано '+pretty(voxels.length/5)+' из '+pretty(counts[0])+'. Наведите на клетку, чтобы прочитать тройку.';
+
+  if(!showCube)el('tip').textContent=hint='Показано '+pretty(voxels.length/5)+' из '+pretty(counts[0])+'. Наведите на клетку, чтобы прочитать тройку.';
   el('legend').innerHTML=['Все три','Равная пара','Одна фигура','Конфликт'].map((name,i)=>
     '<span><b style="background:'+colors[Combined.color[i+1]]+'"></b>'+name+'</span>').join('');
+  el('comparisonBox').hidden=showCube;el('restoreBox').hidden=!showCube;
+  el('compareMode').setAttribute('aria-pressed',String(!showCube));
+  el('mergeMode').setAttribute('aria-pressed',String(showCube));
+  if(showCube)restore(n,cells,counts[4]);
+  el('focusCells').disabled=el('exportCells').disabled=!voxels.length;
   if(el('sponge').checked)sponge={side:Menger.size(cubeSide),alpha:1-el('alpha').valueAsNumber/100,solid:[]};
   inspectPoint();
 }
@@ -223,8 +284,14 @@ function update(persist=true){
     el('singleLink').href='#together';el('singleLink').textContent='Результаты ↓';
     el('rangeLink').href='combined.csv';el('rangeLink').textContent='Все N · CSV';
     params.set('match',match);
+    if(showCube){
+      el('singleLink').href='#recovery';el('rangeLink').href='recovery.csv';
+      el('title').textContent=layer?'Восстановлена фигура '+layer:'Объединение';
+    }
   }else params.delete('match');
-  params.set('v','9');params.set('arms',paired?'12':'6');
+  if(joined&&showCube){params.set('merge','1');params.set('layer',layer)}
+  else{params.delete('merge');params.delete('layer')}
+  params.set('v','10');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);

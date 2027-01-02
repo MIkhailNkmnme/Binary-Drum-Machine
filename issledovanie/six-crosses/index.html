@@ -101,11 +101,20 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 #joint :is(td,th):first-child{text-align:left}
 @media(max-width:640px){#comparison .picker{grid-template-columns:repeat(2,1fr)}#comparison .picker label{font-size:13px}#comparison .picker small{font-size:13px}main.joined #joint{order:1}main.joined #tip{min-height:1.5em}}
 @media(min-width:871px){main.joined .field{position:sticky;top:0;align-self:start;height:clamp(480px,calc(100dvh - 222px),840px)}}
+#switchMode,#layers{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0}
+#layers b{display:block;font:600 16px monospace;margin-top:4px}
+#joint :is(#layers,#switchMode) button[aria-pressed=true]{background:var(--teal);color:#06121b;border-color:var(--teal)}
+#joint #proofCount{font-weight:bold;margin-bottom:0}
+#joint #cubeError{color:var(--pink);display:block}
+#restoreBox .actions button{flex:1}
+#joint .actions{flex-wrap:wrap}
+#recovery{margin:24px 0}
+#recovery code{color:var(--amber);overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=411#six-crosses">← Исследования</a><span class="mono">0.009 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=413#six-crosses">← Исследования</a><span class="mono">0.010 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
 <header><h1><span id="title">Кресты</span> из одного центра</h1><span id="dimensions" class="mono"></span></header>
 <div id="comparison" hidden>
   <div class="picker" role="group" aria-label="Выбор фигуры">
@@ -140,8 +149,26 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <section id="joint" hidden>
 <h2>Три фигуры · один центр</h2>
 <p>Порядок битов — разные оси, одна ось, антенны. Точка означает пустоту.</p>
+<div id="switchMode"><button id="compareMode">Сравнить</button><button id="mergeMode">Объединить · 1 бит</button></div>
+<div id="restoreBox" hidden>
+<output id="proofCount"></output>
+<div id="layers">
+<button data-layer="0">Объединение<b></b></button>
+<button data-layer="1">1 · Разные оси<b></b></button>
+<button data-layer="2">2 · Одна ось<b></b></button>
+<button data-layer="3">3 · Антенны<b></b></button>
+</div>
+<p id="cubeStats"></p>
+<small>Кнопки 1–3 показывают фигуры, восстановленные из объединения. Пустота и ноль различаются.</small>
+<div class="actions"><button id="saveCube">Сохранить куб</button><button id="loadCube">Открыть куб</button></div>
+<input id="cubeFile" type="file" accept=".csv" hidden>
+<small id="cubeError" role="alert"></small>
+<a href="#recovery">Правило и проверка ↓</a>
+</div>
+<div id="comparisonBox">
 <div id="classes"></div>
 <label>Точная комбинация<select id="bits"></select></label>
+</div>
 <div class="actions"><button id="focusCells" type="button">К выбранным</button><button id="exportCells" type="button">Координаты ↓ CSV</button></div>
 <form id="lookup" class="xyz">
 <label>X<input type="number" step="1" value="3" required></label>
@@ -177,11 +204,22 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <small>Для поворота камеры тяните куб. Колесо меняет масштаб. Клетки мельче пикселя показаны точками.</small>
 </aside>
 </div>
+<section id="recovery">
+<h2>Как восстановить три фигуры из одного куба</h2>
+<p><a href="?v=10&amp;arms=12&amp;figure=4&amp;n=5&amp;merge=1">Открыть объединение в 3D</a> · <a href="recovery.csv" download>Проверка всех N · CSV</a> · <a href="cube-256.csv" download>Куб N = 256</a> · <a href="reversible.js?v=1" download="reversible.js">Автономный декодер</a></p>
+<p><strong>Голосуют только занятые клетки.</strong> Если присутствует один бит, берём его. При большинстве выбираем бит большинства. При равенстве голосов берём бит первой присутствующей фигуры в порядке 1, 2, 3. Например, 001 даёт 0, 011 даёт 1, а ·10 даёт 1. Три пустоты оставляют позицию пустой. У каждой занятой позиции один бит. Сохраняются все 48 симметрий, поскольку правило одинаково во всех точках.</p>
+<p><strong>Почему возможен обратный ход.</strong> Все три фигуры построены из одного числового ряда с общей рекурсией. В точке (0, 0, i − 1) первая и вторая фигуры ставят один и тот же центральный бит ряда i. Антенна не может изменить результат большинства. Этот бит задаёт ось очередного деления. Каждая половина повторяет дерево ряда ⌊i/2⌋. Поэтому для ряда i достаточно прочитать его осевой бит и дважды использовать уже восстановленную половину.</p>
+<p>У первой фигуры ветви идут по разным поперечным осям, у второй по одной, у антенн нечётное раскрытие идёт вдоль роста. Для каждой оси сдвиг равен радиусу дочерней ветви по этой оси плюс одна клетка. У антенн складываем полные высоты рядов. Как только сумма достигнет внешнего радиуса куба плюс один, число восстановленных рядов равно N. Каждая высота положительна, поэтому остановка однозначна.</p>
+<p>Например, в <a href="?v=10&amp;arms=12&amp;figure=4&amp;n=4&amp;merge=1">кубе N = 4</a> на позиции (3, 0, 0) тройка 001 даёт 0. Антенна получает свою единицу из третьего ряда. Его центральный бит читается на расстоянии 2 от центра. Одна изолированная клетка не позволяет восстановить произвольную тройку. Способ работает для этих трёх построений при одинаковом N и известном общем правиле. При заданном N сами фигуры уже определены.</p>
+<p><strong>Проверка.</strong> Для N от 1 до 256 декодер прочитал только координаты и итоговые биты. После развёртки проверены 768 фигур, 138 220 476 занятых клеток и точное равенство множеств координат. Пропусков, лишних клеток и подмен битов нет. Суммарно по всем N разрешено 1 942 782 конфликта.</p>
+<p>«Сохранить куб» записывает CSV с колонками <code>x,y,z,bit</code>. Для экономии места каждая группа зеркальных позиций и перестановок осей записана один раз при 0 ≤ x ≤ y ≤ z. Отсутствующая группа означает пустоту. «Открыть куб» читает такой файл локально. В режиме восстановления кнопка «Координаты ↓ CSV» выгружает все позиции выбранного слоя.</p>
+<p>Скачайте декодер и куб в одну папку. Для независимой проверки в Node.js выполните <code>node reversible.js cube-256.csv all &gt; restored.csv</code>. Вместо <code>all</code> можно указать 1, 2 или 3. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-reversible.cjs">Код полной проверки</a></p>
+</section>
 <section id="together">
 <h2>Три фигуры при одинаковом N</h2>
 <p><a href="?v=9&amp;arms=12&amp;figure=4&amp;n=5">Все три</a> совмещает центры и сохраняет единичный шаг. Общий куб вмещает самую длинную фигуру. Для каждой занятой позиции храним три состояния по порядку кнопок. Например, 01· означает ноль первой фигуры, единицу второй и пустоту третьей. Ноль занимает место.</p>
 <p>Группы не пересекаются. Совпадение всех трёх — 000 или 111. В паре одинаковые биты и пустая третья клетка. Дополнение одной фигурой занимает позицию, где обе другие пусты. Конфликт означает, что присутствуют и 0, и 1. Кнопка «К выбранным» приближает выбранные клетки, ⌂ возвращает вид всего куба. В выгрузке координат пустые поля соответствуют отсутствующим клеткам. В режиме «Все три» губка служит прозрачным фоном. У каждого выбранного N общий центр, положение и значения битов не меняются при фильтрации.</p>
-<p>При N = 1 и 2 все позиции и биты совпадают. При N = 3 появляются дополнения без конфликтов. <a href="?v=9&amp;arms=12&amp;figure=4&amp;n=4&amp;match=conflict">Первые шесть конфликтов</a> при N = 4 лежат на осях на расстоянии 3 от центра. В каждой точке записано 001. Для всех N от 4 до 256 есть конфликты. Склеивание в один бит потребовало бы дополнительного правила.</p>
+<p>При N = 1 и 2 все позиции и биты совпадают. При N = 3 появляются дополнения без конфликтов. <a href="?v=9&amp;arms=12&amp;figure=4&amp;n=4&amp;match=conflict">Первые шесть конфликтов</a> при N = 4 лежат на осях на расстоянии 3 от центра. В каждой точке записано 001. Для всех N от 4 до 256 есть конфликты. <a href="#recovery">Восстановление из одного бита</a> использует общую структуру рядов.</p>
 <p>При <a href="?v=9&amp;arms=12&amp;figure=4&amp;n=256&amp;match=conflict&amp;camera=-0.55,0.39,24.68">N = 256</a> занято 1 458 127 позиций. Три бита совпадают в 1 291 месте, два без третьего — в 34 308. Только первая фигура занимает 428 640 позиций, только вторая 472 176, только антенны 503 772. Из 17 940 конфликтов в 2 436 присутствуют все три фигуры.</p>
 <p>Во всех 256 сборках там, где встречаются первая и третья фигуры, присутствует и вторая. Антенны лежат в трёх координатных плоскостях. На каждом расстоянии от центра в пределах первой фигуры поперечник одноосного ряда покрывает её сечение на этих плоскостях. Значения битов могут различаться.</p>
 <p><a href="combined.csv" download>Все N · CSV</a> · <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-combined.cjs">Код проверки</a>. В столбцах bits_ знак подчёркивания внутри тройки обозначает пустоту. В каждой орбите куба проверены значения и номера появления клеток по функциям «Excel · 3D». Все 48 преобразований сохраняют тройку целиком.</p>
@@ -255,6 +293,7 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <script src="voxels.js?v=9"></script>
 <script src="sponge.js?v=1"></script>
 <script src="combined.js?v=1"></script>
-<script src="viewer.js?v=9"></script>
+<script src="reversible.js?v=1"></script>
+<script src="viewer.js?v=10"></script>
 </body>
 </html>
