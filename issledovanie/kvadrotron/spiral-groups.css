@@ -1,6 +1,6 @@
 /* Compact Romb-2 controls for the Spiral dialog. */
 #spiral.sp-zen #sp-groups,
-#spiral.sp-wide #sp-groups .sp-group-slot:is([data-name=source],[data-name=find]){display:none}
+#spiral.sp-wide #sp-groups .sp-group-slot[data-name=source]{display:none}
 /* Only the controls intercept input. All space between them belongs to the fields. */
 #spiral header{padding:0;border:0;background:transparent;gap:0;pointer-events:none}
 #spiral :is(#sp-find,#sp-edit,.sp-button-group){pointer-events:auto}

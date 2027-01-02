@@ -277,7 +277,16 @@ const SpiralTriangles=(()=>{
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
    if(contacts.delete(e.pointerId)){drag=gesture();remember()}
   };
-  return {canvas,ctx,layout,load,zoom,reset,rewind(top=false){scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
+  function centerHit(first,last){
+   if(!timeline||!box)return;
+   const {W,H,gutter,head,gap,r}=box,vw=W-gutter,vh=H-head;
+   const w=last.x-first.x+1,h=last.y-first.y+1,rows=last.row-first.row;
+   pitch=clamp(Math.floor(Math.min(vw/(w+3),(vh-rows*gap)/(h+3))),.25,32);
+   if(pitch===.25)pitch=Math.max(.001,Math.min(.99,vw/(w+3),(vh-rows*gap)/(h+3)));
+   scrollX=Math.max(0,((first.x+last.x+1)*pitch+gap-vw)/2);
+   scrollY=Math.max(0,((first.y+last.y+1)*pitch+(first.row+last.row+1)*gap-vh)/2);
+  }
+  return {canvas,ctx,layout,load,zoom,reset,centerHit,remember,rewind(top=false){scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
  function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,restart,refresh){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
@@ -532,12 +541,60 @@ const SpiralTriangles=(()=>{
     ctx.drawImage(image,left,py,next-left,r*u);
    }
   }
+  let visibleRows=[],pendingHit=null;
+  function locate(hit,cells,axis){
+   if(!timeline||joined)switchTo('history');
+   pendingHit={hit,cells,axis};refresh();
+  }
+  function project(hit,cells,axis,visit){
+   if(!hit.field||side<3||(!timeline&&hit.tri?.axis&&hit.tri.axis!==axis))return;
+   const axisId=hit.tri?.axis||axis,r=(side-1)/2;
+   const indices=[0,1,2,3].map(q=>visibleRows.findIndex(row=>row.id===hit.field&&
+    (timeline?row.q===q&&(row.id===1||row.axis.id===axisId):true)));
+   for(const [x,y] of cells){
+    const p=SpiralTriangleQuery.local(side,y*side+x);
+    if(!p)continue;
+    const row=indices[p.q];if(row<0)continue;
+    if(joined&&log.steps.length>1&&p.x!==r-1-p.y)continue;
+    visit(p,row);
+   }
+  }
+  function mark(hit,cells,selected,axis){
+   const box=sheet.box;if(!only||!box||!hit.field)return;
+   const {x,y,r,u,gap,line,head,gutter,W,H}=box,ctx=sheet.ctx;
+   ctx.save();
+   if(timeline){ctx.beginPath();ctx.rect(gutter,head,W-gutter,H-head);ctx.clip()}
+   ctx.strokeStyle=selected?'#fff27b':'#74ff93';ctx.fillStyle=selected?'#ffdc5160':'#68ff8840';
+   ctx.lineWidth=Math.max(1,Math.min(3,u/5));
+   project(hit,cells,axis,(p,row)=>{
+    const l=x+(timeline?0:p.q*(2*r*u+gap))+p.x*u;
+    const t=y+row*(r*u+gap+(line||0))+p.y*u;
+    if(l+u<0||l>=W||t+u<0||t>=H)return;
+    const w=Math.max(selected?4:2,u);
+    if(u<5)ctx.fillStyle=ctx.strokeStyle;
+    ctx.fillRect(l,t,w,w);
+    if(u>=5){const pad=ctx.lineWidth/2;ctx.strokeRect(l+pad,t+pad,u-2*pad,u-2*pad)}
+   });
+   ctx.restore();
+  }
   function drawHistory(fields,r,paint,scene){
    if(style!==scene.style||colors!==scene.colors||source!==scene.source){
     clearCache();style=scene.style;colors=scene.colors;source=scene.source;
    }
    const {frames}=log,rows=tracks(fields,scene.axes);
-   const box=sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined,nested);
+   visibleRows=rows;
+   const layout=()=>sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined,nested);
+   let box=layout();
+   if(box&&pendingHit){
+    const {hit,cells,axis}=pendingHit;pendingHit=null;
+    const first={x:Infinity,y:Infinity,row:Infinity},last={x:-1,y:-1,row:-1};
+    project(hit,cells,axis,(p,row)=>{
+     first.x=Math.min(first.x,p.x);last.x=Math.max(last.x,p.x);
+     first.y=Math.min(first.y,row*r+p.y);last.y=Math.max(last.y,row*r+p.y);
+     first.row=Math.min(first.row,row);last.row=Math.max(last.row,row);
+    });
+    if(last.row>=0){sheet.centerHit(first,last);box=layout();sheet.remember()}
+   }
    if(!box)return;
    const {ctx,canvas}=sheet,{W,H,x,y,u,dpr,dx,dy,gutter,head,gap}=box;
    const origin=nested&&u<6?x-u:x;
@@ -602,7 +659,8 @@ const SpiralTriangles=(()=>{
    if(side!==width){side=width;parts=positions(side)}
    const r=(side-1)/2;
    if(timeline){drawHistory(fields,r,paint,scene);return}
-   const box=only&&sheet.layout(r,fields.slice(1).filter(Boolean).length);
+   if(only)visibleRows=fields.map((f,id)=>id&&f?{id}:null).filter(Boolean);
+   const box=only&&sheet.layout(r,visibleRows.length);
    if(only&&!box)return;
    if(only&&box.u>=6){drawSheet(fields,box,paint);return}
    const previews=fields.map((f,i)=>{
@@ -657,7 +715,7 @@ const SpiralTriangles=(()=>{
    }
    ctx.restore();
   }
-  return {draw,set,highlight,log,clearHistory,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
+  return {draw,set,highlight,log,clearHistory,mark,locate,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
  return {positions,address,nestAddress,nestField,stripAge,tracks,trail,copy,mount};
 })();

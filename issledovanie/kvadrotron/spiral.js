@@ -567,7 +567,7 @@ const kvSpiral=(()=>{
  const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
-  if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden)}
+  if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden);search.projectionChanged()}
   schedule();
  });
  const details=mountSpiralInfo(view,byId('sp-details'));
@@ -2093,6 +2093,7 @@ const kvSpiral=(()=>{
   triangles.draw(targets,side,paintSquares,triangles.timeline?historyScene(rgba,flip):null);
   syncScale();
   if(triangles.only){
+   search.paint(fields);
    if(optics.lensVisible)optics.refresh();
    return;
   }
@@ -2216,7 +2217,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','309');params.set('grid',cellGrid?'1':'0');
+  params.set('v','310');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2590,7 +2591,26 @@ const kvSpiral=(()=>{
   return sourcePaths[dir]=Int32Array.from(cells).sort((a,b)=>order[a]-order[b]);
  }
  // The grid uses the same slot indices as render, including partial rings.
- function plane(field){
+ function triangleQuery(config,action){
+  const axes=action==='sample'?[bAxis.id]:SpiralTriangleQuery.axes;
+  if(action==='validate')return SpiralTriangleQuery.plan(config,side);
+  return SpiralTriangleQuery.exact({...config,axes},side,(id,reading,axis)=>{
+   const mirror=axis?SpiralAxis.map(side,axis):reflect;
+   return p=>{
+    const i=indexA(p),slot=slots[mirror(p)],j=slot<0?-1:mod(slot-step,count);
+    if(id===1)return i<0?null:bits[i];
+    if(id===2)return j<0?null:bits[j];
+    if(i<0||j<0)return null;
+    const a=bits[i],b=bits[j];
+    if(id===4)return String(a^b);
+    if(reading==='empty')return a===b?null:a;
+    if(reading==='or')return String(a|b);
+    if(reading==='and')return String(a&b);
+    return a+b;
+   };
+  },action==='sample');
+ }
+ function plane(field,axisId){
   if(field===0){
    const scale=rows.some((_,y)=>!Number.isInteger(sourceX(y)))?2:1;
    const w=(width-1)*scale+1;
@@ -2601,12 +2621,14 @@ const kvSpiral=(()=>{
    });
    return {width:w,height:rows.length,values,scale};
   }
+  const mirror=axisId&&axisId!==bAxis.id?SpiralAxis.map(side,axisId):null;
+  const readB=mirror?p=>{const i=slots[mirror(p)];return i<0?-1:mod(i-step,count)}:indexB;
   const values=new Int8Array(slots.length).fill(-1);
   for(let p=0;p<values.length;p++){
    if(field===1){const a=indexA(p);if(a>=0)values[p]=+bits[a]}
-   else if(field===2){const b=indexB(p);if(b>=0)values[p]=+bits[b]}
+   else if(field===2){const b=readB(p);if(b>=0)values[p]=+bits[b]}
    else{
-    const a=indexA(p),b=indexB(p);
+    const a=indexA(p),b=readB(p);
     if(field===3){if(hasPairBit(a,b))values[p]=+bits[a]}
     else if(a>=0&&b>=0)values[p]=bits[a]^bits[b];
    }
@@ -2623,7 +2645,13 @@ const kvSpiral=(()=>{
   const name=fields[0].title.replace('Источник · ','');
   return {state:withAxis(state),step,frameKey,title:name+(keepSquare?' · Квадрат '+side+' × '+side:'')+' · B '+bAxis.sign+' · '+count+' бит · '+(motion==='both'?'навстречу':'только B')};
  }
- function reveal(i,points,phaseName,branchNames){
+ function reveal(i,points,phaseName,branchNames,hit){
+  if(i&&(triangles.only||hit?.tri)&&points.some(([x,y])=>x!==(side-1)/2||y!==(side-1)/2)){
+   if(fields[i].section.hidden)setWide(viewNames[i]);
+   triangles.locate(hit,points,bAxis.id);
+   return;
+  }
+  if(triangles.only)triangles.showSquares();
   focus(i);
   if(i&&inspector.packed){
    const f=fields[i],rect=f.canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;
@@ -2801,7 +2829,9 @@ const kvSpiral=(()=>{
   phaseViewport(){
    const rect=fields[focused>0?focused:1].canvas.getBoundingClientRect();
    return [rect.width||innerWidth,rect.height||innerHeight];
-  },plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,
+  },plane,setEmpties,spiralPath,snapshot,reveal,image,draw:schedule,triangleQuery,
+  triangleView:()=>triangles.only,historyVisible:()=>triangles.timeline&&!triangles.joined,
+  markTriangle:(hit,cells,selected)=>triangles.mark(hit,cells,selected,bAxis.id),
   sierpinski,
   stop:pausePlayers,
   setCycle(period,edge,kind){
