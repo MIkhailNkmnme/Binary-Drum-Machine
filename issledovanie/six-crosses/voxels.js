@@ -25,7 +25,8 @@ function voxelPainter(cpuOnly=false){
         offset=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1)*0.87;
         gl_Position=vec4((q.xy+offset)*unit*vec2(2.,-2.)/size,0.,1.);
         color=sharedView?(copies>2.?vec3(255,129,145):vec3(255,194,115)):
-                         (cell.w>0.?vec3(113,230,217):vec3(108,160,200));
+                         cell.w==3.?vec3(255,194,115):cell.w==2.?vec3(255,129,145):
+                         cell.w==1.?vec3(113,230,217):vec3(108,160,200);
       }`);
     shader(gl.FRAGMENT_SHADER,`
       uniform float depthSpan;

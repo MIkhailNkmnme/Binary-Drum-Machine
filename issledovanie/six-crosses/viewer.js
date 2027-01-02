@@ -47,24 +47,96 @@ function saveCamera(){
     history.replaceState(null,'','?'+params+location.hash);
   },120);
 }
+let joined=false,combinedModel,match='all',combination;
+function describePoint(x,y,z,code){
+  const digits=Combined.types[code].bits.join(' ');
+  return '('+[x,y,z].join(', ')+') → '+digits;
+}
+function inspectPoint(){
+  if(!joined)return;
+  const p=[...el('lookup').querySelectorAll('input')].map(i=>i.valueAsNumber);
+  el('pointInfo').textContent=p.every(x=>Number.isInteger(x)&&Math.abs(x)<=Math.floor(cubeSide/2))?
+    describePoint(...p,combinedModel.lookup(...p)):'Вне куба фигуры';
+}
+function initializeCombined(){
+  const names=Combined.groups;
+  const options=['all',...Combined.types.slice(1).map(t=>t.pattern)];
+  if([...names,...options].includes(params.get('match')))match=params.get('match');
+  for(const [i,name] of names.entries()){
+    const b=document.createElement('button');
+    b.type='button';b.dataset.match=name;
+    b.style.setProperty('--tone',i?colors[Combined.color[i]]:'#e3f3fa');
+    b.append(Combined.names[i],document.createElement('b'));
+    b.onclick=()=>{match=name;update()};
+    el('classes').append(b);
+  }
+  for(const value of options)el('bits').add(new Option(value,value));
+  el('bits').onchange=e=>{match=e.target.value;update()};
+  el('lookup').onsubmit=e=>{e.preventDefault();inspectPoint()};
+  el('focusCells').onclick=()=>{
+    let r=0;
+    for(let i=0;i<voxels.length;i+=5)r=Math.max(r,Math.abs(voxels[i]),Math.abs(voxels[i+1]),Math.abs(voxels[i+2]));
+    zoom=Math.min(512,(sponge?.side||cubeSide)/(2*r+1));schedule();saveCamera();
+  };
+  el('exportCells').onclick=()=>{
+    const parts=['x,y,z,different_axes,one_axis,antennas\r\n'];
+    let part='';
+    for(let i=0;i<voxels.length;i+=5){
+      const b=Combined.types[voxels[i+4]].bits;
+      part+=voxels[i]+','+voxels[i+1]+','+voxels[i+2]+','+b.join(',').replaceAll('·','')+'\r\n';
+      if(part.length>500000){parts.push(part);part=''}
+    }
+    parts.push(part);
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob(parts,{type:'text/csv'}));
+    link.download='three-N'+rows+'-'+match.replaceAll('·','_')+'.csv';
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+}
+function combine(n){
+  combinedModel??=Combined.make(models,[table.cross,table.line,table.antenna]);
+  combination=combinedModel.get(n);
+  const {hist,cells,counts,pairs}=combination;
+  voxels=Combined.filter(cells,match);
+  points=[];sharedView=false;
+  el('count4').textContent=pretty(counts[0]);
+  const group=Combined.groups.indexOf(match);
+  for(const [i,b] of [...el('classes').children].entries()){
+    b.setAttribute('aria-pressed',String(i===group));
+    b.lastChild.textContent=pretty(counts[i]);
+  }
+  const options=el('bits').options;
+  options[0].textContent='Все комбинации';
+  for(let i=1;i<27;i++)options[i].textContent=Combined.types[i].pattern.split('').join(' ')+'　·　'+pretty(hist[i]);
+  el('bits').value=group<0?match:'all';
+  el('pairCounts').innerHTML=pairs.map(([same,diff],i)=>'<tr><td>'+['1 + 2','1 + 3','2 + 3'][i]+'</td><td>'+pretty(same)+'</td><td>'+pretty(diff)+'</td></tr>').join('');
+  el('focusCells').disabled=el('exportCells').disabled=!voxels.length;
+  el('tip').textContent=hint='Показано '+pretty(voxels.length/5)+' из '+pretty(counts[0])+'. Наведите на клетку, чтобы прочитать тройку.';
+  el('legend').innerHTML=['Все три','Равная пара','Одна фигура','Конфликт'].map((name,i)=>
+    '<span><b style="background:'+colors[Combined.color[i+1]]+'"></b>'+name+'</span>').join('');
+  if(el('sponge').checked)sponge={side:Menger.size(cubeSide),alpha:1-el('alpha').valueAsNumber/100,solid:[]};
+  inspectPoint();
+}
 function figure(n,mode,op){
   const index=Number(selected('figure'))-1;
-  const stats=[table.cross,table.line,table.antenna][index][n];
-  voxels=models[index].view(n,mode,data.transforms[op].axes);
-  sharedView=mode==='shared';
-  points=[];
-  el('paired').textContent=[
+  el('count4').textContent='Вместе';
+  if(!joined)el('paired').textContent=[
     'Фигура 1 · Чётные и нечётные части делятся по разным поперечным осям.',
     'Фигура 2 · Обе чётности делятся по одной поперечной оси каждой копии.',
     'Фигура 3 · Чётные поперёк, нечётные вдоль антенны. В каждом направлении вторая антенна повёрнута на 90°.'
   ][index];
-  const fixed=el('sponge').checked&&el('nine').checked;
+  const fixed=!joined&&el('sponge').checked&&el('nine').checked;
   el('count3').textContent=pretty(table.antenna[fixed?3:n].occupied);
   el('count1').textContent=pretty(table.cross[fixed?5:n].occupied);
   el('count2').textContent=pretty(table.line[fixed?5:n].occupied);
   el('n').value=el('slider').value=n;
   el('prev').disabled=n===1;
   el('next').disabled=n===256;
+  if(joined)return combine(n);
+  const stats=[table.cross,table.line,table.antenna][index][n];
+  voxels=models[index].view(n,mode,data.transforms[op].axes);
+  sharedView=mode==='shared';
+  points=[];
   const label=sharedView?'Общих позиций '+pretty(stats.shared)+' · конфликтов 0':
     mode==='diff'?'Все '+pretty(stats.side**3)+' позиций совпали.':'Наведите на кубик, чтобы увидеть координаты, бит и число наложений.';
   const legend=sharedView?[[3,'Две копии'],[2,'Центр · 12']]:mode==='diff'?[]:[[1,'Единица'],[0,'Ноль']];
@@ -123,12 +195,16 @@ function update(persist=true){
   sponge=null;
   el('overlay').hidden=!paired;
   el('extras').hidden=el('fit').hidden=!on;
-  if(on&&el('nine').checked)rows=selected('figure')==='3'?3:5;
+  joined=paired&&selected('figure')==='4';
+  document.querySelector('main').classList.toggle('joined',joined);
+  el('joint').hidden=!joined;
+  el('overlay').querySelector('a').href=joined?'#together':'#menger';
+  if(!joined&&on&&el('nine').checked)rows=selected('figure')==='3'?3:5;
   const n=paired?rows:32;
   const antenna=paired&&selected('figure')==='3';
-  cubeSide=antenna?table.antenna[n].side:2*n-1;
+  cubeSide=joined||antenna?table.antenna[n].side:2*n-1;
   el('arms12').textContent=selected('figure')==='3'?'12 антенн':'12 крестов';
-  el('title').textContent=antenna?'Двенадцать антенн':paired?'Двенадцать крестов':'Шесть крестов';
+  el('title').textContent=joined?'Три фигуры':antenna?'Двенадцать антенн':paired?'Двенадцать крестов':'Шесть крестов';
   el('dimensions').textContent='N = '+n+'　·　'+Array(3).fill(pretty(cubeSide)).join(' × ');
   el('single').hidden=paired;
   el('comparison').hidden=!paired;
@@ -143,7 +219,12 @@ function update(persist=true){
   for(const k of ['sponge','nine','only']){
     if(el(k).checked)params.set(k,'1');else params.delete(k);
   }
-  params.set('v','8');params.set('arms',paired?'12':'6');
+  if(joined){
+    el('singleLink').href='#together';el('singleLink').textContent='Результаты ↓';
+    el('rangeLink').href='combined.csv';el('rangeLink').textContent='Все N · CSV';
+    params.set('match',match);
+  }else params.delete('match');
+  params.set('v','9');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);
@@ -192,7 +273,7 @@ function draw(){
     ctx.strokeText(label,x,y);ctx.fillStyle='#e4f5ff';ctx.fillText(label,x,y);
   }
   if(!(voxels||hits).length){
-    ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText(sponge&&el('only').checked&&selected('view')!=='diff'?'В материале · 0':'0 различий',w/2,h/2);
+    ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText(joined?'Нет таких клеток':sponge&&el('only').checked&&selected('view')!=='diff'?'В материале · 0':'0 различий',w/2,h/2);
   }
   canvas.onpointermove=e=>{
     if(drag){
@@ -201,7 +282,7 @@ function draw(){
     }
     if(voxels){
       const i=pickVoxel(voxels,axes,(e.offsetX-w/2)/scale,(e.offsetY-h/2)/scale,scale,w,h);
-      el('tip').textContent=i<0?hint:'('+voxels.subarray(i,i+3).join(', ')+') · бит '+voxels[i+3]+' · копий '+voxels[i+4]+(sponge?(sponge.solid[i/5]?' · в материале':' · в пустоте'):'');
+      el('tip').textContent=i<0?hint:joined?describePoint(voxels[i],voxels[i+1],voxels[i+2],voxels[i+4]):'('+voxels.subarray(i,i+3).join(', ')+') · бит '+voxels[i+3]+' · копий '+voxels[i+4]+(sponge?(sponge.solid[i/5]?' · в материале':' · в пустоте'):'');
       return;
     }
     for(let i=hits.length-1;i>=0;i--){
@@ -273,7 +354,7 @@ function init([result,stats,antennas]){
   document.querySelector('input[name=arms][value="'+(paired?12:6)+'"]').checked=true;
   mask.value=num('m',1,1,64)-1;
   rows=num('n',32,1,256);
-  document.querySelector('input[name=figure][value="'+num('figure',1,1,3)+'"]').checked=true;
+  document.querySelector('input[name=figure][value="'+num('figure',1,1,4)+'"]').checked=true;
   for(const id of ['sponge','nine','only'])el(id).checked=params.get(id)==='1';
   el('alpha').value=num('transparency',62,0,100);
   el('alphaValue').textContent=el('alpha').value+'%';
@@ -284,6 +365,7 @@ function init([result,stats,antennas]){
     params.set('transparency',t);saveCamera();schedule();
   };
   el('overlay').onchange=e=>{if(e.target.id!=='alpha')update()};
+  initializeCombined();
   let queued=0;
   function setRows(x,persist=true){
     cancelAnimationFrame(queued);queued=0;
