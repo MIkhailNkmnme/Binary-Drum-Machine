@@ -63,10 +63,10 @@ test('Увеличение · номера клеток совпадают с о
 
 test('История · реальный порядок, переход через ноль, возврат, пропуск и смена построения',()=>{
  const {frames,record}=trail();
- record('A',1,8,2);assert.deepEqual(frames,[1,7,5,3]);
+ record('A',1,8,2);assert.deepEqual(frames,[1]);
  record('A',1,8,2);record('A',3,8,2);record('A',1,8,2);record('A',6,8,2);
- assert.deepEqual(frames,[6,1,3,1,7,5,3]);
- record('B',0,5,1);assert.deepEqual(frames,[0,4,3,2,1]);
+ assert.deepEqual(frames,[6,1,3,1]);
+ record('B',0,5,1);assert.deepEqual(frames,[0]);
  for(let i=0;i<500;i++)record('B',i%5,5,1);
  assert.equal(frames.length,256);assert.equal(frames[0],4);
 });
@@ -146,4 +146,22 @@ test('Вложить · поле вставки выбирается незав�
   assert.equal(nestField(id,'swap'),id===1?2:id===2?1:id);
   for(let n=1;n<=4;n++)assert.equal(nestField(id,String(n)),n);
  }
+});
+
+test('С начала · сброс обнуляет обе ленты даже на кадре 0, переход через ноль сохраняет их',()=>{
+ const {frames,steps,record,clear}=trail();
+ record('A',8,10,2);
+ assert.deepEqual(frames,[8,6,4,2,0]);
+ record('A',0,10,2);
+ assert.deepEqual(frames,[0,8,6,4,2,0]);
+ assert.equal(steps.length,6);
+ for(let i=0;i<2;i++){
+  clear();record('A',0,10,2);record('A',0,10,2);
+  assert.deepEqual(frames,[0]);
+  assert.equal(steps.length,1);assert.equal(steps.at(0),0);
+ }
+ record('A',2,10,2);
+ assert.deepEqual(frames,[2,0]);assert.equal(steps.length,2);
+ record('A',0,10,2);
+ assert.deepEqual(frames,[0,2,0]);assert.equal(steps.length,3);
 });

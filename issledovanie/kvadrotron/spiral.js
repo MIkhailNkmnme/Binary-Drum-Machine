@@ -564,7 +564,7 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
- const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),on=>{
+ const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
   if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden)}
@@ -2216,7 +2216,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','308');params.set('grid',cellGrid?'1':'0');
+  params.set('v','309');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2440,10 +2440,18 @@ const kvSpiral=(()=>{
  get('all').onclick=showAll;
  get('grid-home').onclick=()=>{view.focus({preventScroll:true});setPitch(0,overview);showAll()};
  frame.onfocus=()=>{if(timer){stop();save()}};
- frame.onchange=()=>{stop();move(number(frame.value,0,count-1,step));save()};
- slider.oninput=()=>{stop();move(+slider.value)};slider.onchange=save;
+ function seekInput(value){
+  if(value===0){
+   pendulum.stopAll();
+   triangles.clearHistory();
+  }else stop();
+  move(value);
+ }
+ function restartHistory(){seekInput(0);save()}
+ frame.onchange=()=>{seekInput(number(frame.value,0,count-1,step));save()};
+ slider.oninput=()=>seekInput(+slider.value);slider.onchange=save;
  function jump(to,action){stop();move(to,action);save()}
- byId('romb-reset').onclick=()=>jump(0);
+ byId('romb-reset').onclick=restartHistory;
  back.onclick=()=>jump(step-stride(),'turn');
  next.onclick=()=>jump(step+stride(),'turn');
  play.onclick=()=>{if(timer){stop();save()}else setPlaying(true)};

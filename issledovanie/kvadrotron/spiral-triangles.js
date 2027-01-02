@@ -113,12 +113,9 @@ const SpiralTriangles=(()=>{
    if(scene!==key){
     clear();key=scene;
     spacing=stride;initial=Math.floor(step/spacing);visits.push(step);
-    const seen=new Set();
-    for(let i=0;i<16;i++){
-     const at=((step-i*stride)%count+count)%count;
-     if(seen.has(at))break;
-     seen.add(at);frames.push(at);
-    }
+    // An initial seek has no past before frame 0. Only a real player
+    // transition may append the last frame of a preceding cycle.
+    for(let i=0;i<Math.min(16,count,initial+1);i++)frames.push(step-i*stride);
    }else if(frames[0]!==step){
     visits.push(step);
     frames.unshift(step);
@@ -280,11 +277,21 @@ const SpiralTriangles=(()=>{
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
    if(contacts.delete(e.pointerId)){drag=gesture();remember()}
   };
-  return {canvas,ctx,layout,load,zoom,reset,rewind(){scrollX=0;remember()},get pitch(){return pitch},get box(){return box}};
+  return {canvas,ctx,layout,load,zoom,reset,rewind(top=false){scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
- function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,refresh){
+ function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,restart,refresh){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
   const log=trail();
+  const startButton=document.createElement('button');
+  startButton.id='sp-history-start';startButton.type='button';
+  startButton.textContent='↺ С начала';
+  startButton.title='Остановить, очистить историю и вернуться к кадру 0';
+  startButton.onclick=restart;
+  startButton.hidden=true;panes.append(startButton);
+  function clearHistory(){
+   log.clear();clearCache();
+   historySheet.rewind(true);
+  }
   const inserts=insertControls(panes,refresh);
   let sheet=single,timeline=false,joined=false,nested=false;
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
@@ -308,7 +315,7 @@ const SpiralTriangles=(()=>{
    panes.classList.toggle('sp-triangles',on);
    panes.classList.toggle('sp-triangles-only',only);
    single.canvas.hidden=!only||timeline;
-   historySheet.canvas.hidden=!timeline;
+   startButton.hidden=historySheet.canvas.hidden=!timeline;
    if(params){single.load(params);historySheet.load(params);log.clear()}
    if(!timeline||params)clearCache();
   }
@@ -585,7 +592,7 @@ const SpiralTriangles=(()=>{
     const a=Math.max(gutter,left),b=Math.min(W,left+span);
     if(b>a+4*dpr)ctx.fillText(String(frames[j]),(a+b)/2,head/2,b-a);
    }
-   ctx.restore();ctx.fillStyle='#91e5ff';ctx.fillText('Кадр →',gutter/2,head/2,gutter-4);
+   ctx.restore();
    ctx.fillStyle='#6d9cb6';
    if(box.h>H-head)ctx.fillRect(W-3*dpr,head+box.scrollY*(H-head)/box.h,3*dpr,(H-head)**2/box.h);
    if(box.w>W-gutter)ctx.fillRect(gutter+box.scrollX*(W-gutter)/box.w,H-3*dpr,(W-gutter)**2/box.w,3*dpr);
@@ -650,7 +657,7 @@ const SpiralTriangles=(()=>{
    }
    ctx.restore();
   }
-  return {draw,set,highlight,log,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
+  return {draw,set,highlight,log,clearHistory,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
  return {positions,address,nestAddress,nestField,stripAge,tracks,trail,copy,mount};
 })();

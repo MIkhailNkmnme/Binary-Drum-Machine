@@ -571,7 +571,13 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  grid-area:1/1/-1/-1;touch-action:none;cursor:crosshair;background:var(--sp-void,#0b1721)
 }
 #spiral .sp-panes.sp-nested{grid-template:auto minmax(0,1fr)/minmax(0,1fr)!important}
-#spiral .sp-panes.sp-nested>canvas.sp-history-sheet{grid-area:2/1}
+#spiral #sp-history-start{
+ grid-area:1/1/-1/-1;place-self:start;z-index:1;width:min(84px,33.333%);min-width:0;height:27px;
+ padding:0 1px;border:1px solid #568da2;border-radius:0;background:#153345;color:#ade9ff;
+ font:600 11px system-ui;white-space:nowrap;overflow:hidden
+}
+#spiral #sp-history-start:is(:hover,:focus-visible){color:#061723;background:#91e5ff}
+#spiral .sp-panes.sp-nested>canvas.sp-history-sheet,#spiral .sp-panes.sp-nested>#sp-history-start{grid-area:2/1}
 #spiral #sp-inserts:not([hidden]){
  grid-area:1/1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:4px 6px;
  background:#0b1823;max-height:24vh;overflow:auto;container-type:inline-size
