@@ -126,35 +126,58 @@
 #spiral #sp-find-body .sp-hits .sp-find-row:last-child{padding-right:22px}
 #spiral #sp-find .sp-find-row{display:flex;align-items:center;min-width:0;gap:2px;min-height:24px}
 /* Fixed controls in both documents. The editor and result fields take free space. */
-#spiral #sp-find button{
+#spiral :is(#sp-find,#sp-active) button{
  flex:none;box-sizing:border-box;width:120px;min-width:0;height:24px;padding:0 3px;
  border:1px solid #496980;border-radius:0;background:#132635;color:#d8edfb;
  font:600 12px/1 system-ui;white-space:nowrap;user-select:none;--key-color:var(--ab)
 }
-#spiral #sp-find button.sp-square-key{width:24px;padding:0}
-#spiral #sp-find button:is(:hover,:focus-visible):enabled{border-color:var(--a)}
-#spiral #sp-find button:is([aria-pressed=true],[aria-expanded=true]){
+#spiral :is(#sp-find,#sp-active) button.sp-square-key{width:24px;padding:0}
+#spiral :is(#sp-find,#sp-active) button:is(:hover,:focus-visible):enabled{border-color:var(--a)}
+#spiral :is(#sp-find,#sp-active) button:is([aria-pressed=true],[aria-expanded=true]){
  border:2px solid var(--key-color);color:var(--key-color)
 }
-#spiral #sp-find button:active:enabled{box-shadow:inset 0 0 0 1px var(--key-color)}
+#spiral :is(#sp-find,#sp-active) button:active:enabled{box-shadow:inset 0 0 0 1px var(--key-color)}
 #spiral #sp-find :is(#sp-run,#sp-sequences){--key-color:#85ffaf}
 #spiral #sp-find #sp-pause-hit{font:600 11px/1 Arial,sans-serif;padding:0}
-#spiral #sp-find .sp-cycle{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
-#spiral #sp-find :is(#sp-cycle,#sp-cycle2,#sp-cycle-manual){--key-color:#85ffaf}
-#spiral #sp-find #sp-period{
+#spiral :is(#sp-find,#sp-active) #sp-cycle3{--key-color:#85ffaf}
+#spiral #sp-snake:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:3px;flex:1 0 100%;min-width:0;border-top:1px solid #3c6076;padding:4px 0}
+#spiral #sp-snake>div:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+#spiral #sp-snake>label:not([hidden]){display:flex;align-items:center;gap:4px;min-width:0}
+#spiral #sp-snake>label b{flex:0 0 134px;font-size:11px;color:#b5cad9}
+#spiral #sp-snake input[type=text]{flex:1 1 60px;min-width:0;width:0;height:23px;padding:1px 4px;user-select:text;border:1px solid #3c6076;background:#07131c;font:13px/1.2 monospace;color:#dbedfa}
+#spiral :is(#sp-find,#sp-active) #sp-snake button{width:auto;flex:0 0 auto;padding:0 7px}
+#spiral :is(#sp-find,#sp-active) #sp-snake #sp-snake-log button{width:100%}
+#spiral #sp-snake #sp-snake-ring{color:#85ffaf;border-color:#52ad91}
+#spiral #sp-snake-dirty{color:#ffc36c;font-size:12px}
+#spiral #sp-snake input:focus{outline:1px solid #ffdb75}
+#spiral #sp-snake-before::selection{background:#ffe08a;color:#102431}
+#spiral #sp-snake #sp-snake-target{color:#ffdb75}
+#spiral #sp-snake :is(select,button){height:24px;min-width:0;font-size:11px}
+#spiral #sp-snake #sp-snake-options{font-size:11px;color:#a5c4d5}
+#spiral #sp-snake-options small{font-size:11px;line-height:1.25}
+#spiral #sp-snake :is(output,small){overflow-wrap:anywhere}
+#spiral #sp-snake output{font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums}
+#spiral #sp-snake-note{color:#ffdb75}
+#spiral #sp-snake-info{color:#91dfef}
+#spiral #sp-snake #sp-snake-log:not([hidden]){display:block;position:relative;max-height:128px;overflow:auto}
+#spiral #sp-snake-log button{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#spiral #sp-snake-log button[aria-current]{color:#ffdb75;border-color:#ffdb75}
+#spiral :is(#sp-find,#sp-active) .sp-cycle{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+#spiral :is(#sp-find,#sp-active) :is(#sp-cycle,#sp-cycle2,#sp-cycle-manual){--key-color:#85ffaf}
+#spiral :is(#sp-find,#sp-active) #sp-period{
  flex:1 1 130px;min-width:0;height:24px;border:1px solid #496980;border-radius:0;
  background:#09141d;color:#b7e7ff;font:12px/1 monospace;user-select:text;cursor:text
 }
 #spiral #sp-period:not([hidden]) ~ #sp-remaining{flex-basis:100%}
 #spiral #sp-cycle-steps:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:2px;flex:1 0 100%;min-width:0}
-#spiral #sp-find #sp-cycle-steps button{--key-color:#85ffaf;color:#95f7cc;font-size:16px}
-#spiral #sp-find #sp-cycle-steps button:disabled{color:#607b89;border-color:#253d4d}
-#spiral #sp-find #sp-cycle-steps #sp-cycle-list{width:auto;font-size:11px;padding:0 6px}
+#spiral :is(#sp-find,#sp-active) #sp-cycle-steps button{--key-color:#85ffaf;color:#95f7cc;font-size:16px}
+#spiral :is(#sp-find,#sp-active) #sp-cycle-steps button:disabled{color:#607b89;border-color:#253d4d}
+#spiral :is(#sp-find,#sp-active) #sp-cycle-steps #sp-cycle-list{width:auto;font-size:11px;padding:0 6px}
 #spiral #sp-cycle-position{color:#d5efff;padding:0 4px;font-variant-numeric:tabular-nums}
 #spiral #sp-cycle-added{flex:1 1 140px;min-width:0;margin-left:4px;font:12px monospace;color:#ffdc83;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #spiral #sp-cycle-log{flex:1 0 100%;min-width:0;max-height:142px;overflow:auto;overscroll-behavior:contain}
-#spiral #sp-find #sp-cycle-log button{display:block;text-align:left;width:100%;height:auto;min-height:24px;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;font:12px/1.4 monospace}
-#spiral #sp-find #sp-cycle-log button[aria-current]{color:#ffe197;border-color:#ffe197;background:#263949}
+#spiral :is(#sp-find,#sp-active) #sp-cycle-log button{display:block;text-align:left;width:100%;height:auto;min-height:24px;white-space:normal;overflow-wrap:anywhere;padding:4px 6px;font:12px/1.4 monospace}
+#spiral :is(#sp-find,#sp-active) #sp-cycle-log button[aria-current]{color:#ffe197;border-color:#ffe197;background:#263949}
 #spiral #sp-find #sp-remaining:empty{display:none}
 #spiral #sp-find .sp-cycle:has(#sp-cycle[hidden]):has(#sp-remaining:empty){display:none}
 #spiral #sp-find :is(.sp-options,.sp-hits){grid-template-columns:minmax(0,1fr)}
@@ -252,7 +275,7 @@
 #spiral .sp-word-editor:focus-within{border-color:var(--a)}
 #spiral #sp-words:focus{outline:none}
 #spiral .sp-word-editor:has([aria-invalid=true]){border-color:#ff8fb6}
-#spiral #sp-find select{min-width:0;max-width:100%;height:24px;border-radius:0;color:#d8edfb;background:#132635;border:1px solid #496980;font:inherit}
+#spiral :is(#sp-find,#sp-active) select{min-width:0;max-width:100%;height:24px;border-radius:0;color:#d8edfb;background:#132635;border:1px solid #496980;font:inherit}
 #spiral #sp-find .sp-hits select,#spiral #sp-result{flex:1 1 0;width:0;text-overflow:ellipsis}
 #spiral #sp-remaining,#spiral #sp-result{color:#85ffaf}
 #spiral #sp-storage{color:#a8c6d9;font-size:11px}
@@ -268,9 +291,9 @@
 
 #spiral #sp-find .sp-query[data-cycle]{grid-template-rows:auto minmax(54px,1fr) auto}
 #spiral #sp-find-body:has(.sp-query[data-cycle]){grid-template-rows:minmax(150px,1fr) max-content max-content}
-#spiral #sp-find .sp-origin{display:flex;align-items:center;gap:4px;color:#a9dff5}
-#spiral #sp-find .sp-origin label{flex-wrap:nowrap;font:600 11px/1 system-ui;gap:3px}
-#spiral #sp-find .sp-origin small{white-space:nowrap}
+#spiral :is(#sp-find,#sp-active) .sp-origin{display:flex;align-items:center;gap:4px;color:#a9dff5}
+#spiral :is(#sp-find,#sp-active) .sp-origin label{flex-wrap:nowrap;font:600 11px/1 system-ui;gap:3px}
+#spiral :is(#sp-find,#sp-active) .sp-origin small{white-space:nowrap}
 #spiral #sp-find #sp-origin-row{width:48px;height:24px;padding:0;border-radius:0;font:12px/1 monospace}
 #spiral #sp-find #sp-origin{
  min-width:0;flex:1;height:24px;border:1px solid #496980;background:#09141d;user-select:text;cursor:text;
@@ -302,7 +325,7 @@
 @supports (appearance:base-select) and selector(select::picker(select)){
  #spiral #sp-find select,#spiral #sp-find select::picker(select){appearance:base-select}
  #spiral #sp-find select:not([hidden]){display:flex}
- #spiral #sp-find select{align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden}
+ #spiral :is(#sp-find,#sp-active) select{align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden}
  #spiral #sp-find select::picker-icon{margin-left:auto}
  #spiral #sp-find select::picker(select){
   max-width:calc(100vw - 12px);max-height:min(60dvh,420px);overflow:auto;overscroll-behavior:contain;
@@ -971,3 +994,27 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  #spiral .sp-view:has([data-chess-view=below]) #sp-transport[data-floating][data-compact]{height:auto}
  #spiral [data-chess-view=below][data-player-bottom] #sp-chess{padding-bottom:42px}
 }
+
+#spiral #sp-active:not([hidden]){
+ display:flex;flex-direction:column;position:fixed;z-index:9;pointer-events:auto;
+ width:min(548px,100vw);height:min(418px,85dvh);min-width:min(310px,90vw);min-height:160px;
+ box-sizing:border-box;resize:both;overflow:hidden;padding:5px;
+ border:1px solid #508197;background:#10212efc;box-shadow:0 5px 20px #0008;
+ font:12px/1.3 system-ui;color:#d5efff;cursor:default
+}
+#spiral #sp-active-handle{display:flex;align-items:center;gap:3px;flex-wrap:wrap;border-bottom:1px solid #416073;padding-bottom:4px;touch-action:none;cursor:move}
+#spiral #sp-active-handle strong{flex:auto;color:#91dfef}
+#spiral #sp-active #sp-active-handle button,#spiral #sp-active .sp-cycle>button{width:auto;padding:0 7px}
+#spiral #sp-active-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:5px 3px 8px;background:#0b1721}
+#spiral #sp-active .sp-cycle{gap:3px}
+#spiral #sp-active .sp-cycle>button{flex:1 0 auto}
+#spiral #sp-active :is(input,textarea){background:#07141d;color:#dbedfa;border:1px solid #496980;user-select:text}
+#spiral #sp-active textarea{display:block;width:100%;box-sizing:border-box;font:12px monospace}
+#spiral #sp-active #sp-active-result,#spiral #sp-active #sp-active-count{display:block;color:#91dfef;overflow-wrap:anywhere;max-height:50px;overflow:auto}
+#spiral #sp-active #sp-active-result.error{color:#ff8fb6}
+#spiral #sp-active #sp-snake:not([hidden]){grid-template-columns:minmax(0,1fr)}
+#spiral.sp-window #sp-active:not([hidden]){inset:0!important;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;resize:none}
+#spiral.sp-window #sp-active :is(#sp-active-hide,#sp-active-home){display:none}
+#spiral [data-name=cycles] .zgh-title{font-size:10px;left:18px;right:18px}
+#spiral #sp-active:has(#sp-snake-log:not([hidden])){height:min(510px,90dvh)}
+#spiral #sp-active:has(#sp-snake[hidden]):has(#sp-cycle-steps[hidden]){height:auto}

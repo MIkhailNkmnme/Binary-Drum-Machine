@@ -75,6 +75,60 @@ const SpiralLayout=(()=>{
   }
   return {quarters,source,place};
  }
- return {plan,bFirst,cyclePlan,cycleRows,sector,checkerboard};
+ // В поиске участвует сам период, а не повторы до края квадрата.
+ function snakePosition(ring,row){
+  const tail=ring.repeat(Math.ceil((row.length-1)/ring.length)).slice(0,row.length-1);
+  const pos=(ring+tail).indexOf(row);
+  return pos<0?null:{pos,wrap:pos+row.length>ring.length};
+ }
+ function snakeSide(length,grow){
+  return plan(grow?length:256*257/2+1).side;
+ }
+ function snakePlan(rows,history=[]){
+  const seed='0',limit=1001**2;
+  if(!rows.length||rows.length>4096||rows.some(r=>!/^[01]{1,4096}$/.test(r)))
+   throw Error('Нужны строки из 0 и 1, до 4096 строк по 4096 бит.');
+  let ring=seed,index=0,misses=0,shown=0;
+  const log=[];
+  function commit(e){
+   if(!/^[01]+$/.test(e.bits)||(e.type==='edit'?0:ring.length)+e.bits.length>limit)
+    throw Error('Нужны биты 0 или 1. Вместимость поля — '+limit+' бит.');
+   if(e.type==='hit'){index++;misses=0}
+   else if(e.type==='miss')misses++;
+   else misses=0;
+   ring=e.type==='edit'?e.bits:e.left?e.bits+ring:ring+e.bits;
+   log.splice(shown);log.push({...e,index,misses,length:ring.length});shown++;
+  }
+  function valueAt(i){
+   if(!Number.isInteger(i)||i<0||i>log.length)throw RangeError('Нет такого шага');
+   const left=[],right=[seed];
+   for(let j=0;j<i;j++){
+    if(log[j].type==='edit'){left.length=0;right.length=0}
+    (log[j].left?left:right).push(log[j].bits);
+   }
+   return left.reverse().join('')+right.join('');
+  }
+  function seek(i){
+   ring=valueAt(i);
+   shown=i;index=log[i-1]?.index||0;misses=log[i-1]?.misses||0;
+  }
+  function step(rule){
+   const row=rows[index];
+   if(!row)return;
+   const hit=snakePosition(ring,row);
+   if(hit)commit({type:'hit',bits:row,left:true,...hit});
+   else {
+    const source=rule==='row'?row:ring[rule==='next'?misses%ring.length:0];
+    const bits=source.replace(/[01]/g,b=>b==='1'?'0':'1');
+    commit({type:'miss',bits,left:false,rule,source});
+   }
+  }
+  for(const e of history)commit(e);
+  return {get ring(){return ring},get index(){return index},get shown(){return shown},
+   get misses(){return misses},log,rows,seed,seek,step,valueAt,
+   replace(bits){if(bits!==ring)commit({type:'edit',bits})},
+   add(bits,left=false){commit({type:'hand',bits,left})}};
+ }
+ return {plan,bFirst,cyclePlan,cycleRows,sector,checkerboard,snakePlan,snakeSide,snakePosition};
 })();
 if(typeof module!=='undefined')module.exports=SpiralLayout;

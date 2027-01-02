@@ -64,7 +64,8 @@ const kvSpiral=(()=>{
  let custom=['1001100'],cyclePeriod='010',temporaryVolume=false;
  kinds.set('cycle','АктвПоиск');
  kinds.set('cycle2','АктивПоиск2');
- const isCycle=kind=>kind==='cycle'||kind==='cycle2';
+ kinds.set('cycle3','Актив 3');
+ const isCycle=kind=>kind==='cycle'||kind==='cycle2'||kind==='cycle3';
  try{custom=parseRows(localStorage.getItem(customKey)||'1001100')}catch{}
  let source,rows,bits,starts,rowByBit,width,axis,count,side,slots,positions,arrivals,step,motion,focused=-1;
  const alternateButtons=[...dialog.querySelectorAll('[data-alternate]')];
@@ -717,7 +718,7 @@ const kvSpiral=(()=>{
   }
  });
  // Tool panels can move to another document while their controls stay live.
- const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),enclosures.panel,dialog.querySelector('#sp-center-window')];
+ const hintScopes=[dialog,root,dialog.querySelector('#sp-find'),dialog.querySelector('#sp-active'),enclosures.panel,dialog.querySelector('#sp-center-window')];
  function syncViewHints(){
   hintsObserver.disconnect();
   const show=hintsEnabled&&!zen;
@@ -2399,7 +2400,7 @@ const kvSpiral=(()=>{
    else tableCode=encodeTable(tableLine);
   }
   if(isCycle(src)){
-   if(!Number.isInteger(+n)||n<1||n>1001||n%2!==1||typeof text!=='string'||text.length>n*n||!text.startsWith(src==='cycle2'?'01':'010')||!/^[01]+$/.test(text))
+   if(!Number.isInteger(+n)||n<1||n>1001||n%2!==1||typeof text!=='string'||(src==='cycle3'?text.length>1001**2:text.length>n*n||!text.startsWith(src==='cycle2'?'01':'010'))||!/^[01]+$/.test(text))
     error='Неверный цикл АктвПоиска.';
    else cyclePeriod=text;
   }
@@ -2648,7 +2649,7 @@ const kvSpiral=(()=>{
    }
    if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)setPhases(sideLayout()||!phases);return}
    if(e.code==='KeyZ'){e.preventDefault();if(!e.repeat)toggleZen();return}
-   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-groups,#sp-window-keys,#sp-levels,#sp-pair-filters,#sp-overlay-tools,#sp-edge-tools,#sp-edge-rows,#sp-row-popup')){e.preventDefault();if(!e.repeat)play.click();return}
+   if((e.code==='Space'||e.key===' ')&&!target.closest('#sp-find,#sp-active,#sp-groups,#sp-window-keys,#sp-levels,#sp-pair-filters,#sp-overlay-tools,#sp-edge-tools,#sp-edge-rows,#sp-row-popup')){e.preventDefault();if(!e.repeat)play.click();return}
   }
   if(e.key==='Escape'&&zen){e.preventDefault();toggleZen();return}
   if(e.key==='Escape'&&wide){e.preventDefault();setWide('');return}
@@ -2656,7 +2657,7 @@ const kvSpiral=(()=>{
    e.preventDefault();showPanel(null);return;
   }
   if(e.key==='Escape'&&search.escape()){e.preventDefault();return}
-  if(e.target.closest('#sp-find'))return;
+  if(e.target.closest('#sp-find,#sp-active'))return;
   if(e.target===editor){
    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();get('apply').click()}
    return;

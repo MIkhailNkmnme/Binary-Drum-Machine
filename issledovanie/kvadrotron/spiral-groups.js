@@ -6,7 +6,8 @@ function mountSpiralGroups(dialog,enclosures){
  const nav=document.createElement('div'),home=document.createElement('button');
  nav.id='sp-groups';nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Группы Спирали');
  header.insertBefore(nav,toggle);
- const detached=()=>search.ownerDocument!==document;
+ const activeToggle=q('#sp-active-toggle'),activePanel=q('#sp-active');
+ const detached=g=>g.body.ownerDocument!==document;
  const storageKey='kvadrotron:spiral:groups:v1';
  let state={},layer=5,drag=null;
  try{state=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
@@ -34,9 +35,10 @@ function mountSpiralGroups(dialog,enclosures){
  }
  function sync(g){
   if(g.find){
-   g.open=!search.hidden&&!detached();
-   g.ui.title.textContent=(detached()?'поиск ↗':'поиск')+(toggle.dataset.total?' '+toggle.dataset.total:'');
-   g.box.classList.toggle('active',toggle.classList.contains('on'));
+   g.open=!g.body.hidden&&!detached(g);
+   const control=g.id==='cycles'?activeToggle:toggle;
+   g.ui.title.textContent=(g.id==='cycles'?'активпоиски':'поиск')+(detached(g)?' ↗':'')+(control.dataset.total?' '+control.dataset.total:'');
+   g.box.classList.toggle('active',control.classList.contains('on'));
   }else if(g.area){
    const detached=g.body.hasAttribute('data-detached');
    g.open=!g.body.hidden&&!detached;
@@ -51,7 +53,7 @@ function mountSpiralGroups(dialog,enclosures){
   for(const g of groups){
    if(g===except||g.state.pin||!g.open)continue;
    if(g.find){
-    if(except&&!search.hidden)toggle.click();
+    if(except&&!except.find&&g.id==='find'&&!search.hidden)toggle.click();
     continue;
    }
    if(g.area){
@@ -63,7 +65,7 @@ function mountSpiralGroups(dialog,enclosures){
  }
  function choose(g,open){
   if(open){closeLoose(g);g.box.style.zIndex=++layer}
-  if(g.find){if(detached()||open===search.hidden)toggle.click()}
+  if(g.find){if(detached(g)||open===g.body.hidden)(g.id==='cycles'?activeToggle:toggle).click()}
   else if(g.area){if(open)enclosures.show();else enclosures.close()}
   else g.open=open;
   g.state.open=open;sync(g);save();
@@ -73,8 +75,8 @@ function mountSpiralGroups(dialog,enclosures){
  }
  function group(id,title,color,items){
   const slot=document.createElement('div'),box=document.createElement('div');
-  const find=id==='find',area=id==='areas';
-  const body=find?search:area?enclosures.panel:document.createElement('div');
+  const find=id==='find'||id==='cycles',area=id==='areas';
+  const body=id==='cycles'?activePanel:find?search:area?enclosures.panel:document.createElement('div');
   const prefs=state[id]??={};
   const g={id,slot,box,body,find,area,state:prefs,open:!!(prefs.open&&prefs.pin)};
   const ui=g.ui=ZerkGroupHeader.create({title,dualPins:true,
@@ -178,6 +180,10 @@ function mountSpiralGroups(dialog,enclosures){
   if((areas.state.pin&&areas.state.open)||new URLSearchParams(location.search).get('areaPanel')==='1')enclosures.show();
  });
  const find=group('find','поиск','#7effa6',[]);
+ if(activePanel){
+  const cycles=group('cycles','активпоиски','#88e6ff',[]);
+  new MutationObserver(()=>sync(cycles)).observe(activeToggle,{attributes:true,attributeFilter:['aria-expanded','class']});
+ }
  new MutationObserver(()=>sync(find)).observe(toggle,{attributes:true,attributeFilter:['data-total','aria-expanded','class']});
  toggle.hidden=source.hidden=motion.hidden=screen.hidden=true;
  home.type='button';home.className='gz-hx sp-home';
@@ -186,7 +192,7 @@ function mountSpiralGroups(dialog,enclosures){
   enclosures.close();enclosures.reset();
   for(const g of groups){
    delete g.state.pos;g.state.pin=false;g.state.open=false;
-   if(g.find&&!search.hidden&&!detached())toggle.click();
+   if(g.find&&!g.body.hidden&&!detached(g))(g.id==='cycles'?activeToggle:toggle).click();
    if(!g.find)g.open=false;
    sync(g);
   }

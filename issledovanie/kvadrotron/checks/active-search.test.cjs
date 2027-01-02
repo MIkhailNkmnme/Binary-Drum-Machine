@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {cyclePlan,cycleRows}=require('../spiral-layout.js');
+const {cyclePlan,cycleRows,snakePlan,snakePosition,snakeSide}=require('../spiral-layout.js');
 const {sierpinski}=require('../spiral-sources.js');
 
 test('АктвПоиск · повтор всего цикла меняется после каждой полной строки',()=>{
@@ -91,4 +91,42 @@ test('АктивПоиск2 · возврат от 212 бит к 01 и повт�
  }
  plan.append(20,'0'.repeat(21));
  assert.equal(plan.prefix(21),plan.prefix(20)+'0'.repeat(21));
+});
+
+test('Актив 3 · оба размера начинают с нуля, поиск через стык',()=>{
+ const snake=snakePlan(['1','11']);
+ for(const [i,bits] of ['0','01','101','11101'].entries()){
+  if(i)snake.step('first');
+  assert.equal(snake.ring,bits);
+  assert.equal(snakeSide(bits.length,false),183);
+  assert.equal(snakeSide(bits.length,true),i?3:1);
+ }
+ assert.equal(snake.index,2);
+ assert.equal(snake.log[2].pos,2);
+ assert.equal(snake.log[2].wrap,true);
+ assert.deepEqual(snakePosition('01','10101'),{pos:1,wrap:true});
+ assert.equal(snakePosition('01','11'),null);
+ assert.equal(snakeSide(10,true),5);
+});
+
+test('Актив 3 · правки, возврат, новая ветка и восстановление',()=>{
+ const s=snakePlan(['1','11']);
+ s.step('first');s.step('first');s.step('first');s.seek(2);
+ assert.equal(s.ring,'101');assert.equal(s.index,1);
+ s.replace('001');s.add('00');s.add('11',true);
+ assert.equal(s.ring,'1100100');
+ const copy=snakePlan(s.rows,s.log);
+ copy.seek(2);assert.equal(copy.ring,'101');
+ copy.seek(3);assert.equal(copy.ring,'001');
+ assert.throws(()=>copy.replace('10x'));
+ copy.add('1');assert.equal(copy.ring,'0011');assert.equal(copy.log.length,4);
+ copy.step('first');assert.equal(copy.ring,'110011');
+});
+
+test('Актив 3 · три способа продления после промаха',()=>{
+ for(const [rule,expected] of [['first','011'],['next','010'],['row','0100']]){
+  const s=snakePlan(['11']);
+  s.step('first');s.step(rule);assert.equal(s.ring,expected);
+  s.seek(1);assert.equal(s.misses,1);
+ }
 });
