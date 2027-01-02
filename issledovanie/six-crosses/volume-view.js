@@ -15,7 +15,7 @@
     const merged=RayMinimum.ray(n).length;
     const occupied=2*merged-1;
     $('lengths').textContent='До заполнения на центральной оси '+fmt(occupied)+' '+unit(occupied)+' и '+fmt(m.s-occupied)+' пустых позиций. После заполнения '+fmt(m.s)+' '+unit(m.s)+'.';
-    $('antenna').textContent='По продольной оси одной антенны от центра · '+(axial.length<=39?axial.replaceAll('.','·')+' · ':'')+fmt(length)+' '+unit(length)+'. На одном луче фигуры 4 · '+fmt(merged)+' '+unit(merged)+'.';
+    $('antenna').textContent='По продольной оси одной антенны от центра · '+(axial.length<=39?axial.replaceAll('.','·')+' · ':'')+fmt(length)+' '+unit(length)+'. На одном луче Каркаса · '+fmt(merged)+' '+unit(merged)+'.';
     $('radius').textContent='От центра до грани '+fmt(r)+' шагов · сторона '+fmt(r)+' + 1 + '+fmt(r)+' = '+fmt(m.s);
     $('side').textContent=fmt(m.s);$('occupied').textContent=fmt(base.occupied);
     $('empty').textContent=fmt(m.capacity*2);$('total').textContent=fmt(m.capacity);
@@ -30,7 +30,7 @@
         for(let x=2;x<=Math.min(12,r);x++)if(m.pair(candidate+x-1,()=>0)[2]>=0){d=candidate+x-1;break}
       }
     }
-    history.replaceState(null,'','?v=3&n='+n);
+    history.replaceState(null,'','?v=4&n='+n);
     draw();
   }
   function draw(){

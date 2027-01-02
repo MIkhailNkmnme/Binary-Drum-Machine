@@ -117,7 +117,7 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=415#six-crosses">← Исследования</a><span class="mono">0.012 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=415#six-crosses">← Исследования</a><span class="mono">0.013 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
 <header><h1><span id="title">Кресты</span> из одного центра</h1><span id="dimensions" class="mono"></span></header>
 <div id="comparison" hidden>
   <div class="picker" role="group" aria-label="Выбор фигуры">
@@ -156,13 +156,13 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <div id="restoreBox" hidden>
 <output id="proofCount"></output>
 <div id="layers">
-<button data-layer="0">Объединение<b></b></button>
+<button data-layer="0">4 · Каркас<b></b></button>
 <button data-layer="1">1 · Разные оси<b></b></button>
 <button data-layer="2">2 · Одна ось<b></b></button>
 <button data-layer="3">3 · Антенны<b></b></button>
 </div>
 <p id="cubeStats"></p>
-<small>Кнопки 1–3 показывают фигуры, восстановленные из объединения. Пустота и ноль различаются.</small>
+<small>Кнопки 1–3 показывают фигуры, восстановленные из Каркаса. Пустота и ноль различаются.</small>
 <div class="actions"><button id="saveCube">Сохранить куб</button><button id="loadCube">Открыть куб</button></div>
 <input id="cubeFile" type="file" accept=".csv" hidden>
 <small id="cubeError" role="alert"></small>
@@ -208,7 +208,7 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 </aside>
 </div>
 <section id="ray">
-<h2>Достаточно одного луча четвёртой фигуры</h2>
+<h2>Каркас Зеркалиуса · достаточно одного луча</h2>
 <p><a id="minimum" href="minimum.html?v=1&amp;n=256">Минимум одного луча и незеркальные пары ↗</a> · до 8 выбранных битов, до 9 подряд или до 1 535 от центра.</p>
 <p><a href="space.html?v=1&amp;mode=ray&amp;n=256">Луч в 3D</a> · <a href="ray-256.txt" download>Луч N = 256 · TXT</a> · <a href="rays.csv" download>Проверка 1…256 · CSV</a> · <a href="reversible.js?v=2" download="reversible.js">Декодер</a></p>
 <p>От центра включительно читаем одну полуось до конца. Сохраняем все нули и единицы по порядку, пропускаем пустые позиции. При N = 256 на всей оси 12 611 позиций, на луче 6 306 позиций. Из них 4 416 пусты и 1 890 заняты. В файле только 1 890 цифр и перевод строки. Декодер не использует имя файла, координаты или внешний N.</p>
@@ -217,8 +217,9 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <p>На <a href="space.html?v=1&amp;mode=4&amp;n=256">странице 3D</a> нажмите ⚙ → «Открыть луч». Для отдельной проверки в Node.js выполните <code>node reversible.js ray-256.txt all &gt; restored.csv</code>. <a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-reversible.cjs">Программа проверки</a> запускается с параметром <code>--ray</code>.</p>
 </section>
 <section id="recovery">
-<h2>Как восстановить три фигуры из одного куба</h2>
-<p><a href="?v=10&amp;arms=12&amp;figure=4&amp;n=5&amp;merge=1">Открыть объединение в 3D</a> · <a href="recovery.csv" download>Проверка всех N · CSV</a> · <a href="cube-256.csv" download>Куб N = 256</a> · <a href="reversible.js?v=2" download="reversible.js">Автономный декодер</a></p>
+<h2>Как восстановить три фигуры из Каркаса</h2>
+<p><a href="?v=10&amp;arms=12&amp;figure=4&amp;n=5&amp;merge=1">Открыть Каркас в 3D</a> · <a href="recovery.csv" download>Проверка всех N · CSV</a> · <a href="cube-256.csv" download>Куб N = 256</a> · <a href="reversible.js?v=2" download="reversible.js">Автономный декодер</a></p>
+<p><strong>Каркас Зеркалиуса</strong> — четвёртая фигура. Она объединяет два вида крестов и антенны. Пустота остаётся там, где ни одна из трёх фигур не заняла клетку. <a href="volume.html?v=4&amp;n=6">Показать пары в пустотах Каркаса</a></p>
 <p><strong>Голосуют только занятые клетки.</strong> Если присутствует один бит, берём его. При большинстве выбираем бит большинства. При равенстве голосов берём бит первой присутствующей фигуры в порядке 1, 2, 3. Например, 001 даёт 0, 011 даёт 1, а ·10 даёт 1. Три пустоты оставляют позицию пустой. У каждой занятой позиции один бит. Сохраняются все 48 симметрий, поскольку правило одинаково во всех точках.</p>
 <p><strong>Почему возможен обратный ход.</strong> Все три фигуры построены из одного числового ряда с общей рекурсией. В точке (0, 0, i − 1) первая и вторая фигуры ставят один и тот же центральный бит ряда i. Антенна не может изменить результат большинства. Этот бит задаёт ось очередного деления. Каждая половина повторяет дерево ряда ⌊i/2⌋. Поэтому для ряда i достаточно прочитать его осевой бит и дважды использовать уже восстановленную половину.</p>
 <p>У первой фигуры ветви идут по разным поперечным осям, у второй по одной, у антенн нечётное раскрытие идёт вдоль роста. Для каждой оси сдвиг равен радиусу дочерней ветви по этой оси плюс одна клетка. У антенн складываем полные высоты рядов. Как только сумма достигнет внешнего радиуса куба плюс один, число восстановленных рядов равно N. Каждая высота положительна, поэтому остановка однозначна.</p>
@@ -306,6 +307,6 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <script src="sponge.js?v=2"></script>
 <script src="combined.js?v=1"></script>
 <script src="reversible.js?v=2"></script>
-<script src="viewer.js?v=12"></script>
+<script src="viewer.js?v=13"></script>
 </body>
 </html>

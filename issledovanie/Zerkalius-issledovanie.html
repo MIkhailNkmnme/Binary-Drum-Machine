@@ -1,3 +1,4 @@
+<!-- v0.419 · 02.01.2027 · Каркас Зеркалиуса. -->
 <!-- v0.418 · 02.01.2027 · Пары во всём кубе. -->
 <!-- v0.417 · 02.01.2027 · Пары на плоскости. -->
 <!-- v0.416 · 02.01.2027 · Пары в пустотах трёх осей. -->
@@ -281,7 +282,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.418</title>
+<title>Zerkalius Исследования · v0.419</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -302,7 +303,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.418</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.419</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -487,7 +488,8 @@ document.addEventListener('error', event => {
     <li id="ternary-ca"><b><a href="ternary-ca/">Троичные клеточные автоматы · правила 0–2186</a> · <a href="ternary-ca/pendulum.html#all">Семь правил на Маятнике</a></b> <time datetime="2027-01-02">02.01.2027</time><p>Зеркальность строк, инверсия 0 ↔ 2, центральная единица у правила 1749 и перекладины шириной в степень тройки у 588. Доступны выбор зерна, масштаб, палитра, PNG и проверка на Python.</p></li>
     <li id="six-crosses">
       <b><a href="six-crosses/?v=9&amp;arms=12&amp;figure=1">Двенадцать крестов из одного центра</a></b> <time datetime="2027-01-02">02.01.2027</time>
-      <p><a href="six-crosses/volume.html?v=1&amp;n=6">Пары во всём кубе</a>. На двух срезах видны клетки, противоположные относительно центра. При N = 256 во всех пустотах помещается 1 002 809 098 502 бита.</p>
+      <p><a href="six-crosses/space.html?v=2&amp;mode=4&amp;n=32">Каркас Зеркалиуса · 4</a> объединяет два вида крестов и антенны. На всех свободных местах Каркаса можно записать противоположные пары.</p>
+      <p><a href="six-crosses/volume.html?v=4&amp;n=6">Пары во всём кубе</a>. На двух срезах видны клетки, противоположные относительно центра. При N = 256 (сторона куба — 12 611 бит) во всех пустотах помещается 1 002 809 098 502 бита.</p>
       <p><a href="six-crosses/pairs-2d.html?v=2&amp;n=6">Пары на плоскости · пошаговый пример 100110</a>. Срезы XY, XZ и YZ четырёх фигур. На одной оси видны исходные клетки, запись и восстановление.</p>
       <p><a href="six-crosses/axis-pairs.html?v=2&amp;n=256">Пары в пустотах трёх осей</a>. В четвёртой фигуре при N = 256 сохраняются 13 248 бит сообщения. Из трёх осей восстановлены само сообщение и все четыре фигуры при каждом N.</p>
       <p><a href="six-crosses/minimum.html?v=2&amp;n=256">Минимум одного луча и незеркальные пары</a>. Для восстановления четырёх фигур при неизвестном N от 1 до 256 достаточно выбрать до восьми битов. Проверены все 256 построений.</p>

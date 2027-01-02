@@ -53,7 +53,7 @@ function cameraFromURL(){
     }
   }
 }
-const names={'1':'Разные оси','2':'Одна ось','3':'Антенны','4':'Объединённый куб',all:'Три фигуры',ray:'Луч +Z'};
+const names={'1':'Разные оси','2':'Одна ось','3':'Антенны','4':'Каркас Зеркалиуса',all:'Три фигуры',ray:'Луч +Z'};
 const fromView=query.get('mode')||(query.get('figure')==='4'?(query.get('merge')==='1'?(Number(query.get('layer'))?query.get('layer'):'4'):'all'):query.get('figure'));
 let mode=Object.hasOwn(names,fromView)?fromView:'all',n=clamp(Math.trunc(Number(query.get('n')))||32,1,256);
 let axes=initial(),zoom=1,panX=0,panY=0,unit=1,side=1,span=1,voxels,model,data,mask,combined,paint,cpu;
@@ -120,8 +120,8 @@ function rebuild(){
   choose.value=match.length===3&&!Combined.groups.includes(match)?match:'all';
   $('fadeBox').hidden=!mask;
   $('amount').textContent=$('fade').value+'%';
-  $('rayStatus').textContent=fmt(ray.length)+' бит · '+fmt(r.radius+1-ray.length)+' пустых позиций. Восстановлены три фигуры и куб, расхождений 0.';
-  $('back').href='./?v=11&arms=12&n='+n+'&figure='+(mode==='all'||mode==='ray'?4:mode)+'&match='+encodeURIComponent(match)+(mode==='4'||mode==='ray'?'&merge=1':'');
+  $('rayStatus').textContent=fmt(ray.length)+' бит · '+fmt(r.radius+1-ray.length)+' пустых позиций. Восстановлены три фигуры и Каркас, расхождений 0.';
+  $('back').href='./?v=13&arms=12&n='+n+'&figure='+(mode==='all'||mode==='ray'?4:mode)+'&match='+encodeURIComponent(match)+(mode==='4'||mode==='ray'?'&merge=1':'');
   status(voxels.length?'':'Для этого N таких клеток нет');
   persist();schedule();
 }
@@ -332,7 +332,7 @@ function setup(){
       Reversible.verify(restored,check.cells);
       data={n:restored.n,restored,ray};combined=check;n=restored.n;mode='4';
       $('error').textContent='';view(initial(),true);rebuild();
-      status('Из луча восстановлены три фигуры и куб · N = '+n);
+      status('Из луча восстановлены три фигуры и Каркас · N = '+n);
     }catch(error){model.get(n);$('error').textContent=error.message}
   };
   $('snap').onclick=()=>field.toBlob(blob=>{

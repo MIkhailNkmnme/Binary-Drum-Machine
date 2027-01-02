@@ -9,14 +9,14 @@
 <body>
 <canvas id="field" tabindex="0" aria-label="Объёмное поле. Тяните для вращения, правая кнопка для сдвига, колесо для масштаба"></canvas>
 <nav class="bar" id="top">
-<a id="back" title="Исследование и таблицы" href="./?v=11">←<span> Кресты</span></a>
+<a id="back" title="Исследование и таблицы" href="./?v=13">←<span> Кресты</span></a>
 <div class="tabs" id="modes">
 <button data-view="1" title="1 · Разные оси">1<span> · Разные оси</span></button>
 <button data-view="2" title="2 · Одна ось">2<span> · Одна ось</span></button>
 <button data-view="3" title="3 · Антенны">3<span> · Антенны</span></button>
 <button data-view="all" title="Три фигуры в одном центре">Все три</button>
-<button data-view="4" title="4 · Объединение большинством">4<span> · Куб</span></button>
-<button data-view="ray" title="Один луч +Z из объединения">Луч</button>
+<button data-view="4" title="4 · Каркас Зеркалиуса">4<span> · Каркас</span></button>
+<button data-view="ray" title="Луч +Z Каркаса">Луч</button>
 </div>
 <button id="gear" title="Настройки поля и луч" aria-label="Настройки поля и луч" aria-controls="settings">⚙</button>
 <button id="full" title="На весь экран · F" aria-label="Полный экран">⛶</button>
@@ -40,7 +40,7 @@
 <div class="row"><button id="saveRay">Сохранить луч</button><button id="loadRay">Открыть луч</button></div>
 <input type="file" accept=".txt" id="rayFile" hidden>
 <p id="error" role="alert"></p>
-<a href="./?v=11#ray" id="report">Правило и проверка 1…256 ↗</a>
+<a href="./?v=13#ray" id="report">Правило и проверка 1…256 ↗</a>
 <p>Тяните поле для поворота. Правая кнопка или Shift — сдвиг. Два пальца — сдвиг и масштаб. Двойной щелчок возвращает исходный вид.</p>
 <p>Тяните цветное кольцо для поворота вокруг оси. Нажмите грань малого куба или кнопку оси для прямого вида. Повторное нажатие показывает обратную сторону.</p>
 </aside>
@@ -76,5 +76,5 @@
 <script src="sponge.js?v=2"></script>
 <script src="combined.js?v=1"></script>
 <script src="reversible.js?v=2"></script>
-<script src="space.js?v=1"></script>
+<script src="space.js?v=2"></script>
 </body></html>

@@ -28,15 +28,15 @@ section{min-width:0}
 </style>
 </head>
 <body>
-<nav><a href="pairs-2d.html?v=2&amp;n=6">← Пары на осях</a><span>Зеркалиус · 0.003</span><a download href="volume.csv?v=3">Проверка всех N ↓ CSV</a></nav>
+<nav><a href="pairs-2d.html?v=2&amp;n=6">← Пары на осях</a><span>Зеркалиус · 0.004</span><a download href="volume.csv?v=3">Проверка всех N ↓ CSV</a></nav>
 <header><h1>Пары во всём кубе</h1>
 <div class="row"><label>N <input type="number" id="n" min="1" max="256" value="6"><strong id="length"></strong></label>
 <input type="range" id="size" min="1" max="256" value="6" aria-label="Размер N">
-<a href="?v=3&amp;n=6">Пример</a><a href="?v=3&amp;n=39">Радиус 256</a><a href="?v=3&amp;n=256">Максимум</a></div></header>
+<a href="?v=4&amp;n=6">Пример</a><a href="?v=4&amp;n=39">Радиус 256</a><a href="?v=4&amp;n=256">Максимум</a></div></header>
 <p id="lengths"></p><small id="radius"></small>
 <div class="stats">
 <div>Бит на стороне<b id="side"></b></div>
-<div>Клетки фигуры 4<b id="occupied"></b></div>
+<div>4 · Каркас<b id="occupied"></b></div>
 <div>Пустые клетки<b id="empty"></b></div>
 <div>Вместимость, бит<b id="total"></b></div>
 </div>
@@ -44,7 +44,7 @@ section{min-width:0}
 <div class="row controls">
 <label>Повторять <input id="word" value="1001100" autocomplete="off" spellcheck="false"></label>
 <label>Бит № <input id="bit" min="1" type="number"></label>
-<select id="stage" aria-label="Этап"><option value="before">До записи</option><option value="full" selected>Все пары заполнены</option><option value="after">После извлечения</option></select>
+<select id="stage" aria-label="Этап"><option value="before">4 · Каркас</option><option value="full" selected>Все пары заполнены</option><option value="after">Каркас после чтения</option></select>
 </div>
 <p id="warning" role="alert"></p>
 <p id="result" aria-live="polite"></p>
@@ -59,6 +59,8 @@ section{min-width:0}
 <h2>Как связан N с размером куба</h2>
 <p id="antenna"></p>
 <p>Длина стороны в битах указана для заполненного куба. N — номер шага. На шаге N к одной антенне добавляем N единиц и разделяющие их нули. На продольной оси считаем только нули и единицы от центра включительно. При N = 6 (сторона куба — 23 бита) видим 101110010·0·. Две точки обозначают пустоты. Радиус R измеряем в шагах от центральной клетки до клетки на грани. При N = 39 (сторона куба — 513 бит) радиус равен 256, а сторона равна 256 + 1 + 256 = 513 клеткам. При чётной стороне 512 центр находится между клетками.</p>
+<h2>Каркас Зеркалиуса</h2>
+<p>Каркас — четвёртая фигура. Для подсчёта пустот вычитаем из объёма куба все занятые клетки Каркаса, включая нули. Пересечения трёх исходных фигур уже учтены по одному разу.</p>
 <h2>Правило чтения</h2>
 <p>Центр куба (0, 0, 0) остаётся на месте. Для стороны L = 2R + 1 координаты лежат от −R до R. Адрес d = x + Ly + L²z меняется от −(L³ − 1)/2 до +(L³ − 1)/2. Идём по возрастанию положительного d, для каждого читаем клетки −d и +d.</p>
 <p>00 и 11 сохраняют исходные значения. Из 01 получаем единицу, из 10 — ноль. После чтения обе разные клетки снова становятся пустыми. Входные данные должны сохранять ориентацию осей. Правило не исправляет повреждённые биты.</p>
@@ -69,5 +71,5 @@ section{min-width:0}
 <p><a href="volume.js?v=1">Адреса и пары</a> · <a href="check-volume.cjs">Проверка объёма</a> · <a href="check-reversible.cjs">Сверка четырёх фигур</a></p>
 </footer>
 <script src="reversible.js?v=2"></script><script src="minimum.js?v=2"></script>
-<script src="volume.js?v=1"></script><script src="volume-view.js?v=3"></script>
+<script src="volume.js?v=1"></script><script src="volume-view.js?v=4"></script>
 </body></html>

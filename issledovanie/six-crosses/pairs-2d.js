@@ -135,7 +135,7 @@
       const s=2*r+1;
       $('sideBits').textContent='(сторона куба — '+fmt(s)+(s%10===3&&s%100!==13?' бита)':' бит)');
       $('sideBits').title='После заполнения. До записи на оси занято '+fmt(s-2*ds.length)+' из '+fmt(s)+' позиций.';$('back').href='axis-pairs.html?v=2&n='+n;
-      $('volume').href='volume.html?v=3&n='+n;
+      $('volume').href='volume.html?v=4&n='+n;
       history.replaceState(null,'','?v=2&n='+n);
     }
     const bits=$('bits').value;

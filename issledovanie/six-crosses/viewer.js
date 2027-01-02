@@ -286,13 +286,13 @@ function update(persist=true){
     params.set('match',match);
     if(showCube){
       el('singleLink').href='#recovery';el('rangeLink').href='recovery.csv';
-      el('title').textContent=layer?'Восстановлена фигура '+layer:'Объединение';
+      el('title').textContent=layer?'Восстановлена фигура '+layer:'Каркас Зеркалиуса';
     }
   }else params.delete('match');
   if(joined&&showCube){params.set('merge','1');params.set('layer',layer)}
   else{params.delete('merge');params.delete('layer')}
   el('minimum').href='minimum.html?v=1&n='+rows;
-  params.set('v','12');params.set('arms',paired?'12':'6');
+  params.set('v','13');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);
