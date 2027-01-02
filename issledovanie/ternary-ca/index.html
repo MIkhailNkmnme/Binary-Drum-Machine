@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Троичные автоматы · Зеркалиус</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1722;color:#edf5fb;font:16px/1.5 system-ui}
+main{max-width:1540px;margin:auto;padding:16px 3vw 60px}
+nav,.row,.palette,.toolbar,.stats{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+nav,.toolbar{justify-content:space-between}nav{font-size:14px;border-bottom:1px solid #294557;padding-bottom:12px}
+h1{font-size:clamp(23px,3.2vw,44px);letter-spacing:-.035em;margin:15px 0}
+a,b,output{color:#84ebd6}small,.hint{color:#b4c9d7}a{text-underline-offset:3px}
+button,input,select{font:inherit;color:inherit;background:#102838;border:1px solid #497384;border-radius:3px;padding:6px 10px;min-height:40px;max-width:100%}
+button,select,input[type=color]{cursor:pointer}button:hover,button:focus-visible{border-color:white}
+button[aria-pressed=true],#run{background:#82e5d1;color:#092025;font-weight:650}
+#rules{margin-bottom:12px}#rules button{font:600 16px monospace;flex:1}
+.layout{display:grid;grid-template-columns:275px minmax(0,1fr);gap:16px}
+aside,.plot{min-width:0;border:1px solid #2b485b;padding:14px;background:#0c1e2c}
+aside{display:flex;flex-direction:column;gap:12px}label{font-size:14px;color:#cbe1ef}
+label>input:not([type=color]),label>select{width:100%;margin-top:4px;font:16px monospace}
+aside .row label{flex:1;min-width:0}#seeds{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#seeds button{font:14px monospace;padding:3px;min-height:34px}
+#seeds button:last-child{grid-column:span 2}#rule{letter-spacing:.35em;font:bold 18px monospace}
+#rule strong{color:#f4bb75}.palette{justify-content:space-between}.palette input{vertical-align:middle;width:40px;padding:2px}
+#run{width:100%}.plot{display:flex;flex-direction:column;gap:12px;align-self:start}
+#scroll{overflow:auto;background:#08121b;max-height:68vh;overscroll-behavior:contain}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.stats{gap:12px 24px;font-size:14px}.stats b{display:block;font:600 18px/1.4 monospace}
+#inspect{font:14px/1.6 monospace;overflow-wrap:anywhere}
+article{max-width:85ch}h2{font-size:22px;margin:24px 0 6px}p{margin:6px 0 14px}code{color:#ffd195}
+@media(max-width:840px){.layout{display:flex;flex-direction:column}.plot{width:100%}aside{display:grid;grid-template-columns:1fr 1fr;gap:8px}aside>*{min-width:0}aside .row,#seeds,.palette,#run{grid-column:span 2}#seeds{grid-template-columns:repeat(4,1fr)}#seeds button:last-child{grid-column:span 4}#seeds button{font-size:12px}#rules button{font-size:14px}.stats{gap:8px 14px}#rule{letter-spacing:.15em}}
+</style>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html?v=409#ternary-ca">← Исследования</a><span>ЗЕРКАЛИУС　 /　 0.001</span><a href="../six-crosses/?v=7&amp;arms=12&amp;figure=3">12 антенн ↗</a></nav>
+<h1>Троичные клеточные автоматы</h1>
+<div class="row" id="rules" aria-label="Быстрый выбор правила"></div>
+<div class="layout">
+<form id="controls"><aside>
+<div class="row">
+<label>Правило<input id="code" type="number" min="0" max="2186" required value="1635"></label>
+<label>Строки<input id="rows" type="number" min="1" max="2187" required value="729"></label>
+</div>
+<label>Зерно<input id="seed" required pattern="[012]{1,127}" maxlength="127" title="От 1 до 127 цифр 0, 1, 2" value="1"></label>
+<div><small>Суммы 0…6</small><div id="rule"></div></div>
+<div id="seeds"></div>
+<button id="run">Построить</button>
+<div class="palette"><label>0 <input id="c0" type="color" value="#f8f7f2"></label><label>1 <input id="c1" type="color" value="#19314b"></label><label>2 <input id="c2" type="color" value="#d97706"></label></div>
+</aside></form>
+<div class="plot">
+<div class="toolbar"><div class="row"><select aria-label="Масштаб" id="zoom"><option value="0">Вписать</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select><small id="size"></small></div><button id="save">Скачать PNG ↓</button></div>
+<div id="scroll"><canvas id="grid" aria-label="Пространство по горизонтали, время вниз"></canvas></div>
+<output id="inspect">X → пространство　 T ↓ время</output>
+<div class="stats"><span>Зеркальных строк<b id="mirrors"></b></span><span id="axisLabel" title="Число строк, где центральная клетка равна 1 или 2">Центр 1 или 2<b id="center"></b></span><span>Инверсия 0 ↔ 2<b id="dual"></b></span></div>
+<small id="note"></small>
+</div>
+</div>
+<article>
+<h2>Что держит вертикаль</h2>
+<p>В каждой точке складываются три соседних состояния, включая саму клетку. Цифра на позиции суммы в таблице задаёт новое состояние. Отражение меняет местами слагаемые, поэтому палиндром сохраняет зеркало при любом правиле. Для инверсии цветов требуется <code>f(s) + f(6 − s) = 2</code> при всех семи суммах. Инвертировать нужно и фон.</p>
+<p><a href="?code=1635&amp;seed=1&amp;rows=729">1635</a> даёт 729 зеркальных строк с зерном 1. Центр равен 0 в 129 строках. У <a href="?code=1749&amp;seed=100110010011001&amp;rows=729">1749</a> все нечётные суммы дают 1. Если у начального палиндрома на оси стоит единица, то у центра два равных соседа, сумма равна 2a + 1. Значит, центральная единица сохранится на каждом ходу.</p>
+<h2>Где появляются степени тройки</h2>
+<p>У <a href="?code=588&amp;seed=1&amp;rows=365">588</a> новое состояние равно остатку суммы от деления на 3. Из одной единицы получаются сплошные ряды единиц шириной 3, 9, 27, 81, 243 и 729 на шагах 1, 4, 13, 40, 121 и 364. На шагах 3<sup>k</sup> остаются только три единицы в точках −3<sup>k</sup>, 0 и +3<sup>k</sup>.</p>
+<details><summary>Почему это работает</summary><p>Если степень x обозначает смещение, строку на шаге t задают коэффициенты (1 + x + x²)<sup>t</sup> по модулю 3 со сдвигом на −t. Возведение в степень 3<sup>k</sup> утраивает показатели k раз. Также 1 + x + x² = (1 − x)² по модулю 3. При 2t = 3<sup>k</sup> − 1 получаем (1 − x<sup>3ᵏ</sup>) / (1 − x), где все коэффициенты равны единице.</p></details>
+<p>Запись 1001100 читается справа налево как 0011001. Вариант 100110010011001 получен добавлением центральной единицы и зеркальной копии. Время начинается с T = 0. Число строк включает зерно. Для просмотра шага 729 нужно 730 строк. В этой модели 0 обозначает состояние клетки. Показан отдельный опыт на плоскости X, T. Для сопоставления с 3D-антеннами ещё нужно задать переход между двумя построениями.</p>
+<p><a href="totalistic.py" download>Python · NumPy и Pillow</a>　<a href="audit.csv" download>42 опыта · CSV</a>　<a href="ca_code_1635_steps_729.png">1635 · исходный PNG</a></p>
+</article>
+</main>
+<script src="ca.js?v=1"></script>
+</html>
