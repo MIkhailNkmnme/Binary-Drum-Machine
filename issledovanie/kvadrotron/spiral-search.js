@@ -125,7 +125,7 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
             <div id="sp-snake-options">
               <label>Искать <select id="sp-snake-rows"><option value="initial">Строки 1–256</option><option value="query">Из поля «Поиск»</option></select></label>
               <label>Промах <select id="sp-snake-rule"><option value="first">1 · Инверсия первого бита</option><option value="next">2 · Инверсия следующего</option><option value="row">3 · Инверсия строки</option></select></label>
-              <small>Змейка всегда с 0. Для 1–256 взяты строки 1–70 «Начальной», далее XOR соседей. Ищем точную строку по кольцу. Находку ставим слева, при промахе дописываем справа.</small>
+              <small>Змейка всегда с 0. Для 1–256 взяты строки 1–70 «Начальной», далее XOR соседей. Ищем точную строку по кольцу. Находку ставим слева, при промахе дописываем справа. В растущем квадрате повторяем новую змейку до последней клетки.</small>
             </div>
             <div><button type="button" id="sp-snake-first" title="Шаг 0">⇤</button>
              <button type="button" id="sp-snake-prev" title="Предыдущий шаг">← Назад</button>
@@ -1086,6 +1086,7 @@ function createSpiralSearch(dialog,host){
   if(e.type==='edit')return 'Змейка изменена вручную · '+brief(e.bits);
   if(e.type==='hand')return 'Вручную '+(e.left?'слева':'справа')+' · '+brief(e.bits);
   if(e.type==='hit')return '№'+e.index+' · '+brief(e.bits)+' с позиции '+(e.pos+1)+(e.wrap?' через стык':'')+' · добавлено слева';
+  if(e.side)return '№'+(e.index+1)+' · промах · справа '+brief(e.extra)+' · повтор до '+e.side+' × '+e.side+' · +'+bitSize(e.bits.length);
   return '№'+(e.index+1)+' · промах · '+brief(e.source)+' → '+brief(e.bits)+' справа';
  }
  function snakeSave(){
@@ -1178,8 +1179,11 @@ function createSpiralSearch(dialog,host){
   if(!snake||!applySnake())return;
   stopSnake();host.stop();
   try{
-   if(snake.shown<snake.log.length)snake.seek(snake.shown+1);
-   else snake.step(rule.value);
+   const next=snake.log[snake.shown];
+   if(next?.type==='miss'&&(!!next.side!==grow||next.rule!==rule.value)){
+    snake.step(rule.value,grow);snakeLog.replaceChildren();
+   }else if(next)snake.seek(snake.shown+1);
+   else snake.step(rule.value,grow);
    drawSnake();
    if(!auto||sc('next').disabled)return;
    if(snake.misses>=Math.max(2,snake.rows[snake.index]?.length||0)){

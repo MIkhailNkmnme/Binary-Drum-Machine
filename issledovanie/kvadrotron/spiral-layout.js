@@ -112,15 +112,20 @@ const SpiralLayout=(()=>{
    ring=valueAt(i);
    shown=i;index=log[i-1]?.index||0;misses=log[i-1]?.misses||0;
   }
-  function step(rule){
+  function step(rule,grow=false){
    const row=rows[index];
    if(!row)return;
    const hit=snakePosition(ring,row);
    if(hit)commit({type:'hit',bits:row,left:true,...hit});
    else {
     const source=rule==='row'?row:ring[rule==='next'?misses%ring.length:0];
-    const bits=source.replace(/[01]/g,b=>b==='1'?'0':'1');
-    commit({type:'miss',bits,left:false,rule,source});
+    const extra=source.replace(/[01]/g,b=>b==='1'?'0':'1');
+    if(!grow){commit({type:'miss',bits:extra,left:false,rule,source});return}
+    // Copy the whole new period, stopping exactly at the last cell.
+    const period=ring+extra,side=snakeSide(period.length,true);
+    if(side*side>limit)throw Error('Следующий квадрат больше 1001 × 1001. Измените змейку или правило.');
+    const bits=extra+period.repeat(Math.ceil(side*side/period.length)-1).slice(0,side*side-period.length);
+    commit({type:'miss',bits,left:false,rule,source,side,extra});
    }
   }
   for(const e of history)commit(e);

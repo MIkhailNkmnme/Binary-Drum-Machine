@@ -130,3 +130,28 @@ test('Актив 3 · три способа продления после про
   s.seek(1);assert.equal(s.misses,1);
  }
 });
+
+test('Актив 3 · промах повторяет всю новую змейку до полного квадрата, находка только слева',()=>{
+ const s=snakePlan(['1','11','00000']);
+ s.step('first',true);
+ assert.equal(s.ring,'010101010');assert.equal(s.index,0);
+ assert.equal(s.log[0].bits.length,8);assert.equal(s.log[0].side,3);
+ s.step('first',true);
+ assert.equal(s.ring,'1010101010');assert.equal(s.index,1);
+ s.step('first',true);
+ assert.equal(s.ring,'10101010100'.repeat(3).slice(0,25));
+ assert.equal(s.log[2].side,5);
+ const copy=snakePlan(s.rows,s.log);
+ copy.seek(1);assert.equal(copy.ring,'010101010');
+ copy.seek(0);copy.step('first',false);assert.equal(copy.ring,'01');
+});
+test('Актив 3 · повторные промахи, длинная инверсия и ручные биты',()=>{
+ const s=snakePlan(['1111111111']);
+ for(const side of [3,5,7]){
+  const period=s.ring+'1';
+  s.step('first',true);
+  assert.equal(s.ring,period.repeat(Math.ceil(side**2/period.length)).slice(0,side**2));
+ }
+ s.seek(0);s.step('row',true);assert.equal(s.ring,'0'.repeat(25));
+ s.replace('0001');s.step('next',true);assert.equal(s.ring,'000110001');
+});
