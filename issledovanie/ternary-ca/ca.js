@@ -37,20 +37,11 @@ function zoom(){
 function build(){
   const seed=el('seed').value,code=el('code').valueAsNumber,rows=el('rows').valueAsNumber;
   const w=2*rows+seed.length,mid=Math.floor(w/2),even=w%2===0;
-  const f=Array.from({length:7},(_,s)=>Math.floor(code/3**s)%3);
-  cells=new Uint8Array(w*rows);
-  cells.set(Array.from(seed,Number),rows);
+  const grid=ternaryGrid(code,seed,rows),f=grid.f;
+  cells=grid.cells;
   let mirrored=0,axis=0;
   for(let t=0;t<rows;t++){
     const start=t*w,end=start+w;
-    if(t){
-      let left=cells[start-1],self=cells[start-w];
-      for(let i=start;i<end;i++){
-        const right=cells[i===end-1?start-w:i-w+1];
-        cells[i]=f[left+self+right];
-        left=self;self=right;
-      }
-    }
     let j=0;
     while(j<mid&&cells[start+j]===cells[end-1-j])j++;
     if(j===mid)mirrored++;
@@ -71,6 +62,7 @@ function build(){
   el('inspect').textContent='X → пространство　 T ↓ время';
   for(const k of ['rules','seeds'])for(const b of el(k).children)
     b.setAttribute('aria-pressed',String(b.textContent===(k==='rules'?String(code):seed)));
+  el('pendulum').href='pendulum.html?'+new URLSearchParams(experiment);
   history.replaceState(null,'','?'+new URLSearchParams(experiment));
 }
 canvas.onpointermove=e=>{

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Маятник × 7 автоматов · Зеркалиус</title>
+<link rel="stylesheet" href="../../_js/grozd.css">
+<link rel="stylesheet" href="pendulum.css?v=1">
+<main>
+<nav><a href="../Zerkalius-issledovanie.html#ternary-ca">← Исследования</a><a id="back" href="./">Троичные автоматы</a><small>ЗЕРКАЛИУС　 /　 0.001</small></nav>
+<header><h1>Маятник × 7 автоматов</h1><a href="#all">Все правила рядом ↓</a></header>
+<form id="settings">
+<label>Зерно <input id="seed" required pattern="[012]{1,127}" maxlength="127" title="От 1 до 127 цифр 0, 1, 2"></label>
+<label>Строки <input id="rows" type="number" required min="1" max="2187"></label>
+<label>Кадр <input id="frame" type="number" min="1" required> <small id="limit"></small></label>
+<button class="gz-hx" title="Построить кадр и сравнить все правила" aria-label="Построить"><span>↻ Пстроить</span></button>
+<a href="pendulum.html">Исходный опыт</a>
+</form>
+<div id="rules" class="strip" aria-label="Правила"></div>
+<div class="bar" id="focus">
+<div id="modes" class="strip"></div>
+<div class="strip" id="masks"><span>Инверсия при</span></div>
+</div>
+<div class="stage">
+<section>
+<div class="bar"><strong id="heading"></strong><div class="strip" id="zoom"></div></div>
+<div id="pane"><canvas id="view"></canvas></div>
+<output id="inspect"></output>
+<div class="bar"><div id="legend"></div><div class="strip">
+<button class="gz-hx" id="png" title="Скачать изображение, пиксель на клетку"><span>↓ PNG</span></button>
+<button class="gz-hx" id="txt" title="Скачать значения, точка обозначает пустоту"><span>↓ TXT</span></button>
+</div></div>
+</section>
+<aside>
+<figure><figcaption>Маятник <small id="baseCount"></small></figcaption><a href="#focus" data-view="original"><canvas id="original" aria-label="Увеличить исходный кадр"></canvas></a></figure>
+<figure><figcaption id="ruleName"></figcaption><a href="#focus" data-view="ca"><canvas id="ca" aria-label="Увеличить автомат"></canvas></a></figure>
+</aside>
+</div>
+<div id="stats" aria-live="polite"></div>
+<p id="explain"></p>
+<header id="all"><h2>Один кадр для всех правил</h2><a href="#focus">Крупный план ↑</a></header>
+<p>Выберите рисунок, чтобы рассмотреть его по клеткам. В колонке «Окраска» биты сохранены. В колонке «Биты» действует выбранная инверсия.</p>
+<div id="gallery"></div>
+<details open>
+<summary>Как совмещены сетки</summary>
+<p id="geometry"></p>
+<p>Сначала обычный XOR-маятник строит кадр на пустом поле. Вершины идут от якоря по очереди влево и вправо. Для зерна длины L и высоты H автомат занимает 2H + L столбцов. Маятник на L + 2 хода занимает столько же, поскольку каждый край расширяется на H − 1 клеток. На ранних кадрах границы поля остаются прежними.</p>
+<p>Первая строка автомата с зерном совпадает со строкой вершин. Время T идёт вниз и равно номеру строки, а номер кадра Маятника задаётся отдельно. Состояние автомата в пустоте видно только в самом автомате. Инверсия меняет копию готового кадра. Следующий ход строится из исходных битов.</p>
+<p>PNG сохраняет выбранную картину в исходном разрешении. TXT для автомата содержит цифры 0, 1, 2. Для остальных видов он содержит биты 0 и 1, точка означает пустоту. В режиме окраски это исходные биты.</p>
+</details>
+</main>
+<script src="../../mayatnik/mayatnik-core.js"></script>
+<script src="grid.js?v=1"></script>
+<script src="overlay.js?v=1"></script>
+<script src="pendulum.js?v=1"></script>
+</html>
