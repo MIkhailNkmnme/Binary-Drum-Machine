@@ -74,3 +74,22 @@ test('Наклоны и оба канала с поворотом · табли�
   }
  }
 });
+test('64 пары A и B · все максимумы AND и ссылки на них',()=>{
+ const {scan}=require('./model.js');
+ const html=require('node:fs').readFileSync(__dirname+'/index.html','utf8');
+ const idx=[0,2,1,3],totals={};
+ for(let axis=0;axis<4;axis++)for(let j=0;j<4;j++){
+  const b=4+12*axis+j,ref=4+(j+idx[axis])%4;
+  assert.deepEqual(read(b),read(ref));
+  for(let a=0;a<4;a++){
+   const scores=scan({first:a,second:b}),best=Math.max(...scores.map(d=>d.and));
+   const winners=scores.filter(d=>d.and===best);
+   assert.equal(winners.length,1);
+   const k=winners[0].s;
+   totals[k/4]=(totals[k/4]||0)+1;
+   const cell='a='+a+'&amp;b='+ref+'&amp;s='+k+'">'+(k<0?'−12':k?'+4':'0')+' · '+best.toLocaleString('ru-RU')+'</a>';
+   assert.ok(html.includes(cell),cell);
+  }
+ }
+ assert.deepEqual(totals,{0:32,4:20,'-12':12});
+});

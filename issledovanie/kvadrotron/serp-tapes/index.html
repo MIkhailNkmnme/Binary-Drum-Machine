@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Серп 90 · Наложение лент · Зеркалиус</title>
 <meta name="theme-color" content="#0b1721">
-<link rel="stylesheet" href="study.css?v=1">
-<script defer src="../spiral-sources.js?v=324"></script>
-<script defer src="../spiral-layout.js?v=324"></script>
-<script defer src="../spiral-axis.js?v=324"></script>
-<script defer src="../spiral-edges.js?v=324"></script>
-<script defer src="../spiral-triangles.js?v=324"></script>
-<script defer src="model.js?v=1"></script>
-<script defer src="study.js?v=1"></script>
+<link rel="stylesheet" href="study.css?v=2">
+<script defer src="../spiral-sources.js?v=325"></script>
+<script defer src="../spiral-layout.js?v=325"></script>
+<script defer src="../spiral-axis.js?v=325"></script>
+<script defer src="../spiral-edges.js?v=325"></script>
+<script defer src="../spiral-triangles.js?v=325"></script>
+<script defer src="model.js?v=2"></script>
+<script defer src="study.js?v=2"></script>
 </head>
 <body>
 <header><nav><a href="../../Zerkalius-issledovanie.html?v=384#serp-tapes">← Исследования</a>
-<a href="../spiral-1.html?v=324&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл · 52 ленты ↗</a></nav>
+<a href="../spiral-1.html?v=325&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл · 52 ленты ↗</a></nav>
 <h1>Серп 90 <span>Наложение лент</span></h1>
 <p>64 строки источника <b>·</b> 4 096 кадров <b>·</b> 4 159 × 32 клетки в каждой ленте</p></header>
 <main>
@@ -32,7 +32,7 @@
 <div class="bar" id="slopes">
 <label>Серп II <button id="minus" aria-label="Предыдущий наклон">−</button><select id="slope" aria-label="Наклон второй ленты"></select><button id="plus" aria-label="Следующий наклон">+</button></label>
 <button id="early" aria-pressed="false">Шаг раньше</button>
-<output id="offset"></output><a href="#scan">Все наклоны ↓</a></div>
+<output id="offset"></output><a href="#scan">Все наклоны ↓</a><a href="#matrix">64 пары ↓</a></div>
 <div class="bar" id="examples"><span>Сравнить</span>
 <button data-pair="0,4">A ↑ и B ↘ ↑</button><button data-pair="0,1">A ↑ и A →</button>
 <button data-pair="0,2">A ↑ и A ↓</button><button data-pair="12,24">Два XOR</button><button data-pair="8,20">Две пары A+B</button>
@@ -52,7 +52,7 @@
 <button data-by="and">AND</button><button data-by="xor">XOR</button><button data-by="xnor">XNOR</button>
 <button data-by="s">По наклону</button><button id="csv">↓ Все 813 · CSV</button></div>
 <p id="peak"></p>
-<p id="finding">A ↑ и B ↘ ↑ без поворота. На <a href="?v=1&amp;s=16">уровне +4</a> нижняя строка уходит вправо на 124 клетки. Общих единиц становится на 906 больше, чем без наклона. Здесь же достигается максимум XNOR. Среди положительных наклонов следующие два по числу общих единиц — <a href="?v=1&amp;s=48">+12</a> и <a href="?v=1&amp;s=80">+20</a>.</p>
+<p id="finding">A ↑ и B ↘ ↑ без поворота. На <a href="?v=2&amp;s=16">уровне +4</a> нижняя строка уходит вправо на 124 клетки. Общих единиц становится на 906 больше, чем без наклона. Здесь же достигается максимум XNOR. Среди положительных наклонов следующие два по числу общих единиц — <a href="?v=2&amp;s=48">+12</a> и <a href="?v=2&amp;s=80">+20</a>.</p>
 <canvas id="plot" width="813" height="118" aria-label="Число единиц по наклонам слева направо. Для выбора используйте также таблицу"></canvas>
 <div class="keys"><span>−134½</span><output id="probe">Выберите точку графика</output><span>+134½</span></div>
 <div class="table"><table>
@@ -61,6 +61,17 @@
 <div class="bar"><button id="prev">←</button><span id="pages"></span><button id="next">→</button><button id="locate">Мой наклон</button></div>
 <p>В каждом направлении проверены ¼ и все половинные шаги до 134½, включая целые уровни. Для дробных наклонов посчитаны оба положения «Шаг раньше». Вместе с нулём получается 813 вариантов. На уровне 134 сдвиг низа составляет 4 154 клетки. Следующий шаг проходит всю ширину ленты.</p>
 <p>Верхняя строка закреплена. Знак «+» сдвигает нижние строки вправо, «−» влево. Поворот и сдвиги X, Y остаются одинаковыми для всего перебора. Рейтинг сравнивает число единиц. При больших наклонах общая часть уменьшается. Если в ленте два бита, таблица суммирует оба сравнения.</p>
+</section>
+<section id="matrix">
+<h2>Где больше всего общих единиц</h2>
+<p>Для каждой из 64 пар A и B проверены все 813 наклонов без поворота и дополнительного сдвига. У 32 пар максимум AND получился при нуле, у 20 при +4, у 12 при −12.</p>
+<p>В таблице показана ось B ↘. Три другие оси дают те же четыре ленты B в другом порядке. Выберите ячейку, чтобы увидеть наклон и результат для этой пары.</p>
+<div class="table"><table><thead><tr><th>A / B</th><th>B ↑</th><th>B →</th><th>B ↓</th><th>B ←</th></tr></thead><tbody>
+<tr><th>A ↑</th><td><a href="?v=2&amp;a=0&amp;b=4&amp;s=16">+4 · 5 817</a></td><td><a href="?v=2&amp;a=0&amp;b=5&amp;s=0">0 · 4 566</a></td><td><a href="?v=2&amp;a=0&amp;b=6&amp;s=0">0 · 6 333</a></td><td><a href="?v=2&amp;a=0&amp;b=7&amp;s=16">+4 · 4 760</a></td></tr>
+<tr><th>A →</th><td><a href="?v=2&amp;a=1&amp;b=4&amp;s=-48">−12 · 4 552</a></td><td><a href="?v=2&amp;a=1&amp;b=5&amp;s=16">+4 · 5 773</a></td><td><a href="?v=2&amp;a=1&amp;b=6&amp;s=0">0 · 4 906</a></td><td><a href="?v=2&amp;a=1&amp;b=7&amp;s=0">0 · 6 276</a></td></tr>
+<tr><th>A ↓</th><td><a href="?v=2&amp;a=2&amp;b=4&amp;s=0">0 · 5 848</a></td><td><a href="?v=2&amp;a=2&amp;b=5&amp;s=-48">−12 · 4 556</a></td><td><a href="?v=2&amp;a=2&amp;b=6&amp;s=16">+4 · 5 770</a></td><td><a href="?v=2&amp;a=2&amp;b=7&amp;s=0">0 · 4 566</a></td></tr>
+<tr><th>A ←</th><td><a href="?v=2&amp;a=3&amp;b=4&amp;s=0">0 · 4 472</a></td><td><a href="?v=2&amp;a=3&amp;b=5&amp;s=0">0 · 5 817</a></td><td><a href="?v=2&amp;a=3&amp;b=6&amp;s=-48">−12 · 4 560</a></td><td><a href="?v=2&amp;a=3&amp;b=7&amp;s=16">+4 · 5 801</a></td></tr>
+</tbody></table></div>
 </section>
 <details><summary>Как читать ленты и проверить результат</summary>
 <p>Для правила 90 взяты 64 строки от вершины, включая промежуточные нули. В спирали 65 × 65 центр имеет координаты (32, 32). A и B движутся навстречу друг другу. После B указана ось отражения, последняя стрелка выбирает сторону спирали.</p>

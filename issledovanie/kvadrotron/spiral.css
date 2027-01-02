@@ -830,9 +830,9 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral #sp-edge-rows [data-size=buttons] .sp-row-buttons button{font-size:10px;height:20px}
 #spiral #sp-edge-rows [data-size=buttons] :is([data-row-action=early],[data-row-action=alternate]){font-size:9px}
 #spiral #sp-edge-rows [data-size=wide] .sp-row-buttons button{height:24px}
-#spiral #sp-edge-rows [data-size=small] .sp-row-rates{grid-template-columns:1fr 1.8fr 1fr}
 #spiral #sp-edge-rows [data-size=small] button{height:18px;font-size:10px}
-#spiral #sp-edge-rows [data-rate=pick]{color:#ffdb75}
+#spiral #sp-edge-rows [data-rate=pick]{color:#ffdb75;font-size:10px}
+#spiral #sp-edge-rows [data-size=small] .sp-row-rates{grid-template-columns:1fr minmax(0,2.2fr) 1fr}
 #spiral #sp-row-popup{
  position:fixed;z-index:1000;width:158px;max-height:90dvh;overflow:auto;padding:5px;
  border:1px solid #598596;background:#102333;box-shadow:0 4px 16px #03121ddd

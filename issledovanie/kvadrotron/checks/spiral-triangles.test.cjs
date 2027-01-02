@@ -402,15 +402,24 @@ test('Серп · после выравнивания и группировки 
  }
 });
 
+test('Серп · обе кнопки проходят через ноль и меняют знак',()=>{
+ const values=[-6,-4,-2,-1,0,1,2,4,6];
+ for(let i=1;i<values.length;i++){
+  assert.equal(edges.neighbour(values[i-1],1),values[i]);
+  assert.equal(edges.neighbour(values[i],-1),values[i-1]);
+ }
+ assert.deepEqual(values.map(edges.label),['−1½','−1','−½','−¼','0','¼','½','1','1½']);
+});
+
 test('Серп · уровни после 7½, переходы между страницами в обе стороны',()=>{
  for(const sign of [1,-1]){
   let n=0;
   for(const next of [1,2,...Array.from({length:80},(_,i)=>4+i*2)]){
-   const value=n?edges.neighbour(n,1):sign*edges.neighbour(0,1);
+   const value=edges.neighbour(n,sign);
    assert.equal(value,next*sign);
    assert.ok(edges.validLevel(value));
    assert.equal(edges.pageStart(value),Math.floor(next/32)*32);
-   assert.equal(Math.abs(edges.neighbour(value,-1)),Math.abs(n));
+   assert.equal(edges.neighbour(value,-sign),n);
    n=value;
   }
  }
@@ -423,9 +432,9 @@ test('Серп · уровни отдельных треугольников и 
  assert.notEqual(edges.key(3,0,{id:'anti'}),edges.key(3,0,{id:'diag'}));
  assert.deepEqual([6,10,14,22].map(edges.label),['1½','2½','3½','5½']);
  assert.equal(edges.neighbour(20,1),22);
- assert.equal(edges.neighbour(-18,-1),-16);
+ assert.equal(edges.neighbour(-18,-1),-20);
  assert.equal(edges.neighbour(30,1),32);
- assert.equal(edges.neighbour(0,-1),0);
+ assert.equal(edges.neighbour(0,-1),-1);
  for(const k of [1,2,6,10,14,18,22,26,30,32,34,40,66]){
   for(const early of [true,false]){
    const rounding=early?Math.ceil:Math.floor;

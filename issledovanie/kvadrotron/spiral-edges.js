@@ -12,9 +12,8 @@ const SpiralEdges=(()=>{
   return (level<0?'−':'')+(n===1?'¼':n%4?(Math.floor(n/4)||'')+'½':String(n/4));
  }
  function neighbour(level,step){
-  const n=Math.abs(level);
-  const next=n<=1||n===2&&step<0?n+step:n+2*step;
-  return next>0?(Math.sign(level)||1)*next:0;
+  // The signed sequence passes through −½, −¼, 0, ¼, ½.
+  return level+step*(Math.abs(level+step)<=2?1:2);
  }
  function extension(level,height,early=false){
   return Math.floor((Math.abs(level)*Math.max(0,height-1)+(early?3:0))/4);
@@ -193,7 +192,9 @@ const SpiralEdges=(()=>{
    b.setAttribute('aria-label',b.title);
    b.onclick=()=>{
     if(k)pickRow(k);
-    apply(sign*neighbour(Math.abs(get(picked)),step));
+    const next=neighbour(get(picked),step);
+    sign=Math.sign(next)||1;
+    apply(next);
    };
    container.append(b);return b;
   }
@@ -462,14 +463,15 @@ const SpiralEdges=(()=>{
     b.setAttribute('aria-pressed',String(!mixed&&!manual&&Number(b.dataset.dir)===(Math.sign(current)||sign)));
    }
    const start=pageStart(current);
-   less.disabled=!current;
-   more.disabled=!fits(neighbour(Math.abs(current),1),r);
+   less.disabled=!fits(neighbour(current,-1),r);
+   more.disabled=!fits(neighbour(current,1),r);
    rates.forEach((b,i)=>{
     const n=start?(i?start+2*(i-1):0):i<2?i:2*(i-1);
     if(b.dataset.level!==String(n)){
-     b.dataset.level=String(n);b.textContent=label(n);
+     b.dataset.level=String(n);
      b.title=n?'Сдвиг за 4 строки в клетках — '+n:'Без сдвига';
     }
+    if(b.textContent!==label(sign*n))b.textContent=label(sign*n);
     b.disabled=!fits(n,r);
     b.setAttribute('aria-pressed',String(!mixed&&!manual&&n===Math.abs(current)));
    });
@@ -631,8 +633,8 @@ const SpiralEdges=(()=>{
     if(group.dataset.value===value)continue;
     group.dataset.value=value;
     const rates=group.lastChild;
-    rates.querySelector('[data-rate=prev]').disabled=!level;
-    rates.lastChild.disabled=!fits(neighbour(Math.abs(level),1),height,padding);
+    rates.querySelector('[data-rate=prev]').disabled=!fits(neighbour(level,-1),height,padding);
+    rates.lastChild.disabled=!fits(neighbour(level,1),height,padding);
     if(style==='small'){
      rates.children[1].textContent=manual?'╱':label(level);
     }else for(let j=0;j<16;j++){
