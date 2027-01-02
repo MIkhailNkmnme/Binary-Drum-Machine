@@ -2051,7 +2051,7 @@ const kvSpiral=(()=>{
    const level=tile?.level||0;
    const parity=tile?.parity,origin=tile?.first??0,linear=steps&&!lifted&&!parity;
    for(let y=top;y<bottom;y++){
-    const start=(level?SpiralEdges.offset(level,y,r):0)-origin;
+    const start=(level?SpiralEdges.offset(level,y,r,tile.early):0)-origin;
     const row=tile?.rowParity?SpiralTriangles.originalIndex(y,r,tile.rowParity):y;
     const shift=tile?SpiralTriangles.stripShift(r,row,tile.alignment):0;
     const edge=linear?r-1-row+start-shift:start;
@@ -2265,7 +2265,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','319');params.set('grid',cellGrid?'1':'0');
+  params.set('v','320');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');

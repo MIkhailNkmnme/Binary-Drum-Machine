@@ -371,7 +371,7 @@ test('Серп · дробные наклоны двигают целые кле
  assert.deepEqual(Array.from({length:6},(_,y)=>edges.offset(2,y,6)),[0,0,1,1,2,2]);
  assert.deepEqual(Array.from({length:5},(_,y)=>edges.offset(10,y,5)),[0,2,5,7,10]);
  assert.equal(edges.extension(10,128),317);
- for(const r of [1,2,30,128,181])for(const k of [0,1,2,4,6,8,10,12,14,16,20]){
+ for(const r of [1,2,30,128,181])for(const k of [0,1,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30]){
   const extra=edges.extension(k,r);
   for(let y=0;y<r;y++){
    const x=extra-Math.floor(y*k/4);
@@ -398,6 +398,44 @@ test('Серп · после выравнивания и группировки 
     }
     assert.deepEqual(next,expected);
    }
+  }
+ }
+});
+
+test('Серп · уровни отдельных треугольников и выбор момента дробного шага',()=>{
+ assert.equal(edges.key(2,3,{id:'anti'}),'2-anti-3');
+ assert.notEqual(edges.key(3,0,{id:'anti'}),edges.key(3,0,{id:'diag'}));
+ assert.deepEqual([6,10,14,22].map(edges.label),['1½','2½','3½','5½']);
+ assert.equal(edges.neighbour(20,1),22);
+ assert.equal(edges.neighbour(-18,-1),-16);
+ assert.equal(edges.neighbour(30,1),30);
+ assert.equal(edges.neighbour(0,-1),0);
+ for(const k of [1,2,6,10,14,18,22,26,30]){
+  for(const early of [true,false]){
+   const rounding=early?Math.ceil:Math.floor;
+   const w=rounding(127*k/4);
+   assert.equal(edges.extension(k,128,early),w);
+   for(let y=0;y<128;y++){
+    const x=rounding(y*k/4);
+    assert.equal(edges.offset(k,y,128,early),x);
+    assert.equal(edges.offset(-k,y,128,early),w-x);
+   }
+  }
+ }
+});
+
+test('Серп · сдвиг на строку раньше сохраняет всю полосу после группировки',()=>{
+ const side=17,r=8,part=positions(side)[3];
+ const source=Uint32Array.from({length:side*side},(_,i)=>i+1);
+ const args=[part,side,1,1,null,'',1,2];
+ const original=new Uint32Array(2*r*r);
+ copy(source,original,...args);
+ for(const level of [6,10,14,22]){
+  const w=2*r+Math.ceil(level*(r-1)/4),dest=new Uint32Array(w*r);
+  copy(source,dest,...args,level,undefined,true);
+  for(let y=0;y<r;y++){
+   const x=y*w+Math.ceil(level*y/4);
+   assert.deepEqual(dest.slice(x,x+2*r),original.slice(2*r*y,2*r*(y+1)));
   }
  }
 });

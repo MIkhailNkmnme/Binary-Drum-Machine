@@ -779,7 +779,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  background:#102a3b;border:1px solid #477087;color:#d7f2ff
 }
 #spiral #sp-edge-tools button:is(:hover,:focus-visible){border-color:#9cebd2}
-#spiral #sp-edge-tools button:is([data-dir],[data-level])[aria-pressed=true]{background:#ffdb75;border-color:#ffdb75;color:#071923}
+#spiral #sp-edge-tools button:is([data-dir],[data-level],[data-early])[aria-pressed=true]{background:#ffdb75;border-color:#ffdb75;color:#071923}
 #spiral #sp-edge-tools output{min-width:60px}
 #spiral .sp-panes.sp-serp-edge.sp-triangles-only{grid-template:auto minmax(0,1fr)/minmax(0,1fr)!important}
 #spiral .sp-panes.sp-serp-edge.sp-triangles-only>:is(canvas.sp-triangle-sheet,#sp-history-start){grid-area:2/1}
@@ -797,3 +797,21 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  #spiral #sp-edge-tools [data-rates]{gap:2px}
  #spiral #sp-edge-tools :is(button,select):not(:where(#sp-pair-filters *)){min-width:22px;height:23px;padding:0 3px;font-size:11px}
 }
+
+#spiral #sp-edge-rows{
+ position:relative;min-height:0;overflow:hidden;pointer-events:none;z-index:1;grid-area:2/1
+}
+#spiral .sp-paired #sp-edge-rows{grid-area:3/1}
+#spiral #sp-edge-rows>div{
+ position:absolute;left:3px;right:3px;transform:translateY(-50%) translateY(11px);
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;pointer-events:auto
+}
+#spiral #sp-edge-rows button{
+ min-width:0;padding:0;height:21px;font:600 12px/1 system-ui;border-radius:2px;
+ border:1px solid #416278;background:#102738;color:#bde8ff
+}
+#spiral #sp-edge-rows button[aria-pressed=true]{background:#ffdb75;border-color:#ffdb75;color:#071923}
+#spiral #sp-edge-rows button:is(:hover,:focus-visible){border-color:#9cebd2;color:#091722;background:#9cebd2}
+#spiral #sp-edge-rows>div.compact{grid-template-columns:1fr 1.8fr 1fr;transform:translateY(-50%) translateY(8px)}
+#spiral #sp-edge-rows .compact button{height:18px}
+#spiral #sp-edge-rows .compact button:nth-child(2){color:#ffdb75;background:#152e42}
