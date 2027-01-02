@@ -28,6 +28,7 @@ function voxelPainter(cpuOnly=false){
                          (cell.w>0.?vec3(113,230,217):vec3(108,160,200));
       }`);
     shader(gl.FRAGMENT_SHADER,`
+      uniform float depthSpan;
       in vec2 offset;
       flat in vec3 color;
       flat in float depth;
@@ -45,7 +46,7 @@ function voxelPainter(cpuOnly=false){
         float shade=t==lo.x?0.87:(t==lo.y?0.68:1.);
         float edge=t==lo.x?max(pos.y,pos.z):(t==lo.y?max(pos.x,pos.z):max(pos.x,pos.y));
         if(unit>=4.&&edge>0.5-min(0.05,0.45/unit))shade*=0.48;
-        gl_FragDepth=0.5+(depth+t)/1024.;
+        gl_FragDepth=0.5+(depth+t)/depthSpan;
         frag=vec4(color*shade/255.,1.);
       }`);
     gl.linkProgram(program);
@@ -59,9 +60,31 @@ function voxelPainter(cpuOnly=false){
     }
     gl.enable(gl.DEPTH_TEST);
   }
+  const pixels=document.createElement('canvas'),dots=pixels.getContext('2d');
+  const palette=[[108,160,200],[113,230,217],[255,129,145],[255,194,115]];
   const cpu=gl?null:surface.getContext('2d');
-  function paint(ctx,w,h,d,unit,axes,cells,shared){
+  function paint(ctx,w,h,d,unit,axes,cells,shared,side){
     const ratio=gl?Math.max(d,Math.min(2,Math.sqrt(2600000/(w*h)))):1,W=Math.round(w*ratio),H=Math.round(h*ratio);
+    // Когда целый кубик меньше пикселя, показываем ближайший центр в каждом пикселе.
+    // Округление относится только к экрану. Буфер координат и битов не меняется.
+    if(unit<1){
+      const width=Math.ceil(w),height=Math.ceil(h);
+      if(pixels.width!==width||pixels.height!==height){pixels.width=width;pixels.height=height}
+      const img=dots.createImageData(width,height),depths=new Float64Array(width*height).fill(Infinity);
+      const [a,b,c]=axes;
+      for(let i=0;i<cells.length;i+=5){
+        const x=cells[i],y=cells[i+1],z=cells[i+2];
+        const u=Math.floor(w/2+(a[0]*x+b[0]*y+c[0]*z)*unit);
+        const v=Math.floor(h/2+(a[1]*x+b[1]*y+c[1]*z)*unit);
+        if(u<0||v<0||u>=width||v>=height)continue;
+        const k=v*width+u,depth=a[2]*x+b[2]*y+c[2]*z;
+        if(depth>=depths[k])continue;
+        depths[k]=depth;
+        const rgb=palette[shared?(cells[i+4]>2?2:3):cells[i+3]];
+        img.data[4*k]=rgb[0];img.data[4*k+1]=rgb[1];img.data[4*k+2]=rgb[2];img.data[4*k+3]=255;
+      }
+      dots.putImageData(img,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(pixels,0,0);return;
+    }
     if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
     if(gl){
       gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -70,13 +93,13 @@ function voxelPainter(cpuOnly=false){
       }
       gl.uniform2f(uniform('size'),W,H);
       gl.uniform1f(uniform('unit'),unit*ratio);
+      gl.uniform1f(uniform('depthSpan'),2*side);
       gl.uniform1i(uniform('sharedView'),Number(shared));
       gl.uniformMatrix3fv(uniform('basis'),false,axes.flat());
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,cells.length/5);
     }else{
       // При отключённом WebGL те же кубики выводятся через программный буфер глубины.
       const img=cpu.createImageData(W,H),zbuf=new Float32Array(W*H).fill(Infinity);
-      const palette=[[108,160,200],[113,230,217],[255,129,145],[255,194,115]];
       const [a,b,c]=axes;
       for(let i=0;i<cells.length;i+=5){
         const x=cells[i],y=cells[i+1],z=cells[i+2];
@@ -115,11 +138,18 @@ function faceAt(axes,u,v){
   }
   return face;
 }
-function pickVoxel(cells,axes,u,v){
+function pickVoxel(cells,axes,u,v,unit,w,h){
   const [a,b,c]=axes;
   let nearest=Infinity,hit=-1;
   for(let i=0;i<cells.length;i+=5){
     const x=cells[i],y=cells[i+1],z=cells[i+2];
+    if(unit<1){
+      if(Math.floor(w/2+(x*a[0]+y*b[0]+z*c[0])*unit)!==Math.floor(w/2+u*unit)||
+         Math.floor(h/2+(x*a[1]+y*b[1]+z*c[1])*unit)!==Math.floor(h/2+v*unit))continue;
+      const depth=x*a[2]+y*b[2]+z*c[2];
+      if(depth<nearest){hit=i;nearest=depth}
+      continue;
+    }
     const dx=u-x*a[0]-y*b[0]-z*c[0];
     if(Math.abs(dx)>.87)continue;
     const dy=v-x*a[1]-y*b[1]-z*c[1];

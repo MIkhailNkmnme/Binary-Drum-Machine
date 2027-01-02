@@ -1,4 +1,4 @@
-// Две сборки из 12 крестов. Координаты центров клеток целые, от −255 до 255.
+// Сборки из 12 крестов. Целые координаты до ±255 у поперечных крестов и ±6305 у антенн.
 const CrossGeometry=(()=>{
   const memo=[new Map(),new Map()];
   function branch(n,line){
@@ -16,7 +16,7 @@ const CrossGeometry=(()=>{
   }
   function table(csv){
     const rows=csv.trim().split(/\r?\n/),fields=rows.shift().split(',').slice(1);
-    const result={cross:[],line:[]};
+    const result={cross:[],line:[],antenna:[]};
     for(const raw of rows){
       const [mode,...values]=raw.split(',');
       const row=Object.fromEntries(fields.map((f,i)=>[f,Number(values[i])]));
@@ -32,24 +32,35 @@ const CrossGeometry=(()=>{
     if(Math.abs(y)===r)return ((y<0?3:2)*d+x+r)*d+z+r;
     return ((z<0?5:4)*d+x+r)*d+y+r;
   }
-  function make(line,stats){
+  function make(line,stats,antenna=false){
     // Каждая запись — x, y, z, бит, число наложений.
     const stride=5,buffer=new Int16Array(stats[256].occupied*stride);
-    const index=new Int32Array(6*511*511);
+    // У антенн новый ряд может занимать несколько оболочек. Храним только занятые позиции ряда.
+    const index=antenna?new Map():new Int32Array(6*511*511);
+    const base=stats[256].side;
+    const key=antenna?(x,y,z)=>x+base*(y+base*z):face;
+    const reset=antenna?()=>index.clear():r=>index.fill(-1,0,6*(2*r+1)**2);
+    const find=antenna?k=>index.get(k)??-1:k=>index[k];
+    const put=antenna?(k,i)=>index.set(k,i):(k,i)=>{index[k]=i};
+    let height=0;
     let built=0,size=0,ones=0,shared=0;
     const tested=new Map();
     function build(n){
       while(built<n){
         const r=built++,terms=branch(built,line);
-        index.fill(-1,0,6*(2*r+1)**2);
+        reset(r);
+        const half=antenna?Math.max(...terms.map(t=>t[1])):0,center=height+half;
+        height+=2*half+1;
+        if(2*height-1!==stats[built].side)throw Error("Размер ряда "+built);
         for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
-          const p=[0,0,0];p[axis]=sign*r;
+          const p=[0,0,0];
           for(let s=0;s<2;s++)for(const [e,o,v] of terms){
+            p[axis]=sign*(center+(antenna?o:0));
             p[(axis+1+s)%3]=e;
-            p[(axis+2-s)%3]=s?-o:o;
-            const [x,y,z]=p,k=face(x,y,z,r),at=index[k];
+            p[(axis+2-s)%3]=antenna?0:(s?-o:o);
+            const [x,y,z]=p,k=key(x,y,z,r),at=find(k);
             if(at===-1){
-              index[k]=size;
+              put(k,size);
               buffer[size++]=x;buffer[size++]=y;buffer[size++]=z;
               buffer[size++]=v;buffer[size++]=1;ones+=v;
             }else{
@@ -71,10 +82,10 @@ const CrossGeometry=(()=>{
       // Проверка нового диапазона для выбранной перестановки, включая кратность.
       for(let r=verified;r<n;r++){
         const begin=r?stats[r].occupied*stride:0,end=stats[r+1].occupied*stride;
-        index.fill(-1,0,6*(2*r+1)**2);
-        for(let i=begin;i<end;i+=stride)index[face(cells[i],cells[i+1],cells[i+2],r)]=i;
+        reset(r);
+        for(let i=begin;i<end;i+=stride)put(key(cells[i],cells[i+1],cells[i+2],r),i);
         for(let i=begin;i<end;i+=stride){
-          const j=index[face(sx*cells[i+a],sy*cells[i+b],sz*cells[i+c],r)];
+          const j=find(key(sx*cells[i+a],sy*cells[i+b],sz*cells[i+c],r));
           if(j<0||cells[j+3]!==cells[i+3]||cells[j+4]!==cells[i+4])
             throw Error('Нарушена симметрия на ряду '+(r+1));
         }

@@ -38,7 +38,7 @@ function transform(bits,axes){
 const value=v=>v===undefined?'пусто':String(v);
 const selected=name=>document.querySelector('input[name='+name+']:checked').value;
 const pretty=n=>n.toLocaleString('ru-RU');
-let rows=32,table,models,voxels=null,paint,sharedView=false,saveTimer;
+let rows=32,cubeSide=63,table,models,voxels=null,paint,sharedView=false,saveTimer;
 function saveCamera(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>{
@@ -47,12 +47,17 @@ function saveCamera(){
   },120);
 }
 function figure(n,mode,op){
-  const line=selected('figure')==='2',index=Number(line);
-  const stats=(line?table.line:table.cross)[n];
+  const index=Number(selected('figure'))-1;
+  const stats=[table.cross,table.line,table.antenna][index][n];
   voxels=models[index].view(n,mode,data.transforms[op].axes);
   sharedView=mode==='shared';
   points=[];
-  el('paired').textContent=line?'Фигура 2 · Чётные и нечётные части делятся по одной оси каждой копии.':'Фигура 1 · Чётные и нечётные части делятся по разным осям.';
+  el('paired').textContent=[
+    'Фигура 1 · Чётные и нечётные части делятся по разным поперечным осям.',
+    'Фигура 2 · Обе чётности делятся по одной поперечной оси каждой копии.',
+    'Фигура 3 · Чётные поперёк, нечётные вдоль антенны. В каждом направлении вторая антенна повёрнута на 90°.'
+  ][index];
+  el('count3').textContent=pretty(table.antenna[n].occupied);
   el('count1').textContent=pretty(table.cross[n].occupied);
   el('count2').textContent=pretty(table.line[n].occupied);
   el('n').value=el('slider').value=n;
@@ -96,18 +101,23 @@ function summary(stats,rot,all,count,legend,label){
 }
 function update(persist=true){
   const mask=+el('mask').value,op=+el('axis').value,mode=selected('view');
-  const paired=selected('arms')==='12',n=paired?rows:32,side=2*n-1;
-  el('title').textContent=paired?'Двенадцать крестов':'Шесть крестов';
-  el('dimensions').textContent='N = '+n+'　·　'+[side,side,side].join(' × ');
+  const paired=selected('arms')==='12',n=paired?rows:32;
+  const antenna=paired&&selected('figure')==='3';
+  cubeSide=antenna?table.antenna[n].side:2*n-1;
+  el('arms12').textContent=selected('figure')==='3'?'12 антенн':'12 крестов';
+  el('title').textContent=antenna?'Двенадцать антенн':paired?'Двенадцать крестов':'Шесть крестов';
+  el('dimensions').textContent='N = '+n+'　·　'+Array(3).fill(pretty(cubeSide)).join(' × ');
   el('single').hidden=paired;
   el('comparison').hidden=!paired;
   el('paired').hidden=!paired;
   if(paired)figure(n,mode,op);
   else compareSix(mode,op,mask);
-  el('rangeLink').href='range.html?v=2&n='+n;
+  el('rangeLink').href=antenna?'antennas.csv?v=1':'range.html?v=2&n='+n;
+  el('rangeLink').textContent=antenna?'Проверка N = 1…256 · CSV':'Сравнить срезы ↗';
+  el('singleLink').textContent=antenna?'Одна антенна ↗':'Один крест ↗';
   el('singleLink').href='../../mayatnik/excel-3d.html?v=1337&excelRulesOpen=1&excelMode=snakes&excelCross=1&excelMoves=0&n='+n+
-      '&excelTurn='+Math.floor(Math.log2(n))+'&excelRules='+(paired&&selected('figure')==='2'?'1Z1Z':'1Z1X');
-  params.set('v','4');params.set('arms',paired?'12':'6');
+      '&excelTurn='+Math.floor(Math.log2(n))+'&excelRules='+(antenna?'1X1Y':paired&&selected('figure')==='2'?'1Z1Z':'1Z1X');
+  params.set('v','6');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);
@@ -121,7 +131,7 @@ function draw(){
   const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
   const axes=[[c,s*v,-s*u],[s,-c*v,c*u],[0,-u,-v]];
   const extent=i=>axes.reduce((n,b)=>n+Math.abs(b[i]),0);
-  const side=voxels?rows*2-1:63,half=side/2;
+  const side=cubeSide,half=side/2;
   const scale=zoom*Math.min((w-48)/extent(0),(h-48)/extent(1))/side;
   const project=([x,y,z])=>[w/2+(x*c+y*s)*scale,h/2+((x*s-y*c)*v-z*u)*scale,(-x*s+y*c)*u-z*v];
   const path=(pts,close=false)=>{
@@ -140,7 +150,7 @@ function draw(){
         try{paint=voxelPainter()}
         catch(error){console.warn('Резервная отрисовка',error);paint=voxelPainter(true)}
       }
-      paint(ctx,w,h,d,scale,axes,voxels,sharedView);
+      paint(ctx,w,h,d,scale,axes,voxels,sharedView,side);
     }
   }else drawSix(axes,scale,faces,project,d,w,h);
   ctx.setTransform(d,0,0,d,0,0);
@@ -161,7 +171,7 @@ function draw(){
       drag={x:e.clientX,y:e.clientY};schedule();saveCamera();return;
     }
     if(voxels){
-      const i=pickVoxel(voxels,axes,(e.offsetX-w/2)/scale,(e.offsetY-h/2)/scale);
+      const i=pickVoxel(voxels,axes,(e.offsetX-w/2)/scale,(e.offsetY-h/2)/scale,scale,w,h);
       el('tip').textContent=i<0?hint:'('+voxels.subarray(i,i+3).join(', ')+') · бит '+voxels[i+3]+' · крестов '+voxels[i+4];
       return;
     }
@@ -209,10 +219,11 @@ function slice(bits,id){
     }
   }
 }
-function init([result,stats]){
+function init([result,stats,antennas]){
   data=result;
   table=CrossGeometry.table(stats);
-  models=[CrossGeometry.make(false,table.cross),CrossGeometry.make(true,table.line)];
+  table.antenna=CrossGeometry.table(antennas).antenna;
+  models=[CrossGeometry.make(false,table.cross),CrossGeometry.make(true,table.line),CrossGeometry.make(false,table.antenna,true)];
   const mask=el('mask'),axis=el('axis');
   data.variants.forEach(({mask:m,rot})=>{
     const code=data.dirs.map((_,i)=>'XYZ'[((i>>1)+1+((m>>i)&1))%3]).join('').match(/../g).join(' ');
@@ -233,7 +244,7 @@ function init([result,stats]){
   document.querySelector('input[name=arms][value="'+(paired?12:6)+'"]').checked=true;
   mask.value=num('m',1,1,64)-1;
   rows=num('n',32,1,256);
-  document.querySelector('input[name=figure][value="'+num('figure',1,1,2)+'"]').checked=true;
+  document.querySelector('input[name=figure][value="'+num('figure',1,1,3)+'"]').checked=true;
   let queued=0;
   function setRows(x,persist=true){
     cancelAnimationFrame(queued);queued=0;
@@ -256,7 +267,7 @@ function init([result,stats]){
   const pre=build(0);
   slice(pre,'before');slice(build(0,true),'after');
   el('home').onclick=()=>{home();saveCamera()};
-  function resize(factor){zoom=Math.min(24,Math.max(.5,zoom*factor));schedule();saveCamera()}
+  function resize(factor){zoom=Math.min(512,Math.max(.5,zoom*factor));schedule();saveCamera()}
   el('in').onclick=()=>resize(1.25);el('out').onclick=()=>resize(.8);
   canvas.onwheel=e=>{e.preventDefault();resize(e.deltaY<0?1.1:1/1.1)};
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY}};
@@ -271,7 +282,7 @@ function init([result,stats]){
   new ResizeObserver(schedule).observe(canvas);
   home();
   const view=(params.get('camera')||'').split(',').map(Number);
-  if(view.length===3&&view.every(Number.isFinite)&&view[2]>=.5&&view[2]<=24)[yaw,pitch,zoom]=view;
+  if(view.length===3&&view.every(Number.isFinite)&&view[2]>=.5&&view[2]<=512)[yaw,pitch,zoom]=view;
   update();
 }
-Promise.all([fetch('results.json?v=2').then(r=>r.json()),fetch('range.csv?v=1').then(r=>r.text())]).then(init).catch(e=>{el('score').textContent='Ошибка загрузки';console.error(e)});
+Promise.all([fetch('results.json?v=2').then(r=>r.json()),fetch('range.csv?v=1').then(r=>r.text()),fetch('antennas.csv?v=1').then(r=>r.text())]).then(init).catch(e=>{el('score').textContent='Ошибка загрузки';console.error(e)});

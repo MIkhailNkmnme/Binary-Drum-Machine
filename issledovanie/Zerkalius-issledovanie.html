@@ -1,4 +1,4 @@
-<!-- v0.406 · 02.01.2027 · Две фигуры из 12 крестов в 3D при N от 1 до 256. -->
+<!-- v0.407 · 02.01.2027 · 12 антенн в 3D и проверка всех 48 симметрий куба при N от 1 до 256. -->
 <!-- v0.405 · 02.01.2027 · 12 крестов от 1 до 256. -->
 <!-- v0.404 · 02.01.2027 · Двенадцать крестов и 48 симметрий куба. -->
 <!-- v0.403 · 02.01.2027 · Шесть крестов из одного центра. -->
@@ -274,7 +274,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.406</title>
+<title>Zerkalius Исследования · v0.407</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -295,7 +295,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.406</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.407</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -327,7 +327,7 @@ document.addEventListener('error', event => {
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><span class="nv-title"><a href="six-crosses/?v=4&amp;arms=12&amp;figure=1"><img class="nv-thumb" src="six-crosses/cover.png?v=2" width="60" height="39" decoding="async" alt="">12 крестов · две фигуры в 3D</a> · <a href="six-crosses/?v=4&amp;arms=12&amp;figure=2">Фигура 2</a> · <a href="six-crosses/range.html?v=2">Срезы</a> · <a href="six-crosses/?v=2&amp;arms=12&amp;view=shared">Пересечения</a> · <a href="six-crosses/?v=2&amp;arms=6">Шесть крестов</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
+    <li><span class="nv-title"><a href="six-crosses/?v=6&amp;arms=12&amp;figure=1"><img class="nv-thumb" src="six-crosses/cover.png?v=2" width="60" height="39" decoding="async" alt="">12 крестов · три фигуры в 3D</a> · <a href="six-crosses/?v=6&amp;arms=12&amp;figure=2">Фигура 2</a> · <a href="six-crosses/?v=6&amp;arms=12&amp;figure=3&amp;n=32">12 антенн</a> · <a href="six-crosses/range.html?v=2">Срезы</a> · <a href="six-crosses/?v=2&amp;arms=12&amp;view=shared">Пересечения</a> · <a href="six-crosses/?v=2&amp;arms=6">Шесть крестов</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="kvadrotron/carpet/?v=2"><img class="nv-thumb" src="kvadrotron/carpet/cover.png" width="60" height="39" decoding="async" alt="">Как строится ковёр Серпинского</a> · <a href="kvadrotron/carpet/?v=2&amp;n=1">С первого шага</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="kvadrotron/fib-128/?v=3"><img class="nv-thumb" src="kvadrotron/fib-128/cover.png" width="60" height="39" decoding="async" alt="">Фибо-слово · 128 бит · Ленты полного цикла</a> · <a href="kvadrotron/fib-128/?v=3&amp;shift=34">Сдвиг 34</a> · <a href="kvadrotron/fib-128/serp.html?v=2">Выпрямление «Серп»</a> · <a href="kvadrotron/fib-128/serp.html?v=2&amp;wrap=1">По кругу</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="kvadrotron/serp-tapes/?v=6"><img class="nv-thumb" src="kvadrotron/serp-tapes/cover.png" width="60" height="39" decoding="async" alt="">Серп 90 · 64 строки · Наложение лент</a> · <a href="kvadrotron/spiral-1.html?v=341&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл</a> · <a href="kvadrotron/serp-tapes/?v=6#scan">813 наклонов</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
@@ -477,8 +477,8 @@ document.addEventListener('error', event => {
     </li>
     <li id="kv-unfold"><b><a href="kv-unfold/?v=1">Впрямление и углы кубов</a></b> <time datetime="2026-12-27">27.12.2026</time>. Слева оригинал, справа пять способов впрямления. Маятник на 64 рядах, Ромб-2 на 64 + 63, обе ветви. Четыре угла, доля совпадений и узоры 3 × 3.</li>
     <li id="six-crosses">
-      <b><a href="six-crosses/?v=4&amp;arms=12&amp;figure=1">Двенадцать крестов из одного центра</a></b> <time datetime="2027-01-02">02.01.2027</time>
-      <p>Переключатель в 3D при N от 1 до 256. <a href="six-crosses/?v=4&amp;arms=12&amp;figure=1">1 · Разные оси</a> · <a href="six-crosses/?v=4&amp;arms=12&amp;figure=2">2 · Одна ось</a>. У двух фигур общий ракурс и масштаб.</p>
+      <b><a href="six-crosses/?v=6&amp;arms=12&amp;figure=1">Двенадцать крестов из одного центра</a></b> <time datetime="2027-01-02">02.01.2027</time>
+      <p>Переключатель в 3D при N от 1 до 256. <a href="six-crosses/?v=6&amp;arms=12&amp;figure=1">1 · Разные оси</a> · <a href="six-crosses/?v=6&amp;arms=12&amp;figure=2">2 · Одна ось</a> · <a href="six-crosses/?v=6&amp;arms=12&amp;figure=3&amp;n=32">3 · Антенны</a>. Все 256 сборок из 12 антенн сохраняют 48 симметрий куба вплоть до каждого бита.</p>
       <p><a href="six-crosses/range.html?v=2">Срезы двух фигур</a>. Оба варианта сохраняют все 48 симметрий. При N = 256 получается 473 107 и 525 715 занятых клеток. <a href="six-crosses/range.html?v=1&amp;n=5&amp;z=1">Первое различие при N = 5</a>.</p>
       <p>Куб 63 × 63 × 63 при N = 32. По два креста вдоль каждого направления. Совпадают все биты и пустые клетки при 48 преобразованиях. <a href="six-crosses/?v=2&amp;arms=12&amp;view=shared">1 303 общие клетки</a>.</p>
       <p>Для <a href="six-crosses/?v=2&amp;arms=6">шести крестов</a> проверены 64 сборки и 48 преобразований каждой. Две лучшие сборки сохраняют 12 поворотов из 24. <a href="six-crosses/?v=1&amp;op=8">Поворот по диагонали</a> · <a href="six-crosses/?v=1&amp;op=26&amp;view=diff">Где не совпадают клетки</a>.</p>
