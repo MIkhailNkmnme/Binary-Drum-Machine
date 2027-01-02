@@ -105,7 +105,7 @@ function update(persist=true){
   if(paired)figure(n,mode,op);
   else compareSix(mode,op,mask);
   el('rangeLink').href='range.html?v=2&n='+n;
-  el('singleLink').href='../../mayatnik/excel-3d.html?v=1336&excelMode=snakes&excelCross=1&excelMoves=0&n='+n+
+  el('singleLink').href='../../mayatnik/excel-3d.html?v=1337&excelRulesOpen=1&excelMode=snakes&excelCross=1&excelMoves=0&n='+n+
       '&excelTurn='+Math.floor(Math.log2(n))+'&excelRules='+(paired&&selected('figure')==='2'?'1Z1Z':'1Z1X');
   params.set('v','4');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);

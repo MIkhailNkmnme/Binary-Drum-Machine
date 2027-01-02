@@ -2273,13 +2273,13 @@ body.level-scale-page .ls-depth .ls-cross-tools [data-rule-open] {--window-color
   --sq:var(--depth-square,40px);
   position:fixed;z-index:38;box-sizing:border-box;
   left:clamp(0px,var(--rules-x,calc(var(--field-left,var(--flat-inset,40vw)) + 6px)),max(0px,100vw - 356px));
-  top:clamp(0px,var(--rules-y,calc(50px + var(--field-top,0px))),max(0px,100dvh - 312px));
+  top:clamp(0px,var(--rules-y,calc(50px + var(--field-top,0px))),max(0px,100dvh - 348px));
   width:min(356px,100vw);max-height: min(100dvh, 100%);overflow:auto;
   background:#0c1c29;border:1px solid #6798ab;color:#dcebf3;
   font:12px/1.4 system-ui;padding:9px;
 }
 .ls-depth .ls-cross-settings[hidden]{display:none!important}
-.ls-depth .ls-cross-settings header,.ls-depth .ls-rule-line,.ls-depth .ls-cross-settings footer{
+.ls-depth .ls-cross-settings header,.ls-depth .ls-rule-line,.ls-depth .ls-rule-modes{
   display:flex;align-items:center;gap:3px;
 }
 .ls-depth .ls-cross-settings header {cursor:move;touch-action:none;user-select:none;color:#9deede;margin-bottom:6px}
@@ -2298,15 +2298,14 @@ body.level-scale-page .ls-depth .ls-cross-tools [data-rule-open] {--window-color
 .ls-depth .ls-rule-line label{display:flex;align-items:center;gap:4px;color:var(--tone);font-weight:700;flex:1;cursor:pointer}
 .ls-depth .ls-rule-line input {width:16px;height:16px;margin:0;accent-color:var(--tone);cursor:pointer}
 .ls-depth .ls-rule-line button[data-axis=X]{margin-left:6px}
-.ls-depth .ls-cross-settings footer{margin-top:6px;border-top:1px solid #305267;padding-top:6px}
+.ls-depth .ls-rule-modes {margin-bottom:8px}
 .ls-depth .ls-cross-settings output{display:block;padding:5px;background:#08151d;margin-top:7px;font:bold 13px/1.5 monospace;color:#ffe18e;text-align:center;overflow-wrap:anywhere}
 .ls-depth .ls-cross-settings small {display:block;color:#b4d2e1;font:12px/1.45 system-ui}
 
 .ls-depth .ls-cross-settings .ls-rule-head {display:flex;align-items:center;gap:3px;text-align:center;color:#b5ccdb}
 .ls-depth .ls-rule-head span:first-child{flex:1;text-align:left}
 .ls-depth .ls-rule-head span:last-child{width:calc(3 * var(--sq) + 6px);margin-left:6px}
-.ls-depth .ls-cross-settings footer small{flex:1;margin-left:5px}
 .ls-depth .ls-cross-settings button[data-mid] {font:700 17px monospace}
 .ls-depth .ls-cross-settings .ls-rule-line label:has(input:not(:checked)){color:#8ba4b5}
-.ls-depth .ls-cross-settings button:is([data-rules-apply],[data-rules-default]) {font-size:11px}
+.ls-depth .ls-rule-modes button {flex:1 1 auto;width:auto;padding:0 4px;font-size:clamp(11px,3.3vw,12px)}
 .ls-depth .ls-cross-settings .ls-rule-line:has(input:not(:checked)) [data-axis]{opacity:.55}

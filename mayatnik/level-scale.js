@@ -1080,7 +1080,7 @@
       <div class="ls-depth-brand">
           <a href="../index.html" title="Вернуться в Хаб Зеркалиуса">← Хаб</a>
           <button type="button" data-return>← Шкала</button>
-          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1336</span></button>
+          <button type="button" data-depth-reload title="Обновить страницу">Excel · 3D <span>· v0.1337</span></button>
       </div>
       <div class="ls-depth-tools">
         <button type="button" data-unfold-view>← Развёртка</button>
@@ -2097,6 +2097,7 @@
       if(cross)q.set('excelCross','1');else q.delete('excelCross');
       const rememberRules=cross||!recursiveCross||ruleOpen||ruleCode()!=='1Z1X';
       if(rememberRules)q.set('excelRules',ruleCode());else q.delete('excelRules');
+      if(altRules)q.set('excelAltRules',altRules);else q.delete('excelAltRules');
       if(!recursiveCross)q.set('excelRulesOff','1');else q.delete('excelRulesOff');
       if(compareTurn!==null)q.set('excelCompareTurn',compareTurn);else q.delete('excelCompareTurn');
       if(ruleOpen)q.set('excelRulesOpen','1');else q.delete('excelRulesOpen');
@@ -2266,7 +2267,8 @@
     const crossEven=i=>numberCross()&&i>0&&i%2===0;
     // На одном уровне все концы равны. Значения 0 и 1 больше не делятся.
     // Два равных конца и один бит дают единственное решение n = 2q + b.
-    const savedRules=/^([01])([XYZ])([01])([XYZ])$/.exec(query?.get('excelRules')||'');
+    const readRules=key=>/^([01])([XYZ])([01])([XYZ])$/.exec(query?.get(key)||'');
+    const savedRules=readRules('excelRules');
     // До 0.1336 обычный крест с закрытой панелью сохранялся без excelRules.
     const oldVersion=Number(query?.get('v'));
     const legacyCross=cross&&!savedRules&&oldVersion>0&&oldVersion<=1335&&query?.has('excelTurn');
@@ -2275,6 +2277,10 @@
     let compareTurn=/^\d+$/.test(otherTurn)&&Number.isSafeInteger(+otherTurn)?+otherTurn:null;
     const ruleAxes=[savedRules?.[2]||'Z',savedRules?.[4]||'X'];
     const ruleOn=[savedRules?.[1]!=='0',savedRules?.[3]!=='0'];
+    const oneAxis=()=>ruleAxes[0]===ruleAxes[1];
+    // Обе рекурсивные схемы используют один ход, но помнят свои оси и галочки.
+    const alt=readRules('excelAltRules');
+    let altRules=alt&&(alt[2]===alt[4])!==oneAxis()?alt[0]:null;
     const rulesActive=()=>numberCross()&&recursiveCross;
     const ruleCode=()=>Number(ruleOn[0])+ruleAxes[0]+Number(ruleOn[1])+ruleAxes[1];
     const ruleTitle=()=>ruleOn.map((on,p)=>on?(p?'Неч. 1 · ':'Чёт. 0 · ')+ruleAxes[p]:'').filter(Boolean).join(' / ')||'Деление выключено';
@@ -3941,6 +3947,10 @@
     rulesPanel.setAttribute('aria-label','Правила креста');
     rulesPanel.innerHTML='<header><strong>✥ Рекурсивный крест</strong>'+
       '<button type="button" data-rule-close aria-label="Закрыть настройки" title="Закрыть настройки без изменения режима">×</button></header>'+
+      '<div class="ls-rule-modes" role="group" aria-label="Вид креста">'+
+      '<button type="button" data-rules-apply title="1 · Разные оси для чётных и нечётных частей">Рекурсивный</button>'+
+      '<button type="button" data-rules-single title="2 · Одна ось для чётных и нечётных частей">Одноосный</button>'+
+      '<button type="button" data-rules-default title="Обычный крест для сравнения">Обычный</button></div>'+
       '<div class="ls-rule-head"><span>На каждом ходу</span><span>Центр</span><span>Ось раскрытия</span></div>'+
       ['Чётные','Нечётные'].map((label,p)=>
         '<div class="ls-rule-line" data-parity="'+p+'">'+
@@ -3949,14 +3959,24 @@
         ['X','Y','Z'].map(axis=>'<button type="button" data-axis="'+axis+'" aria-label="'+label+' по '+axis+'">'+axis+'</button>').join('')+'</div>'
       ).join('')+
       '<small data-rule-help></small>'+
-      '<output></output><footer><button type="button" data-rules-apply title="Рекурсивный крест" aria-label="Рекурсивный крест">Рек.</button>'+
-      '<button type="button" data-rules-default title="Обычный крест для сравнения" aria-label="Обычный крест для сравнения">Обыч.</button>'+
-      '<small>Рекурсивный крест — основной. Обычный оставлен для сравнения.</small></footer>';
+      '<output></output>';
     panel.append(rulesPanel);
     const ruleLines=[...rulesPanel.querySelectorAll('[data-parity]')];
     const previewRules=rulesPanel.querySelector('output');
     const ordinaryButton=rulesPanel.querySelector('[data-rules-default]');
     const recursiveButton=rulesPanel.querySelector('[data-rules-apply]');
+    const singleButton=rulesPanel.querySelector('[data-rules-single]');
+    function selectRuleMode(single){
+      if(single!==oneAxis()){
+        const code=altRules||(single?'1Z1Z':'1Z1X');
+        altRules=ruleCode();
+        for(let p=0;p<2;p++){
+          ruleOn[p]=code[2*p]==='1';
+          ruleAxes[p]=code[2*p+1];
+        }
+      }
+      useRuleSettings(true);
+    }
     function useRuleSettings(enabled){
       stop();
       if(enabled!==recursiveCross){
@@ -3974,13 +3994,20 @@
     }
     settingsButton.onclick=rulesPanel.querySelector('[data-rule-close]').onclick=toggleRuleWindow;
     ordinaryButton.onclick=()=>useRuleSettings(false);
-    recursiveButton.onclick=()=>useRuleSettings(true);
+    recursiveButton.onclick=()=>selectRuleMode(false);
+    singleButton.onclick=()=>selectRuleMode(true);
     ruleLines.forEach((line,p)=>{
       const box=line.querySelector('input');
       box.onchange=()=>{ruleOn[p]=box.checked;useRuleSettings(true)};
       line.querySelector('[data-mid]').onclick=()=>box.click();
       for(const b of line.querySelectorAll('[data-axis]'))b.onclick=()=>{
-        ruleAxes[p]=b.dataset.axis;useRuleSettings(true);
+        const axis=b.dataset.axis;
+        if(oneAxis())ruleAxes.fill(axis);
+        else{
+          if(axis===ruleAxes[1-p])altRules=ruleCode();
+          ruleAxes[p]=axis;
+        }
+        useRuleSettings(true);
       };
     });
     const ruleHandle=rulesPanel.querySelector('header');
@@ -3999,7 +4026,7 @@
       rulesPanel.hidden=!numberCross()||!ruleOpen;
       settingsButton.setAttribute('aria-expanded',String(!rulesPanel.hidden));
       settingsButton.setAttribute('aria-pressed',String(!rulesPanel.hidden));
-      const name=recursiveCross?'Рекурсивный крест':'Обычный крест';
+      const name=!recursiveCross?'Обычный крест':oneAxis()?'Одноосный крест':'Рекурсивный крест';
       settingsButton.title='Настройки · '+name+(recursiveCross?' · '+ruleTitle():'');
       crossToggle.title=fromBits()?'Крест · нечётные ряды по X, чётные по Z':
         recursiveCross?name+' · каждый остаток делится заново · '+ruleTitle():
@@ -4007,10 +4034,13 @@
       if(rulesPanel.hidden)return;
       rulesPanel.querySelector('header strong').textContent='✥ '+name;
       rulesPanel.querySelector('[data-rule-help]').textContent=recursiveCross?
-        'В центре остаётся бит чётности. Остаток делится поровну. Каждый конец проверяется заново. Без галочки деление останавливается.':
-        'Чётные части делятся пополам по Z. Нечётные отдают по единице в обе стороны по X. Для настройки осей выберите «Рек.».';
+        (oneAxis()?'2 · Одна ось '+ruleAxes[0]+' для обеих чётностей. Выбор оси меняет оба ряда. ':
+          '1 · Разные оси. На каждом ходу чётность части определяет ось деления. ')+
+        'В центре остаётся бит чётности, по краям — равные части. Без галочки деление останавливается.':
+        'Чётные части делятся пополам по Z. Нечётные отдают по единице в обе стороны по X. Для настройки осей выберите «Рекурсивный» или «Одноосный».';
       ordinaryButton.setAttribute('aria-pressed',String(!recursiveCross));
-      recursiveButton.setAttribute('aria-pressed',String(recursiveCross));
+      recursiveButton.setAttribute('aria-pressed',String(recursiveCross&&!oneAxis()));
+      singleButton.setAttribute('aria-pressed',String(recursiveCross&&oneAxis()));
       ruleLines.forEach((line,p)=>{
         for(const control of line.querySelectorAll('input,button'))control.disabled=!recursiveCross;
         line.querySelector('input').checked=ruleOn[p];

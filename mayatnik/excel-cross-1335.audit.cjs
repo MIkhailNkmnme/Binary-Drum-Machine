@@ -13,7 +13,9 @@ function section(begin, end) {
 }
 
 function model(custom) {
-  const q = new URLSearchParams('excelCross=1' + (custom ? '' : '&excelRulesOff=1'));
+  const q = new URLSearchParams('excelCross=1');
+  if(!custom) q.set('excelRulesOff','1');
+  if(custom==='single') q.set('excelRules','1Z1Z');
   return vm.runInNewContext(`
     const mode='snakes', fromBits=()=>false, showTrace=true, showSpiralOnes=true;
     const rangeActive=()=>false, chessActive=()=>false, chessVisible=()=>true;
@@ -55,14 +57,14 @@ function reference(n, t, custom) {
     const at=(x,v)=>({x,z:0,v});
     return [at(-r-2,1),at(-r-1,0),...middle,at(r+1,0),at(r+2,1)];
   }
-  const axis=n%2?'x':'z', child=reference((n-n%2)/2,t-1,custom);
+  const axis=custom!=='single'&&n%2?'x':'z', child=reference((n-n%2)/2,t-1,custom);
   const offset=1+Math.max(...child.map(c=>c[axis]));
   const side=s=>child.map(c=>({...c,[axis]:c[axis]+s*offset}));
   return [...side(-1),{x:0,z:0,v:n%2},...side(1)];
 }
 
 const N=34;
-for (const custom of [false,true]) {
+for (const custom of [false,true,'single']) {
   const page=model(custom);
   const end=i=>i===1?0:1+end(custom||i%2===0?(i-i%2)/2:i-2);
   const limit=Math.max(...Array.from({length:N},(_,i)=>end(i+1)));
@@ -104,6 +106,14 @@ for (const custom of [false,true]) {
       for(const [key,{digit,ones}] of rays){
         const cell=actual.get(key);
         assert(cell && cell.digit===digit && cell.ones===ones,JSON.stringify({custom,t,dir,key,digit,ones,cell}));
+      }
+      if(t===limit && dir===1 && custom==='single') {
+        assert.equal(ones,595);
+        // По 2^(d+1)−1 клеток в каждом ряду глубины d.
+        const cells=1+2*3+4*7+8*15+16*31+3*63;
+        assert.equal(zeros,cells-ones);
+        assert.equal(rays.size,63);
+        for(let z=-31;z<=31;z++) assert(rays.has('0,'+z));
       }
       if(t===limit && dir===1 && !custom) {
         assert.equal(rays.get('0,0').digit,1);
