@@ -918,3 +918,14 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 
 #sp-tape-field .tape-motion [data-limits] input{width:60px}
 #sp-tape-field .tape-motion [data-phase]{font-variant-numeric:tabular-nums}
+
+#sp-tape-field [data-reset-all]{color:#ffc892;border-color:#a07e57}
+#sp-tape-field [data-append]{border-color:#80cdb9}
+
+#sp-tape-field .tape-stage{position:relative}
+#sp-tape-field [data-tape-player]{
+ position:absolute;z-index:2;right:8px;bottom:8px;width:min(444px,calc(100% - 16px));
+ container-type:inline-size;color-scheme:dark
+}
+#sp-tape-field .tape-clean [data-tape-player]{display:none}
+#sp-tape-field .tape-motion :is([data-speed],[data-phase]){width:94px}

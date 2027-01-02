@@ -585,3 +585,33 @@ test('Лента · дробная скорость, обороты и точн�
  assert.deepEqual(swing(0,104.5,1,-2,3),[1.5,-1]);
  assert.deepEqual(swing(1.5,3.5,-1,-2,3),[-2,1]);
 });
+
+test('Поле лент · вписывание, стартовый масштаб и подпись используют степени двойки',()=>{
+ const {snapPitch,fitPitch,scaleText}=require('../spiral-tape.js');
+ assert.deepEqual([.125,.25,.5,1,2,4,8].map(scaleText),['1/8×','¼×','½×','1×','2×','4×','8×']);
+ assert.deepEqual([.362,.999,1,1.9,3,7.9,96,128,190].map(snapPitch),[.25,.5,1,1,2,4,64,128,128]);
+ const stack=[127,128,127,128].map(height=>({height}));
+ assert.equal(fitPitch(1792,700,4951,stack,3),.25);
+ assert.equal(fitPitch(2600,800,4951,stack,3),.5);
+ assert.equal(fitPitch(2600,765,4951,stack,3),.25);
+ for(const w of [360,1024,1920,3840])for(const h of [240,600,1080])for(const count of [1,2,3]){
+  const u=fitPitch(w,h,4951,stack,count);
+  assert.ok(Number.isInteger(Math.log2(u)));
+  assert.ok(u*4951<=w);
+  assert.ok(count*stack.reduce((s,r)=>s+Math.max(1,Math.round(r.height*u)),0)<=h);
+ }
+});
+
+test('Лента · у каждой строки собственный период без пустых краёв и потери нулей',()=>{
+ const {cyclicColumn}=require('../spiral-tape.js');
+ const values=[null,null,0,0,1,0,1,null];
+ const shifted=d=>values.slice(2,7).map((_,i)=>values[cyclicColumn(i+2,2,7,d)]);
+ assert.deepEqual(shifted(1),[1,0,0,1,0]);
+ assert.deepEqual(shifted(-1),[0,1,0,1,0]);
+ assert.deepEqual(shifted(8),shifted(3));
+ for(const n of [1,3,127,2048,4095,4159])for(const d of [-8753,-1,0,1,2057,4159]){
+  const seq=Array.from({length:n},(_,i)=>cyclicColumn(i+3,3,n+3,d));
+  assert.equal(new Set(seq).size,n);
+  assert.ok(seq.every((x,i)=>x>=3&&x<n+3&&cyclicColumn(x,3,n+3,-d)===i+3));
+ }
+});

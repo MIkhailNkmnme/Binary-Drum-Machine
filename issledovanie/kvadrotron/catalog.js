@@ -17,9 +17,9 @@ const kvCatalog=(()=>{
   if(kvModel.startsWith('spiral/'))url.hash=route;
   history.replaceState(history.state,'',url);
  }
- const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=328':'?v=138');
+ const site=document.querySelector('link[rel=canonical]').href+(classic?'?v=329':'?v=138');
  const local=location.href.split(/[?#]/)[0];
- const home=kvModel!==undefined?new URL('index.html?v=328',location.href).href:location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
+ const home=kvModel!==undefined?new URL('index.html?v=329',location.href).href:location.protocol==='file:'||['127.0.0.1','localhost','[::1]'].includes(location.hostname)?local:site;
  id('sq-example-pyramid').href=home+'#pyramid256';
  const phases=new Map();
  for(const board of [1,2]){

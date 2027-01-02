@@ -105,9 +105,11 @@ const TapeMotion=(()=>{
   run.title='Двойной щелчок по ленте или пробел';
   const limits=get('limits'),left=get('lo'),right=get('hi'),phase=get('phase');
   let rate=32,dir=-1,position=0,playing=false,stamp=0,request=0,xor=false,bounce=false,lo=-64,hi=64;
+  let stride=1,carry=0,screen=false,notify=()=>{};
   const constrain=v=>bounce?Math.min(hi,Math.max(lo,v)):v;
   const current=()=>Math.round(position);
   function sync(){
+   notify();
    if(document.activeElement!==phase)phase.value=current();
    limits.hidden=!bounce;
    get('xor').setAttribute('aria-pressed',String(xor));
@@ -119,10 +121,18 @@ const TapeMotion=(()=>{
   }
   function tick(){
    const now=performance.now(),n=width(),old=current();
+   carry+=screen?stride:(now-stamp)/1000*rate;
+   const distance=Math.floor(carry/stride)*stride;
+   carry-=distance;
    if(bounce){
-    const [p,d]=swing(position,(now-stamp)/1000*rate,dir,lo,hi);
+    const [p,d]=swing(position,distance,dir,lo,hi);
     position=p;if(dir!==d)select(d);
-   }else position=(position+dir*((now-stamp)/1000*rate))%n;
+   }else{
+    position+=dir*distance;
+    // A tape field has many different row periods. Its clock must not
+    // restart when only the longest row has completed a revolution.
+    if(n)position%=n;
+   }
    stamp=now;
    if(old!==current()){sync();redraw()}
    if(playing)request=requestAnimationFrame(tick);
@@ -130,15 +140,25 @@ const TapeMotion=(()=>{
   function set(on){
    playing=on;cancelAnimationFrame(request);
    run.textContent=on?'Ⅱ Пауза':'▶ Пуск';run.setAttribute('aria-pressed',String(on));
+   carry=0;notify();
    if(on){stamp=performance.now();request=requestAnimationFrame(tick)}
   }
   function reset(){set(false);position=constrain(0);sync()}
+  function defaults(){
+   read(new URLSearchParams());
+   select(-1);
+  }
   function refresh(rebuild=false){
-   position=constrain(position);stamp=performance.now();sync();
+   position=constrain(position);carry=0;stamp=performance.now();sync();
    change(rebuild);redraw();
   }
   function read(params){
    set(false);
+   const cells=Number(params.get('tapeStep')),velocity=Number(params.get('tapeRate'));
+   stride=Number.isSafeInteger(cells)&&cells>0?cells:1;
+   rate=Number.isFinite(velocity)&&velocity>0?velocity:32;
+   screen=params.get('tapeRate')==='screen';
+   speed.value=screen?'':+rate.toPrecision(12);speed.placeholder=screen?'Экран':'';
    const bounds=(params.get('tapeSwing')||'').split(',').map(Number);
    bounce=bounds.length===2&&bounds.every(Number.isSafeInteger)&&bounds[0]<bounds[1];
    [lo,hi]=bounce?bounds:[-64,64];left.value=lo;right.value=hi;
@@ -147,15 +167,25 @@ const TapeMotion=(()=>{
    position=constrain(Number.isSafeInteger(start)?start:0);sync();
   }
   function write(params,active=true){
-   for(const [key,v] of Object.entries({tapeXor:xor?'1':'',tapeSwing:bounce?[lo,hi].join(','):'',tapeAt:current()})){
+   for(const [key,v] of Object.entries({tapeStep:stride===1?'':stride,tapeRate:screen?'screen':rate===32?'':rate,tapeXor:xor?'1':'',tapeSwing:bounce?[lo,hi].join(','):'',tapeAt:current()})){
     if(active&&v)params.set(key,v);else params.delete(key);
    }
   }
   speed.oninput=()=>{
    const value=speed.valueAsNumber;
-   if(Number.isFinite(value)&&value>0){rate=value;stamp=performance.now()}
+   if(Number.isFinite(value)&&value>0){screen=false;rate=value;carry=0;stamp=performance.now();notify()}
   };
-  speed.onchange=()=>{speed.value=rate};
+  speed.onchange=()=>{speed.value=screen?'':+rate.toPrecision(12);change(false)};
+  function seek(v){
+   if(!Number.isSafeInteger(v))return;
+   set(false);position=v;refresh();
+  }
+  function timing(cells,ms){
+   stride=cells;screen=ms===0;
+   if(!screen)rate=1000*stride/ms;
+   speed.value=screen?'':+rate.toPrecision(12);speed.placeholder=screen?'Экран':'';
+   refresh();
+  }
   run.onclick=()=>{set(!playing);if(!playing)change(false)};
   for(const b of dirs)b.onclick=()=>{select(+b.dataset.dir);stamp=performance.now()};
   get('rewind').onclick=()=>{reset();refresh()};
@@ -174,7 +204,11 @@ const TapeMotion=(()=>{
    };
   }
   select(-1);read(new URL(location.href).searchParams);
-  return {get offset(){return wrap(current(),width())},get xor(){return xor},reset,read,write,exitZen};
+  return {get offset(){return wrap(current(),width()||1)},get displacement(){return current()},
+   get xor(){return xor},get stride(){return stride},get delay(){return screen?0:1000*stride/rate},
+   get playing(){return playing},get limits(){return bounce?[lo,hi]:null},
+   connect(fn){notify=fn},toggle:()=>run.click(),seek,timing,reset,defaults,read,write,exitZen};
+
  }
  return {mount,advance,swing};
 })();

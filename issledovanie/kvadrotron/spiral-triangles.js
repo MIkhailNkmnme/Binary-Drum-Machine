@@ -941,17 +941,16 @@ const SpiralTriangles=(()=>{
     pause();
     const {id,q,axis}=row,field=fields[id];
     const companionAxis=id===1?scene.axes.find(a=>a.id===scene.selected)||axis:axis;
-    let tileSpan=span;
     const name=[names[id],id===1?'':axis.sign,'↑→↓←'[q]].filter(Boolean).join(' ');
     showTape({key:k,top,bottom,name,id,colors:scene.colors,axis:companionAxis.sign,height:r,factor:field.delta?2:1,zoom:u,
      initial:row.settings.alignment,alignment:row.settings.alignment,
      level:edges.level(id,q,axis),early:edges.early(id,q,axis),limit:joined?Math.max(16383,span+log.steps.length):16383,
      configure(){
-      tileSpan=this.override==null?span:2*r+Edge.extension(this.override,r,this.early);
+      const tileSpan=this.tileSpan=this.override==null?span:2*r+Edge.extension(this.override,r,this.early);
       this.width=joined?tileSpan+log.steps.length-1:frames.length*tileSpan;
      },
      paint(view){
-     const w=this.width,id=this.id,axis=id===row.id?row.axis:companionAxis,field=scene.fields[id];
+     const w=this.width,tileSpan=this.tileSpan,id=this.id,axis=id===row.id?row.axis:companionAxis,field=scene.fields[id];
      const {surface,x,y,W,u}=view;
      const first=Math.max(0,Math.floor(-x/u)),last=Math.min(w,Math.ceil((W-x)/u));
      if(joined){
