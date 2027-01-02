@@ -33,7 +33,7 @@ summary{cursor:pointer;color:var(--teal)}details{border-top:1px solid var(--line
 </style>
 </head>
 <body><main>
-<nav><a href="../Zerkalius-issledovanie.html?v=405#six-crosses">← Исследования</a><a href="./?v=2&amp;arms=12">12 крестов · 3D при N = 32</a><a href="range.csv" download>Все результаты · CSV</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=406#six-crosses">← Исследования</a><a id="open1" href="./?v=4&amp;arms=12&amp;figure=1">Фигура 1 · 3D</a><a id="open2" href="./?v=4&amp;arms=12&amp;figure=2">Фигура 2 · 3D</a><a href="range.csv" download>Все результаты · CSV</a></nav>
 <header><h1>12 крестов · симметрия и число клеток</h1><span class="good">N от 1 до 256 · 48 из 48</span></header>
 <div class="controls">
 <label>N <input id="n" type="number" min="1" max="256" value="32" aria-label="Число рядов"><input id="nr" type="range" min="1" max="256" aria-label="Выбрать число рядов"></label>
@@ -72,4 +72,4 @@ summary{cursor:pointer;color:var(--teal)}details{border-top:1px solid var(--line
 <p>В CSV cross — разные оси, line — одна ось. Поля occupied, ones, zeros, empty показывают занятые клетки, единицы, нули и пустоты. Поле shared считает общие позиции. Visits и restored — число битов до объединения и после обратной сборки. Symmetries — число точных совпадений, errors — число расхождений, bound — граница в рассмотренном классе.</p>
 </details></section>
 <footer><a href="range.csv" download>Таблица · 512 строк</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check-range.cjs">Исходник проверки</a><a href="?v=1&amp;n=256&amp;z=0">N = 256</a></footer>
-</main><script src="range.js?v=1"></script></body></html>
+</main><script src="geometry.js?v=4"></script><script src="range.js?v=2"></script></body></html>

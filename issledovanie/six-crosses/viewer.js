@@ -36,15 +36,37 @@ function transform(bits,axes){
   return out;
 }
 const value=v=>v===undefined?'пусто':String(v);
-function update(){
-  const mask=+el('mask').value,op=+el('axis').value;
-  const mode=document.querySelector('input[name=view]:checked').value;
-  const paired=document.querySelector('input[name=arms]:checked').value==='12';
-  el('title').textContent=paired?'Двенадцать крестов':'Шесть крестов';
-  el('single').hidden=paired;
-  el('paired').hidden=!paired;
-  const stats=paired?data.twelve:data.variants[mask],visits=new Map();
-  const pre=build(mask,paired,visits),post=transform(pre,data.transforms[op].axes);
+const selected=name=>document.querySelector('input[name='+name+']:checked').value;
+const pretty=n=>n.toLocaleString('ru-RU');
+let rows=32,table,models,voxels=null,paint,sharedView=false,saveTimer;
+function saveCamera(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{
+    params.set('camera',[yaw,pitch,zoom].join(','));
+    history.replaceState(null,'','?'+params+location.hash);
+  },120);
+}
+function figure(n,mode,op){
+  const line=selected('figure')==='2',index=Number(line);
+  const stats=(line?table.line:table.cross)[n];
+  voxels=models[index].view(n,mode,data.transforms[op].axes);
+  sharedView=mode==='shared';
+  points=[];
+  el('paired').textContent=line?'Фигура 2 · Чётные и нечётные части делятся по одной оси каждой копии.':'Фигура 1 · Чётные и нечётные части делятся по разным осям.';
+  el('count1').textContent=pretty(table.cross[n].occupied);
+  el('count2').textContent=pretty(table.line[n].occupied);
+  el('n').value=el('slider').value=n;
+  el('prev').disabled=n===1;
+  el('next').disabled=n===256;
+  const label=sharedView?'Общих позиций '+pretty(stats.shared)+' · конфликтов 0':
+    mode==='diff'?'Все '+pretty(stats.side**3)+' позиций совпали.':'Наведите на кубик, чтобы увидеть координаты, бит и число наложений.';
+  const legend=sharedView?[[3,'Два креста'],[2,'Центр · 12']]:mode==='diff'?[]:[[1,'Единица'],[0,'Ноль']];
+  summary(stats,stats.symmetries/2,stats.symmetries,0,legend,label);
+}
+function compareSix(mode,op,mask){
+  voxels=null;
+  const stats=data.variants[mask],visits=new Map();
+  const pre=build(mask,false,visits),post=transform(pre,data.transforms[op].axes);
   points=[];
   let count=0,changed=0;
   for(const k of new Set([...pre.keys(),...post.keys()])){
@@ -58,19 +80,37 @@ function update(){
     if(color!==undefined)points.push({p:k.split(',').map(Number),color,text:'('+k+')　'+(mode==='shared'?'бит '+a+' · крестов '+n:value(a)+' → '+value(b))});
   }
   if(stats.mismatch[op]!==count||pre.size!==stats.zeros+stats.ones||(mode==='shared'&&points.length!==stats.shared))throw Error('Расхождение с независимой проверкой');
-  el('rot').textContent=stats.rot+' / 24';
-  el('all').textContent=stats.all+' / 48';
-  el('score').textContent=count?'Различий · '+count:'Полное совпадение';
-  el('score').style.color=count?'var(--amber)':'var(--teal)';
-  el('counts').textContent='Единиц '+stats.ones+' · нулей '+stats.zeros+' · общих клеток '+stats.shared;
-  const legend=mode==='shared'?[[3,'Два креста'],[2,'Центр · '+(paired?12:6)]]:mode==='diff'?[[2,'Исчезло'],[3,'Появилось']]:[[1,'Единица'],[0,'Ноль']];
+  const legend=mode==='shared'?[[3,'Два креста'],[2,'Центр · 6']]:mode==='diff'?[[2,'Исчезло'],[3,'Появилось']]:[[1,'Единица'],[0,'Ноль']];
   if(mode==='diff'&&changed)legend.push([1,'Смена бита']);
-  el('legend').innerHTML=legend.map(([i,label])=>'<span><b style="background:'+colors[i]+'"></b>'+label+'</span>').join('');
-  hint=mode==='shared'?'Общих позиций '+stats.shared+' · конфликтов 0':mode==='diff'?'Исчезло '+(count-changed)/2+' · появилось '+(count-changed)/2+' · сменили бит '+changed:'Наведите на клетку, чтобы увидеть координаты и состояние до и после.';
-  el('tip').textContent=hint;
-  params.set('arms',paired?'12':'6');
+  const label=mode==='shared'?'Общих позиций '+stats.shared+' · конфликтов 0':mode==='diff'?'Исчезло '+(count-changed)/2+' · появилось '+(count-changed)/2+' · сменили бит '+changed:'Наведите на клетку, чтобы увидеть координаты и состояние до и после.';
+  summary(stats,stats.rot,stats.all,count,legend,label);
+}
+function summary(stats,rot,all,count,legend,label){
+  el('rot').textContent=rot+' / 24';
+  el('all').textContent=all+' / 48';
+  el('score').textContent=count?'Различий · '+pretty(count):'Полное совпадение';
+  el('score').style.color=count?'var(--amber)':'var(--teal)';
+  el('counts').textContent='Единиц '+pretty(stats.ones)+' · нулей '+pretty(stats.zeros)+' · общих клеток '+pretty(stats.shared);
+  el('legend').innerHTML=legend.map(([i,name])=>'<span><b style="background:'+colors[i]+'"></b>'+name+'</span>').join('');
+  el('tip').textContent=hint=label;
+}
+function update(persist=true){
+  const mask=+el('mask').value,op=+el('axis').value,mode=selected('view');
+  const paired=selected('arms')==='12',n=paired?rows:32,side=2*n-1;
+  el('title').textContent=paired?'Двенадцать крестов':'Шесть крестов';
+  el('dimensions').textContent='N = '+n+'　·　'+[side,side,side].join(' × ');
+  el('single').hidden=paired;
+  el('comparison').hidden=!paired;
+  el('paired').hidden=!paired;
+  if(paired)figure(n,mode,op);
+  else compareSix(mode,op,mask);
+  el('rangeLink').href='range.html?v=2&n='+n;
+  el('singleLink').href='../../mayatnik/excel-3d.html?v=1336&excelMode=snakes&excelCross=1&excelMoves=0&n='+n+
+      '&excelTurn='+Math.floor(Math.log2(n))+'&excelRules='+(paired&&selected('figure')==='2'?'1Z1Z':'1Z1X');
+  params.set('v','4');params.set('arms',paired?'12':'6');
+  params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
-  history.replaceState(null,'','?'+params+location.hash);
+  if(persist)history.replaceState(null,'','?'+params+location.hash);
   schedule();
 }
 function draw(){
@@ -81,18 +121,60 @@ function draw(){
   const c=Math.cos(yaw),s=Math.sin(yaw),u=Math.cos(pitch),v=Math.sin(pitch);
   const axes=[[c,s*v,-s*u],[s,-c*v,c*u],[0,-u,-v]];
   const extent=i=>axes.reduce((n,b)=>n+Math.abs(b[i]),0);
-  const scale=zoom*Math.min((w-48)/extent(0),(h-48)/extent(1))/63;
+  const side=voxels?rows*2-1:63,half=side/2;
+  const scale=zoom*Math.min((w-48)/extent(0),(h-48)/extent(1))/side;
   const project=([x,y,z])=>[w/2+(x*c+y*s)*scale,h/2+((x*s-y*c)*v-z*u)*scale,(-x*s+y*c)*u-z*v];
   const path=(pts,close=false)=>{
     ctx.beginPath();for(const [x,y] of pts)ctx.lineTo(x,y);if(close)ctx.closePath();ctx.stroke();
   };
   ctx.strokeStyle='#335364';ctx.lineWidth=1;
-  for(let i=0;i<3;i++)for(const a of [-31.5,31.5])for(const b of [-31.5,31.5]){
-    const p=[a,b];p.splice(i,0,-31.5);
-    const start=project(p);p[i]=31.5;path([start,project(p)]);
+  for(let i=0;i<3;i++)for(const a of [-half,half])for(const b of [-half,half]){
+    const p=[a,b];p.splice(i,0,-half);
+    const start=project(p);p[i]=half;path([start,project(p)]);
   }
-  // Глубина возрастает от зрителя. У каждой клетки рисуем только обращённые к нему грани.
   const faces=[];
+  if(voxels){
+    hits=[];
+    if(voxels.length){
+      if(!paint){
+        try{paint=voxelPainter()}
+        catch(error){console.warn('Резервная отрисовка',error);paint=voxelPainter(true)}
+      }
+      paint(ctx,w,h,d,scale,axes,voxels,sharedView);
+    }
+  }else drawSix(axes,scale,faces,project,d,w,h);
+  ctx.setTransform(d,0,0,d,0,0);
+  for(let i=0;i<3;i++)for(const sign of [-1,1]){
+    const p=[0,0,0];p[i]=sign*(half+15/scale);
+    const [x,y]=project(p);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px monospace';
+    ctx.strokeStyle='#06131d';ctx.lineWidth=4;
+    const label=(sign>0?'+':'−')+'XYZ'[i];
+    ctx.strokeText(label,x,y);ctx.fillStyle='#e4f5ff';ctx.fillText(label,x,y);
+  }
+  if(!(voxels||hits).length){
+    ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText('0 различий',w/2,h/2);
+  }
+  canvas.onpointermove=e=>{
+    if(drag){
+      yaw+=(e.clientX-drag.x)*.009;pitch+=(e.clientY-drag.y)*.009;
+      drag={x:e.clientX,y:e.clientY};schedule();saveCamera();return;
+    }
+    if(voxels){
+      const i=pickVoxel(voxels,axes,(e.offsetX-w/2)/scale,(e.offsetY-h/2)/scale);
+      el('tip').textContent=i<0?hint:'('+voxels.subarray(i,i+3).join(', ')+') · бит '+voxels[i+3]+' · крестов '+voxels[i+4];
+      return;
+    }
+    for(let i=hits.length-1;i>=0;i--){
+      const {q:[x,y],text}=hits[i],dx=e.offsetX-x,dy=e.offsetY-y;
+      if(Math.abs(dx)>scale||Math.abs(dy)>scale)continue;
+      if(faces.some(({f})=>ctx.isPointInPath(f,dx*d,dy*d))){el('tip').textContent=text;return}
+    }
+    el('tip').textContent=hint;
+  };
+}
+function drawSix(axes,scale,faces,project,d,w,h){
+  // Глубина возрастает от зрителя. У каждой клетки рисуем только обращённые к нему грани.
   axes.forEach((axis,i)=>{
     if(Math.abs(axis[2])<1e-10)return;
     const a=axes[(i+1)%3],b=axes[(i+2)%3],sign=-Math.sign(axis[2]);
@@ -115,30 +197,6 @@ function draw(){
       ctx.stroke(f);
     }
   }
-  ctx.setTransform(d,0,0,d,0,0);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px monospace';
-  for(let i=0;i<3;i++)for(const sign of [-1,1]){
-    const p=[0,0,0];p[i]=sign*35;
-    const [x,y]=project(p);
-    ctx.strokeStyle='#06131d';ctx.lineWidth=4;
-    const label=(sign>0?'+':'−')+'XYZ'[i];
-    ctx.strokeText(label,x,y);ctx.fillStyle='#e4f5ff';ctx.fillText(label,x,y);
-  }
-  if(!hits.length){
-    ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText('0 различий',w/2,h/2);
-  }
-  canvas.onpointermove=e=>{
-    if(drag){
-      yaw+=(e.clientX-drag.x)*.009;pitch+=(e.clientY-drag.y)*.009;
-      drag={x:e.clientX,y:e.clientY};schedule();return;
-    }
-    for(let i=hits.length-1;i>=0;i--){
-      const {q:[x,y],text}=hits[i],dx=e.offsetX-x,dy=e.offsetY-y;
-      if(Math.abs(dx)>scale||Math.abs(dy)>scale)continue;
-      if(faces.some(({f})=>ctx.isPointInPath(f,dx*d,dy*d))){el('tip').textContent=text;return}
-    }
-    el('tip').textContent=hint;
-  };
 }
 function slice(bits,id){
   const t=el(id);
@@ -151,8 +209,10 @@ function slice(bits,id){
     }
   }
 }
-function init(result){
+function init([result,stats]){
   data=result;
+  table=CrossGeometry.table(stats);
+  models=[CrossGeometry.make(false,table.cross),CrossGeometry.make(true,table.line)];
   const mask=el('mask'),axis=el('axis');
   data.variants.forEach(({mask:m,rot})=>{
     const code=data.dirs.map((_,i)=>'XYZ'[((i>>1)+1+((m>>i)&1))%3]).join('').match(/../g).join(' ');
@@ -172,24 +232,46 @@ function init(result){
   const paired=params.has('arms')?params.get('arms')==='12':!legacy;
   document.querySelector('input[name=arms][value="'+(paired?12:6)+'"]').checked=true;
   mask.value=num('m',1,1,64)-1;
+  rows=num('n',32,1,256);
+  document.querySelector('input[name=figure][value="'+num('figure',1,1,2)+'"]').checked=true;
+  let queued=0;
+  function setRows(x,persist=true){
+    cancelAnimationFrame(queued);queued=0;
+    if(Number.isInteger(x))rows=Math.max(1,Math.min(256,x));
+    update(persist);
+  }
+  el('comparison').onchange=e=>{
+    if(e.target.name==='figure')update();
+    else if(e.target.id==='n'||e.target.id==='slider')setRows(e.target.valueAsNumber);
+  };
+  el('n').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+  el('slider').oninput=e=>{
+    el('n').value=e.target.value;
+    if(!queued)queued=requestAnimationFrame(()=>setRows(el('slider').valueAsNumber,false));
+  };
+  el('prev').onclick=()=>setRows(rows-1);
+  el('next').onclick=()=>setRows(rows+1);
   axis.value=num('op',data.transforms.findIndex(t=>key(t.axes)==='1,-3,2'),0,47);
   if(modes.includes(params.get('view')))document.querySelector('[value="'+params.get('view')+'"][name=view]').checked=true;
   const pre=build(0);
   slice(pre,'before');slice(build(0,true),'after');
-  el('home').onclick=home;
-  function resize(factor){zoom=Math.min(9,Math.max(.5,zoom*factor));schedule()}
+  el('home').onclick=()=>{home();saveCamera()};
+  function resize(factor){zoom=Math.min(24,Math.max(.5,zoom*factor));schedule();saveCamera()}
   el('in').onclick=()=>resize(1.25);el('out').onclick=()=>resize(.8);
   canvas.onwheel=e=>{e.preventDefault();resize(e.deltaY<0?1.1:1/1.1)};
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY}};
   canvas.onlostpointercapture=()=>{drag=null};
   canvas.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
-    e.preventDefault();
+    e.preventDefault();saveCamera();
     yaw+=(Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'))*.1;
     pitch+=(Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'))*.1;schedule();
   };
-  document.querySelector('aside').onchange=update;
+  document.querySelector('aside').onchange=()=>update();
   new ResizeObserver(schedule).observe(canvas);
-  home();update();
+  home();
+  const view=(params.get('camera')||'').split(',').map(Number);
+  if(view.length===3&&view.every(Number.isFinite)&&view[2]>=.5&&view[2]<=24)[yaw,pitch,zoom]=view;
+  update();
 }
-fetch('results.json?v=2').then(r=>r.json()).then(init).catch(e=>{el('score').textContent='Ошибка загрузки';console.error(e)});
+Promise.all([fetch('results.json?v=2').then(r=>r.json()),fetch('range.csv?v=1').then(r=>r.text())]).then(init).catch(e=>{el('score').textContent='Ошибка загрузки';console.error(e)});

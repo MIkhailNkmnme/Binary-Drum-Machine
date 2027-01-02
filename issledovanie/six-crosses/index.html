@@ -13,7 +13,7 @@ nav,header,.between,.legend,.tools{display:flex;align-items:center;justify-conte
 nav{padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
 a{color:var(--teal);text-underline-offset:4px}
 nav a{text-decoration:none}a:hover{text-decoration:underline}
-header{margin:18px 0}
+header{margin:12px 0}
 h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,40px);letter-spacing:-.04em;line-height:1.23}
 h2{font-size:19px;line-height:1.3}small,nav,.hint{color:#a4becb}
 .mono,output,select,.result{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
@@ -26,7 +26,7 @@ button{width:40px;height:40px;border:1px solid #548398;background:#0b1c28;color:
 button:hover,button:focus-visible{border-color:var(--teal);color:var(--teal)}
 .legend{justify-content:center;gap:16px;padding:12px;font-size:14px;min-height:45px}
 .legend b{display:inline-block;width:.78em;height:.78em;margin-right:6px}
-aside{border-left:1px solid var(--line);background:#0d202c;padding:18px;display:flex;flex-direction:column;gap:13px}
+aside{border-left:1px solid var(--line);background:#0d202c;padding:15px;display:flex;flex-direction:column;gap:10px}
 select{display:block;width:100%;max-width:100%;padding:9px 6px;margin-top:4px;border:1px solid #477488;border-radius:0;background:#091923;color:#effaff;font-size:15px}
 aside label{font-size:14px;color:#bbd1dc}
 summary{cursor:pointer;color:var(--teal)}
@@ -49,12 +49,35 @@ td{border:1px solid #385362;width:29px;height:29px;color:#06121b;font:bold 16px 
 details,footer{border-top:1px solid var(--line);padding:16px 0}
 footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 @media(max-width:870px){.work,.proof{grid-template-columns:1fr}aside{border-left:none;border-top:1px solid var(--line)}canvas{height:clamp(315px,90vw,540px)}.pair{justify-content:center;gap:8px}td{width:24px;height:24px}.legend{gap:10px}.tools{top:5px;left:5px}}
+#comparison:not([hidden]){display:grid;grid-template-columns:minmax(320px,5fr) 6fr;align-items:center;gap:20px;margin-bottom:12px}
+#comparison .picker label{display:flex;justify-content:space-evenly;align-items:center;flex-wrap:wrap;gap:4px;font-size:15px;min-height:46px}
+#comparison .picker small{font:14px Consolas,monospace}
+#comparison .picker label:has(:checked) small{color:inherit}
+#comparison .picker label:nth-child(2):has(:checked){background:var(--amber);border-color:var(--amber)}
+.range{display:grid;grid-template-columns:auto 74px 40px minmax(42px,1fr) 40px;align-items:center;gap:7px;font-weight:700}
+.range input{min-width:0;width:100%;accent-color:var(--teal);height:40px;margin:0}
+#n{padding:5px;font:700 18px Consolas,monospace;color:var(--ink);border:1px solid #548398;background:#0d202c}
+button:disabled{opacity:.45;cursor:default}
+#paired{min-height:3em}
+@media(max-width:870px){#comparison:not([hidden]){grid-template-columns:1fr;gap:6px}#comparison .picker label{font-size:14px}#comparison .picker small{width:100%}.range{gap:5px}#cube{height:clamp(290px,83vw,520px)}}
 </style>
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=405#six-crosses">← Исследования</a><span class="mono">0.003 · <a href="range.html?v=1">Проверка N от 1 до 256 ↗</a></span><a href="../../mayatnik/excel-3d.html?v=1336&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
-<header><h1><span id="title">Кресты</span> из одного центра</h1><span class="mono">N = 32　 ·　 63 × 63 × 63</span></header>
+<nav><a href="../Zerkalius-issledovanie.html?v=406#six-crosses">← Исследования</a><span class="mono">0.004 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1336&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<header><h1><span id="title">Кресты</span> из одного центра</h1><span id="dimensions" class="mono"></span></header>
+<div id="comparison" hidden>
+  <div class="picker" role="group" aria-label="Выбор фигуры">
+    <label><input type="radio" name="figure" value="1" checked>1 · Разные оси<small id="count1"></small></label>
+    <label><input type="radio" name="figure" value="2">2 · Одна ось<small id="count2"></small></label>
+  </div>
+  <div class="range">
+    <label for="n">N</label><input id="n" type="number" min="1" max="256" step="1" value="32" aria-label="Число рядов от 1 до 256">
+    <button id="prev" aria-label="На один ряд меньше" title="На один ряд меньше">−</button>
+    <input id="slider" type="range" min="1" max="256" value="32" step="1" aria-label="Число рядов">
+    <button id="next" aria-label="На один ряд больше" title="На один ряд больше">+</button>
+  </div>
+</div>
 <div class="work">
 <div class="field">
 <div class="tools"><button id="out" title="Уменьшить" aria-label="Уменьшить">−</button><button id="home" title="Исходный ракурс" aria-label="Исходный ракурс">⌂</button><button id="in" title="Увеличить" aria-label="Увеличить">+</button></div>
@@ -65,20 +88,20 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 <h2>Проверка по всем клеткам</h2>
 <div class="picker" role="group" aria-label="Число крестов">
 <label><input type="radio" name="arms" value="12" checked>12 крестов</label>
-<label><input type="radio" name="arms" value="6">6 крестов</label>
+<label><input type="radio" name="arms" value="6">6 крестов · N=32</label>
 </div>
 <div id="single" hidden>
 <label>Сборка · оси чётных ветвей<select id="mask"></select></label>
 <small>Порядок направлений　+X −X　+Y −Y　+Z −Z</small>
 </div>
-<small id="paired">По два креста вдоль ±X, ±Y и ±Z. В каждой паре второй крест повёрнут на 90° вокруг направления роста.</small>
+<small id="paired">У каждой пары общий центр.</small>
 <div class="stat"><div><small>Повороты</small><b id="rot"></b></div><div><small>Все симметрии</small><b id="all"></b></div></div>
-<label>Преобразование куба<select id="axis"></select></label>
+<label>Преобразование выбранной фигуры<select id="axis"></select></label>
 <div><output class="result" id="score" aria-live="polite">Проверка…</output><small id="counts"></small></div>
 <div class="picker">
 <label><input type="radio" name="view" checked value="before">Исходник</label>
 <label><input type="radio" name="view" value="after">Итог</label>
-<label><input type="radio" name="view" value="diff">Разница</label>
+<label><input type="radio" name="view" value="diff">До и после · Δ</label>
 <label><input type="radio" name="view" value="shared">Пересечения</label>
 </div>
 <div id="tip"></div>
@@ -87,18 +110,21 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 </div>
 <section class="proof" id="example">
 <div>
-<h2>Как второй крест восстанавливает симметрию</h2>
-<p>У шести крестов в сборке № 1 на расстоянии двух клеток от центра вдоль +X лежит третий ряд. Число 3 даёт три единицы вдоль Z. Повернём куб на 90° вокруг X. Единица из <strong>(2, 0, 1)</strong> попадёт в <strong>(2, −1, 0)</strong>, где было пусто.</p>
+<h2>Почему у 12 крестов есть поворот на 90°</h2>
+<p>В примере при N = 32 у шести крестов в сборке № 1 на расстоянии двух клеток от центра вдоль +X лежит третий ряд. Число 3 даёт три единицы вдоль Z. Повернём куб на 90° вокруг X. Единица из <strong>(2, 0, 1)</strong> попадёт в <strong>(2, −1, 0)</strong>, где было пусто.</p>
 <p>Второй крест вдоль +X добавляет две единицы по Y. Теперь поворот на 90° меняет местами две ветви, и все пять единиц остаются на своих позициях.</p>
 <p>Срез показан в пределах ±2 по Y и Z. Слева направо растёт Y, снизу вверх растёт Z. Пустая клетка отличается от нуля.</p>
 </div>
 <div class="pair"><div>6 крестов · X = 2<table id="before"></table></div><span>→</span><div>12 крестов · X = 2<table id="after"></table></div></div>
 </section>
-<details open>
+<section class="proof"><div><h2>Два правила деления</h2>
+<p>У обеих фигур по два креста вдоль каждого из шести направлений. Вторая копия в паре повёрнута на 90°. В первой фигуре чётные и нечётные части расходятся по разным осям. Во второй обе чётности расходятся по одной оси каждой копии. Вторая фигура лежит в трёх взаимно перпендикулярных плоскостях.</p>
+<p>До N = 4 фигуры совпадают. Начиная с N = 5 во второй меньше наложений. Числа рядом с названиями фигур показывают занятые клетки. Переключение сохраняет ракурс и масштаб. Режим «До и после · Δ» показывает изменения от преобразования куба внутри выбранной фигуры.</p></div></section>
+<details>
 <summary>Почему совпадают все 48 преобразований</summary>
 <p>Вдоль каждого направления взяты обе ориентации поперечных осей. Для +X в первой копии чётные части делятся по Y, нечётные по Z. Во второй оси меняются местами. Для остальных направлений используется тот же принцип. Знак поперечной оси не влияет на биты, потому что обе ветви деления одинаковы.</p>
 <p>Любое преобразование куба переставляет направления и поперечные оси. Для каждого получившегося креста уже есть точная копия среди двенадцати. При пересечении во всех случаях совпадают и значения битов.</p>
-<p>В одной копии 714 клеток. Из 8 568 исходных вхождений 5 952 лежат отдельно, в 1 302 позициях встречаются по два одинаковых бита, а центральная единица общая для 12 крестов. Получается 7 255 занятых и 242 792 пустых позиции. Все двенадцать исходных копий восстановлены из общей сетки по отметкам об источниках.</p>
+<p>В первой фигуре при N = 32 в одной копии 714 клеток. Из 8 568 исходных вхождений 5 952 лежат отдельно, в 1 302 позициях встречаются по два одинаковых бита, а центральная единица общая для 12 крестов. Получается 7 255 занятых и 242 792 пустых позиции. Все двенадцать исходных копий восстановлены из общей сетки по отметкам об источниках.</p>
 <p>Проверено каждое из 48 преобразований по 250 047 позициям. Всего выполнено 12 002 256 сравнений состояний клеток. Совпадают значения, пустоты и число пересечений в каждой клетке. На каждой из шести наружных граней виден крест из 125 клеток. Две линии по 63 клетки имеют общий центр. В CSV после знака / указана ось деления чётных частей.</p>
 </details>
 <details>
@@ -108,8 +134,10 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 <p>Проверены перестановки трёх осей со всеми знаками. Это 24 поворота, включая исходное положение, и 24 преобразования со сменой ориентации. Для каждого из них проверены 250 047 позиций куба от −31 до +31 по каждой оси. Считается каждая позиция, чьё состояние изменилось.</p>
 <p>Лучшие сборки № 1 и № 64 сохраняют 12 поворотов из 24 и всего 24 преобразования из 48. Все восемь поворотов на 120° и 240° вокруг пространственных диагоналей проходят проверку, как и три поворота на 180° вокруг X, Y и Z. Вместе с исходным положением это 12 совпадений. Поворот на 90° вокруг координатной оси меняет рисунок. Уже в третьем ряду любой сборки две боковые единицы могут лежать только на одной из двух поперечных осей. На соседних направлениях нужные клетки относятся ко второму ряду. Его размах всего ±1, поэтому до координаты 2 он не дотянется.</p>
 </details>
-<footer><a href="cells-12.csv" download>12 крестов · CSV</a><a href="cells.csv" download>6 крестов № 1 · CSV</a><a href="results.json?v=2" download>Все проверки · JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check.cjs">Расчёт</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/mayatnik/excel-cross-cube.md">Четыре креста</a></footer>
+<footer><a href="range.csv" download>Обе фигуры · N от 1 до 256 · CSV</a><a href="cells-12.csv" download>Фигура 1 · N = 32 · CSV</a><a href="cells.csv" download>6 крестов № 1 · CSV</a><a href="results.json?v=2" download>N = 32 · JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check.cjs">Расчёт</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/mayatnik/excel-cross-cube.md">Четыре креста</a></footer>
 </main>
-<script src="viewer.js?v=2"></script>
+<script src="geometry.js?v=4"></script>
+<script src="voxels.js?v=4"></script>
+<script src="viewer.js?v=4"></script>
 </body>
 </html>

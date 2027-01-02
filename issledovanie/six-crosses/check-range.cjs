@@ -43,7 +43,11 @@ const csv32=new Map(fs.readFileSync(path.join(__dirname,'cells-12.csv'),'utf8').
   const [x,y,z,v,list]=line.split(',');
   return [index(+x,+y,+z),[+v,list.split('|').length]];
 }));
+const geometry=require('./geometry.js');
+const stored=process.argv.includes('--viewer')?
+  geometry.table(fs.readFileSync(path.join(__dirname,'range.csv'),'utf8')):null;
 function check(flat){
+  const viewer=stored&&geometry.make(flat,flat?stored.line:stored.cross);
   const generate=rowGenerator(flat?'1Z1Z':'1Z1X');
   const all=[],counts=[0,0],mismatch=ops.map(()=>0);
   let shared=0,visits=0,bound=0,restored=0;
@@ -98,6 +102,19 @@ function check(flat){
       }
     }
     assert(mismatch.every(n=>n===0));
+    // Сверяем буфер, из которого построена 3D-модель, с клетками исходной программы.
+    if(viewer){
+      const points=viewer.view(n,'before',[1,-3,2]);
+      const from=all.length?all.at(-1).occupied:0;
+      assert.equal(points.length,5*(from+cells.size));
+      for(let i=from*5;i<points.length;i+=5){
+        const key=index(points[i],points[i+1],points[i+2]);
+        const cell=cells.get(key);
+        assert(cell&&cell.v===points[i+3]&&cell.count===points[i+4]);
+        cells.delete(key);
+      }
+      assert.equal(cells.size,0);
+    }
     const occupied=counts[0]+counts[1],side=2*n-1;
     bound+=n===1?1:12*w-6-((n&(n-1))===0?12:0);
     assert.equal(visits,restored);
@@ -106,6 +123,16 @@ function check(flat){
     else assert.equal(occupied===bound,n<=4);
     all.push({n,side,occupied,ones:counts[1],zeros:counts[0],empty:side**3-occupied,
       shared,visits,restored,symmetries:mismatch.filter(x=>x===0).length,errors:mismatch.reduce((a,b)=>a+b),bound});
+  }
+  if(viewer){
+    const {transforms}=JSON.parse(fs.readFileSync(path.join(__dirname,'results.json'),'utf8'));
+    assert.equal(transforms.length,48);
+    for(const {axes} of transforms)assert.equal(viewer.view(limit,'diff',axes).length,0);
+    for(const n of [256,1,5,32,97,255]){
+      assert.equal(viewer.view(n,'shared',[1,2,3]).length,5*all[n-1].shared);
+      assert.equal(viewer.view(n,'after',[-2,1,3]).length,5*all[n-1].occupied);
+    }
+    console.log('3D OK',flat?'line':'cross',limit);
   }
   return all;
 }

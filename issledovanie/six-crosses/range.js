@@ -1,20 +1,7 @@
 'use strict';
 const el=id=>document.getElementById(id),query=new URLSearchParams(location.search);
 const num=n=>n.toLocaleString('ru-RU');
-const cache=[new Map(),new Map()];
-function branch(n,line){
-  const map=cache[+line];
-  if(map.has(n))return map.get(n);
-  if(n===1)return [[0,0,1]];
-  const bit=n%2,axis=line?0:bit,child=branch((n-bit)/2,line);
-  const step=1+Math.max(...child.map(p=>p[axis]));
-  const out=[[0,0,bit]];
-  for(const p of child)for(const s of [-1,1]){
-    const q=p.slice();q[axis]+=s*step;out.push(q);
-  }
-  map.set(n,out);
-  return out;
-}
+const {branch}=CrossGeometry;
 // Значения 0 и 1 кодируем как 1 и 2, пустая клетка остаётся равной 0.
 function slice(n,z,line){
   const r=n-1,w=2*n-1,cells=new Uint8Array(w*w);
@@ -76,18 +63,14 @@ function show(){
     ctrl.min=1-n;ctrl.max=n-1;ctrl.value=z;ctrl.disabled=n===1;
   }
   el('size').textContent='Куб '+a.side+'³ · Z = '+z;
+  for(const i of [1,2])el('open'+i).href='./?v=4&arms=12&figure='+i+'&n='+n;
   draw('cross',a,z);draw('line',b,z);
   el('delta').textContent='N = '+n+' · '+(b.occupied===a.occupied?'Сборки совпадают.':'Во второй сборке на '+num(b.occupied-a.occupied)+' больше занятых клеток.')+' В каждой сборке до объединения битов — '+num(a.visits)+'. Расхождений при проверке симметрии — '+(a.errors+b.errors)+'.';
   query.set('n',n);query.set('z',z);
   history.replaceState(null,'','?'+query+location.hash);
 }
 fetch('range.csv?v=1').then(response=>response.text()).then(text=>{
-  const [header,...rows]=text.trim().split(/\r?\n/),names=header.split(',').slice(1);
-  for(const raw of rows){
-    const [mode,...numbers]=raw.split(',');
-    const row=Object.fromEntries(names.map((k,j)=>[k,Number(numbers[j])]));
-    stats[mode][row.n]=row;
-  }
+  Object.assign(stats,CrossGeometry.table(text));
   for(const id of ['n','nr','z','zr']){
     el(id).addEventListener(id.endsWith('r')?'input':'change',event=>{
       if(id[0]==='n')n=clampInt(event.target.value,1,256,n);
