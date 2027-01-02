@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Серп 90 · Наложение лент · Зеркалиус</title>
+<meta name="theme-color" content="#0b1721">
+<link rel="stylesheet" href="study.css?v=1">
+<script defer src="../spiral-sources.js?v=324"></script>
+<script defer src="../spiral-layout.js?v=324"></script>
+<script defer src="../spiral-axis.js?v=324"></script>
+<script defer src="../spiral-edges.js?v=324"></script>
+<script defer src="../spiral-triangles.js?v=324"></script>
+<script defer src="model.js?v=1"></script>
+<script defer src="study.js?v=1"></script>
+</head>
+<body>
+<header><nav><a href="../../Zerkalius-issledovanie.html?v=384#serp-tapes">← Исследования</a>
+<a href="../spiral-1.html?v=324&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл · 52 ленты ↗</a></nav>
+<h1>Серп 90 <span>Наложение лент</span></h1>
+<p>64 строки источника <b>·</b> 4 096 кадров <b>·</b> 4 159 × 32 клетки в каждой ленте</p></header>
+<main>
+<section id="tools" aria-label="Выбор лент и положение второй">
+<div class="bar">
+<label class="first">I <select id="first" aria-label="Первая лента"></select></label>
+<label class="second">II <select id="second" aria-label="Вторая лента"></select></label>
+<span>Сдвиг II</span>
+<label>X <button data-nudge="-1" data-axis="x" aria-label="Влево">−</button><input type="number" id="x" min="-4158" max="4158" value="0" aria-label="Сдвиг по горизонтали"><button data-nudge="1" data-axis="x" aria-label="Вправо">+</button></label>
+<label>Y <button data-nudge="-1" data-axis="y" aria-label="Вверх">−</button><input type="number" id="y" min="-31" max="31" value="0" aria-label="Сдвиг по вертикали"><button data-nudge="1" data-axis="y" aria-label="Вниз">+</button></label>
+<button id="turn" aria-pressed="false">↻ 180°</button><button id="reset">Сбросить</button>
+</div>
+<div class="bar" id="slopes">
+<label>Серп II <button id="minus" aria-label="Предыдущий наклон">−</button><select id="slope" aria-label="Наклон второй ленты"></select><button id="plus" aria-label="Следующий наклон">+</button></label>
+<button id="early" aria-pressed="false">Шаг раньше</button>
+<output id="offset"></output><a href="#scan">Все наклоны ↓</a></div>
+<div class="bar" id="examples"><span>Сравнить</span>
+<button data-pair="0,4">A ↑ и B ↘ ↑</button><button data-pair="0,1">A ↑ и A →</button>
+<button data-pair="0,2">A ↑ и A ↓</button><button data-pair="12,24">Два XOR</button><button data-pair="8,20">Две пары A+B</button>
+<button id="link">Ссылка</button></div>
+</section>
+<section id="field" aria-label="Сравнение">
+<div class="bar" id="scale"><button data-z="0">Вся длина</button><button data-z="1">1:1</button><button data-z="2">×2</button><button data-z="4">×4</button><button data-z="8">×8</button>
+<output id="range"></output><span id="legend">■ 1　<i>■</i> 0　<em>□</em> пусто</span></div>
+<div id="overview" title="Нажмите или тяните для перехода вдоль лент"><canvas></canvas><div></div></div>
+<div id="screens"></div>
+<output id="cell">Наведите на клетку или коснитесь её, чтобы увидеть оба бита и результат.</output>
+</section>
+<section id="counts" aria-live="polite"></section>
+<section id="scan">
+<h2>Все наклоны второй ленты</h2>
+<div class="bar"><span>Максимум единиц</span>
+<button data-by="and">AND</button><button data-by="xor">XOR</button><button data-by="xnor">XNOR</button>
+<button data-by="s">По наклону</button><button id="csv">↓ Все 813 · CSV</button></div>
+<p id="peak"></p>
+<p id="finding">A ↑ и B ↘ ↑ без поворота. На <a href="?v=1&amp;s=16">уровне +4</a> нижняя строка уходит вправо на 124 клетки. Общих единиц становится на 906 больше, чем без наклона. Здесь же достигается максимум XNOR. Среди положительных наклонов следующие два по числу общих единиц — <a href="?v=1&amp;s=48">+12</a> и <a href="?v=1&amp;s=80">+20</a>.</p>
+<canvas id="plot" width="813" height="118" aria-label="Число единиц по наклонам слева направо. Для выбора используйте также таблицу"></canvas>
+<div class="keys"><span>−134½</span><output id="probe">Выберите точку графика</output><span>+134½</span></div>
+<div class="table"><table>
+<thead><tr><th>Серп II</th><th>Шаг раньше</th><th>Сдвиг низа</th><th>Общих</th><th>XOR</th><th>AND</th><th>XNOR</th><th>00</th></tr></thead>
+<tbody id="ranks"></tbody></table></div>
+<div class="bar"><button id="prev">←</button><span id="pages"></span><button id="next">→</button><button id="locate">Мой наклон</button></div>
+<p>В каждом направлении проверены ¼ и все половинные шаги до 134½, включая целые уровни. Для дробных наклонов посчитаны оба положения «Шаг раньше». Вместе с нулём получается 813 вариантов. На уровне 134 сдвиг низа составляет 4 154 клетки. Следующий шаг проходит всю ширину ленты.</p>
+<p>Верхняя строка закреплена. Знак «+» сдвигает нижние строки вправо, «−» влево. Поворот и сдвиги X, Y остаются одинаковыми для всего перебора. Рейтинг сравнивает число единиц. При больших наклонах общая часть уменьшается. Если в ленте два бита, таблица суммирует оба сравнения.</p>
+</section>
+<details><summary>Как читать ленты и проверить результат</summary>
+<p>Для правила 90 взяты 64 строки от вершины, включая промежуточные нули. В спирали 65 × 65 центр имеет координаты (32, 32). A и B движутся навстречу друг другу. После B указана ось отражения, последняя стрелка выбирает сторону спирали.</p>
+<p>В «Слитно» первый треугольник занимает 64 столбца, затем каждый шаг добавляет слева один столбец. Слева кадр 4095, справа начало цикла. Координаты от левого верхнего угла, x от 0 до 4158, y от 0 до 31. Поворот второй ленты идёт вокруг центра (2079, 15½), затем наклон и сдвиг вправо и вниз на X и Y. Отрицательные значения двигают влево и вверх. Поле расширяется по горизонтали. По вертикали видны строки первой ленты, без переноса за край.</p>
+<p>Результат есть только там, где присутствуют оба бита. XOR отмечает 01 и 10, AND отмечает 11, XNOR отмечает 00 и 11. В A+B два бита показаны отдельно. При сравнении с одиночной лентой она участвует в обоих сравнениях.</p>
+<p>Размер клетки меняет только отображение. В режиме «Вся длина» ширина сжата до экрана. В масштабе 1:1 одна клетка занимает один пиксель CSS. При уменьшении смотрите точные значения по координатам.</p>
+</details>
+</main></body></html>

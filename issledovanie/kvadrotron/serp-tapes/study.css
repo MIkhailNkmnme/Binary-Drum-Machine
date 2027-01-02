@@ -1,0 +1,81 @@
+:root{color-scheme:dark;--bg:#0a1620;--ink:#d4e5ef;--muted:#96adbc;--line:#294153;--mint:#90e8ca;--zero:#405561;--label:95px;font:14px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);margin:0;padding:15px clamp(10px,2.3vw,55px) 48px}
+nav,.bar,label,h1,.stat{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{justify-content:space-between;font-size:13px}
+a{color:#75d8ff;text-underline-offset:4px}
+h1{font-size:clamp(19px,2vw,32px);margin:13px 0 0;gap:.5em;letter-spacing:-.03em}
+h1 span{font-weight:440;color:#aec5d4}
+header p{margin:3px 0 15px;color:var(--muted);font-variant-numeric:tabular-nums}
+b{color:var(--mint)}
+button,input,select{font:600 13px system-ui;background:#122735;border:1px solid #36566b;color:var(--ink);padding:5px 10px;min-height:32px;border-radius:3px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#071820}
+button:disabled{opacity:.5}
+input{width:78px;text-align:center;cursor:text;padding:3px}
+#y{width:57px}
+label{flex-wrap:nowrap;gap:3px;font-weight:bold}
+select{color:inherit;min-width:122px}
+.first{color:#57d4ff}.second{color:#ff8da5}
+.bar>span{color:var(--muted);font-size:13px}
+.bar+.bar{margin-top:8px}
+#examples button{min-height:27px;font-size:12px}
+#link{margin-left:auto;color:var(--mint)}
+#field{border-block:1px solid var(--line);margin:13px 0;padding:10px 0}
+#scale button{min-height:26px;padding:3px 10px}
+#range,#cell,.stat,.name{font-variant-numeric:tabular-nums}
+#range,#cell{font-size:13px;color:#acc5d6}
+#legend{margin-left:auto;color:#f3f8fa}
+i,em{font-style:normal}i{color:var(--zero)}em{color:#91aabd}
+#overview{height:32px;border-block:1px solid #3f5b6d;position:relative;touch-action:none;cursor:crosshair;margin:10px 0 9px var(--label)}
+#overview canvas{width:100%;height:100%;display:block;opacity:.8}
+#overview div{position:absolute;inset-block:-2px;border:1px solid #ffdc76;background:#ffdc7618;pointer-events:none;box-shadow:0 0 0 1px #071820}
+.strip{display:grid;grid-template-columns:var(--label) 1fr;align-items:center;margin:6px 0}
+.strip canvas{display:block;width:100%;min-width:0;touch-action:pan-y;cursor:ew-resize;image-rendering:pixelated}
+.strip.fit canvas{image-rendering:auto;cursor:crosshair}
+.name{line-height:1.15;font-weight:750}
+.name small{display:block;color:#acbfcc;font-weight:500;margin-top:3px;font-size:12px}
+#screens{user-select:none}
+#screens h3{font-size:13px;font-weight:600;margin:10px 0 3px;color:var(--mint)}
+#cell{display:block;padding:6px 0 0}
+.stat{gap:6px 22px;font-size:13px;padding:4px 0}
+.stat span{color:#abc0cd}
+.stat strong{margin-left:.45em;color:#fff}
+details{color:#a6bccc;max-width:920px;margin-top:14px}
+summary{color:#85d9ff;cursor:pointer}
+@media(max-width:700px){
+ :root{--label:65px}
+ .bar{gap:5px}
+ .bar>span:not(#legend){display:none}
+ button,select{padding:4px 7px}
+ #legend{display:none}
+ #scale button{padding:4px 6px}
+ #range{font-size:11px}
+ .name{font-size:12px}
+ .name small{font-size:10px}
+ h1{line-height:1.1}
+ nav{font-size:12px}
+ .stat{gap:4px 10px}
+}
+
+#slope{min-width:78px}
+#offset,#scan p,.keys{color:var(--muted);font-size:13px}
+#slopes a{font-size:13px}
+#scan{scroll-margin-top:12px;border-block:1px solid var(--line);padding:12px 0;margin:14px 0}
+h2{margin:0 0 10px;font-size:19px}
+#scan p{margin:10px 0;max-width:990px}
+#scan #peak{color:var(--ink);font-size:15px}
+#peak button{color:var(--mint)}
+#plot{width:100%;height:118px;display:block;cursor:crosshair;background:#10212d}
+.keys{display:flex;justify-content:space-between;margin-bottom:10px}
+.table{overflow:auto;margin-bottom:9px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;padding:3px 10px}
+th{color:var(--muted);font-weight:500}
+tr.active{background:#213948}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td button{min-height:24px;min-width:63px;padding:2px;color:#8fe2ff}
+td.best{color:#ffda72;font-weight:bold}
+#scan #pages{display:inline}
+#csv{margin-left:auto}
+@media(max-width:700px){#csv{margin-left:0}th,td{padding:4px}.keys{font-size:11px}}
