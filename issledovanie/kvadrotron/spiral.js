@@ -2041,12 +2041,14 @@ const kvSpiral=(()=>{
    const history=!!tile?.axis,cols=tile?.cols??2*r;
    let at=tile?.at??step,offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
    const diamond=tile?.alignment==='diamond',last=steps?steps.length-1:0;
+   const parity=tile?.parity,origin=tile?.first??0,linear=steps&&!diamond&&!parity;
    for(let y=top;y<bottom;y++){
-    const first=tile?(tile.first??0)+SpiralTriangles.stripShift(r,y,tile.alignment):0;
-    const edge=steps&&!diamond?r-1-y-first:0;
-    const end=steps&&!diamond?Math.min(right,edge+(tile.added||steps.length+2*y+1)):right;
+    const shift=tile?SpiralTriangles.stripShift(r,y,tile.alignment):0;
+    const edge=linear?r-1-y-origin-shift:0;
+    const end=linear?Math.min(right,edge+(tile.added||steps.length+2*y+1)):right;
     for(let x=Math.max(left,edge);x<end;x++){
-     let tx=x+first;
+     // Undo the block order before looking up the source cell and its frame.
+     let tx=(parity?SpiralTriangles.originalColumn(x+origin,2*r+last):x+origin)+shift;
      const ty=diamond?y+SpiralTriangles.columnLift(r,tx,last):y;
      if(steps){
       const age=SpiralTriangles.stripAge(r,tx,ty,last);
@@ -2242,7 +2244,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','314');params.set('grid',cellGrid?'1':'0');
+  params.set('v','315');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');

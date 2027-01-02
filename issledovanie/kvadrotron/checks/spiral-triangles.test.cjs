@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,groupedColumn,originalColumn,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -237,6 +237,33 @@ test('Обычные треугольники · три выравнивания
     }
    }
    assert.equal(filled,r*(r+1));
+  }
+ }
+});
+
+test('Нечёт / Чёт · порядок столбцов и обратный переход из любого места ленты',()=>{
+ for(const width of [1,2,3,4,7,61,1024,1025]){
+  const cols=Array.from({length:width},(_,i)=>i);
+  const order=cols.filter(i=>i%2===0).concat(cols.filter(i=>i%2===1));
+  assert.deepEqual(cols.map(i=>originalColumn(i,width)),order);
+  assert.deepEqual(order.map(i=>groupedColumn(i,width)),cols);
+ }
+});
+
+test('Нечёт / Чёт · все сектора и выравнивания переносят целые клетки с их цветами',()=>{
+ const side=13,r=(side-1)/2;
+ for(const map of positions(side))for(const alignment of ['','left','right','diamond']){
+  for(const [sx,sy] of [[1,1],[2,1],[2,2]]){
+   const source=Uint32Array.from({length:side*side*sx*sy},(_,i)=>i+1);
+   const w=2*r*sx,normal=new Uint32Array(w*r*sy),grouped=new Uint32Array(normal.length);
+   copy(source,normal,map,side,sx,sy,null,alignment);
+   copy(source,grouped,map,side,sx,sy,null,alignment,true);
+   for(let row=0;row<normal.length;row+=w){
+    let dest=row;
+    for(const start of [0,sx])for(let offset=start;offset<w;offset+=2*sx){
+     for(let i=0;i<sx;i++)assert.equal(grouped[dest++],normal[row+offset+i]);
+    }
+   }
   }
  }
 });
