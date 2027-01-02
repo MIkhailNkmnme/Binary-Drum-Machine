@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy}=require('../spiral-triangles.js');
+const {positions,copy,address,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -45,5 +45,38 @@ test('4△ · при повороте сектора A+B и +Δ порядок �
     assert.equal(tile[y*4+i*2+x],pixels[row*6+2*(p%3)+x]);
    }
   }
+ }
+});
+
+test('Увеличение · номера клеток совпадают с обзором во всех четырёх направлениях',()=>{
+ for(const side of [3,5,17,91,363]){
+  const r=(side-1)/2,src=Uint32Array.from({length:side*side},(_,i)=>i+1);
+  for(const part of positions(side)){
+   const pixels=new Uint32Array(2*r*r);
+   copy(src,pixels,part,side,1,1);
+   for(let y=0;y<r;y++)for(let x=0;x<2*r;x++){
+    assert.equal(address(part,r,x,y),pixels[y*2*r+x]-1);
+   }
+  }
+ }
+});
+
+test('История · реальный порядок, переход через ноль, возврат, пропуск и смена построения',()=>{
+ const {frames,record}=trail();
+ record('A',1,8,2);assert.deepEqual(frames,[1,7,5,3]);
+ record('A',1,8,2);record('A',3,8,2);record('A',1,8,2);record('A',6,8,2);
+ assert.deepEqual(frames,[6,1,3,1,7,5,3]);
+ record('B',0,5,1);assert.deepEqual(frames,[0,4,3,2,1]);
+ for(let i=0;i<500;i++)record('B',i%5,5,1);
+ assert.equal(frames.length,256);assert.equal(frames[0],4);
+});
+
+test('История · одна строка на сектор каждой оси B, у A нет дублей',()=>{
+ const axes=['diag','anti','h','v'];
+ const rows=tracks([{},1,2,3,4],axes);
+ assert.equal(rows.length,52);
+ assert.deepEqual(rows.filter(t=>t.id===1).map(t=>t.q),[0,1,2,3]);
+ for(const axis of axes)for(const id of [2,3,4]){
+  assert.deepEqual(rows.filter(t=>t.id===id&&t.axis===axis).map(t=>t.q),[0,1,2,3]);
  }
 });

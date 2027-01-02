@@ -258,6 +258,7 @@ const kvSpiral=(()=>{
   schedule();
  }
  const hasPairBit=(a,b)=>a>=0&&b>=0&&bits[a]!==bits[b];
+ let historySource,axisMaps;
  function build(n,at,action=at===undefined?'seek':'hold'){
   if(at===undefined){
    pendulum.stopAll();pendLimit=source==='pend'&&n<bits.length?n:undefined;
@@ -274,6 +275,10 @@ const kvSpiral=(()=>{
   const hint='Сохранить квадрат · '+squareSide+' × '+squareSide+' · После заполнения продолжать с места №0';
   setViewHint(squareButton,hint);
   slots=new Int32Array(side*side).fill(-1);positions=KvSearchSource.squarePath(side);
+  if(!historySource||historySource.bits!==bits||historySource.n!==n||historySource.side!==side||historySource.motion!==motion||historySource.rows!==rowByBit){
+   historySource={bits,n,side,motion,rows:rowByBit};
+   axisMaps=null;
+  }
   reflect=SpiralAxis.map(side,bAxis.id);
   arrivals=SpiralArrivals.path(positions,layout.capacity,side,reflect,count);
   mirroredPath=null;sourcePaths={};
@@ -296,6 +301,8 @@ const kvSpiral=(()=>{
    const target=action==='turn'?(focused===alternate?alternate+1:alternate):alternate+step%2;
    if(target!==focused)switchPane(target);
   }
+  if(historySource.motion!==motion)historySource={...historySource,motion};
+  if(dialog.open)triangles.log.record(historySource,step,count,stride());
   slider.value=frame.value=step;
   syncTrack();
   outputs.offsets.textContent='A '+(motion==='both'&&step?'−'+step:'0')+' · B +'+step+' бит';
@@ -362,6 +369,7 @@ const kvSpiral=(()=>{
  fields[0].section.id='sp-source-pane';
  let sourceHidden=new URLSearchParams(location.search).get('sourceHidden')==='1';
  function foldSource(hide,grid=''){
+  if(triangles.only&&!hide&&!grid)triangles.showSquares();
   if(wide)setWide('');
   sourceHidden=hide;
   const url=new URL(location.href);
@@ -369,7 +377,10 @@ const kvSpiral=(()=>{
   history.replaceState(history.state,'',url);
   focus(-1,true,grid);
  }
- sourceFold.onclick=e=>e.shiftKey?selectWindow('source'):foldSource(!fields[0].section.hidden,homeGrid);
+ sourceFold.onclick=e=>{
+  if(triangles.only){triangles.showSquares();foldSource(false,homeGrid);return}
+  if(e.shiftKey)selectWindow('source');else foldSource(!fields[0].section.hidden,homeGrid);
+ };
  const singleBar=dialog.querySelector('#sp-single');
  const currentPane=byId('sp-current-pane'),miniPane=byId('sp-mini-pane');
  const shortNames=['Исх','A','B','A+B','XOR','+⊕','+Δ'];
@@ -392,7 +403,7 @@ const kvSpiral=(()=>{
  function syncSingle(){
   const selected=fields[focused];
   syncKeys();
-  const many={sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
+  const many=triangles.timeline?'История △':triangles.only?(gridMode==='six'?'6 рядов':gridMode?'5 рядов':'4 ряда'):{sides:'8 + 4 + 8',sides64:'32 + 4 + 32',sides128:'64 + 4 + 64'}[wide]||
    (gridMode==='six'?'6 · +Δ XOR ×2':gridMode?'5 · +Δ ×2':wide==='four'||sourceHidden?'4 окна':'5 окон');
   const caption=assembly.active()?'Сборка':focused===0?'Источник':selected?.title||many;
   const tint=!assembly.active()&&selected?selected.tint:'#a0e6ff';
@@ -509,6 +520,14 @@ const kvSpiral=(()=>{
    params.set('alternate','1');
   }else params.delete('alternate');
  }
+ function syncSourceFold(i,hideSource){
+  const collapsed=triangles.only||hideSource||i>0;
+  sourceFold.textContent=collapsed?'▶ Исх':'◀ Исх';
+  sourceFold.setAttribute('aria-expanded',String(!collapsed));
+  sourceFold.setAttribute('aria-pressed',String(i===0));
+  sourceFold.setAttribute('aria-label',collapsed?(homeGrid?'Показать источник рядом с полями':'Показать источник и четыре спирали'):'Свернуть источник');
+  setViewHint(sourceFold,sourceFold.getAttribute('aria-label')+' · Shift + щелчок открывает один источник');
+ }
  function focus(i,update=true,grid='',cycle=false){
   alternate=cycle&&i>=1&&i<=4?(i<=2?1:3):0;
   bar.toggleAttribute('data-alternating',!!alternate);
@@ -534,12 +553,7 @@ const kvSpiral=(()=>{
   const selectedView=gridMode||wide||(i>0?viewNames[i]:four?'four':'');
   for(const button of wideButtons)button.setAttribute('aria-pressed',String(selectedView===button.dataset.wide));
   const hideSource=four||!!gridMode&&sourceHidden;
-  const collapsed=hideSource||i>0;
-  sourceFold.textContent=collapsed?'▶ Исх':'◀ Исх';
-  sourceFold.setAttribute('aria-expanded',String(!collapsed));
-  sourceFold.setAttribute('aria-pressed',String(i===0));
-  sourceFold.setAttribute('aria-label',collapsed?(homeGrid?'Показать источник рядом с полями':'Показать источник и четыре спирали'):'Свернуть источник');
-  setViewHint(sourceFold,sourceFold.getAttribute('aria-label')+' · Shift + щелчок открывает один источник');
+  syncSourceFold(i,hideSource);
   fields.forEach(({section,canvas},k)=>{
    section.hidden=i===-1?k===tripleIndex||(k===deltaIndex&&!gridMode)||
     (k===largeXorIndex&&gridMode!=='six')||(hideSource&&k===0):k!==i;
@@ -550,8 +564,10 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
- const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),on=>{
-  if(on&&focused===0)showAll();
+ const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),on=>{
+  if(on&&focused===0)focus(-1);
+  if(on)hover=null;
+  if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden)}
   schedule();
  });
  const details=mountSpiralInfo(view,byId('sp-details'));
@@ -888,7 +904,7 @@ const kvSpiral=(()=>{
  });
  get('wide-native').onclick=native;
  get('wide-exit').onclick=()=>{if(screenMode)leaveScreenMode();setWide('')};
- get('wide-fit').onclick=()=>setPitch(0,true);
+ get('wide-fit').onclick=()=>triangles.only?triangles.sheet.reset():setPitch(0,true);
  document.addEventListener('fullscreenchange',()=>{
   const active=document.fullscreenElement===view;
   get('wide-native').hidden=active||!document.fullscreenEnabled;
@@ -936,6 +952,7 @@ const kvSpiral=(()=>{
  // Read only the visible raster of the selected pane, including search and phase overlays.
  const lensButton=get('lens');
  function canvasAt(x,y){
+  if(triangles.only)return triangles.sheet.canvas;
   let nearest=null,distance=Infinity;
   for(const {section,canvas} of fields){
    if(section.hidden)continue;
@@ -992,7 +1009,7 @@ const kvSpiral=(()=>{
   }
  }
  const optics=window.HubOptics({
-  host:view,canvas:fields[1].canvas,secondary:'.sp-panes section',
+  host:view,canvas:fields[1].canvas,secondary:'.sp-panes section,.sp-triangle-sheet',
   phaseCanvasAt:canvasAt,filterLensPixels,singleLens:true,redraw:schedule,
   sizeKey:key+':lens-size',digitMinScale:Infinity
  });
@@ -1000,7 +1017,7 @@ const kvSpiral=(()=>{
   if(!open&&blink.mode==='lens')blink.stop();
   lensButton.setAttribute('aria-pressed',String(open));
   if(open){
-   const anchor=lensButton.getBoundingClientRect(),source=activeField().canvas.getBoundingClientRect();
+   const anchor=lensButton.getBoundingClientRect(),source=(triangles.only?triangles.sheet.canvas:activeField().canvas).getBoundingClientRect();
    const radius=Math.min(optics.capture().diameter,innerWidth,innerHeight)/2;
    const cx=anchor.left>innerWidth/2?anchor.left-6-radius:anchor.right+6+radius;
    const within=(p,span)=>Math.max(radius,Math.min(span-radius,p))/span;
@@ -1061,7 +1078,8 @@ const kvSpiral=(()=>{
   schedule();
  }
  function syncScale(){
-  const f=activeField(),u=f.u;
+  const sheet=triangles.only?triangles.sheet:null;
+  const u=sheet?sheet.box?.u||1:activeField().u;
   // Display the actual pixel pitch. Formatting never changes the cell grid.
   const caption=Number.isInteger(u)?(u>1?'+':'')+u:
    u<.01?'<0,01':u<1&&u>.995?'<1':u.toFixed(u<10?2:1).replace('.',',');
@@ -1073,8 +1091,10 @@ const kvSpiral=(()=>{
   if(zenScale.textContent!==caption)zenScale.textContent=caption;
   const canPan=fields.some(f=>!f.section.hidden&&f.u>rawFit(f));
   panes.classList.toggle('zoomed',canPan);
-  get('smaller').disabled=overview||u<=1;
-  get('larger').disabled=u>=96;
+  const all=sheet ? !sheet.pitch : overview;
+  for(const b of [get('overview'),zenScale])if(b.getAttribute('aria-pressed')!==String(all))b.setAttribute('aria-pressed',String(all));
+  get('smaller').disabled=sheet?(!sheet.box||u<=Math.min(.125,sheet.box.fit)):overview||u<=1;
+  get('larger').disabled=u>=96||!!sheet&&!sheet.box;
  }
  const scaleFactor=f=>gridMode&&(f.delta||f.largeXor)?2:1;
  function resizeAt(f,next,anchor,point){
@@ -1105,6 +1125,7 @@ const kvSpiral=(()=>{
   resizeAt(f,next*factor,anchor,point);
  }
  function zoomBy(delta){
+  if(triangles.only){triangles.sheet.zoom(delta);return}
   const f=activeField();
   magnify(f,delta,[f.W/2,f.H/2]);
  }
@@ -1112,8 +1133,8 @@ const kvSpiral=(()=>{
   const rect=f.canvas.getBoundingClientRect();
   return [(e.clientX-rect.left)*f.W/rect.width,(e.clientY-rect.top)*f.H/rect.height];
  }
- get('fit').onclick=()=>setPitch(0);
- get('overview').onclick=zenScale.onclick=()=>setPitch(0,!overview);
+ get('fit').onclick=()=>triangles.only?triangles.sheet.reset(true):setPitch(0);
+ get('overview').onclick=zenScale.onclick=()=>triangles.only?triangles.sheet.reset():setPitch(0,!overview);
  const digitButton=get('digits');
  let cellDigits=true;
  function setDigits(enabled,persist=false){
@@ -1573,7 +1594,9 @@ const kvSpiral=(()=>{
   if(field.tile||field.corners||field.rx!==undefined){
    if(field.x+x*u>=field.W||field.y+y*u>=field.H||field.x+(x+1)*u<=0||field.y+(y+1)*u<=0)return;
   }
-  if(field.sectors&&(field.sectors&SpiralLayout.sector(x,y,field.canvas?side:field.cols,field.canvas?side:field.rows))){
+  if(field.part)original=field.original;
+  const at=field.at??step;
+  if(field.sectors&&(field.part||field.sectors&SpiralLayout.sector(x,y,field.canvas?side:field.cols,field.canvas?side:field.rows))){
    const map=field.swap;
    color=map.get(color)??color;right=map.get(right)??right;
    third=map.get(third)??third;fourth=map.get(fourth)??fourth;
@@ -1588,7 +1611,7 @@ const kvSpiral=(()=>{
     // Move whole columns only at paint time. Bits, flags and arrows keep their input identity.
     const px=l+((i^swapped)&1?half+split/2:gap),py=t+(i>1?half+split/2:gap);
     if(i>=2&&text.length===2&&text[i-2]!=='·'){
-     const direction=arrivals.code(original,i-2,motion,step);
+     const direction=(field.axis?.path||arrivals).code(original,i-2,motion,at);
      if(direction){
       SpiralArrivals.paint(ctx,px,py,size,i-2,direction);
       continue;
@@ -1616,9 +1639,9 @@ const kvSpiral=(()=>{
   }else{
    ctx.fillStyle=color;ctx.fillRect(l+gap,t+gap,u-gap*2,u-gap*2);
   }
-  if(arrows&&field.flow&&step&&u>=6){
-   const channel=field.flow-1;
-   SpiralArrivals.overlay(ctx,l,t,u,channel,arrivals.code(original,channel,motion,step),arrivals.departure(original,channel,motion,step));
+  if(arrows&&field.flow&&at&&u>=6){
+   const channel=field.flow-1,path=field.axis?.path||arrivals;
+   SpiralArrivals.overlay(ctx,l,t,u,channel,path.code(original,channel,motion,at),path.departure(original,channel,motion,at));
   }
   if(cellDigits&&u>=(text.length>1?12:9)){
    ctx.fillStyle=outline?color:darkInk.has(color)?'#fff':'#061422';
@@ -1646,7 +1669,7 @@ const kvSpiral=(()=>{
   const lowerA=inputTone(i,referenceBit(a,mask>>1),false,flip);
   const lowerB=inputTone(j,referenceBit(b,mask&1),true,flip);
   if(field.dense){
-   const stride=2*side,p=2*(y*stride+x),pa=p+Number(swapped),pb=p+Number(!swapped);
+   const stride=field.pixelWidth||2*side,p=2*(y*stride+x),pa=p+Number(swapped),pb=p+Number(!swapped);
    if(i>=0){field.pixels[pa]=rgba[topA];field.pixels[pa+stride]=rgba[lowerA]}
    if(j>=0){field.pixels[pb]=rgba[topB];field.pixels[pb+stride]=rgba[lowerB]}
    return;
@@ -1848,8 +1871,8 @@ const kvSpiral=(()=>{
  }
  gridButton.onclick=()=>setCellGrid(!cellGrid,true);
  const baseline=()=>compare==='zero'?0:mod(step-1,count);
- function changeMask(i,j,ref){
-  const delta=step-ref;
+ function changeMask(i,j,ref,at=step){
+  const delta=at-ref;
   const a=i>=0&&motion==='both'&&bits[i]!==bits[mod(i-delta,count)];
   const b=j>=0&&bits[j]!==bits[mod(j+delta,count)];
   return (a?2:0)|(b?1:0);
@@ -1890,6 +1913,19 @@ const kvSpiral=(()=>{
   }
  }
  let statsKey='';
+ function historyScene(colors,flip){
+  if(!axisMaps){
+   axisMaps=['diag','anti','h','v'].map(id=>({
+    id,sign:SpiralAxis.get(id).sign,map:SpiralAxis.map(side,id)
+   }));
+  }
+  if(arrows||!fields[3].section.hidden)for(const axis of axisMaps){
+   axis.path??=SpiralArrivals.path(positions,layout.capacity,side,axis.map,count);
+  }
+  triangles.log.record(historySource,step,count,stride());
+  return {source:historySource,colors,axes:axisMaps,selected:bAxis.id,
+   style:[flip,compare,emptyAB,rowColors,sourceOrder,pairMasks.ab,pairMasks.xor,blink.sectors].join('/')};
+ }
  function render(){
   // The modal and its 2D inset share this transport and its exact frame.
   // Do not repaint the covered workspaces on every 3D tick.
@@ -1897,9 +1933,9 @@ const kvSpiral=(()=>{
   strobe.frame(step);
   const flip=strobe.mono,ink=strobe.rgb?negative:palette,rgba=strobe.rgb?negativePixels:normalPixels;
   const src=fields[0],xor=fields[4],triple=fields[tripleIndex],delta=fields[deltaIndex];
-  const showDelta=!delta.section.hidden,deltaRef=baseline();
+  const showDelta=!delta.section.hidden;
   const showTriple=!triple.section.hidden;
-  if(!assembly.active()&&!src.section.hidden){
+  if(!assembly.active()&&!triangles.only&&!src.section.hidden){
    prepare(src,width,rows.length);
    rows.forEach((row,y)=>{
     if(!src.dense&&(src.y+y*src.u>=src.H||src.y+(y+1)*src.u<=0))return;
@@ -1919,9 +1955,17 @@ const kvSpiral=(()=>{
   const targets=fields.map(f=>f.section.hidden?null:f);
   const visible=fields.slice(1).filter(f=>!f.section.hidden);
   const xorViews=visible.filter(f=>f===xor||f.largeXor);
-  if(!assembly.active())for(const f of visible)prepare(f,side,side);
+  if(!assembly.active())for(const f of visible){
+   if(!triangles.only){prepare(f,side,side);continue}
+   const id=fields.indexOf(f);
+   f.sectors=id<=4?blink.sectors:0;
+   if(f.sectors){
+    f.swap=swapPalette(id,ink,true);
+    f.triangleSwap=swapPalette(id,rgba,false);
+   }
+  }
   // Статистика всегда по всему потоку, при панорамировании не меняется.
-  const splitChanges=showDelta||xorViews.some(f=>!f.dense);
+  const splitChanges=showDelta||xorViews.some(f=>triangles.only||!f.dense);
   const key=count+'-'+motion+'-'+step+'-'+compare+'-'+showTriple+'-'+splitChanges;
   if(compare!=='off')syncChangeKey(ink,flip);
   if(statsKey!==key){
@@ -1961,22 +2005,29 @@ const kvSpiral=(()=>{
    return;
   }
   let x0=side,y0=side,x1=0,y1=0;
-  for(const f of visible){
+  if(!triangles.only)for(const f of visible){
    if(f.dense||f.corners||f.branches){x0=y0=0;x1=y1=side;break}
    x0=Math.max(0,Math.min(x0,Math.floor(-f.x/f.u)));
    y0=Math.max(0,Math.min(y0,Math.floor(-f.y/f.u)));
    x1=Math.min(side,Math.max(x1,Math.ceil((f.W-f.x)/f.u)));
    y1=Math.min(side,Math.max(y1,Math.ceil((f.H-f.y)/f.u)));
   }
-  function paintSquares(dest,left,top,right,bottom){
+  function paintSquares(dest,left,top,right,bottom,tile){
    const [,A,B,both,xor,triple,delta,largeXor]=dest;
    const xorViews=[xor,largeXor].filter(Boolean);
+   const r=(side-1)/2,at=tile?.at??step,mirror=tile?.axis?.map||reflect;
+   const offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
+   const history=!!tile?.axis;
    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
-    const k=y*side+x;
-    const i=indexA(k),j=indexB(k);
+    const p=tile?SpiralTriangles.address(tile.part,r,x,y):y*side+x;
+    if(p<0)continue;
+    if(tile)tile.original=p;
+    const k=history?y*2*r+x:p;
+    const a=slots[p],b=slots[mirror(p)];
+    const i=a<0?-1:mod(a+offset,count),j=b<0?-1:mod(b-at,count);
     if(i<0&&j<0)continue;
     const u=bits[i],v=bits[j];
-    const mask=changes?changes[k]:splitChanges?changeMask(i,j,deltaRef):0;
+    const mask=changes&&!history?changes[p]:changes||splitChanges?changeMask(i,j,ref,at):0;
     const ca=rowColors&&i>=0?rowPaint.tone(i,u,flip):0;
     const cb=rowColors&&j>=0?rowPaint.tone(j,v,flip):0;
     if(i>=0&&A){
@@ -2024,9 +2075,13 @@ const kvSpiral=(()=>{
     }
    }
   }
-  paintSquares(targets,x0,y0,x1,y1);
-  triangles.draw(targets,side,paintSquares);
+  if(!triangles.only)paintSquares(targets,x0,y0,x1,y1);
+  triangles.draw(targets,side,paintSquares,triangles.timeline?historyScene(rgba,flip):null);
   syncScale();
+  if(triangles.only){
+   if(optics.lensVisible)optics.refresh();
+   return;
+  }
   for(const field of fields)flush(field);
   inspector.project(visible);
   enclosures.render(fields,slots,enclosureKey(),!emptyAB,false,step);
@@ -2147,7 +2202,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','305');params.set('grid',cellGrid?'1':'0');
+  params.set('v','306');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
@@ -2247,7 +2302,7 @@ const kvSpiral=(()=>{
   setOrder(params.get('order')==='source');
   setArrows(params.get('arrows')==='1');
   setCompare(params.get('compare'),false);
-  triangles.set(params.get('triangles')==='1');
+  triangles.set(params.get('triangles'),params);
   enclosures.load(params);
   setPitch(0,params.get('overview')==='1');
   const requested=(params.get('levels')||'').split(',').map(Number);
@@ -2258,6 +2313,7 @@ const kvSpiral=(()=>{
   const selected=viewNames.indexOf(params.get('pane'));
   if(!wide&&selected>=0)focus(selected,false,'',params.get('alternate')==='1');
   else if(!wide&&isExpandedGrid(params.get('pane')))focus(-1,false,params.get('pane'));
+  if(triangles.only&&focused===0)focus(-1,false);
   assembly.load(params,side);
   const initialPitch=Number(params.get('pitch'));
   if(!restoring&&Number.isInteger(initialPitch)&&initialPitch>=1&&initialPitch<=96){
@@ -2334,6 +2390,7 @@ const kvSpiral=(()=>{
     readSource('pend',rowsCount);move(previous);save();
    }
    if(fields[0].section.hidden)showAll();
+   if(triangles.only)triangles.showSquares();
    pendulum.expand();return;
   }
   if(kind===source)return
@@ -2437,7 +2494,7 @@ const kvSpiral=(()=>{
    }
    if(e.code==='KeyL'&&!assembly.active()){e.preventDefault();if(!e.repeat)lensButton.click();return}
    if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)setCompare(compare==='off'?'prev':compare==='prev'?'zero':'off');return}
-   if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)setPitch(0,!overview);return}
+   if(e.code==='KeyO'){e.preventDefault();if(!e.repeat)get('overview').click();return}
    if(layoutKeys[e.code]){
     e.preventDefault();if(!e.repeat)toggleSides(layoutKeys[e.code]);return;
    }
