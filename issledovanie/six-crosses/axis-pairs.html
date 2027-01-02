@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пары внутри трёх осей · Зеркалиус</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#e5f4f6;--teal:#70ead8;--amber:#ffd281;--line:#2a4859;--muted:#a2bbc8}
+body{margin:auto;width:min(960px,93%);background:#07141d;color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding-bottom:4em}
+a{color:var(--teal);text-underline-offset:4px}
+nav,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{justify-content:space-between;font-size:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(27px,5vw,40px);line-height:1.12;letter-spacing:-.035em;margin:.65em 0 .25em}
+h2{font-size:21px;margin:0 0 .45em}p{margin:.5em 0}
+section{padding:16px 0;border-bottom:1px solid var(--line)}
+code,output,input,.matrix,textarea{font:600 17px/1.5 Consolas,monospace}
+input,textarea,select,button,.file{background:#0e2532;color:var(--ink);border:1px solid #54829a;border-radius:0;height:40px;padding:0 9px}
+select,button,.file{cursor:pointer;font:inherit}
+button:hover,.file:hover{border-color:var(--teal)}
+.file{display:flex;align-items:center}
+:focus-visible{outline:2px solid var(--teal)}
+#n{width:80px}
+input[type=range]{min-width:115px;flex:1;padding:0;accent-color:var(--teal)}
+textarea{display:block;margin:.6em 0;width:100%;height:82px;resize:vertical;padding:8px;overflow-wrap:anywhere}
+label{display:flex;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:.8em 0}
+.grid div{padding:10px 12px;background:#0e2330;color:var(--muted);font-size:14px}
+output{display:block;color:var(--teal);font-size:22px}
+small{display:block;font-size:14px;color:var(--muted)}
+strong,code{color:var(--amber)}
+[role=alert],.bad{color:#ff9aaa}
+.good{color:var(--teal)}
+.matrix{overflow:auto;font-size:15px;text-align:center}
+table{width:100%;border-spacing:3px}
+td,th{padding:4px;min-width:48px;white-space:nowrap}
+td{background:#112936;color:#a5bbc4}
+th{font-weight:normal;color:var(--muted)}
+td b{color:var(--teal)}td i{color:var(--amber);font-style:normal}
+@media(max-width:680px){.grid{grid-template-columns:1fr 1fr}.row{gap:8px}.grid div{padding:8px}#bar{min-width:50%}}
+</style>
+</head>
+<body>
+<nav><a href="minimum.html?v=2">← Минимум одного луча</a><span>Зеркалиус · 0.001</span><a href="axis-pairs.csv" download>Все 256 проверок ↓ CSV</a></nav>
+<main>
+<h1>Данные в пустотах трёх осей</h1>
+<p>Запишите сообщение в четвёртую фигуру. Пара <code>10</code> хранит ноль, <code>01</code> хранит единицу. Первым читаем минусовой луч, вторым — плюсовой.</p>
+<section>
+<div class="row">
+<label>N <input id="n" value="256" type="number" min="1" max="256"></label>
+<input id="bar" aria-label="Номер построения" type="range" min="1" max="256" value="256">
+<a id="space">Исходный куб в 3D ↗</a>
+</div>
+<div class="grid">
+<div>На каждой оси, пар<output id="per"></output></div>
+<div>Свободных клеток<output id="cells"></output></div>
+<div>Вместимость, бит<output id="total"></output></div>
+<div>Полных байтов<output id="bytes"></output></div>
+</div>
+<small id="bounds"></small>
+</section>
+<section>
+<div class="row">
+<label>Сообщение <select id="mode"><option value="bits">Биты</option><option value="text">Текст UTF-8</option></select></label>
+<button id="fill" type="button">Заполнить все пары</button>
+<button id="clear" type="button">Очистить</button>
+</div>
+<textarea id="message" aria-label="Сообщение для записи" spellcheck="false" autocomplete="off"></textarea>
+<p id="status" aria-live="polite"></p>
+<div class="row">
+<a id="download" download>Скачать три оси ↓ TXT</a>
+<label class="file" for="file" tabindex="0">Открыть три оси</label><input type="file" id="file" accept=".txt,text/plain" hidden>
+<a id="ray" download>Исходный луч ↓ TXT</a>
+</div>
+<p id="error" role="alert"></p>
+<small>При изменении N сообщение остаётся в поле и записывается заново. Если места мало, запись приостанавливается без обрезки. Файл содержит только три оси. После открытия данные показаны в битах. Для текста выберите UTF-8.</small>
+</section>
+<section>
+<h2>Противоположные клетки</h2>
+<div class="matrix" id="matrix"></div>
+<small id="caption"></small>
+</section>
+<section>
+<h2>Как отделить сообщение от фигуры</h2>
+<p>Центр имеет координаты (0, 0, 0). На расстоянии d от него проверяем клетки −d и +d сначала на X, затем на Y и Z. Равные биты 00 и 11 принадлежат исходной фигуре. Разные биты дают один бит сообщения, после чтения обе клетки снова становятся пустыми. Две точки обозначают неиспользованную пару. Центр всегда оставляем на месте.</p>
+<p>Запись идёт по возрастанию d в границах исходного куба, включая грани. Для каждой пары доступны две ориентации, поэтому при полном заполнении K пар дают ровно K независимых битов. Порядок осей и направление каждого луча должны быть известны. Перестановка 01 и 10 меняет сообщение и сама по себе не обнаруживается.</p>
+<p>Файл содержит строки X, Y, Z от −R до +R. После извлечения данных три исходные оси должны совпасть. По одному очищенному лучу восстанавливаем N и четыре фигуры. Затем проверяем положение каждой пустоты. При полной записи геометрия занятых позиций сохраняет симметрию куба, значения на противоположных концах пар различаются.</p>
+<h2>Проверка при N от 1 до 256</h2>
+<p>Три оси считаны из исходной модели. Для каждого N проверено заполнение до предела и обратное извлечение. Проверены 7 572 записи и 270 661 516 занятых клеток четырёх фигур по координатам и значениям. Расхождений нет. При N = 256 в 26 496 пустых клетках помещается 13 248 бит, или 1 656 байт. В 96 переходах к следующему N построение занимает ранее свободные позиции. В девяти из них общая вместимость уменьшается на три бита.</p>
+<p><a href="axis-pairs.js?v=1">Запись и чтение</a> · <a href="check-axis-pairs.cjs">Проверка пар</a> · <a href="check-reversible.cjs">Сверка четырёх фигур</a></p>
+</section>
+</main>
+<script src="reversible.js?v=2"></script>
+<script src="minimum.js?v=1"></script>
+<script src="axis-pairs.js?v=1"></script>
+<script src="axis-pairs-view.js?v=1"></script>
+</body>
+</html>

@@ -36,7 +36,7 @@ strong,code{color:var(--amber)}
 </style>
 </head>
 <body>
-<nav><a href="./?v=12&amp;arms=12&amp;figure=4&amp;merge=1#ray">← Четыре фигуры</a><span>Зеркалиус · 0.001</span><a href="minimum.csv" download>Все 256 проверок ↓ CSV</a></nav>
+<nav><a href="./?v=12&amp;arms=12&amp;figure=4&amp;merge=1#ray">← Четыре фигуры</a><span>Зеркалиус · 0.002</span><a href="minimum.csv" download>Все 256 проверок ↓ CSV</a></nav>
 <main>
 <h1>Сколько битов оставить от луча?</h1>
 <p>Для четырёх фигур хватает <strong>до 8 выбранных битов</strong>. Правила построения известны, N от 1 до 256 определяем по коду. Границы записи известны.</p>
@@ -63,6 +63,7 @@ strong,code{color:var(--amber)}
 </div>
 </section>
 <section>
+<p><a href="axis-pairs.html?v=1" id="inside">Записать данные внутри пустот на осях X, Y, Z ↗</a></p>
 <h2>Незеркальные пары за границей куба</h2>
 <label>Биты на +Z <input id="payload" value="1101" maxlength="8" autocomplete="off" spellcheck="false"></label>
 <div class="bits" id="pairs"></div>
@@ -124,7 +125,8 @@ function render(source){
     $('part').textContent=fragments[n-1];$('offset').textContent=bits.indexOf(fragments[n-1]);
     $('space').href='space.html?v=1&mode=4&n='+n;
     $('download').href='data:text/plain,'+bits;$('download').download='ray-'+n+'.txt';
-    history.replaceState(null,'','?v=1&n='+n);
+    $('inside').href='axis-pairs.html?v=1&n='+n;
+    history.replaceState(null,'','?v=2&n='+n);
   }catch(err){$('error').textContent=err.message;$('result').hidden=true;radius=undefined}
   pairs();
 }
