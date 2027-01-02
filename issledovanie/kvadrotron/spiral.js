@@ -2082,6 +2082,18 @@ const kvSpiral=(()=>{
      const a=slots[p],b=slots[mirror(p)];
      const i=a<0?-1:mod(a+offset,count),j=b<0?-1:mod(b-at,count);
      if(i<0&&j<0)continue;
+     // Store the raw bits independently of the current ink, strobe and zoom.
+     // High two bits mark the channels present, low two bits hold their values.
+     if(tile?.codes){
+      const a=Number(bits[i]==='1'),b=Number(bits[j]==='1');
+      const at=y*tile.codes.width+x+tile.codes.start;
+      if(A&&i>=0)tile.codes.values[at]=8+2*a;
+      if(B&&j>=0)tile.codes.values[at]=4+b;
+      if(both&&(i>=0&&j>=0?(!emptyAB||a!==b)&&pairOn('ab',bits[i],bits[j]):!emptyAB))
+       tile.codes.values[at]=(i>=0?8+2*a:0)+(j>=0?4+b:0);
+      if(xor&&i>=0&&j>=0&&pairOn('xor',bits[i],bits[j]))tile.codes.values[at]=4+(a^b);
+      continue;
+     }
      const u=negate?SpiralTriangles.opposite(bits[i]):bits[i];
      const v=negate?SpiralTriangles.opposite(bits[j]):bits[j];
      const changed=changes&&!history?changes[p]:changes||splitChanges?changeMask(i,j,ref,at):0;
@@ -2265,7 +2277,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','326');params.set('grid',cellGrid?'1':'0');
+  params.set('v','327');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');

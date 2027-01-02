@@ -93,3 +93,30 @@ test('64 пары A и B · все максимумы AND и ссылки на �
  }
  assert.deepEqual(totals,{0:32,4:20,'-12':12});
 });
+
+test('Исходники · произвольная высота, построение с нулевым низом и большие циклы',()=>{
+ const {create}=require('./model.js');
+ const custom=create({kind:'custom',text:'11 00',bottom:true});
+ assert.deepEqual(custom.input.rows,['11','00','00']);
+ assert.equal(create({kind:'serp',n:32,bottom:true}).count,1024);
+ const wide=create({n:256});
+ assert.deepEqual([wide.width,wide.height,wide.count],[65791,128,65536]);
+ assert.throws(()=>create({kind:'custom',text:'11 02'}));
+});
+test('Наложение · выборка видимой области и счётчики по обоим каналам совпадают с полной лентой',()=>{
+ const lab=require('./model.js').create({n:32});
+ for(const [s,e] of [[-6,true],[1,false],[0,false],[4,false]]){
+  const args={first:8,second:20,dx:13,dy:-2,turn:true};
+  const {lanes,span}=lab.project(args,s,e);
+  const full=lab.compare(8,20,13,-2,true,s,e,true);
+  const gen=lab.calculate(args,[{s,e}],true);
+  let r;do{r=gen.next()}while(!r.done);
+  assert.equal(lanes.length,2);
+  lanes.forEach((sample,l)=>{
+   const {rows,pairs}=full[l];
+   for(let k=0;k<rows[0].length;k++)assert.equal(sample(k%span,Math.floor(k/span)),3*(1+rows[0][k])+1+rows[1][k]);
+   const {xor,and,xnor,x10}=r.value[l];
+   assert.deepEqual([xnor-and,xor-x10,x10,and],pairs);
+  });
+ }
+});

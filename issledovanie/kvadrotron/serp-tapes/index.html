@@ -5,21 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Серп 90 · Наложение лент · Зеркалиус</title>
 <meta name="theme-color" content="#0b1721">
-<link rel="stylesheet" href="study.css?v=2">
-<script defer src="../spiral-sources.js?v=325"></script>
-<script defer src="../spiral-layout.js?v=325"></script>
-<script defer src="../spiral-axis.js?v=325"></script>
-<script defer src="../spiral-edges.js?v=325"></script>
-<script defer src="../spiral-triangles.js?v=325"></script>
-<script defer src="model.js?v=2"></script>
-<script defer src="study.js?v=2"></script>
+<link rel="stylesheet" href="study.css?v=3">
+<script defer src="../spiral-frame.js?v=327"></script>
+<script defer src="../spiral-sources.js?v=327"></script>
+<script defer src="../spiral-layout.js?v=327"></script>
+<script defer src="../spiral-axis.js?v=327"></script>
+<script defer src="../spiral-edges.js?v=327"></script>
+<script defer src="../spiral-triangles.js?v=327"></script>
+<script defer src="model.js?v=3"></script>
+<script defer src="../tape-motion.js?v=327"></script>
+<script defer src="study.js?v=3"></script>
 </head>
 <body>
-<header><nav><a href="../../Zerkalius-issledovanie.html?v=384#serp-tapes">← Исследования</a>
-<a href="../spiral-1.html?v=325&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл · 52 ленты ↗</a></nav>
-<h1>Серп 90 <span>Наложение лент</span></h1>
-<p>64 строки источника <b>·</b> 4 096 кадров <b>·</b> 4 159 × 32 клетки в каждой ленте</p></header>
+<header><nav><a href="../../Zerkalius-issledovanie.html?v=386#serp-tapes">← Исследования</a>
+<a id="cycle" href="../spiral-1.html?v=327&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл · 52 ленты ↗</a></nav>
+<h1><b id="kindTitle">Серп 90</b> <span>Наложение лент</span></h1>
+<p id="dimensions">64 строки источника <b>·</b> 4 096 кадров <b>·</b> 4 159 × 32 клетки в каждой ленте</p></header>
 <main>
+<form id="source">
+<div class="bar"><label>Исходник <select id="kind" aria-label="Исходник"></select></label>
+<label id="heightBox"><span id="heightLabel">Высота</span> <input type="number" id="height" min="1" value="64" required step="1"></label>
+<div id="sizes"><button type="button" data-size="16">16</button><button type="button" data-size="32">32</button><button type="button" data-size="64">64</button><button type="button" data-size="128">128</button><button type="button" data-size="256">256</button><button type="button" data-size="512">512</button></div>
+<label id="zeroBox"><input type="checkbox" id="zero"> Низ нулями</label>
+<button id="build">Построить</button></div>
+<textarea hidden id="custom" rows="3" aria-label="Свои строки битов" placeholder="Введите нули и единицы, каждый ряд с новой строки"></textarea>
+<output role="alert" id="sourceError"></output></form>
 <section id="tools" aria-label="Выбор лент и положение второй">
 <div class="bar">
 <label class="first">I <select id="first" aria-label="Первая лента"></select></label>
@@ -39,43 +49,52 @@
 <button id="link">Ссылка</button></div>
 </section>
 <section id="field" aria-label="Сравнение">
-<div class="bar" id="scale"><button data-z="0">Вся длина</button><button data-z="1">1:1</button><button data-z="2">×2</button><button data-z="4">×4</button><button data-z="8">×8</button>
-<output id="range"></output><span id="legend">■ 1　<i>■</i> 0　<em>□</em> пусто</span></div>
-<div id="overview" title="Нажмите или тяните для перехода вдоль лент"><canvas></canvas><div></div></div>
+<div class="bar" id="scale"><div id="motion"></div><button data-z="0">Вся длина</button><button data-z="1">1:1</button><button data-z="2">×2</button><button data-z="4">×4</button><button data-z="8">×8</button>
+<output id="zoomLabel"></output><output id="range"></output>
+<div id="copies" role="group" aria-label="Копии всех лент">
+<div>Сверху <button data-side="top" data-copy="mirror">↕ Зеркало</button><button data-side="top" data-copy="turn">↻ 180°</button></div>
+<div>Снизу <button data-side="bottom" data-copy="mirror">↕ Зеркало</button><button data-side="bottom" data-copy="turn">↻ 180°</button></div>
+<button id="noCopies">Без копий</button></div><span id="legend">■ 1　<i>■</i> 0　<em>□</em> пусто</span></div>
+<div id="overview" title="Нажмите или тяните для перехода вдоль лент"><canvas></canvas><div hidden id="cursorTail" style="left:0"></div><div></div></div>
+<div id="xorNotice" hidden>Каждая лента показывает XOR со своим неподвижным оригиналом. Счётчики и график относятся к исходной паре I и II.</div>
 <div id="screens"></div>
 <output id="cell">Наведите на клетку или коснитесь её, чтобы увидеть оба бита и результат.</output>
 </section>
 <section id="counts" aria-live="polite"></section>
 <section id="scan">
 <h2>Все наклоны второй ленты</h2>
+<output id="progress"></output>
+<div id="report">
 <div class="bar"><span>Максимум единиц</span>
 <button data-by="and">AND</button><button data-by="xor">XOR</button><button data-by="xnor">XNOR</button>
 <button data-by="s">По наклону</button><button id="csv">↓ Все 813 · CSV</button></div>
 <p id="peak"></p>
-<p id="finding">A ↑ и B ↘ ↑ без поворота. На <a href="?v=2&amp;s=16">уровне +4</a> нижняя строка уходит вправо на 124 клетки. Общих единиц становится на 906 больше, чем без наклона. Здесь же достигается максимум XNOR. Среди положительных наклонов следующие два по числу общих единиц — <a href="?v=2&amp;s=48">+12</a> и <a href="?v=2&amp;s=80">+20</a>.</p>
+<p id="finding">A ↑ и B ↘ ↑ без поворота. На <a href="?v=3&amp;s=16">уровне +4</a> нижняя строка уходит вправо на 124 клетки. Общих единиц становится на 906 больше, чем без наклона. Здесь же достигается максимум XNOR. Среди положительных наклонов следующие два по числу общих единиц — <a href="?v=3&amp;s=48">+12</a> и <a href="?v=3&amp;s=80">+20</a>.</p>
 <canvas id="plot" width="813" height="118" aria-label="Число единиц по наклонам слева направо. Для выбора используйте также таблицу"></canvas>
 <div class="keys"><span>−134½</span><output id="probe">Выберите точку графика</output><span>+134½</span></div>
 <div class="table"><table>
 <thead><tr><th>Серп II</th><th>Шаг раньше</th><th>Сдвиг низа</th><th>Общих</th><th>XOR</th><th>AND</th><th>XNOR</th><th>00</th></tr></thead>
 <tbody id="ranks"></tbody></table></div>
 <div class="bar"><button id="prev">←</button><span id="pages"></span><button id="next">→</button><button id="locate">Мой наклон</button></div>
-<p>В каждом направлении проверены ¼ и все половинные шаги до 134½, включая целые уровни. Для дробных наклонов посчитаны оба положения «Шаг раньше». Вместе с нулём получается 813 вариантов. На уровне 134 сдвиг низа составляет 4 154 клетки. Следующий шаг проходит всю ширину ленты.</p>
+</div>
+<p id="sweepInfo">В каждом направлении проверены ¼ и все половинные шаги до 134½, включая целые уровни. Для дробных наклонов посчитаны оба положения «Шаг раньше». Вместе с нулём получается 813 вариантов. На уровне 134 сдвиг низа составляет 4 154 клетки. Следующий шаг проходит всю ширину ленты.</p>
 <p>Верхняя строка закреплена. Знак «+» сдвигает нижние строки вправо, «−» влево. Поворот и сдвиги X, Y остаются одинаковыми для всего перебора. Рейтинг сравнивает число единиц. При больших наклонах общая часть уменьшается. Если в ленте два бита, таблица суммирует оба сравнения.</p>
 </section>
 <section id="matrix">
-<h2>Где больше всего общих единиц</h2>
+<h2>Где больше всего общих единиц · Серп 90, 64 строки</h2>
 <p>Для каждой из 64 пар A и B проверены все 813 наклонов без поворота и дополнительного сдвига. У 32 пар максимум AND получился при нуле, у 20 при +4, у 12 при −12.</p>
 <p>В таблице показана ось B ↘. Три другие оси дают те же четыре ленты B в другом порядке. Выберите ячейку, чтобы увидеть наклон и результат для этой пары.</p>
 <div class="table"><table><thead><tr><th>A / B</th><th>B ↑</th><th>B →</th><th>B ↓</th><th>B ←</th></tr></thead><tbody>
-<tr><th>A ↑</th><td><a href="?v=2&amp;a=0&amp;b=4&amp;s=16">+4 · 5 817</a></td><td><a href="?v=2&amp;a=0&amp;b=5&amp;s=0">0 · 4 566</a></td><td><a href="?v=2&amp;a=0&amp;b=6&amp;s=0">0 · 6 333</a></td><td><a href="?v=2&amp;a=0&amp;b=7&amp;s=16">+4 · 4 760</a></td></tr>
-<tr><th>A →</th><td><a href="?v=2&amp;a=1&amp;b=4&amp;s=-48">−12 · 4 552</a></td><td><a href="?v=2&amp;a=1&amp;b=5&amp;s=16">+4 · 5 773</a></td><td><a href="?v=2&amp;a=1&amp;b=6&amp;s=0">0 · 4 906</a></td><td><a href="?v=2&amp;a=1&amp;b=7&amp;s=0">0 · 6 276</a></td></tr>
-<tr><th>A ↓</th><td><a href="?v=2&amp;a=2&amp;b=4&amp;s=0">0 · 5 848</a></td><td><a href="?v=2&amp;a=2&amp;b=5&amp;s=-48">−12 · 4 556</a></td><td><a href="?v=2&amp;a=2&amp;b=6&amp;s=16">+4 · 5 770</a></td><td><a href="?v=2&amp;a=2&amp;b=7&amp;s=0">0 · 4 566</a></td></tr>
-<tr><th>A ←</th><td><a href="?v=2&amp;a=3&amp;b=4&amp;s=0">0 · 4 472</a></td><td><a href="?v=2&amp;a=3&amp;b=5&amp;s=0">0 · 5 817</a></td><td><a href="?v=2&amp;a=3&amp;b=6&amp;s=-48">−12 · 4 560</a></td><td><a href="?v=2&amp;a=3&amp;b=7&amp;s=16">+4 · 5 801</a></td></tr>
+<tr><th>A ↑</th><td><a href="?v=3&amp;a=0&amp;b=4&amp;s=16">+4 · 5 817</a></td><td><a href="?v=3&amp;a=0&amp;b=5&amp;s=0">0 · 4 566</a></td><td><a href="?v=3&amp;a=0&amp;b=6&amp;s=0">0 · 6 333</a></td><td><a href="?v=3&amp;a=0&amp;b=7&amp;s=16">+4 · 4 760</a></td></tr>
+<tr><th>A →</th><td><a href="?v=3&amp;a=1&amp;b=4&amp;s=-48">−12 · 4 552</a></td><td><a href="?v=3&amp;a=1&amp;b=5&amp;s=16">+4 · 5 773</a></td><td><a href="?v=3&amp;a=1&amp;b=6&amp;s=0">0 · 4 906</a></td><td><a href="?v=3&amp;a=1&amp;b=7&amp;s=0">0 · 6 276</a></td></tr>
+<tr><th>A ↓</th><td><a href="?v=3&amp;a=2&amp;b=4&amp;s=0">0 · 5 848</a></td><td><a href="?v=3&amp;a=2&amp;b=5&amp;s=-48">−12 · 4 556</a></td><td><a href="?v=3&amp;a=2&amp;b=6&amp;s=16">+4 · 5 770</a></td><td><a href="?v=3&amp;a=2&amp;b=7&amp;s=0">0 · 4 566</a></td></tr>
+<tr><th>A ←</th><td><a href="?v=3&amp;a=3&amp;b=4&amp;s=0">0 · 4 472</a></td><td><a href="?v=3&amp;a=3&amp;b=5&amp;s=0">0 · 5 817</a></td><td><a href="?v=3&amp;a=3&amp;b=6&amp;s=-48">−12 · 4 560</a></td><td><a href="?v=3&amp;a=3&amp;b=7&amp;s=16">+4 · 5 801</a></td></tr>
 </tbody></table></div>
 </section>
 <details><summary>Как читать ленты и проверить результат</summary>
-<p>Для правила 90 взяты 64 строки от вершины, включая промежуточные нули. В спирали 65 × 65 центр имеет координаты (32, 32). A и B движутся навстречу друг другу. После B указана ось отражения, последняя стрелка выбирает сторону спирали.</p>
-<p>В «Слитно» первый треугольник занимает 64 столбца, затем каждый шаг добавляет слева один столбец. Слева кадр 4095, справа начало цикла. Координаты от левого верхнего угла, x от 0 до 4158, y от 0 до 31. Поворот второй ленты идёт вокруг центра (2079, 15½), затем наклон и сдвиг вправо и вниз на X и Y. Отрицательные значения двигают влево и вверх. Поле расширяется по горизонтали. По вертикали видны строки первой ленты, без переноса за край.</p>
+<p id="geometry"></p>
+<p>После B указана ось отражения, последняя стрелка выбирает сторону спирали. Поворот II выполняется до наклона и сдвига X, Y. Горизонтальные сдвиги расширяют поле. По вертикали остаются строки первой ленты.</p>
+<p>Копии добавляются ко всем лентам после сравнения. «Зеркало» обращает порядок строк, «180°» также обращает порядок столбцов по всей ширине. Повторное нажатие убирает копию. Статистика учитывает только оригиналы.</p>
 <p>Результат есть только там, где присутствуют оба бита. XOR отмечает 01 и 10, AND отмечает 11, XNOR отмечает 00 и 11. В A+B два бита показаны отдельно. При сравнении с одиночной лентой она участвует в обоих сравнениях.</p>
 <p>Размер клетки меняет только отображение. В режиме «Вся длина» ширина сжата до экрана. В масштабе 1:1 одна клетка занимает один пиксель CSS. При уменьшении смотрите точные значения по координатам.</p>
 </details>

@@ -717,8 +717,13 @@ const SpiralTriangles=(()=>{
    const cols=last-first;
    if(cols<=0)return;
    const target={canvas,ctx,W,H,x:x+first*u,y:py,u,flow:field.flow,part:parts[q],axis,
-    sectors:field.sectors&(1<<q),swap:field.swap,steps:log.steps,first,cols,alignment,parity,rowParity,level:edges.level(id,q,axis),early:edges.early(id,q,axis)};
+    sectors:field.sectors&(1<<q),swap:field.swap,steps:log.steps,first,cols,alignment,parity,rowParity,level:box.tape?.override??box.tape?.level??edges.level(id,q,axis),early:box.tape?.early??edges.early(id,q,axis)};
    const dest=[];dest[id]=target;
+   if(box.codes){
+    target.codes={...box.codes,start:target.x};
+    paint(dest,0,0,cols,r,target);
+    return;
+   }
    if(u>=6&&!box.surface){
     ctx.font='bold '+Math.min(32,Math.max(6,Math.floor(u*(id<3 ? .52 : .38))))+'px monospace';
     paint(dest,0,Math.max(0,Math.floor((head-py)/u)),cols,Math.min(r,Math.ceil((H-py)/u)),target);
@@ -726,7 +731,7 @@ const SpiralTriangles=(()=>{
    }
    // Draw just the visible interval, even after a long playback.
    const factor=field.delta?2:1,w=cols*factor,h=r*factor;
-   const key=[box.surface?'field':'strip',id,axis.id,q,target.level,target.early].join('/'),context=scratch.getContext('2d');
+   const key=[box.surface?'field':'strip',id,axis.id,q,target.level,target.early,alignment].join('/'),context=scratch.getContext('2d');
    let entry=cache.get(key);
    if(entry&&entry.width<w){
     cache.delete(key);bytes-=entry.width*h*4;entry=null;
@@ -923,7 +928,7 @@ const SpiralTriangles=(()=>{
    if(!box)return;
    const {ctx,canvas}=sheet,{W,H,x,y,u,dpr,dx,dy,gutter,head,gap}=box;
    function historyTile(row,j,surface,left,py,unit){
-    const {id,q,axis,settings:{alignment,firstX,firstY,alternate}}=row,field=fields[id];
+    const {id,q,axis,settings:{alignment,firstX,firstY,alternate}}=row,field=scene.fields[id];
     return {canvas:surface.canvas,ctx:surface.ctx,W:surface.canvas.width,H:surface.canvas.height,x:left,y:py,u:unit,
      flow:field.flow,part:parts[q],axis,at:frames[j],alignment,cols:span,level:edges.level(id,q,axis),early:edges.early(id,q,axis),
      parity:frameOrder(firstX,j,alternate),rowParity:frameOrder(firstY,j,alternate),
@@ -935,23 +940,39 @@ const SpiralTriangles=(()=>{
     if(!row||nested)return;
     pause();
     const {id,q,axis}=row,field=fields[id];
-    const w=joined?span+log.steps.length-1:frames.length*span;
+    const companionAxis=id===1?scene.axes.find(a=>a.id===scene.selected)||axis:axis;
+    let tileSpan=span;
     const name=[names[id],id===1?'':axis.sign,'↑→↓←'[q]].filter(Boolean).join(' ');
-    showTape({key:k,top,bottom,name,width:w,height:r,zoom:u,paint(view){
+    showTape({key:k,top,bottom,name,id,colors:scene.colors,axis:companionAxis.sign,height:r,factor:field.delta?2:1,zoom:u,
+     initial:row.settings.alignment,alignment:row.settings.alignment,
+     level:edges.level(id,q,axis),early:edges.early(id,q,axis),limit:joined?Math.max(16383,span+log.steps.length):16383,
+     configure(){
+      tileSpan=this.override==null?span:2*r+Edge.extension(this.override,r,this.early);
+      this.width=joined?tileSpan+log.steps.length-1:frames.length*tileSpan;
+     },
+     paint(view){
+     const w=this.width,id=this.id,axis=id===row.id?row.axis:companionAxis,field=scene.fields[id];
      const {surface,x,y,W,u}=view;
      const first=Math.max(0,Math.floor(-x/u)),last=Math.min(w,Math.ceil((W-x)/u));
      if(joined){
       // Limit the temporary bitmap even when a long history is fitted to the screen.
       const chunk=Math.max(1,Math.min(4096,Math.floor(4194304/(r*(field.delta?4:1)))));
       for(let col=first;col<last;col+=chunk){
-       drawStrip(field,id,q,axis,y,{...view,r,span,first:col,last:Math.min(last,col+chunk)},paint,row.settings);
+       drawStrip(field,id,q,axis,y,{...view,tape:this,r,span:tileSpan,first:col,last:Math.min(last,col+chunk)},paint,{...row.settings,alignment:this.alignment});
       }
      }else{
-      for(let j=Math.floor(first/span);j<Math.ceil(last/span);j++){
-       const left=x+j*span*u;
-       const tile=historyTile(row,j,surface,left,y,u);
+      for(let j=Math.floor(first/tileSpan);j<Math.ceil(last/tileSpan);j++){
+       const left=x+j*tileSpan*u;
+       const tile=historyTile({...row,id,axis},j,surface,left,y,u);
+       Object.assign(tile,{cols:tileSpan,level:this.override??this.level,early:this.early,alignment:this.alignment});
+       if(view.codes){
+        tile.codes={...view.codes,start:left};
+        const dest=[];dest[id]=tile;
+        paint(dest,Math.max(0,-left),0,Math.min(tileSpan,W-left),r,tile);
+        continue;
+       }
        surface.ctx.imageSmoothingEnabled=u<(field.delta?2:1);
-       surface.ctx.drawImage(thumbnail(tile,id,q,r,paint),left,y,span*u,r*u);
+       surface.ctx.drawImage(thumbnail(tile,id,q,r,paint),left,y,tileSpan*u,r*u);
       }
      }
     }});

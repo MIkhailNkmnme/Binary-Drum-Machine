@@ -553,3 +553,35 @@ test('История · общая команда меняет только со
  assert.equal(encodeTransform(transform(transform(row,'parity',x),'row-parity')),'4000');
  assert.equal(encodeTransform(transform(x,'alternate')),'0111');
 });
+
+test('Поле · удаление по чётности и срезы без потери закрашенных нулей',()=>{
+ const {selectAxis,compact,crop}=require('../spiral-tape.js');
+ const bits=new Uint8Array([0,0,0,0,0, 4,0,5,0,4, 0,0,0,0,0]);
+ const {pixels,first,last}=compact(bits,5,3,1,selectAxis(5,'even'),selectAxis(3,''));
+ assert.deepEqual([...pixels],[0,0,0,4,5,4,0,0,0]);
+ assert.deepEqual([first,last],[1,1]);
+ assert.deepEqual(selectAxis(5,'odd'),{first:1,step:2,count:2});
+ assert.deepEqual(crop(127,1,1),{top:1,bottom:1,height:125});
+ assert.equal(crop(7,12,2).height,1);
+});
+test('Аниматрица · XOR отдельных битов A+B без подстановки нулей в пустоты',()=>{
+ const {difference}=require('../spiral-tape.js');
+ for(const a of [0,4,5,8,10,12,13,14,15])for(const b of [0,4,5,8,10,12,13,14,15]){
+  let expected=-1;
+  for(const bit of [1,2]){
+   if(!(a&b&(4*bit)))continue;
+   if(expected<0)expected=0;
+   if((a&bit)!==(b&bit))expected+=bit;
+  }
+  assert.equal(difference(a,b),expected);
+ }
+});
+test('Лента · дробная скорость, обороты и точный разворот маятника',()=>{
+ const {advance,swing}=require('../tape-motion.js');
+ assert.equal(advance(0,2000,7.25,-1,10),5.5);
+ assert.equal(advance(1,2000,7.25,1,10),5.5);
+ assert.deepEqual(swing(0,3,1,-2,3),[3,-1]);
+ assert.deepEqual(swing(0,2,-1,-2,3),[-2,1]);
+ assert.deepEqual(swing(0,104.5,1,-2,3),[1.5,-1]);
+ assert.deepEqual(swing(1.5,3.5,-1,-2,3),[-2,1]);
+});
