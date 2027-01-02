@@ -1677,7 +1677,7 @@
   let liveInsetEnabled = false, liveInsetArea = null, liveCropSelected = 1;
   let cellSound, kvGrid, mirrorJoin, gridSearchSource=null;
   let field, depth, frame, column, branches, routeWrap;
-  let fieldMask, enclosures, maskRun=0;
+  let fieldMask, enclosures, ternary, maskRun=0;
   let builder, beforeBuilder, builderCamera, pendingBuilderScroll;
   function toggleBuilderPhases() {
     if (!multiplePhaseView()) {
@@ -8862,7 +8862,7 @@
     return {top,width,height,colors,bits:paintBitPlanes.get(colors)};
   }
 
-  function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint, captureBits = false) {
+  function paintFieldColors(raster, scale, width, height, marks, output, samples, preparedPaint, captureBits = false, t3 = null) {
     const previousBitTarget=paintBitTarget;
     let bits=null;
     if (captureBits || rhombBlendActive()) {
@@ -8873,6 +8873,12 @@
     paintBitTarget=bits ? {output,bits} : null;
     try {
       output.fill(0);
+      if (t3) {
+        const paint={t3};
+        if(options.square)paintSquareBits(raster.x,raster.y,scale,width,height,raster.bounds,output,paint);
+        else paintFlatBits(raster.x,raster.y,scale,width,height,output,samples,raster.bounds,paint);
+        return;
+      }
       if (raster.selection) {
         paintSelectedField(raster, scale, width, height, marks, output);
         return;
@@ -9043,6 +9049,14 @@
     }
   }
 
+  function ternaryPixel(output,index,cell,layer) {
+    const bit=layer.bits[cell];
+    if(bit<0)return;
+    const state=layer.trits[cell];
+    output[index]=layer.colors && state ? layer.colors[2*state+bit] : colorWords[bit];
+    if(paintBitTarget?.output===output)paintBitTarget.bits[index]=bit;
+  }
+
   function paintSquareBits(x, y, scale, w, h, bounds, output, paint) {
     const screenSample = plainScreenSample(scale), sampleX = screenSample?.x ?? .5, sampleY = screenSample?.y ?? .5;
     const {marks, emptyLayers, difference} = paint;
@@ -9076,6 +9090,7 @@
         const sourceIndex = row * W + col;
         const bit = val[sourceIndex];
         if (hiddenCheckerBits && hidesCheckerCell(row, col, bit)) continue;
+        if (paint.t3) { ternaryPixel(output,py*w+px,sourceIndex,paint.t3); continue; }
         if (difference) {
           paintDifferenceCell(output, py * w + px, row, col, bit, difference);
           continue;
@@ -13990,6 +14005,7 @@
   }
 
   function paintScene() {
+    let ternaryField=false;
     let nativeField=null, nativeEnd=0, rankSource=null;
     let gridSearch=false, paintedGrid=null;
     const previousRows = paintScene.packed;
@@ -14683,6 +14699,11 @@
         updateLabels(scale, compare ? selectedScale : null, fillOnly);
         return;
       }
+      // The overlay follows main-field coordinates, including native 1:1 tiles
+      // used for reduction. No changes to field.val, checkpoints or exports.
+      ternaryField=ternary && hasMainField && !raster.selection && !screenDifference && !privateRunDepth &&
+        !fieldResize && (playing || (!pending && seekTarget==null)) && !fieldStack?.active && !manualFilm?.active && !builder?.editing;
+      const t3=ternaryField ? ternary.prepare(field,maskRun+"/"+sideFrameKey()) : null;
       if (averageField) {
         const area=bounds.base ?? bounds;
         const prepared=!raster.selection && !contourFillEnabled() && !screenDifference
@@ -14692,12 +14713,12 @@
           paint(tile,bx,by) {
             const local=fieldRaster(-bx,-by,1,bounds);
             tile.samples??=createFlatSamples(tile.width,true);
-            paintFieldColors(local,1,tile.width,tile.height,marks,tile.pixels,tile.samples,prepared);
-            paintScopedStrobe(local,-bx,-by,1,tile.width,tile.height,marks,tile.pixels);
+            paintFieldColors(local,1,tile.width,tile.height,marks,tile.pixels,tile.samples,prepared,false,t3);
+            if (!t3) paintScopedStrobe(local,-bx,-by,1,tile.width,tile.height,marks,tile.pixels);
           }});
       } else {
-        paintFieldColors(raster, scale, w, h, marks, words, flatSamples, undefined, !!hubOptics?.active);
-        paintScopedStrobe(raster, x, y, scale, w, h, marks);
+        paintFieldColors(raster, scale, w, h, marks, words, flatSamples, undefined, !!hubOptics?.active,t3);
+        if (!t3) paintScopedStrobe(raster, x, y, scale, w, h, marks);
       }
       const blending=hubOptics?.blending;
       if (blending) hubOptics.display(words,averageField ? null : paintBitPlanes.get(words),w,h,colorWords);
@@ -14706,7 +14727,7 @@
       }
       const canLabel=!blending && !fillOnly && scale>=digitMinScale;
       const labeled=canLabel && (showBitDigits || (showBitCenters && !hideBuilderGuides));
-      if (labeled) paintFieldBitMarks(raster, scale);
+      if (labeled) paintFieldBitMarks(raster, scale, pixels, t3);
       if (bounds.base) {
         const layout=!fillOnly && showBitDigits && scale>=digitMinScale && digitLayout(scale);
         frameStrip.paint({base:bounds.base,mode:options.sideMode,key:sideFrameKey(),
@@ -14854,6 +14875,7 @@
           square:options.square,origin:fieldColumns().origin,rowOrigin:fieldRowOrigin()};
       }
     } finally {
+      if (!ternaryField && !privateRunDepth) ternary?.leave();
       if (rankSource) field=rankSource;
       if (nativeField) {field=nativeField;endPaintedRow=nativeEnd}
       renderingPhaseSource = previousSource;
@@ -16174,7 +16196,7 @@
     }
   }
 
-  function paintFieldBitMarks(raster, scale, target = pixels) {
+  function paintFieldBitMarks(raster, scale, target = pixels, t3 = null) {
     if (!renderingPhaseSource && !activeWaveBlock && screenDifference?.field === field) return;
     const visible = visibleFieldCells(raster, scale, target);
     if (!visible) return;
@@ -16202,7 +16224,7 @@
           if (bit < 0) continue;
         } else {
           const col = sourceColumn(column + origin, W, band);
-          bit = val[line * W + col];
+          bit = (t3?.bits ?? val)[line * W + col];
           if (bit < 0 || (hiddenCheckerBits && hidesCheckerCell(line, col, bit))) continue;
         }
         const centerX = x + scale * (square ? (column + row + 1) * diagonal : column + 0.5);
@@ -17191,6 +17213,10 @@
         if (bit < 0 && pairs[px]) {
           displayed++;
           bit = val[sourceRow + ++col];
+        }
+        if (paint.t3) {
+          if (!hiddenCheckerBits || !hidesCheckerCell(row,col,bit)) ternaryPixel(output,out+px,sourceRow+col,paint.t3);
+          continue;
         }
         if (plainBits) {
           if (bit>=0) putPaintPixel(output,priority,out+px,bit?one:zero,baseBitRank);
@@ -31078,6 +31104,9 @@
     mountZeroTrail(byId("romb-simple-ink"));
     if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && !inline && !variantPane && !ringComparisonPane) {
       fieldMask=window.RhombSelection?.mount({anchor:byId("romb-thinning-group"),canvas,pause:pauseForPicker,redraw});
+      ternary=window.RhombTernary?.mount({
+        anchor:byId("romb-join-group") || byId("romb-field-view-group"),storageKey,pause:stop,redraw
+      });
       enclosures=window.RhombEnclosures?.mount({
         root,anchor:byId("romb-join-group") || byId("romb-field-view-group"),canvas,redraw,
         focus(points,scene,panel){
@@ -31117,6 +31146,10 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     const previewGroups = !ringComparisonPane && window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
+    if (ternary && query.get("ternary")==="1") requestAnimationFrame(()=>{
+      const head=byId("romb-ternary-group").querySelector(".zgh-head");
+      if(head?.getAttribute("aria-expanded")==="false")head.click();
+    });
     syncFractalLock();
     if (previewGroups && groupsKey === "romb-groups-draft-two" && window.RhombButtonSearch) {
       const trigger = document.createElement("button");
