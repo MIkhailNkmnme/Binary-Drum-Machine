@@ -818,7 +818,10 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  min-width:0;padding:0;height:21px;font:600 11px/1 system-ui;border-radius:2px;
  border:1px solid #416278;background:#102738;color:#bde8ff
 }
-#spiral #sp-edge-rows .sp-row-rates button{font-size:12px}
+#spiral #sp-edge-rows .sp-row-rates button{font-size:12px;height:19px}
+#spiral #sp-edge-rows [data-size=narrow] .sp-row-rates button{height:18px}
+#spiral :is(#sp-edge-rows,#sp-edge-tools) button:is([data-rate=prev],[data-rate=next]){color:#9cebd2;font-weight:800}
+#spiral #sp-edge-rows .sp-row-rates button:disabled{opacity:.45}
 #spiral :is(#sp-edge-rows,#sp-row-popup) :is([data-row-action=reset],[data-row-action=edge],[data-row-action=line]){color:#9cebd2}
 #spiral :is(#sp-edge-rows,#sp-row-popup) :is([data-row-action=swap],[data-row-action=alternate]){color:#ffdb75}
 #spiral :is(#sp-edge-rows,#sp-row-popup) button[aria-pressed=true]{background:#ffdb75;border-color:#ffdb75;color:#071923}

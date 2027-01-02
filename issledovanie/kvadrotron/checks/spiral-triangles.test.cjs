@@ -402,15 +402,31 @@ test('Серп · после выравнивания и группировки 
  }
 });
 
+test('Серп · уровни после 7½, переходы между страницами в обе стороны',()=>{
+ for(const sign of [1,-1]){
+  let n=0;
+  for(const next of [1,2,...Array.from({length:80},(_,i)=>4+i*2)]){
+   const value=n?edges.neighbour(n,1):sign*edges.neighbour(0,1);
+   assert.equal(value,next*sign);
+   assert.ok(edges.validLevel(value));
+   assert.equal(edges.pageStart(value),Math.floor(next/32)*32);
+   assert.equal(Math.abs(edges.neighbour(value,-1)),Math.abs(n));
+   n=value;
+  }
+ }
+ assert.deepEqual([32,34,36,40,64].map(edges.label),['8','8½','9','10','16']);
+ for(const n of [NaN,Infinity,3,-9,1.2,Number.MAX_SAFE_INTEGER+1])assert.equal(edges.validLevel(n),false);
+});
+
 test('Серп · уровни отдельных треугольников и выбор момента дробного шага',()=>{
  assert.equal(edges.key(2,3,{id:'anti'}),'2-anti-3');
  assert.notEqual(edges.key(3,0,{id:'anti'}),edges.key(3,0,{id:'diag'}));
  assert.deepEqual([6,10,14,22].map(edges.label),['1½','2½','3½','5½']);
  assert.equal(edges.neighbour(20,1),22);
  assert.equal(edges.neighbour(-18,-1),-16);
- assert.equal(edges.neighbour(30,1),30);
+ assert.equal(edges.neighbour(30,1),32);
  assert.equal(edges.neighbour(0,-1),0);
- for(const k of [1,2,6,10,14,18,22,26,30]){
+ for(const k of [1,2,6,10,14,18,22,26,30,32,34,40,66]){
   for(const early of [true,false]){
    const rounding=early?Math.ceil:Math.floor;
    const w=rounding(127*k/4);

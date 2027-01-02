@@ -2,14 +2,19 @@
 // Integer division schedules whole-cell moves, never fractional pixels.
 const SpiralEdges=(()=>{
  'use strict';
- const levels=[0,1,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30];
+ // Quarter steps are stored in links. Each page contains eight whole levels.
+ function validLevel(n){
+  return Number.isSafeInteger(n)&&(Math.abs(n)===1||n%2===0);
+ }
+ function pageStart(level){return Math.floor(Math.abs(level)/32)*32}
  function label(level){
   const n=Math.abs(level);
   return (level<0?'−':'')+(n===1?'¼':n%4?(Math.floor(n/4)||'')+'½':String(n/4));
  }
  function neighbour(level,step){
-  const i=levels.indexOf(Math.abs(level));
-  return (Math.sign(level)||1)*levels[Math.max(0,Math.min(levels.length-1,i+step))];
+  const n=Math.abs(level);
+  const next=n<=1||n===2&&step<0?n+step:n+2*step;
+  return next>0?(Math.sign(level)||1)*next:0;
  }
  function extension(level,height,early=false){
   return Math.floor((Math.abs(level)*Math.max(0,height-1)+(early?3:0))/4);
@@ -180,12 +185,27 @@ const SpiralEdges=(()=>{
    <button data-early title="При дробном наклоне сдвинуть на клетку раньше. Для ½ получится 0, 1, 1, 2… вместо 0, 0, 1, 1…">Шаг раньше</button>
    <output></output><button data-reset title="Снять наклоны со всех рядов">Сбросить</button>`;
   const select=panel.querySelector('select'),info=panel.querySelector('output');
-  const rates=levels.map(level=>{
-   const b=document.createElement('button');b.textContent=label(level);b.dataset.level=String(level);
-   b.title=level?'Сдвиг за 4 строки в клетках — '+level+' · Только целые клетки':'Без сдвига в выбранном ряду';
-   b.onclick=()=>apply(level*sign);
-   panel.querySelector('[data-rates]').append(b);return b;
+  const rateBar=panel.querySelector('[data-rates]');
+  function stepButton(container,step,k){
+   const b=document.createElement('button');
+   b.type='button';b.dataset.rate=step<0?'prev':'next';b.textContent=step<0?'−':'+';
+   b.title=step<0?'Уменьшить наклон':'Увеличить наклон';
+   b.setAttribute('aria-label',b.title);
+   b.onclick=()=>{
+    if(k)pickRow(k);
+    apply(sign*neighbour(Math.abs(get(picked)),step));
+   };
+   container.append(b);return b;
+  }
+  const less=stepButton(rateBar,-1),more=stepButton(rateBar,1);
+  const rates=Array.from({length:17},()=>{
+   const b=document.createElement('button');
+   b.onclick=()=>apply(Number(b.dataset.level)*sign);
+   rateBar.append(b);return b;
   });
+  function pickRow(k){
+   sign=Math.sign(get(k))||(picked===k?sign:1);picked=k;
+  }
   const arrows=[...panel.querySelectorAll('[data-dir]')];
   for(const b of panel.querySelectorAll('button'))b.type='button';
   panes.append(panel);
@@ -311,7 +331,14 @@ const SpiralEdges=(()=>{
    previous.delete(picked);
    save();
   };
+  // Only separate tiles allocate the entire shifted width on one canvas.
+  function fits(n,r,left=0){
+   const width=2*r+left+extension(n,r,true);
+   return width<=(panes.classList.contains('sp-joined')?0x7fffffff:16383);
+  }
+  let overflow=false;
   function positionRows(r){
+   overflow=false;
    rendered.clear();height=r;padding=0;
    let right=0;
    for(const k of list){
@@ -322,6 +349,9 @@ const SpiralEdges=(()=>{
       padding=Math.max(padding,-a);right=Math.max(right,b);
       rendered.set(k,{...line});continue;
      }
+    }
+    if(!fits(get(k),r,padding)){
+     rendered.set(k,{preset:0});overflow=true;continue;
     }
     right=Math.max(right,extension(get(k),r,early(k)));
    }
@@ -372,17 +402,17 @@ const SpiralEdges=(()=>{
   button.onclick=()=>{open=!open;save()};
   function load(params){
    const value=Number(params.get('serpEdge'));
-   open=params.has('serpEdge')&&levels.includes(Math.abs(value));
+   open=params.has('serpEdge')&&validLevel(value);
    openEditor=open&&params.get('edgeEdit')==='1';
    base=open?value:2;overrides.clear();
    for(const item of (params.get('edgeRows')||'').split(',',128)){
     const [k,n]=item.split(':');
-    if(validKey.test(k)&&levels.includes(Math.abs(Number(n))))overrides.set(k,Number(n));
+    if(validKey.test(k)&&validLevel(Number(n)))overrides.set(k,Number(n));
    }
    phases.clear();
    for(const item of (params.get('edgeEarly')||'').split(',',1024)){
     const [k,n]=item.split(':');
-    if((k==='all'||validKey.test(k))&&levels.includes(+n)&&+n%4)phases.add(k+':'+Number(n));
+    if((k==='all'||validKey.test(k))&&+n>0&&validLevel(+n)&&+n%4)phases.add(k+':'+Number(n));
    }
    lines.clear();previous.clear();
    for(const item of (params.get('edgeLines')||'').split(',',128)){
@@ -431,11 +461,22 @@ const SpiralEdges=(()=>{
     b.disabled=!!manual;
     b.setAttribute('aria-pressed',String(!mixed&&!manual&&Number(b.dataset.dir)===(Math.sign(current)||sign)));
    }
-   rates.forEach((b,i)=>b.setAttribute('aria-pressed',String(!mixed&&!manual&&levels[i]===Math.abs(current))));
+   const start=pageStart(current);
+   less.disabled=!current;
+   more.disabled=!fits(neighbour(Math.abs(current),1),r);
+   rates.forEach((b,i)=>{
+    const n=start?(i?start+2*(i-1):0):i<2?i:2*(i-1);
+    if(b.dataset.level!==String(n)){
+     b.dataset.level=String(n);b.textContent=label(n);
+     b.title=n?'Сдвиг за 4 строки в клетках — '+n:'Без сдвига';
+    }
+    b.disabled=!fits(n,r);
+    b.setAttribute('aria-pressed',String(!mixed&&!manual&&n===Math.abs(current)));
+   });
    round.disabled=!!manual||mixed||current%4===0;
    round.setAttribute('aria-pressed',String(!round.disabled&&early(picked)));
    extra=positionRows(r);
-   const caption=manual&&!rendered.has(picked)?'Линия шире холста':manual?'Линия '+manual.dx+'/'+manual.dy:mixed?'Разные уровни':'+'+extension(current,r,early(picked))+' кл.';
+   const caption=overflow?'Наклон шире холста · откройте «Слитно»':manual&&!rendered.has(picked)?'Линия шире холста':manual?'Линия '+manual.dx+'/'+manual.dy:mixed?'Разные уровни':'+'+extension(current,r,early(picked))+' кл.';
    if(info.value!==caption)info.value=caption;
    return extra;
   }
@@ -544,19 +585,19 @@ const SpiralEdges=(()=>{
    }else group.append(rowButtons(k,name));
    const rates=document.createElement('div');rates.className='sp-row-rates';
    const compact=style==='small';
-   if(open)for(const n of compact?['prev','pick','next']:levels.filter(v=>v!==1)){
-    const b=document.createElement('button');
-    b.type='button';b.dataset.rate=n;
-    const title=n==='prev'?'Уменьшить':n==='next'?'Увеличить':n==='pick'?'Выбрать треугольник':'Наклон '+label(n);
-    b.title=name+' · '+title;b.setAttribute('aria-label',b.title);
-    b.textContent=n==='prev'?'−':n==='next'?'+':n==='pick'?'':label(n);
-    b.onclick=()=>{
-     if(n==='pick'){choose(k);return}
-     const old=get(k);
-     sign=Math.sign(old)||(picked===k?sign:1);picked=k;
-     apply(sign*(compact?neighbour(Math.abs(old),n==='prev'?-1:1):n));
-    };
-    rates.append(b);
+   if(open){
+    if(compact)stepButton(rates,-1,k);
+    for(let i=0;i<(compact?1:16);i++){
+     const b=document.createElement('button');b.type='button';
+     if(compact){
+      b.dataset.rate='pick';b.title='Выбрать '+name;b.onclick=()=>choose(k);
+     }else{
+      b.onclick=()=>{pickRow(k);apply(sign*Number(b.dataset.rate))};
+     }
+     rates.append(b);
+    }
+    if(!compact)stepButton(rates,-1,k);
+    stepButton(rates,1,k);
    }
    group.append(rates);
    groups.set(k,group);rail.append(group);
@@ -586,18 +627,21 @@ const SpiralEdges=(()=>{
     group.classList.toggle('custom',transforms.isLocal(k));
     syncButtons(group.querySelector('.sp-row-buttons'),k);
     if(!open)continue;
-    const manual=hasLine(k),value=manual?'line':String(level);
+    const manual=hasLine(k),value=[manual,level,height,padding,box.joined].join(':');
     if(group.dataset.value===value)continue;
     group.dataset.value=value;
     const rates=group.lastChild;
+    rates.querySelector('[data-rate=prev]').disabled=!level;
+    rates.lastChild.disabled=!fits(neighbour(Math.abs(level),1),height,padding);
     if(style==='small'){
      rates.children[1].textContent=manual?'╱':label(level);
-     rates.children[0].disabled=!level;
-     rates.children[2].disabled=Math.abs(level)===levels.at(-1);
-    }else for(const b of rates.children){
-     const n=Number(b.dataset.rate);
+    }else for(let j=0;j<16;j++){
+     const b=rates.children[j],n=j===1&&Math.abs(level)===1?1:pageStart(level)+2*j;
+     b.dataset.rate=String(n);
+     b.disabled=!fits(n,height,padding);
      b.setAttribute('aria-pressed',String(!manual&&n===Math.abs(level)));
      b.textContent=label(level<0?-n:n);
+     b.title=group.getAttribute('aria-label')+' · Наклон '+b.textContent;
     }
    }
    for(const [k,group] of groups)if(!live.has(k)){group.remove();groups.delete(k)}
@@ -632,6 +676,6 @@ const SpiralEdges=(()=>{
    },
    selected:i=>!rail.hidden&&picked===list[i]};
  }
- return {extension,offset,key,label,neighbour,through,atLine,lineRange,parseLine,endLine,mount};
+ return {extension,offset,key,label,neighbour,validLevel,pageStart,through,atLine,lineRange,parseLine,endLine,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralEdges;
