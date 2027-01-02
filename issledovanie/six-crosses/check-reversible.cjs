@@ -8,7 +8,8 @@ const stats=[cross,line,antenna],models=stats.map((s,i)=>g.make(i===1,s,i===2));
 const combo=mix.make(models,stats);
 const rev=require('./reversible.js');
 const minimum=process.argv.includes('--minimum')?require('./check-minimum.cjs'):null;
-const pairs=process.argv.includes('--pairs')?require('./check-axis-pairs.cjs'):null;
+const pairs=process.argv.includes('--volume')?require('./check-volume.cjs'):
+  process.argv.includes('--pairs')?require('./check-axis-pairs.cjs'):null;
 const rayMode=!!pairs||!!minimum||process.argv.includes('--ray');
 let lastBits=0;
 const fields=['n','occupied','conflicts','merged_0','merged_1','orbits','bytes','restored_1','restored_2','restored_3','mismatches','symmetries'];

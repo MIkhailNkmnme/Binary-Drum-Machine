@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пары во всём кубе · Зеркалиус</title>
+<link rel="stylesheet" href="pairs-2d.css?v=1">
+<style>
+body{max-width:1050px}
+main{grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.stats div{background:#102431;padding:8px 12px;color:var(--muted);font-size:13px}
+.stats b{display:block;color:var(--teal);font:600 clamp(16px,1.9vw,22px)/1.4 Consolas,monospace;white-space:nowrap}
+#bit{width:162px}#word{width:145px;color:var(--gold);letter-spacing:2px}
+.controls{margin:12px 0}
+#result{font:600 16px/1.5 Consolas,monospace;color:var(--gold)}
+.slab{display:grid;aspect-ratio:1;background:#07141d;gap:1px;margin-top:6px}
+.slab span{display:grid;place-items:center;font:bold clamp(11px,1.2vw,16px) Consolas,monospace;cursor:pointer}
+.slab .data{background:#24514f;color:#9aefe1}
+.slab .picked{background:var(--gold);color:#07141d;outline:2px solid white;z-index:1}
+.slab .blank{background:#10202d;color:#698495}
+.key{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px}
+.key i.data{background:#24514f;color:#9aefe1}
+p{margin:8px 0}h2{font-size:18px}
+section{min-width:0}
+#warning{color:#ff9aaa}
+@media(max-width:780px){.stats{grid-template-columns:1fr 1fr}body{max-width:540px}main{grid-template-columns:1fr}.stats div{padding:5px}#size{width:100px}}
+</style>
+</head>
+<body>
+<nav><a href="pairs-2d.html?v=2&amp;n=6">← Пары на осях</a><span>Зеркалиус · 0.001</span><a download href="volume.csv">Проверка всех N ↓ CSV</a></nav>
+<header><h1>Пары во всём кубе</h1>
+<div class="row"><label>N <input type="number" id="n" min="1" max="256" value="6"></label>
+<input type="range" id="size" min="1" max="256" value="6" aria-label="Размер N">
+<a href="?v=1&amp;n=6">Пример 6</a><a href="?v=1&amp;n=256">Максимум 256</a></div></header>
+<div class="stats">
+<div>Сторона куба<b id="side"></b></div>
+<div>Клетки фигуры 4<b id="occupied"></b></div>
+<div>Пустые клетки<b id="empty"></b></div>
+<div>Вместимость, бит<b id="total"></b></div>
+</div>
+<p id="bytes"></p>
+<div class="row controls">
+<label>Повторять <input id="word" value="1001100" autocomplete="off" spellcheck="false"></label>
+<label>Бит № <input id="bit" min="1" type="number"></label>
+<select id="stage" aria-label="Этап"><option value="before">До записи</option><option value="full" selected>Все пары заполнены</option><option value="after">После извлечения</option></select>
+</div>
+<p id="warning" role="alert"></p>
+<p id="result" aria-live="polite"></p>
+<small id="caption"></small>
+<main>
+<section><h2 id="low"></h2><div class="slab" id="negative"></div></section>
+<section><h2 id="high"></h2><div class="slab" id="positive"></div></section>
+</main>
+<div class="key"><span><i class="zero">0</i><i class="one">1</i> фигура</span><span><i class="data">01</i> сообщение</span><span><i class="pos">±</i> выбранная пара</span><span><i class="hole">·</i> пустота</span></div>
+<p>Выберите клетку, чтобы увидеть её пару. У противоположной клетки меняются знаки всех трёх координат. В обоих срезах X направлен вправо, Y вверх. Биты сообщения идут с номера 1. Образец повторяется до последней свободной пары.</p>
+<footer>
+<h2>Правило чтения</h2>
+<p>Центр куба (0, 0, 0) остаётся на месте. Для стороны L = 2R + 1 координаты лежат от −R до R. Адрес d = x + Ly + L²z меняется от −(L³ − 1)/2 до +(L³ − 1)/2. Идём по возрастанию положительного d, для каждого читаем клетки −d и +d.</p>
+<p>00 и 11 сохраняют исходные значения. Из 01 получаем единицу, из 10 — ноль. После чтения обе разные клетки снова становятся пустыми. Входные данные должны сохранять ориентацию осей. Правило не исправляет повреждённые биты.</p>
+<h2>Как проверяли</h2>
+<p>Для N от 1 до 256 сравниваем каждую занятую клетку с противоположной. Пустые места образуют интервалы между занятыми адресами. В каждом интервале адрес и номер бита увеличиваются вместе на единицу. Проверяем границы, отсутствие повторов и пропусков, обе ориентации пары. Очищенный луч позволяет восстановить все четыре фигуры. Сверяем их с независимыми моделями по координатам и битам.</p>
+<p>Во всех 256 построениях проверены 28 945 974 интервала пустот и 270 661 516 занятых клеток с учётом четырёх фигур. Расхождений нет. При N = 256 получаем 125 351 137 312 полных байтов и ещё 6 бит сообщения. Для хранения всего заполненного куба при одном бите на клетку нужно 2 005 619 655 131 бит.</p>
+<p>Для N до 32 дополнительно заполняем весь куб и считываем каждый бит. Для больших N используется расчёт по интервалам. На странице вычисляются только запрошенные части срезов. Вместимость измеряет полезные биты при полном заполнении, а не объём файла куба.</p>
+<p><a href="volume.js?v=1">Адреса и пары</a> · <a href="check-volume.cjs">Проверка объёма</a> · <a href="check-reversible.cjs">Сверка четырёх фигур</a></p>
+</footer>
+<script src="reversible.js?v=2"></script><script src="minimum.js?v=1"></script>
+<script src="volume.js?v=1"></script><script src="volume-view.js?v=1"></script>
+</body></html>
