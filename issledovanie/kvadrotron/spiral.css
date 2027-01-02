@@ -350,8 +350,8 @@
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
 #spiral #sp-window-keys{--squares:17}
-#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:18}
-#spiral #sp-window-keys #sp-triangle-left{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
+#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:20}
+#spiral #sp-window-keys :is(#sp-triangle-left,#sp-triangle-right,#sp-triangle-diamond){--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
 #spiral #sp-window-keys #sp-only-triangles{--ink:#ffce88;font-size:min(10px,calc(var(--edge)*.24));line-height:1.35}
 #spiral #sp-window-keys #sp-triangle-nest{--ink:#9cebd2;font-size:min(9px,calc(var(--edge)*.205));line-height:1.5}
 #spiral #sp-window-keys #sp-triangle-joined{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23))}
@@ -552,7 +552,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
  }
  #spiral .sp-panes.five #sp-source-pane:not([hidden]){grid-area:1/1/2/3}
  #spiral .sp-panes.five:has(#sp-source-pane:not([hidden])) [data-pane=delta]{grid-area:2/1/4/3}
- #spiral:not(.sp-clean,.sp-zen) .sp-panes.six[data-player-bottom]{
+ #spiral:not(.sp-clean,.sp-zen) .sp-panes.six[data-player-bottom]:not(.sp-triangles-only){
   margin-bottom:min(30vh,calc(var(--sp-player-height,0px) + var(--rail-bottom,0px) + 4px));
  }
  #spiral .sp-panes.six:not(.single){grid-template:repeat(3,minmax(0,1fr))/repeat(4,minmax(0,1fr))}
@@ -617,7 +617,8 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral:not(.sp-clean) .sp-panes.sp-triangles{
  margin:var(--sp-top-row,24px) var(--rail-right,0px) var(--rail-bottom,0px) var(--rail-left,0px)
 }
-#spiral:not(.sp-clean) .sp-panes.sp-triangles[data-player-bottom]{
+/* The floating player covers only its own area on the scrollable sheet. */
+#spiral:not(.sp-clean) .sp-panes.sp-triangles[data-player-bottom]:not(.sp-triangles-only){
  margin-bottom:calc(var(--rail-bottom,0px) + min(35vh,var(--sp-player-height,0px)) + 5px)
 }
 #spiral .sp-panes.sp-triangles section:not(:first-child){

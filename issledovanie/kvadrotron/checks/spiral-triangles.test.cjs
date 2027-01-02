@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,address,nestAddress,nestField,stripShift,stripAge,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -171,12 +171,12 @@ test('Слитно · Влево сохраняет порядок битов и
   const r=(side-1)/2;
   for(const part of positions(side))for(let y=0;y<r;y++){
    const edge=r-1-y;
-   assert.equal(stripShift(r,y,false),0);
+   assert.equal(stripShift(r,y,''),0);
    let previous=[];
    for(let tick=0;tick<12;tick++){
     const row=[];
     for(let x=0;x<2*r+tick;x++){
-     const src=x+stripShift(r,y,true),age=stripAge(r,src,y,tick);
+     const src=x+stripShift(r,y,'left'),age=stripAge(r,src,y,tick);
      const p=address(part,r,src-age,y);
      if(x>=2*y+2+tick){assert.equal(p,-1);continue}
      assert.ok(p>=0);
@@ -186,6 +186,57 @@ test('Слитно · Влево сохраняет порядок битов и
     if(tick)assert.deepEqual(row.slice(1),previous);
     previous=row;
    }
+  }
+ }
+});
+
+test('Слитно · Вправо сохраняет биты и время, последний бит всех рядов в одном столбце',()=>{
+ for(const side of [3,7,33]){
+  const r=(side-1)/2;
+  for(const part of positions(side))for(let y=0;y<r;y++){
+   for(const tick of [0,1,8,63]){
+    const width=2*r+tick,first=width-2*(y+1)-tick;
+    for(let x=0;x<width;x++){
+     const src=x+stripShift(r,y,'right'),age=stripAge(r,src,y,tick);
+     if(x<first){assert.ok(age<0);continue}
+     assert.equal(age,Math.min(tick,x-first));
+     assert.equal(address(part,r,src-age,y),part[y*(y+1)+Math.max(0,x-first-tick)]);
+    }
+   }
+  }
+ }
+});
+
+test('Ромб · у каждой колонки прежние биты по порядку и общая середина с точностью до полклетки',()=>{
+ for(const r of [1,2,5,8,30,512])for(const extra of [0,1,13,1024]){
+  const width=2*r+extra;
+  for(let x=0;x<width;x++){
+   const top=Math.max(0,r-1-x,x-r-extra),lift=columnLift(r,x,extra);
+   assert.equal(lift,columnLift(r,width-1-x,extra));
+   assert.ok(top-lift>=0&&lift>=0);
+   assert.ok(Math.abs((top-lift+r-1-lift)/2-(r-1)/2)<=.5);
+  }
+ }
+});
+
+test('Обычные треугольники · три выравнивания, возврат и все каналы без потерь',()=>{
+ const side=17,r=8;
+ for(const [sx,sy] of [[1,1],[2,1],[2,2]]){
+  const src=Uint32Array.from({length:side*side*sx*sy},(_,i)=>i+1);
+  const out=new Uint32Array(2*r*r*sx*sy).fill(999);
+  for(const part of positions(side))for(const layout of ['left','right','diamond','']){
+   copy(src,out,part,side,sx,sy,null,layout);
+   let filled=0;
+   for(let y=0;y<r;y++)for(let x=0;x<2*r;x++){
+    const row=y+(layout==='diamond'?columnLift(r,x):0);
+    const p=address(part,r,x+stripShift(r,row,layout),row);
+    if(p>=0)filled++;
+    for(let j=0;j<sy;j++)for(let i=0;i<sx;i++){
+     const s=(Math.floor(p/side)*sy+j)*side*sx+p%side*sx+i;
+     assert.equal(out[((y*sy+j)*2*r+x)*sx+i],p<0?0:src[s]);
+    }
+   }
+   assert.equal(filled,r*(r+1));
   }
  }
 });

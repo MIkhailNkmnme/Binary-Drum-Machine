@@ -586,7 +586,7 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
- const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-left'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
+ const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
   if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden);search.projectionChanged()}
@@ -2040,22 +2040,24 @@ const kvSpiral=(()=>{
    const r=(side-1)/2,mirror=tile?.axis?.map||reflect,steps=tile?.steps;
    const history=!!tile?.axis,cols=tile?.cols??2*r;
    let at=tile?.at??step,offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
+   const diamond=tile?.alignment==='diamond',last=steps?steps.length-1:0;
    for(let y=top;y<bottom;y++){
-    const first=steps?tile.first+SpiralTriangles.stripShift(r,y,tile.alignLeft):0;
-    const edge=steps?r-1-y-first:0;
-    const end=steps?Math.min(right,edge+(tile.added||steps.length+2*y+1)):right;
+    const first=tile?(tile.first??0)+SpiralTriangles.stripShift(r,y,tile.alignment):0;
+    const edge=steps&&!diamond?r-1-y-first:0;
+    const end=steps&&!diamond?Math.min(right,edge+(tile.added||steps.length+2*y+1)):right;
     for(let x=Math.max(left,edge);x<end;x++){
-     let tx=x;
+     let tx=x+first;
+     const ty=diamond?y+SpiralTriangles.columnLift(r,tx,last):y;
      if(steps){
-      const last=steps.length-1,age=SpiralTriangles.stripAge(r,x+first,y,last);
+      const age=SpiralTriangles.stripAge(r,tx,ty,last);
       if(age<0)continue;
-      tx=x+first-age;
+      tx-=age;
       at=tile.at=steps.at(age);
       offset=motion==='both'?at:0;
       ref=compare==='zero'?0:mod(at-1,count);
      }
      const p=!tile?y*side+x:tile.invert?SpiralTriangles.nestAddress(tile.part,r,tx,y,tile.turn):
-      SpiralTriangles.address(tile.part,r,tx,y);
+      SpiralTriangles.address(tile.part,r,tx,ty);
      if(p<0)continue;
      if(tile)tile.original=p;
      const k=history?y*cols+x:p;
@@ -2240,7 +2242,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','313');params.set('grid',cellGrid?'1':'0');
+  params.set('v','314');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
