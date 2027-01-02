@@ -39,3 +39,5 @@ article{font-size:14px}
 }
 
 #effect{margin-bottom:6px}#trim{font-size:13px;color:#a9c1cf;margin-top:0}.chart-title{margin-top:16px} select{max-width:100%}
+
+article[hidden]{display:none}

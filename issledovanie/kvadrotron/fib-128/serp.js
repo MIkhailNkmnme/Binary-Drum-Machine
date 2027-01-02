@@ -1,11 +1,12 @@
 (()=>{
  'use strict';
- const {scene,bits}=FibTapes,{levels,move,place,scan,label}=FibShear;
+ const {scene,bits}=FibTapes,{levels,move,place,scan,label,wrapRows}=FibShear;
  const $=id=>document.getElementById(id);
  const track=$('track'),slope=$('slope'),early=$('early'),scale=$('scale'),range=$('range'),plot=$('plot');
  const url=new URL(location.href),params=url.searchParams;
  scene.tracks.forEach((t,i)=>track.add(new Option(t.name,i)));
  track.value=params.has('t')&&scene.tracks[+params.get('t')]?+params.get('t'):27;
+ let wrap=params.get('wrap')==='1';
  let level=params.has('s')&&levels.includes(+params.get('s')*4)?+params.get('s')*4:-668;
  let advance=!!(level%4)&&params.get('early')==='1',data,lanes,current,graph;
  const examples=['Исходная','Больше совпадений','Выбрано'].map(name=>{
@@ -19,7 +20,7 @@
   const t=scene.tracks[+track.value],W=d.width,H=scene.height;
   const canvas=row.querySelector('canvas'),ctx=canvas.getContext('2d');
   const colors=['#445f70','#55d5fe','#ff89a9','#ffda76','#c8adff'];
-  const [a,b]=lanes.map(l=>move(l,d.s,d.early));
+  const [a,b]=wrap?wrapRows(lanes,d.s,d.early):lanes.map(l=>move(l,d.s,d.early));
   canvas.width=W*2;canvas.height=H*2;
   function cell(x,y,value,id,size){
    if(value<0)return;
@@ -64,6 +65,11 @@
   $('probe').textContent=label(d.s)+(d.early?' · раньше':'')+'　'+d.same+' совп. · '+d.different+' разл.';
  }
  function render(){
+  $('wrap').setAttribute('aria-pressed',String(wrap));
+  $('plainInfo').hidden=wrap;$('wrapInfo').hidden=!wrap;
+  $('csv').href=wrap?'circle.csv':'serp.csv';
+  $('csv').download=wrap?'fib-128-circle.csv':'fib-128-serp.csv';
+  $('field').textContent=wrap?'По кругу с зеркалом ↗':'В поле с зеркалом ↗';
   slope.value=String(level/4);slope.setCustomValidity('');
   early.disabled=level%4===0;
   early.setAttribute('aria-pressed',String(advance));
@@ -83,19 +89,20 @@
   $('trim').hidden=depth===scene.height;
   $('trim').textContent='На сетке 6 рядов. Поле с зеркалом убирает пустые крайние ряды, поэтому там размер '+current.width+' × '+depth+'.';
   const {id,q,axis}=scene.tracks[+track.value],key=id+'-'+(id===1?'':axis+'-')+q;
-  $('field').href='../spiral-1.html?v=331&triangles=joined&wide=four&historyZoom=4&compact=1&tapeField='+key+'.mirror.mirror&tapeJoin=1&tapeSlope='+level+'&tapeEarly='+Number(advance)+'&bAxis='+axis+'#spiral/custom/1/128/both/127/'+bits;
+  $('field').href='../spiral-1.html?v=332&triangles=joined&wide=four&historyZoom=4&compact=1&tapeField='+key+'.mirror.mirror&tapeJoin=1&tapeSlope='+level+(wrap?'&tapeWrap=1':'')+'&tapeEarly='+Number(advance)+'&bAxis='+axis+'#spiral/custom/1/128/both/127/'+bits;
   drawChart();
  }
  function choose(s,e=false){
   level=s;advance=!!(s%4)&&e;
   params.set('t',track.value);params.set('s',level/4);
+  if(wrap)params.set('wrap','1');else params.delete('wrap');
   if(advance)params.set('early','1');else params.delete('early');
   history.replaceState(null,'',url);
   if(Math.abs(level)>4*+range.value)range.value=167;
   render();
  }
  function load(){
-  lanes=scene.read(+track.value);data=scan(+track.value);
+  lanes=scene.read(+track.value);data=scan(+track.value,wrap);
  }
  function input(){
   const text=slope.value.trim().replace('−','-').replace(',','.');
@@ -111,6 +118,7 @@
  $('less').onclick=()=>choose(levels[levels.indexOf(level)-1]);
  $('more').onclick=()=>choose(levels[levels.indexOf(level)+1]);
  early.onclick=()=>choose(level,!advance);
+ $('wrap').onclick=()=>{wrap=!wrap;load();choose(level,advance)};
  track.onchange=()=>{load();choose(level,advance)};
  scale.onchange=render;range.onchange=drawChart;
  for(const b of document.querySelectorAll('[data-s]'))b.onclick=()=>choose(+b.dataset.s);

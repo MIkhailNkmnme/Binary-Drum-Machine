@@ -56,7 +56,17 @@ const SpiralTapeField=(()=>{
   return first+((x-first-shift)%length+length)%length;
  }
  function raster(data,removeX,removeY){
+  // Render an unsheared strip. A circular slope is applied on the same
+  // bounded runs as playback, without changing the width of a tile.
+  const level=data.wrap?(data.override??data.level??0):0;
+  if(data.wrap){
+   data={...data,override:0};
+   data.configure();
+  }
   const f=data.factor||1,rows=selectAxis(data.height,removeY);
+  const shifts=level?Array.from({length:rows.count},(_,i)=>
+   SpiralEdges.offset(level,rows.first+rows.step*i,data.height,data.early)-
+   SpiralEdges.offset(level,0,data.height,data.early)):null;
   const width=selectAxis(data.width,removeX).count;
   // Even chunk sizes preserve the parity of the full tape while scrolling.
   const block=2*Math.max(1,Math.min(1024,Math.floor(1048576/(data.height*f*f))));
@@ -128,23 +138,32 @@ const SpiralTapeField=(()=>{
     buffers.set(w,buffer);
    }
    const {canvas,ctx,frame,output}=buffer;
-   if(!shift&&!data.xor){
+   if(!shift&&!data.xor&&!shifts){
     output.set(ref.values.subarray(skip*w*f*f,(skip+height)*w*f*f));
    }else{
     output.fill(0);
     const {starts,ends}=edges();
     for(let row=skip;row<skip+height;row++){
      const start=starts[row],end=ends[row],stop=Math.min(from+w,end);
+     const shear=shifts?shifts[row]:0;
      // A run ends at a source tile boundary, row seam or viewport boundary.
      for(let x=Math.max(start,from);x<stop;){
-      const col=cyclicColumn(x,start,end,shift),src=tile(Math.floor(col/stride));
-      const local=col%stride,len=Math.min(stop-x,src.width-local,end-col);
+      const col=cyclicColumn(x,start,end,shift+shear),src=tile(Math.floor(col/stride));
+      const local=col%stride;
+      let len=Math.min(stop-x,src.width-local,end-col);
+      // In XOR the fixed reference carries the same circular shear.
+      let fixed=ref,p=row*w+x-from;
+      if(data.xor&&shear){
+       const anchor=cyclicColumn(x,start,end,shear);
+       fixed=tile(Math.floor(anchor/stride));
+       p=row*fixed.width+anchor%stride;
+       len=Math.min(len,fixed.width-anchor%stride,end-anchor);
+      }
       for(let sub=0;sub<f;sub++){
        const q=((row*f+sub)*src.width+local)*f,k=(((row-skip)*f+sub)*w+x-from)*f;
        if(data.xor){
-        const p=row*w+x-from;
         for(let j=0;j<len;j++){
-         const bit=difference(ref.values[p+j],src.values[q+j]);
+         const bit=difference(fixed.values[p+j],src.values[q+j]);
          output[k+j]=bit<0?0:palette[bit];
         }
        }else output.set(src.values.subarray(q,q+len*f),k);
@@ -295,7 +314,7 @@ const SpiralTapeField=(()=>{
    <div>Снизу <button data-side="bottom" data-copy="mirror">↕ Зеркало</button><button data-side="bottom" data-copy="turn">↻ 180°</button></div>
    <button data-join aria-pressed="false" title="Прижать копии к оригиналу по каждому столбцу. Без копий добавится верхнее зеркало">Совместить</button>
    <div>Серп <button data-step="-1" aria-label="Уменьшить наклон">−</button><input type="text" inputmode="decimal" data-slope aria-label="Наклон Серп" title="Сдвиг за строку, например −1,5"><button data-step="1" aria-label="Увеличить наклон">+</button>
-    <button data-flat>0</button><button data-early>Шаг раньше</button></div>
+    <button data-flat>0</button><button data-wrap aria-pressed="false" title="Серп по кругу · биты возвращаются с противоположного края ряда">По кругу</button><button data-early>Шаг раньше</button></div>
    <div><button data-align="left">Влево</button><button data-align="right">Вправо</button><button data-align="up">Вверх</button><button data-align="diamond">Ромб</button></div>
    <div>Убрать строки <button data-cut="rows" data-remove="even">Чёт</button><button data-cut="rows" data-remove="odd">Нечёт</button></div>
    <div>Столбцы <button data-cut="cols" data-remove="even">Чёт</button><button data-cut="cols" data-remove="odd">Нечёт</button></div>
@@ -306,7 +325,7 @@ const SpiralTapeField=(()=>{
    <output></output></div><canvas data-tape aria-label="Двойной щелчок запускает или останавливает ленту. Нажатие колёсика переключает Дзен. Тяните поле мышью, колесо меняет масштаб"></canvas><aside data-tape-player data-floating aria-label="Плеер лент"></aside></div>`;
   document.body.append(dialog);
   const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),surface={canvas,ctx};
-  const join=dialog.querySelector('[data-join]');
+  const join=dialog.querySelector('[data-join]'),wrap=dialog.querySelector('[data-wrap]');
   const joinedCanvas=document.createElement('canvas'),joinedCtx=joinedCanvas.getContext('2d',{willReadFrequently:true});
   const buttons=dialog.querySelectorAll('[data-copy]'),info=dialog.querySelector('.tape-bar>output');
   const scale=dialog.querySelector('#sp-tape-scale');
@@ -381,6 +400,7 @@ const SpiralTapeField=(()=>{
    else url.searchParams.delete('tapeLayers');
    if(dialog.open&&adding)url.searchParams.set('tapeAppend','1');else url.searchParams.delete('tapeAppend');
    if(dialog.open&&joined)url.searchParams.set('tapeJoin','1');else url.searchParams.delete('tapeJoin');
+   if(dialog.open&&data.wrap)url.searchParams.set('tapeWrap','1');else url.searchParams.delete('tapeWrap');
    motion.write(url.searchParams,dialog.open);
    history.replaceState(history.state,'',url);
   }
@@ -522,6 +542,13 @@ const SpiralTapeField=(()=>{
   }
   for(const b of dialog.querySelectorAll('[data-step]'))b.onclick=()=>adjust(SpiralEdges.neighbour(level(),+b.dataset.step));
   dialog.querySelector('[data-flat]').onclick=()=>adjust(0);
+  wrap.onclick=()=>{
+   beforeChange(data.wrap?'Серп · обычный':'Серп · по кругу');
+   const old=grid;
+   center();data.wrap=!data.wrap;
+   rebuild();cx*=grid.width/old.width;cy*=grid.height/old.height;
+   remember();draw();
+  };
   early.onclick=()=>adjust(level(),true);
   for(const b of alignments)b.onclick=()=>{
    beforeChange(data.alignment===b.dataset.align?'Без выравнивания':b.textContent);
@@ -562,6 +589,7 @@ const SpiralTapeField=(()=>{
   function rebuild(){
    data.configure();
    const n=level();
+   wrap.setAttribute('aria-pressed',String(!!data.wrap));
    slope.setCustomValidity('');
    slope.value=data.override==null&&data.level?.dx!=null?'Линия':SpiralEdges.label(n);
    early.disabled=n%4===0;early.setAttribute('aria-pressed',String(!early.disabled&&data.early));
@@ -614,7 +642,7 @@ const SpiralTapeField=(()=>{
    previous.length=0;layers.clear();joined=adding=follow=false;caption='Исходный вид';
    top=bottom=cuts.rows=cuts.cols=data.alignment='';
    trims.top=trims.bottom=pitch=cx=0;
-   data.override=0;data.early=false;
+   data.override=0;data.early=data.wrap=false;
    rebuild();cy=grid.height/2;remember();draw();
   };
   for(const b of dialog.querySelectorAll('[data-zoom]'))b.onclick=()=>zoom(b.dataset.zoom);
@@ -641,6 +669,7 @@ const SpiralTapeField=(()=>{
   return item=>{
    data=item;cx=0;
    const params=new URL(location.href).searchParams;
+   data.wrap=params.get('tapeWrap')==='1';
    adding=params.get('tapeAppend')==='1';follow=false;caption='Исходный вид';
    dialog.querySelector('[data-xor]').disabled=data.id>4;
    if(data.id>4)params.delete('tapeXor');

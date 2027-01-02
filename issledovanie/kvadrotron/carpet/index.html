@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a1620">
+<title>Как строится ковёр Серпинского · Зеркалиус</title>
+<link rel="stylesheet" href="../fib-128/study.css?v=2">
+<link rel="stylesheet" href="carpet.css?v=1">
+<script defer src="../spiral-sources.js?v=332"></script>
+<script defer src="model.js?v=1"></script>
+<script defer src="carpet.js?v=1"></script>
+</head>
+<body>
+<main>
+<nav><a href="../../Zerkalius-issledovanie.html?v=393#carpet">← Исследования</a><a id="spiral">Открыть в Спирали ↗</a></nav>
+<header><h1>Ковёр Серпинского <span>Как строится</span></h1>
+<p>Начните с одной единицы. На каждом шаге замените каждую единицу квадратом 3 × 3 с нулём в центре. Ноль замените девятью нулями.</p></header>
+<section>
+<div class="bar">
+<button id="run">▶ С начала</button>
+<div class="group" id="steps" role="group" aria-label="Порядок ковра"></div>
+<button id="grid" aria-pressed="false">Границы 3 × 3</button>
+<button id="fresh" aria-pressed="false">Новые нули</button>
+</div>
+<div class="layout">
+<div>
+<div id="board"><canvas id="carpet" tabindex="0" aria-label="Ковёр. Нажмите на клетку или выберите её стрелками"></canvas><div id="guide" hidden></div><div id="cursor" hidden></div></div>
+<div class="key"><span>■</span> 1　<span>■</span> 0　<span id="newKey" hidden>■ Новые нули</span></div>
+</div>
+<div class="about">
+<h2 id="size"></h2>
+<div class="counts"><div>Единиц<b id="ones"></b></div><div>Нулей<b id="zeros"></b></div><div>Всего<b id="total"></b></div></div>
+<p id="bounds"></p>
+<h2>Из одного квадрата в девять</h2>
+<div class="rule">
+<div><canvas id="before"></canvas><small id="from"></small></div>
+<span>→</span>
+<div><canvas id="after"></canvas><small id="to"></small></div>
+</div>
+<p id="explain"></p>
+<div class="probe">
+<h2>Почему здесь такой бит?</h2>
+<p id="help">Выберите клетку на ковре. Стрелки сдвигают выбор на одну клетку.</p>
+<b id="value"></b><p id="reason"></p>
+</div>
+</div>
+</div>
+</section>
+<details><summary>Как проверить по координатам</summary>
+<p>Нумерация идёт с нуля слева направо и сверху вниз. Запишите x и y в троичной системе, дополнив слева нулями до номера шага. Читайте цифры парами слева направо. Пара 1, 1 означает центр блока. Первая такая пара указывает шаг, на котором появился ноль. Если таких пар нет, клетка зелёная.</p>
+<p>На шаге n сторона равна 3ⁿ, единиц 8ⁿ, нулей 9ⁿ − 8ⁿ. Серые клетки входят в поток битов наравне с зелёными. При чтении по строкам номер бита от нуля равен y × 3ⁿ + x.</p>
+</details>
+</main>
+</body></html>

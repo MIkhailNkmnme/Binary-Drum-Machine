@@ -14,25 +14,41 @@ test('Серп · у XOR ↗ ← максимум равных пар при +3,
  assert.equal(xor.filter(v=>v===0).length,321);
  assert.ok(xor.slice(-w).every(v=>v===-1));
 });
-test('Серп · прямая проверка сетки, обратной сборки и соседей всех 52 лент',()=>{
+test('Круговой Серп · соседи XOR ↗ ←',()=>{
+ const {rows,best,tall}=shear.scan(27,true);
+ assert.ok(rows.every(r=>r.n===528));
+ assert.deepEqual([rows[0].same,best.s,best.same,tall.s,tall.five],[258,12,365,-382,31]);
+});
+for(const wrap of [false,true])test((wrap?'Круговой ':'')+'Серп · прямая проверка сетки, обратной сборки и соседей всех 52 лент',()=>{
  const csv=['Лента;Серп;Шаг раньше;Ширина;00;11;Совпадают;Разные;Всего пар;Цепочки по пять'];
  for(let i=0;i<tracks.length;i++){
-  const lanes=read(i),{rows}=shear.scan(i);
+  const lanes=read(i),{rows}=shear.scan(i,wrap);
+  const spans=Array.from({length:h},(_,y)=>{
+   const occupied=[];
+   for(let x=0;x<w;x++)if(lanes.some(a=>a[y*w+x]>=0))occupied.push(x);
+   return [occupied[0],occupied.at(-1)];
+  });
   assert.equal(rows.length,1007);
   for(const d of rows){
    const {width:W,s,early}=d;
    const offsets=Array.from({length:h},(_,y)=>Math.sign(s)*(early?Math.ceil:Math.floor)(Math.abs(s)*y/4));
    const left=Math.min(...offsets);
-   assert.equal(W,w+Math.max(...offsets)-left);
+   assert.equal(W,wrap?w:w+Math.max(...offsets)-left);
+   const bands=wrap?shear.wrapRows(lanes,s,early):lanes.map(a=>shear.move(a,s,early));
+   if(wrap){
+    const reverse=shear.wrapRows(bands,-s,early);
+    for(let k=0;k<lanes.length;k++)assert.deepEqual(reverse[k],lanes[k]);
+   }
    let zero=0,one=0,diff=0,five=0;
-   for(const a of lanes){
-    const grid=shear.move(a,s,early);
+   for(const [k,a] of lanes.entries()){
+    const grid=bands[k];
     for(let y=0;y<h;y++){
-     const start=y*W+offsets[y]-left;
+     const start=y*W+(wrap?0:offsets[y]-left),[lo,hi]=spans[y],len=hi-lo+1;
      for(let p=y*W;p<start;p++)if(grid[p]!==-1)assert.fail('left');
      for(let x=0;x<w;x++){
       const p=start+x,v=grid[p];
-      if(v!==a[y*w+x])assert.fail([i,s,y,x]);
+      const src=wrap&&x>=lo&&x<=hi?lo+((x-lo-offsets[y])%len+len)%len:x;
+      if(v!==a[y*w+src])assert.fail([i,s,y,x]);
       if(v<0||y===0||grid[p-W]<0)continue;
       if(grid[p-W]!==v)diff++;
       else{
@@ -48,7 +64,7 @@ test('Серп · прямая проверка сетки, обратной с�
   }
  }
  assert.equal(csv.length-1,52364);
- const body='\ufeff'+csv.join('\n')+'\n',file=path.join(__dirname,'serp.csv');
+ const body='\ufeff'+csv.join('\n')+'\n',file=path.join(__dirname,wrap?'circle.csv':'serp.csv');
  if(process.argv.includes('--write'))fs.writeFileSync(file,body);
  else assert.ok(fs.readFileSync(file,'utf8').replaceAll('\r','')===body);
 });

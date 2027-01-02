@@ -48,7 +48,7 @@
   }
   $('note').textContent=diff?'Зелёным отмечены различия через 34 кадра. Сравниваются только кадровые биты. Для A+B достаточно изменения одного из двух битов.':
    'Кадр 0 справа, 127 слева. Выберите клетку на ленте. Жёлтая линия отмечает вклад кадра. В A+B половина клетки означает одиночный бит.';
-  $('spiral').href='../spiral-1.html?v=331&triangles=joined&wide=four&historyZoom=3&compact=1&bAxis='+axis.value+'#spiral/custom/1/128/both/127/'+bits;
+  $('spiral').href='../spiral-1.html?v=332&triangles=joined&wide=four&historyZoom=3&compact=1&bAxis='+axis.value+'#spiral/custom/1/128/both/127/'+bits;
   seek(frame);
  }
  function seek(value){

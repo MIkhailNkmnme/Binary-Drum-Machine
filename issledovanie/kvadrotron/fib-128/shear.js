@@ -21,8 +21,26 @@ const FibShear=(()=>{
   for(let y=0;y<h;y++)out.set(data.subarray(y*w,(y+1)*w),y*width+offsets[y]);
   return out;
  }
- function measure(lanes,s,early=false){
-  const {offsets,width}=place(s,early);
+ // A+B moves as one paired sample. Only exterior blanks are excluded.
+ function wrapRows(lanes,s,early=false){
+  const {offsets}=place(s,early),out=lanes.map(a=>a.slice());
+  for(let y=0;y<h;y++){
+   let start=y*w,end=start+w;
+   while(start<end&&lanes.every(a=>a[start]<0))start++;
+   while(end>start&&lanes.every(a=>a[end-1]<0))end--;
+   const n=end-start;
+   if(!n)continue;
+   const k=((offsets[y]-offsets[0])%n+n)%n;
+   for(let i=0;i<lanes.length;i++){
+    out[i].set(lanes[i].subarray(end-k,end),start);
+    out[i].set(lanes[i].subarray(start,end-k),start+k);
+   }
+  }
+  return out;
+ }
+ function measure(lanes,s,early=false,wrap=false){
+  if(wrap)lanes=wrapRows(lanes,s,early);
+  const {offsets,width}=place(wrap?0:s,early);
   let zeros=0,ones=0,different=0,five=0;
   // Follow each occupied cell into the original coordinates of the row above.
   // Two alternating buffers count vertical runs without padding a wide image.
@@ -47,13 +65,13 @@ const FibShear=(()=>{
   }
   return {s,early,width,zeros,ones,same:ones+zeros,different,n:zeros+ones+different,five};
  }
- function scan(index){
+ function scan(index,wrap=false){
   const lanes=scene.read(index);
-  const rows=cases.map(({s,early})=>measure(lanes,s,early));
+  const rows=cases.map(({s,early})=>measure(lanes,s,early,wrap));
   const peak=key=>rows.reduce((a,b)=>b[key]>a[key]||b[key]===a[key]&&Math.abs(b.s)<Math.abs(a.s)?b:a);
   return {rows,best:peak('same'),contrast:peak('different'),tall:peak('five'),base:rows.find(d=>!d.s)};
  }
  const label=s=>(s>0?'+':'')+edge.label(s);
- return {levels,cases,place,move,measure,scan,label};
+ return {levels,cases,place,move,wrapRows,measure,scan,label};
 })();
 if(typeof module!=='undefined')module.exports=FibShear;
