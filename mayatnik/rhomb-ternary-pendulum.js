@@ -53,7 +53,53 @@
     }
     return seek(0);
   }
-  const api={create,cone};
+  // Снимок уже построенного маятника остаётся источником для любого номера строки.
+  // Внешние пустоты не входят в зерно. Нули на его краях сохраняют ширину.
+  function fromRows(source,code,mix=false){
+    if(!rules.includes(code)||!source.frame)throw RangeError("Нужны правило и непустой ход");
+    const {W:width,H}=source,pad=H-1,W=mix?width:width+2*pad;
+    const val=new Int8Array(W*H),counts=[0,0,0];
+    const rule=Array.from({length:7},(_,i)=>Math.floor(code/3**i)%3);
+    let a=new Uint8Array(width+2*pad+2),b=a.slice();
+    const result={W,H,code,val,counts,anchor:source.anchor+(mix?0:pad),seek};
+    function seek(row){
+      if(!Number.isInteger(row)||row<1||row>H)throw RangeError("Строка вне маятника");
+      const start=(row-1)*width,end=start+width;
+      let left=start,right=end;
+      while(left<end&&source.val[left]<0)left++;
+      while(right>left&&source.val[right-1]<0)right--;
+      if(left===right)throw RangeError("Пустая строка");
+      const seed=source.val.subarray(left,right);
+      result.seed=seed;result.frame=row;
+      const offset=pad+1;
+      a.fill(0);a.set(seed,left-start+offset);
+      val.fill(-1);counts.fill(0);
+      for(let y=0;y<H;y++){
+        const lo=left-start-y,hi=right-start+y;
+        // Добавление ограничено маской исходного кадра. Вклад за его пределами
+        // продолжает развиваться и может вернуться в поле на следующей строке.
+        if(mix){
+          for(let x=0;x<width;x++){
+            const i=y*width+x,v=source.val[i];
+            if(v>=0){val[i]=(v+a[offset+x])%3;counts[val[i]]++}
+          }
+        }else{
+          for(let x=lo;x<hi;x++){
+            const v=a[offset+x];
+            val[y*W+pad+x]=v;counts[v]++;
+          }
+        }
+        if(y===H-1)break;
+        b.fill(0);
+        for(let i=lo+offset-1;i<=hi+offset;i++)b[i]=rule[a[i-1]+a[i]+a[i+1]];
+        const temp=a;a=b;b=temp;
+      }
+      result.empty=val.length-counts[0]-counts[1]-counts[2];
+      return result;
+    }
+    return result;
+  }
+  const api={create,cone,fromRows};
   if(node)module.exports=api;
   else window.RhombTernaryPendulum=api;
 })();

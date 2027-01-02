@@ -69,3 +69,55 @@ test("Семь маятников · прямое наложение по каж
     assert.throws(()=>m.seek(N+1),RangeError);
   }
 });
+
+test("Зерно из строк · семь источников × семь правил, чистый рост и сумма на маске",()=>{
+  let hasDouble=false,zeroEdge=false;
+  for(const n of rules)for(const [H,N,at] of [[1,1,1],[9,6,2],[8,9,9],[11,12,7]]){
+    const src=pendulum.create(n,H,N).seek(at),original=src.val.slice();
+    for(const rule of rules){
+      const grown=pendulum.fromRows(src,rule),sum=pendulum.fromRows(src,rule,true);
+      for(let r=H;r>=1;r--){
+        grown.seek(r);sum.seek(r);
+        const begin=src.anchor-Math.floor(at/2)-(r-1),length=at+2*(r-1);
+        const a=(r-1)*src.W+begin,seed=original.slice(a,a+length).join("");
+        hasDouble||=seed.includes("2");zeroEdge||=seed.endsWith("0")||seed.startsWith("0");
+        assert.equal(grown.seed.join(""),seed);
+        const {cells,w}=grid(rule,seed,H);
+        for(let y=0;y<H;y++)for(let x=1-H;x<src.W+H-1;x++){
+          const inside=x>=begin-y&&x<begin+length+y;
+          const t=inside?cells[y*w+x-begin+H]:0;
+          assert.equal(grown.val[y*grown.W+x+H-1],inside?t:-1);
+          if(x>=0&&x<src.W){
+            const k=y*src.W+x;
+            assert.equal(sum.val[k],original[k]<0?-1:(original[k]+t)%3);
+          }
+        }
+        for(const field of [grown,sum]){
+          assert.deepEqual(field.counts,[0,1,2].map(v=>field.val.filter(t=>t===v).length));
+          assert.equal(field.empty,field.val.filter(t=>t<0).length);
+        }
+        assert.deepEqual(src.val,original);
+      }
+    }
+  }
+  assert.ok(hasDouble&&zeroEdge);
+});
+
+test("Продолжение своей строки · ход 32, глубина 128",()=>{
+  const matches=rules.map(n=>{
+    const src=pendulum.create(n,128,64).seek(32),growth=pendulum.fromRows(src,n);
+    let same=0;
+    for(let row=1;row<src.H;row++){
+      growth.seek(row);
+      const next=src.val.subarray(row*src.W,(row+1)*src.W);
+      const start=growth.W+src.H-1;
+      if(next.every((v,i)=>growth.val[start+i]===v))same++;
+      if(n===588)for(let y=row-1;y<src.H;y++){
+        const base=(y-row+1)*growth.W+src.H-1;
+        assert.deepEqual(growth.val.subarray(base,base+src.W),src.val.subarray(y*src.W,(y+1)*src.W));
+      }
+    }
+    return same;
+  });
+  assert.deepEqual(matches,[3,5,0,0,2,0,127]);
+});

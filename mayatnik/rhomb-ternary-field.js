@@ -11,6 +11,7 @@ window.RhombTernaryField=(()=>{
     const number=(n,max,other)=>Number.isInteger(n)&&n>=1&&n<=max?n:other;
     const direct=["field","pendulum"].includes(q.get("ternary"));
     let m=null,raster=null,scale=null,unit=1,dx=0,dy=0,drag=null,style="draft",running=false,layout=null;
+    let rows=null,mix=false,originalCamera=null;
     const size=document.createElement("div");
     size.id="romb-t3-size";
     size.innerHTML='<label title="Глубина конуса">H<input aria-label="Глубина троичного конуса" type="number" min="1" max="1024" required></label>'+
@@ -22,7 +23,8 @@ window.RhombTernaryField=(()=>{
     for(const item of window.MayatnikRhombColorPresets)select.add(new Option(item.name,item.id));
     group.append(size,select);
     function state(){
-      return m&&{height:m.H,turns:m.N,step:m.frame,rule:m.code,paint:style};
+      return m&&{height:m.H,turns:m.N,step:m.frame,rule:rows?.code??m.code,paint:style,
+        ...(rows?{seedRow:rows.frame,sourceRule:m.code,mix:Number(mix)}:{})};
     }
     function save(){
       if(!m)return;
@@ -30,6 +32,7 @@ window.RhombTernaryField=(()=>{
       try{localStorage.setItem(key+".field",JSON.stringify(s))}catch{}
       if(!direct)return;
       const url=new URL(location.href);
+      for(const k of ["seedRow","sourceRule","mix"])url.searchParams.delete(k);
       for(const [k,v] of Object.entries(s))url.searchParams.set(k,v);
       url.searchParams.set("ternary","field");
       url.searchParams.delete("all");url.searchParams.delete("fps");
@@ -37,12 +40,40 @@ window.RhombTernaryField=(()=>{
     }
     function show(at,play){
       if(!m)return;
-      if(m.frame!==at)m.seek(at);
+      const field=rows||m;
+      if(field.frame!==at)field.seek(at);
       running=play;
       if(!play)save();
-      update(m,running);redraw();
+      update(field,m);redraw();
     }
     function fit(){scale=null;dx=dy=0;redraw()}
+    function bind(at){
+      const field=rows||m;
+      if(backing.width!==field.W||backing.height!==field.H||!raster){
+        backing.width=field.W;backing.height=field.H;raster=ctx.createImageData(field.W,field.H);
+      }
+      group.toggleAttribute("data-t3-rows",!!rows);
+      canvas.setAttribute("aria-label",rows?"Рост из строки троичного маятника":"Троичный маятник на поле Ромба 2");
+      host.bind(rows?m.H:m.N,show,at);
+    }
+    function toggleRows(){
+      if(rows){
+        rows=null;mix=false;
+        ({scale,dx,dy}=originalCamera);originalCamera=null;
+        bind(m.frame);
+      }else{
+        originalCamera={scale,dx,dy};
+        rows=window.RhombTernaryPendulum.fromRows(m,m.code);
+        fit();bind(1);
+      }
+    }
+    function toggleMix(){
+      if(!rows)return;
+      const at=rows.frame;
+      mix=!mix;
+      rows=window.RhombTernaryPendulum.fromRows(m,rows.code,mix);
+      fit();bind(at);
+    }
     function open(code,config={}){
       if(!host.available(show))return false;
       const H=number(config.height,1024,number(saved?.height,1024,Math.min(1024,host.depth())));
@@ -51,13 +82,16 @@ window.RhombTernaryField=(()=>{
       select.value=config.paint||saved?.paint||"draft";
       if(!select.value)select.value="draft";
       style=select.value;
-      m=window.RhombTernaryPendulum.create(code,H,N).seek(at);
+      const row=number(config.seedRow,H,0);
+      const source=row&&window.RhombTernary.rules.includes(config.sourceRule)?config.sourceRule:code;
+      m=window.RhombTernaryPendulum.create(source,H,N).seek(at);
+      mix=!!row&&config.mix===1;
+      rows=row?window.RhombTernaryPendulum.fromRows(m,code,mix):null;
+      originalCamera=row?{scale:null,dx:0,dy:0}:null;
       height.value=H;turns.value=N;
-      backing.width=m.W;backing.height=m.H;raster=ctx.createImageData(m.W,m.H);
       stage.setAttribute("data-t3-field","");
       group.setAttribute("data-t3-field","");
-      canvas.setAttribute("aria-label","Троичный маятник на поле Ромба 2");
-      fit();host.bind(N,show,at);
+      fit();bind(row||at);
       return true;
     }
     function close(release=true){
@@ -70,6 +104,8 @@ window.RhombTernaryField=(()=>{
         history.replaceState(history.state,"",u);
       }
       if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
+      group.removeAttribute("data-t3-rows");
+      rows=originalCamera=null;mix=false;
       m=raster=drag=layout=null;running=false;backing.width=0;
       stage.removeAttribute("data-t3-field");
       group.removeAttribute("data-t3-field");
@@ -100,48 +136,63 @@ window.RhombTernaryField=(()=>{
       if(e.target.closest("button")&&!e.target.closest(".zgh-head"))useDraft();
     });
     function rule(n){
+      if(rows){
+        if(rows.code===n)return;
+        const at=rows.frame;
+        rows=window.RhombTernaryPendulum.fromRows(m,n,mix);
+        show(at,running);return;
+      }
       if(!m||m.code===n)return;
       m=window.RhombTernaryPendulum.create(n,m.H,m.N).seek(m.frame);
       show(m.frame,running);
     }
-    function paint(context,rect,w,h){
+    function paint(context,rect,w,h,field=rows||m){
       const ratio=devicePixelRatio||1;
       const top=Math.max(0,-rect.top*ratio),bottom=Math.min(h,(innerHeight-rect.top)*ratio);
-      const available=Math.min((w-72*ratio)/m.W,Math.max(1,bottom-top-124*ratio)/m.H);
+      const available=Math.min((w-72*ratio)/field.W,Math.max(1,bottom-top-124*ratio)/field.H);
       const fitScale=available>=1?Math.min(10,Math.floor(available)):1/Math.ceil(1/Math.max(1/8192,available));
       unit=scale??fitScale;
-      const x=Math.round((w-unit*m.W)/2+dx),y=Math.round((top+bottom-unit*m.H)/2+dy);
+      const x=Math.round((w-unit*field.W)/2+dx),y=Math.round((top+bottom-unit*field.H)/2+dy);
       const settings=style==="draft"?getPaint():window.MayatnikRhombColorPresets.find(p=>p.id===style)?.settings;
-      window.RhombTernaryPaint.render(m,settings,raster.data,shades);
+      window.RhombTernaryPaint.render(field,settings,raster.data,shades);
       ctx.putImageData(raster,0,0);
       context.save();
       context.clearRect(0,0,w,h);
       context.imageSmoothingEnabled=unit<1;
       if(unit<1)context.imageSmoothingQuality="high";
-      context.drawImage(backing,x,y,unit*m.W,unit*m.H);
+      context.drawImage(backing,x,y,unit*field.W,unit*field.H);
       context.fillStyle="#ffa44d";
-      const tip=x+(m.tip+.5)*unit;
-      context.beginPath();context.moveTo(tip,y-2);context.lineTo(tip-5*ratio,y-10*ratio);
-      context.lineTo(tip+5*ratio,y-10*ratio);context.fill();
+      if(rows){
+        const length=rows.seed.length;
+        const start=field.anchor-Math.floor(m.frame/2)-rows.frame+1;
+        const left=x+start*unit,right=left+length*unit;
+        context.fillRect(left,y-6*ratio,right-left,2*ratio);
+        context.fillRect(left,y-6*ratio,ratio,5*ratio);
+        context.fillRect(right-ratio,y-6*ratio,ratio,5*ratio);
+      }else{
+        const tip=x+(field.tip+.5)*unit;
+        context.beginPath();context.moveTo(tip,y-2);context.lineTo(tip-5*ratio,y-10*ratio);
+        context.lineTo(tip+5*ratio,y-10*ratio);context.fill();
+      }
       if(unit>=8*ratio&&host.digits()){
         context.font=(Math.min(20*ratio,unit*.75))+"px monospace";
         context.textAlign="center";context.textBaseline="middle";
-        for(let r=Math.max(0,Math.floor(-y/unit));r<Math.min(m.H,(h-y)/unit);r++)
-          for(let c=Math.max(0,Math.floor(-x/unit));c<Math.min(m.W,(w-x)/unit);c++){
-            const k=r*m.W+c,p=k*4;
-            if(m.val[k]<0||!raster.data[p+3])continue;
+        for(let r=Math.max(0,Math.floor(-y/unit));r<Math.min(field.H,(h-y)/unit);r++)
+          for(let c=Math.max(0,Math.floor(-x/unit));c<Math.min(field.W,(w-x)/unit);c++){
+            const k=r*field.W+c,p=k*4;
+            if(field.val[k]<0||!raster.data[p+3])continue;
             context.fillStyle=raster.data[p]*3+raster.data[p+1]*6+raster.data[p+2]>1280?"#091421":"#edf6ff";
-            context.fillText(String(m.val[k]),x+(c+.5)*unit,y+(r+.5)*unit);
+            context.fillText(String(field.val[k]),x+(c+.5)*unit,y+(r+.5)*unit);
           }
       }
       context.restore();
-      layout={x,y,scale:unit,width:unit*m.W,height:unit*m.H};
+      layout={x,y,scale:unit,width:unit*field.W,height:unit*field.H};
       return layout;
     }
     function zoom(factor,px=0,py=0,exact=false){
       const level=unit>=1?unit:2-Math.round(1/unit);
       const next=level+(factor>1?1:-1);
-      scale=exact?factor:next>=1?Math.min(10,next):1/Math.min(2-next,Math.max(m.W,m.H));
+      scale=exact?factor:next>=1?Math.min(10,next):1/Math.min(2-next,Math.max((rows||m).W,m.H));
       dx=px-(px-dx)*scale/unit;dy=py-(py-dy)*scale/unit;
       redraw();return true;
     }
@@ -170,11 +221,13 @@ window.RhombTernaryField=(()=>{
     },true);
     canvas.addEventListener("lostpointercapture",e=>{if(drag?.id===e.pointerId)drag=null});
     window.addEventListener("pagehide",()=>{if(m)save()});
-    return {open,close,paint,rule,zoom,fit,state,show,
+    return {open,close,paint,rule,zoom,fit,state,show,toggleRows,toggleMix,
+      get rowMode(){return !!rows},get mixed(){return mix},get source(){return rows?m:null},
       get active(){return !!m},get running(){return running},
-      pause(){if(running)host.move(m.frame)},play:host.play,
-      step(n){host.move(n?m.frame+n:1)},
-      initial:q.get("ternary")==="field"?{height:Number(q.get("height")),turns:Number(q.get("turns")),step:Number(q.get("step")),rule:Number(q.get("rule")),paint:q.get("paint")}:null};
+      pause(){if(running)host.move((rows||m).frame)},play:host.play,
+      step(n){host.move(n?(rows||m).frame+n:1)},
+      initial:q.get("ternary")==="field"?{height:Number(q.get("height")),turns:Number(q.get("turns")),step:Number(q.get("step")),rule:Number(q.get("rule")),paint:q.get("paint"),
+        sourceRule:Number(q.get("sourceRule")),seedRow:Number(q.get("seedRow")),mix:Number(q.get("mix"))}:null};
   }
   return {mount};
 })();

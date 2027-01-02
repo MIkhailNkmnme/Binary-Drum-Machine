@@ -154,14 +154,18 @@
       standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,getPaint,shades,onField,pause(){
         halt();pause();sync();
       }});
-      standalone.open(link,inline.state());
+      standalone.open(link,inline.state(),inline.source);
     }
     button("pendulum","◇ Маятник 3","Троичный маятник на основном поле · повторно вернуться к кадру",()=>{
       if(inline.active)inline.close();else onField({rule:code});
     },()=>inline.active);
     button("compare","▦ Все 7","Сравнить семь троичных маятников в отдельном окне",()=>openPendulum());
-    const inline=window.RhombTernaryField.mount({host,group,getPaint,shades,redraw,key,update(m){
-      if(m)report("Правило "+m.code,"Ход "+m.frame+"/"+m.N);
+    const inline=window.RhombTernaryField.mount({host,group,getPaint,shades,redraw,key,update(m,source){
+      if(m)code=m.code;
+      if(m?.seed){
+        report("Стр. "+m.frame+"/"+m.H,m.seed.join(""));
+        info.title="Источник "+source.code+" · ход "+source.frame+" · правило "+code+" · "+info.title;
+      }else if(m)report("Правило "+m.code,"Ход "+m.frame+"/"+m.N);
       else report("Исходный кадр","");
       sync();
     }});
@@ -169,7 +173,10 @@
     if(new URLSearchParams(location.search).get("ternary")==="pendulum")requestAnimationFrame(()=>openPendulum(true));
     button("fit","↔ Вписать","Показать целиком троичное поле",()=>inline.fit());
     button("binary","1  10  11…","Зерно по порядку · двоичный счёт с единицы",()=>choose("binary"),()=>!inline.active&&mode==="binary");
-    button("rows","↧ Строки","Зерно из строк этого кадра сверху вниз, начиная с первой непустой строки",()=>choose("rows"),()=>!inline.active&&mode==="rows");
+    button("rows",()=>inline.active?"↧ Строки 3":"↧ Строки","Зерно из строк текущего маятника сверху вниз. В троичном режиме повторное нажатие возвращает исходный ход",()=>{
+      if(inline.active)inline.toggleRows();else choose("rows");
+    },()=>inline.active?inline.rowMode:mode==="rows");
+    button("mix","⊕ Сумма 3","Прибавить рост к исходным клеткам по модулю 3. Повторно показать только рост",()=>inline.toggleMix(),()=>inline.mixed);
     button("play",()=>playing||inline.running?"Ⅱ Пауза":"▶ Пускъ","Пуск или пауза маятника либо перебора зерна",()=>{
       if(inline.active)return inline.play();
       if(playing)halt();else if(start())playing=true;

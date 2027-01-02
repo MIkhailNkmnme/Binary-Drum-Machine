@@ -17444,7 +17444,7 @@
       track.style.setProperty("--frame-actual", actual + "%");
       track.style.setProperty("--frame-pending-from", Math.min(actual, target) + "%");
       track.style.setProperty("--frame-pending-to", Math.max(actual, target) + "%");
-      const unit = ternary?.inline.active ? "Троичный ход " : constructionFrames?.first===0 ? "Кадр К " : constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
+      const unit = ternary?.inline.rowMode ? "Строка зерна " : ternary?.inline.active ? "Троичный ход " : constructionFrames?.first===0 ? "Кадр К " : constructionFrames?.draw ? "Ход Серпа " : constructionFrames ? "Строка XOR " : wave && wave.sourceControl === null ? "Проход " : "Кадр ";
       frameSlider.setAttribute("aria-valuetext", unit + actualFrame + (targetFrame === null ? "" : ", намечен " + targetFrame));
     }
     if (wave||constructionFrames) return end;
@@ -23715,7 +23715,7 @@
     constructionFrames=last?{at,first,last,running:false,next:0,draw}:null;
     fieldStage.toggleAttribute("data-xor-rows",!!last);
     stepSize.disabled=!!last;
-    frameSlider.setAttribute("aria-label",ternary?.inline.active?"Ход троичного маятника":first===0?"Квадроромб · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
+    frameSlider.setAttribute("aria-label",ternary?.inline.rowMode?"Строка троичного зерна":ternary?.inline.active?"Ход троичного маятника":first===0?"Квадроромб · Кадр К":draw?"Ход квадратов Серпа":last?"Кадр роста XOR":"Кадр Маятника");
     frameSlider.min=String(last?first:0);
     syncTransport();syncFrameSlider();
     if (draw) draw(at,false);

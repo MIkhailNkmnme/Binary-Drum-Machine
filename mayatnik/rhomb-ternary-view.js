@@ -23,7 +23,7 @@ window.RhombTernaryView=(()=>{
     dialog.innerHTML=`
       <header>
         <h2 id="t3-title">Троичный маятник</h2>
-        <span class="t3-muted">Сумма конусов по модулю 3</span>
+        <span id="t3-mode" class="t3-muted">Сумма конусов по модулю 3</span>
         <label class="t3-color-label">Раскраска <select id="t3-paint" aria-label="Раскраска готового поля">
           <option value="draft">Из Черновика 2</option><option value="raw">Исходная 0 1 2</option>
         </select></label>
@@ -44,7 +44,7 @@ window.RhombTernaryView=(()=>{
       </div>
       <div class="t3-transport">
         <div class="t3-buttons" id="t3-run"></div>
-        <label>Ход <input id="t3-step" type="number" min="1" required></label>
+        <label><span id="t3-unit">Ход</span> <input id="t3-step" type="number" min="1" required></label>
         <input type="range" min="1" step="1" id="t3-track" aria-label="Ход маятника">
         <span id="t3-total"></span>
         <div id="t3-rate" class="t3-buttons"></div>
@@ -63,7 +63,8 @@ window.RhombTernaryView=(()=>{
     for(const item of recipes)paint.add(new Option(item.name,item.id));
     paint.value=(direct&&params.get("paint"))||saved?.paint||"draft";
     if(!paint.value)paint.value="draft";
-    let draft;
+    let draft,source=null,mix=false;
+    const limit=()=>source?H:N;
     const settings=()=>paint.value==="draft"?draft:recipes.find(r=>r.id===paint.value)?.settings;
     paint.onchange=()=>{draw();save()};
     const nodes=new Map(),cache=new Map();
@@ -80,6 +81,7 @@ window.RhombTernaryView=(()=>{
     }
     const press=(b,yes)=>{b.classList.toggle("gz-on",yes);b.setAttribute("aria-pressed",String(yes))};
     function save(){
+      if(source)return;
       const state={height:H,turns:N,step:frame,rule:code,fps:speed,all,paint:paint.value};
       try{localStorage.setItem(key,JSON.stringify(state))}catch{}
       if(direct){
@@ -95,7 +97,11 @@ window.RhombTernaryView=(()=>{
     }
     function model(n){
       let m=cache.get(n);
-      if(!m){m=window.RhombTernaryPendulum.create(n,H,N);cache.set(n,m)}
+      if(!m){
+        const api=window.RhombTernaryPendulum;
+        m=source?api.fromRows(source,n,mix):api.create(n,H,N);
+        cache.set(n,m);
+      }
       return m.frame===frame?m:m.seek(frame);
     }
     function render(m){
@@ -109,7 +115,7 @@ window.RhombTernaryView=(()=>{
       if(!dialog.open)return;
       for(const {box,plot} of nodes.values()){
         if(box.hidden)continue;
-        const W=N+2*H-2;
+        const W=focus.W;
         const ratio=Math.min(plot.clientWidth/W,plot.clientHeight/H);
         const unit=ratio>=1?Math.floor(ratio):ratio;
         plot.style.setProperty("--tw",W*unit+"px");
@@ -123,6 +129,7 @@ window.RhombTernaryView=(()=>{
       const v=pointer?m.val[pointer.y*m.W+pointer.x]:null;
       $("coord").textContent=pointer?
         m.code+" · X "+pointer.x+" · Y "+pointer.y+" · "+(v<0?"пусто":v):
+        source?"Зерно "+m.seed.length+" · "+m.W+" × "+m.H:
         "Вершина X "+m.tip+" · "+m.W+" × "+m.H;
     }
     function draw(resize=false){
@@ -141,7 +148,9 @@ window.RhombTernaryView=(()=>{
         if(canvas.height!==m.H)canvas.height=m.H;
         const context=canvas.getContext("2d");
         context.putImageData(raster,0,0);
-        plot.style.setProperty("--tip",(m.tip+.5)/m.W*100+"%");
+        const start=source?m.anchor-Math.floor(source.frame/2)-frame+1:m.tip+.5;
+        plot.style.setProperty("--tip",start/m.W*100+"%");
+        if(source)plot.style.setProperty("--seed",m.seed.length/m.W*100+"%");
       }
       if(resize)scale();
       press($("all"),all);
@@ -157,10 +166,21 @@ window.RhombTernaryView=(()=>{
     function setup(){
       cache.clear();pointer=null;
       $("height").value=H;$("turns").value=N;
-      track.max=step.max=N;$("total").textContent="из "+N;
+      stage.classList.toggle("from-rows",!!source);
+      $("height").disabled=$("turns").disabled=!!source;
+      $("unit").textContent=source?"Строка":"Ход";
+      track.setAttribute("aria-label",source?"Строка зерна":"Ход маятника");
+      $("mode").textContent=source?"Источник "+source.code+" · ход "+source.frame+(mix?" · сумма по модулю 3":" · рост из строки"):"Сумма конусов по модулю 3";
+      for(const [id,row,normal] of [["first","Первая строка","Первая вершина"],["prev","Предыдущая строка","Убрать последний конус"],
+        ["next","Следующая строка","Добавить следующий конус"],["last","Последняя строка","Последняя вершина"]]){
+        $(id).title=source?row:normal;$(id).setAttribute("aria-label",$(id).title);
+      }
+      track.max=step.max=limit();$("total").textContent="из "+limit();
       const m=model(code);
       $("bounds").textContent="X = 0…"+(m.W-1)+", Y = 0…"+(H-1)+". Начало слева вверху. Центр ("+
-        (m.W-1)/2+", "+(H-1)/2+"). Якорь X = "+m.anchor+". Границы одинаковы для всех ходов.";
+        (m.W-1)/2+", "+(H-1)/2+"). Якорь X = "+m.anchor+". Границы поля постоянны.";
+      if(source)$("bounds").textContent+=" Строки считаются сверху с единицы. Все правила получают одно зерно с тритами 0, 1 и 2. Оранжевая черта отмечает его ширину."+
+        (mix?" Рост прибавляется по модулю 3 только в занятых клетках исходного маятника.":"");
       draw(true);
     }
     function setRunning(on){
@@ -172,11 +192,11 @@ window.RhombTernaryView=(()=>{
     function schedule(){
       timer=setTimeout(()=>{
         if(!running)return;
-        frame=frame===N?1:frame+1;draw();schedule();
+        frame=frame===limit()?1:frame+1;draw();schedule();
       },1000/speed);
     }
     function goto(k){
-      frame=Math.min(N,Math.max(1,k));
+      frame=Math.min(limit(),Math.max(1,k));
       setRunning(false);step.value=frame;draw();
     }
     function resize(){
@@ -193,7 +213,8 @@ window.RhombTernaryView=(()=>{
       draw(true);save();
     }
     function download(type){
-      const name=["pendulum3",code,H,N,frame].join("-");
+      const name=["pendulum3",code,H,N,frame].join("-")+
+        (source?"-from-"+source.code+"-"+source.frame+(mix?"-sum":"-row"):"");
       function send(blob){
         const link=document.createElement("a");link.href=URL.createObjectURL(blob);
         link.download=name+"."+type;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
@@ -233,7 +254,8 @@ window.RhombTernaryView=(()=>{
     }
     control("exports","field","◇ На поле","Открыть выбранное правило на поле Ромба 2",()=>{
       dialog.close();
-      onField({rule:code,height:H,turns:N,step:frame,paint:paint.value});
+      onField({rule:code,height:H,turns:N,step:source?source.frame:frame,paint:paint.value,
+        ...(source?{sourceRule:source.code,seedRow:frame,mix:Number(mix)}:{})});
     });
     control("exports","png","↓ PNG","Сохранить выбранное поле, пиксель на клетку",()=>download("png"));
     control("exports","txt","↓ TXT","Сохранить состояния и пустоты",()=>download("txt"));
@@ -242,7 +264,7 @@ window.RhombTernaryView=(()=>{
     control("run","prev","◀","Убрать последний конус",()=>goto(frame-1));
     control("run","play","▶ Пускъ","Пуск или пауза троичного маятника",()=>setRunning(!running));
     control("run","next","▶","Добавить следующий конус",()=>goto(frame+1));
-    control("run","last","▶|","Последняя вершина",()=>goto(N));
+    control("run","last","▶|","Последняя вершина",()=>goto(limit()));
     control("rate","speed","◷ "+speed+" / с","Скорость в ходах за секунду",()=>{
       speed=speed>=32?1:Math.min(32,speed*2);
       $("speed").firstChild.textContent="◷ "+speed+" / с";setRunning(running);save();
@@ -267,17 +289,19 @@ window.RhombTernaryView=(()=>{
     dialog.onclose=()=>{
       if(dialog.open)return;
       setRunning(false);observer.disconnect();cache.clear();pointer=focus=raster=null;
+      if(source){frame=source.frame;source=null;mix=false}
       buffer.width=0;
       for(const {canvas} of nodes.values())canvas.width=0;
     };
     window.addEventListener("pagehide",()=>{if(dialog.open)setRunning(false)});
-    function open(link=false,fromField){
+    function open(link=false,fromField,seedSource=null){
+      source=seedSource;mix=fromField?.mix===1;
       pause();
       draft=getPaint();
       if(!link){
         code=getCode();all=true;
         if(fromField){
-          H=fromField.height;N=fromField.turns;frame=fromField.step;paint.value=fromField.paint;
+          H=fromField.height;N=fromField.turns;frame=fromField.seedRow||fromField.step;paint.value=fromField.paint;
         }
       }
       dialog.showModal();

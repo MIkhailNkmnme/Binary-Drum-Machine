@@ -85,3 +85,7 @@
 #romb-t3-size input{width:44px;appearance:textfield;text-align:center}
 #romb-t3-size input::-webkit-inner-spin-button{appearance:none}
 #romb-t3-paint{width:var(--gz-w,120px)}
+
+#romb-ternary-group:not([data-t3-rows]) #romb-t3-mix,
+#romb-ternary-group[data-t3-rows] :is(#romb-t3-size,#romb-t3-binary){display:none!important}
+#t3-stage.from-rows .t3-plot>div::before{width:var(--seed);height:2px;top:-5px;transform:none;background:#ffa44d;border:none}
