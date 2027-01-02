@@ -165,7 +165,7 @@ const SpiralEdges=(()=>{
   window.addEventListener('resize',schedule);
   return {cancel(){if(active)toggle(false)},schedule,open:()=>toggle(true)};
  }
- function mount(panes,button,names,historySheet,single,pause,changed){
+ function mount(panes,button,names,historySheet,single,pause,transforms,changed){
   let open=false,base=2,picked='',sign=1,signature='',list=[],extra=0;
   const overrides=new Map(),phases=new Set();
   const validKey=/^[1-7]-(?:(?:diag|anti|h|v)-)?[0-3]$/;
@@ -194,7 +194,9 @@ const SpiralEdges=(()=>{
   new ResizeObserver(()=>{
    panes.style.setProperty('--edge-panel-height',panel.offsetHeight+'px');
   }).observe(panel);
-  const get=k=>overrides.get(k)??base;
+  const muted=new Set();
+  const get=k=>muted.has(k)?0:overrides.get(k)??base;
+  const hasLine=k=>!muted.has(k)&&lines.has(k);
   // Alternating subrows can fall on different sides of a fractional line.
   // Remember the rounding choice for each slope separately.
   const phaseKey=k=>(k||'all')+':'+Math.abs(get(k));
@@ -295,7 +297,7 @@ const SpiralEdges=(()=>{
    // need a complete raster, including the two samples used by A+B.
    const [left,right]=lineRange(slope,height);
    if(!panes.classList.contains('sp-joined')&&2*height+Math.max(padding,-left)+Math.max(extra-padding,right)>16383)return false;
-   picked=first.key;
+   picked=first.key;muted.delete(picked);
    if(first.camera)first.camera.pinLine(first.frame,padding);
    previous.set(picked,lines.get(picked));
    lines.set(picked,slope);
@@ -313,7 +315,7 @@ const SpiralEdges=(()=>{
    rendered.clear();height=r;padding=0;
    let right=0;
    for(const k of list){
-    const line=lines.get(k);
+    const line=hasLine(k)&&lines.get(k);
     if(line){
      const [a,b]=lineRange(line,r);
      if(panes.classList.contains('sp-joined')||2*r+Math.max(padding,-a)+Math.max(right,b)<=16383){
@@ -339,12 +341,15 @@ const SpiralEdges=(()=>{
    else url.searchParams.delete('edgeEarly');
    if(open&&lines.size)url.searchParams.set('edgeLines',Array.from(lines,([k,s])=>[k,s.dx,s.dy,s.y,s.base].join(':')).join(','));
    else url.searchParams.delete('edgeLines');
-   if(open&&picked)url.searchParams.set('edgePick',picked);else url.searchParams.delete('edgePick');
+   if(open&&muted.size)url.searchParams.set('edgeMuted',[...muted].join(','));
+   else url.searchParams.delete('edgeMuted');
+   if(picked)url.searchParams.set('edgePick',picked);else url.searchParams.delete('edgePick');
    history.replaceState(history.state,'',url);
    changed();
   }
   function apply(level){
-   const manual=picked&&lines.has(picked);
+   const manual=picked&&hasLine(picked);
+   if(picked)muted.delete(picked);else muted.clear();
    if(picked){lines.delete(picked);previous.delete(picked)}
    else{lines.clear();previous.clear()}
    if(manual&&!historySheet.canvas.hidden)historySheet.pinLine(0,padding);
@@ -384,19 +389,25 @@ const SpiralEdges=(()=>{
     const [k,...parts]=item.split(':'),line=parseLine(parts);
     if(validKey.test(k)&&line)lines.set(k,line);
    }
+   muted.clear();
+   for(const k of (params.get('edgeMuted')||'').split(',',128))if(validKey.test(k))muted.add(k);
    picked=params.get('edgePick')||'';sign=Math.sign(get(picked))||1;
   }
   function show(hidden){
    editor.cancel();
    button.hidden=hidden;panel.hidden=hidden||!open;
    panel.querySelector('[data-line]').disabled=panes.classList.contains('sp-overlay');
-   rail.hidden=panel.hidden||!panes.classList.contains('sp-paired')&&!panes.classList.contains('sp-joined');
+   rail.hidden=hidden||!panes.classList.contains('sp-paired')&&!panes.classList.contains('sp-joined');
+   if(rail.hidden){
+    closePopup();
+    panes.parentElement.style.removeProperty('--sp-row-inset');
+   }
    button.setAttribute('aria-pressed',String(open&&!hidden));
    panes.classList.toggle('sp-serp-edge',!panel.hidden);
    if(panel.hidden){extra=padding=0;rendered.clear()}
   }
   function prepare(rows,r){
-   if(panel.hidden)return 0;
+   if(panel.hidden&&rail.hidden)return 0;
    if(openEditor&&!panes.classList.contains('sp-overlay')){
     openEditor=false;
     const url=new URL(location.href);
@@ -413,7 +424,8 @@ const SpiralEdges=(()=>{
    }
    if(!list.includes(picked))picked='';
    if(select.value!==picked)select.value=picked;
-   const current=get(picked),manual=lines.get(picked),mixed=!picked&&(overrides.size>0||lines.size>0);
+   if(panel.hidden)return 0;
+   const current=get(picked),manual=hasLine(picked)&&lines.get(picked),mixed=!picked&&(overrides.size>0||lines.size>0||muted.size>0);
    undo.disabled=!manual;
    for(const b of arrows){
     b.disabled=!!manual;
@@ -436,13 +448,103 @@ const SpiralEdges=(()=>{
    e.preventDefault();
    canvas.dispatchEvent(new WheelEvent('wheel',e));
   },{passive:false});
-  function makeGroup(k,compact){
+  const actions=[
+   ['left','Влево'],['right','Вправо'],['up','Вверх'],['diamond','Ромб'],
+   ['parity','↔ Неч'],['even','↔ Чёт'],['row-parity','↕ Неч'],['row-even','↕ Чёт'],
+   ['swap','Смена'],['alternate','Через кадр'],['edge','Серп'],['reset','Общие']
+  ];
+  const popup=document.createElement('div');
+  popup.id='sp-row-popup';popup.hidden=true;panes.append(popup);
+  function closePopup(){popup.hidden=true;popup.replaceChildren()}
+  document.addEventListener('pointerdown',e=>{
+   if(!popup.hidden&&!popup.contains(e.target)&&!e.target.closest('[data-show-row]'))closePopup();
+  },true);
+  document.addEventListener('keydown',e=>{
+   if(!popup.hidden&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closePopup()}
+  },true);
+  function singleEdge(k,defaultSlope=true){
+   if(!open){
+    open=true;base=0;
+    for(const id of [...overrides.keys(),...lines.keys()])muted.add(id);
+   }
+   muted.delete(k);
+   if(defaultSlope&&!get(k)&&!lines.has(k))overrides.set(k,2);
+  }
+  function runRow(k,action){
+   picked=k;
+   if(action==='edge'){
+    historySheet.pinLine(0,padding);
+    if(open&&(get(k)||hasLine(k)))muted.add(k);else singleEdge(k);
+   }else if(action==='line'){
+    if(!open)singleEdge(k,false);
+    openEditor=true;closePopup();
+   }else if(action==='early'){
+    if(!open)singleEdge(k);
+    round.onclick();return;
+   }else{
+    transforms.setRow(k,action);
+    if(action==='reset'){
+     overrides.delete(k);muted.delete(k);lines.delete(k);previous.delete(k);
+     for(const tag of phases)if(tag.startsWith(k+':'))phases.delete(tag);
+    }
+   }
+   sign=Math.sign(get(k))||1;save();
+  }
+  function rowButtons(k,name){
+   const tools=document.createElement('div');
+   tools.className='sp-row-buttons';
+   for(const [action,label] of actions.concat([['line','╱ Линия'],['early','Шаг раньше']])){
+    const b=document.createElement('button');
+    b.type='button';b.textContent=label;b.dataset.rowAction=action;
+    const title=action==='reset'?'Вернуть общие настройки этого ряда':
+     action==='edge'?'Включить или выключить сдвиг Серп для этого ряда':
+     action==='line'?'Поставить точки на первой и последней строках этого ряда':
+     action==='early'?round.title:document.getElementById('sp-triangle-'+action).title;
+    b.title=name+' · '+title;b.setAttribute('aria-label',name+' · '+label);
+    b.onclick=()=>runRow(k,action);tools.append(b);
+   }
+   return tools;
+  }
+  function syncButtons(tools,k){
+   if(!tools)return;
+   const {alignment,firstX,firstY,alternate}=transforms.options(k);
+   const flags={parity:firstX===1,even:firstX===2,'row-parity':firstY===1,'row-even':firstY===2,
+    alternate,edge:open&&!!(get(k)||hasLine(k)),line:open&&hasLine(k),early:open&&get(k)%4!==0&&early(k)&&!hasLine(k)};
+   for(const b of tools.children){
+    const action=b.dataset.rowAction;
+    if(action==='early')b.disabled=!open||get(k)%4===0||hasLine(k);
+    if(action!=='reset'&&action!=='swap'){
+     const next=String(flags[action]??(alignment===action));
+     if(b.getAttribute('aria-pressed')!==next)b.setAttribute('aria-pressed',next);
+    }
+   }
+  }
+  function showPopup(k,anchor){
+   if(!popup.hidden&&popup.dataset.key===k){closePopup();return}
+   const name=select.options[list.indexOf(k)+1].text;
+   const title=document.createElement('strong'),close=document.createElement('button');
+   title.textContent=name;close.type='button';close.textContent='×';close.onclick=closePopup;
+   title.append(close);
+   popup.dataset.key=k;popup.replaceChildren(title,rowButtons(k,name));
+   syncButtons(popup.lastChild,k);popup.hidden=false;
+   popup.style.left=Math.max(0,Math.min(innerWidth-popup.offsetWidth,anchor.right+4))+'px';
+   popup.style.top=Math.max(0,Math.min(innerHeight-popup.offsetHeight,anchor.top))+'px';
+  }
+  canvas.addEventListener('wheel',closePopup,{passive:true});
+  function makeGroup(k,style){
    const group=document.createElement('div');
    const name=select.options[list.indexOf(k)+1].text;
-   group.dataset.edgeRow=k;
-   group.setAttribute('role','group');group.setAttribute('aria-label','Серп · '+name);
-   group.classList.toggle('compact',compact);
-   for(const n of compact?['prev','pick','next']:levels.filter(v=>v!==1)){
+   group.dataset.edgeRow=k;group.dataset.size=style;
+   group.setAttribute('role','group');group.setAttribute('aria-label','Ряд · '+name);
+   if(style==='small'||style==='narrow'){
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.dataset.showRow=k;toggle.textContent=style==='small'&&open?'⚙':'⚙ Ряд';
+    toggle.title='Настроить '+name;toggle.setAttribute('aria-label',toggle.title);
+    toggle.onclick=()=>showPopup(k,toggle.getBoundingClientRect());group.append(toggle);
+   }else group.append(rowButtons(k,name));
+   const rates=document.createElement('div');rates.className='sp-row-rates';
+   const compact=style==='small';
+   if(open)for(const n of compact?['prev','pick','next']:levels.filter(v=>v!==1)){
     const b=document.createElement('button');
     b.type='button';b.dataset.rate=n;
     const title=n==='prev'?'Уменьшить':n==='next'?'Увеличить':n==='pick'?'Выбрать треугольник':'Наклон '+label(n);
@@ -454,55 +556,72 @@ const SpiralEdges=(()=>{
      sign=Math.sign(old)||(picked===k?sign:1);picked=k;
      apply(sign*(compact?neighbour(Math.abs(old),n==='prev'?-1:1):n));
     };
-    group.append(b);
+    rates.append(b);
    }
+   group.append(rates);
    groups.set(k,group);rail.append(group);
    return group;
+  }
+  function rowStyle(room,width){
+   if(room<38||width<64)return '';
+   if(!open)return room>=188?'buttons':'small';
+   return room<218?'small':width>=156?'wide':'narrow';
   }
   function placeRows(box,top,bottom){
    if(rail.hidden)return;
    const {head,H,gutter,dpr,y,dy,gap}=box;
+   panes.parentElement.style.setProperty('--sp-row-inset',((box.W-gutter)/dpr>=450?gutter/dpr:0)+'px');
    rail.style.width=gutter/dpr+'px';
    rail.style.clipPath='inset('+head/dpr+'px 0 0)';
    const live=new Set();
    for(let i=top;i<bottom;i++){
     const start=Math.max(head,y+i*dy),end=Math.min(H,y+(i+1)*dy-gap);
-    const room=(end-start)/dpr;
-    if(room<38||gutter/dpr<64)continue;
-    const compact=room<218,k=list[i],level=get(k);
+    const style=rowStyle((end-start)/dpr,gutter/dpr),k=list[i],level=get(k);
+    if(!style)continue;
     live.add(k);
     let group=groups.get(k);
-    if(group&&group.classList.contains('compact')!==compact){group.remove();group=null}
-    if(!group)group=makeGroup(k,compact);
+    if(group&&(group.dataset.size!==style||!!group.lastChild.childElementCount!==open)){group.remove();group=null}
+    if(!group)group=makeGroup(k,style);
     group.style.top=(start+end)/(2*dpr)+'px';
-    const manual=lines.has(k),value=manual?'line':String(level);
+    group.classList.toggle('custom',transforms.isLocal(k));
+    syncButtons(group.querySelector('.sp-row-buttons'),k);
+    if(!open)continue;
+    const manual=hasLine(k),value=manual?'line':String(level);
     if(group.dataset.value===value)continue;
     group.dataset.value=value;
-    if(compact){
-     group.children[1].textContent=manual?'╱':label(level);
-     group.children[0].disabled=!level;
-     group.children[2].disabled=Math.abs(level)===levels.at(-1);
-    }
-    else for(const b of group.children){
+    const rates=group.lastChild;
+    if(style==='small'){
+     rates.children[1].textContent=manual?'╱':label(level);
+     rates.children[0].disabled=!level;
+     rates.children[2].disabled=Math.abs(level)===levels.at(-1);
+    }else for(const b of rates.children){
      const n=Number(b.dataset.rate);
      b.setAttribute('aria-pressed',String(!manual&&n===Math.abs(level)));
      b.textContent=label(level<0?-n:n);
     }
    }
    for(const [k,group] of groups)if(!live.has(k)){group.remove();groups.delete(k)}
+   if(!popup.hidden){
+    if(!list.includes(popup.dataset.key))closePopup();
+    else syncButtons(popup.lastChild,popup.dataset.key);
+   }
   }
   function labelShift(height,width){
-   if(rail.hidden||width<64||height<38)return 0;
-   return height<218?10:96;
+   if(rail.hidden)return 0;
+   return ({small:10,wide:96,narrow:100,buttons:81})[rowStyle(height,width)]||0;
   }
   canvas.addEventListener('pointerdown',e=>{
    const box=historySheet.box;
-   if(panel.hidden||!box||e.button)return;
+   if(rail.hidden||!box||e.button)return;
    const rect=canvas.getBoundingClientRect();
    const x=(e.clientX-rect.left)*box.W/rect.width,y=(e.clientY-rect.top)*box.H/rect.height;
    if(x>=box.gutter||y<box.head)return;
    const k=list[Math.floor((y-box.y)/box.dy)];
-   if(k){e.stopImmediatePropagation();e.preventDefault();choose(picked===k?'':k)}
+   if(k){
+    e.stopImmediatePropagation();e.preventDefault();
+    if(!groups.has(k))showPopup(k,{right:rect.left+box.gutter/box.dpr,top:e.clientY});
+    else choose(picked===k?'':k);
+   }
   },true);
   return {panel,load,show,prepare,placeRows,labelShift,get extra(){return extra},get padding(){return padding},
    level:(id,q,axis)=>panel.hidden?0:current(key(id,q,axis)),
@@ -511,7 +630,7 @@ const SpiralEdges=(()=>{
     const k=picked||list[0];
     return panel.hidden?0:offset(current(k),r-1,r,early(k));
    },
-   selected:i=>!panel.hidden&&picked===list[i]};
+   selected:i=>!rail.hidden&&picked===list[i]};
  }
  return {extension,offset,key,label,neighbour,through,atLine,lineRange,parseLine,endLine,mount};
 })();

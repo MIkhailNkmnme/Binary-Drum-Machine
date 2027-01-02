@@ -503,3 +503,28 @@ test('Серп · подстройка нижней точки на одну к�
  assert.equal(edges.atLine(before,127)-edges.atLine(after,127),1);
  for(let y=0;y<128;y++)assert.equal(edges.atLine(before,y),Math.ceil(y*2.5));
 });
+
+const {transform,encodeTransform,decodeTransform}=require('../spiral-triangles.js');
+test('История · локальные наклоны и чётность меняются независимо и возвращаются из ссылки',()=>{
+ const common={alignment:'right',firstX:1,firstY:0,alternate:false};
+ const a=transform(transform(common,'up'),'row-even');
+ const b=transform(transform(common,'diamond'),'alternate');
+ assert.equal(encodeTransform(common),'2100');
+ assert.equal(encodeTransform(a),'3120');
+ assert.equal(encodeTransform(b),'4101');
+ assert.equal(encodeTransform(transform(a,'swap')),'3210');
+ assert.equal(encodeTransform(transform(a,'up')),'0120');
+ for(const v of [common,a,b])assert.deepEqual(decodeTransform(encodeTransform(v)),v);
+ for(const s of ['','9000','4358','101','abcd'])assert.equal(decodeTransform(s),null);
+});
+
+test('История · общая команда меняет только соответствующую настройку каждого ряда',()=>{
+ const common=decodeTransform('0100'),row=decodeTransform('4211');
+ const right=transform(common,'right'),even=transform(common,'even');
+ assert.equal(encodeTransform(transform(row,'right',right)),'2211');
+ assert.equal(encodeTransform(transform(row,'even',even)),'4211');
+ const x=transform(common,'parity');
+ assert.equal(encodeTransform(transform(row,'parity',x)),'4011');
+ assert.equal(encodeTransform(transform(transform(row,'parity',x),'row-parity')),'4000');
+ assert.equal(encodeTransform(transform(x,'alternate')),'0111');
+});

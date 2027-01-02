@@ -292,8 +292,10 @@ const SpiralTriangles=(()=>{
    const lock=pin;pin=null;
    const shift=lock?padding-lock.padding+lock.frame*(span-lock.span):0;
    if(timeline){
-    const gutter=Math.min(Math.floor(W/3),Math.round(84*dpr)),head=Math.round(27*dpr);
-    const gap=Math.max(2,Math.round(6*dpr)),vw=W-gutter,vh=H-head;
+    const head=Math.round(27*dpr);
+    const gap=Math.max(2,Math.round(6*dpr)),vh=H-head;
+    const wideTools=panes.classList.contains('sp-serp-edge')&&W>=540*dpr&&pitch*r>=218*dpr;
+    const gutter=Math.min(Math.floor(W/3),Math.round((wideTools?180:84)*dpr)),vw=W-gutter;
     const fit=Math.max(1,Math.floor(Math.min(Math.max(16*dpr,vh/Math.min(n,16)-gap),Math.max(24*dpr,vw/5))))/r;
     const u=pitch||fit,dx=joined?u:nested?2*(r+1)*u:span*u+gap,dy=r*u+gap;
     if(!fromRight||span===2*r||autoEdge)edgePadding=0;
@@ -439,6 +441,37 @@ const SpiralTriangles=(()=>{
   }
   return {canvas,ctx,layout,load,zoom,reset,centerHit,remember,keepEdge,pinLine,rewind(top=false){autoEdge=true;edgePadding=scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
+ const alignNames=['','left','right','up','diamond'];
+ const orders={parity:['firstX',1],even:['firstX',2],'row-parity':['firstY',1],'row-even':['firstY',2]};
+ // Common commands change the requested axis on every row. Unrelated
+ // local settings survive, including the other axis and its starting order.
+ function transform(state,action,common){
+  const next={...state};
+  if(alignNames.includes(action)){
+   next.alignment=common?common.alignment:state.alignment===action?'':action;
+  }else if(orders[action]){
+   const [axis,n]=orders[action];
+   next[axis]=common?common[axis]:state[axis]===n?0:n;
+  }else if(action==='swap'){
+   if(!next.firstX&&!next.firstY)next.firstX=next.firstY=2;
+   else{
+    if(next.firstX)next.firstX=3-next.firstX;
+    if(next.firstY)next.firstY=3-next.firstY;
+   }
+  }else if(action==='alternate'){
+   next.alternate=common?common.alternate:!state.alternate;
+   if(next.alternate&&!next.firstX&&!next.firstY)next.firstX=next.firstY=1;
+  }
+  if(!next.firstX&&!next.firstY)next.alternate=false;
+  return next;
+ }
+ function encodeTransform(state){
+  return [alignNames.indexOf(state.alignment),state.firstX,state.firstY,+state.alternate].join('');
+ }
+ function decodeTransform(s){
+  if(!/^[0-4][012][012][01]$/.test(s))return null;
+  return {alignment:alignNames[+s[0]],firstX:+s[1],firstY:+s[2],alternate:s[3]==='1'&&!!(+s[1]||+s[2])};
+ }
  function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,restart,refresh,pause){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
   const log=trail();
@@ -459,37 +492,42 @@ const SpiralTriangles=(()=>{
   filters.before(filterHome);
   let sheet=single,timeline=false,joined=false,nested=false,alignment='';
   let firstX=0,firstY=0,alternate=false;
-  const frameOrder=(order,age=0)=>orderAt(order,alternate?Math.max(0,log.steps.length-1-age):0);
+  const frameOrder=(order,age=0,alt=alternate)=>orderAt(order,alt?Math.max(0,log.steps.length-1-age):0);
   let parity=0,rowParity=0;
-  const parityControls=['parity','even','row-parity','row-even'].map((name,i)=>{
-   const node=joinButton.parentElement.querySelector('#sp-triangle-'+name);
-   const rows=i>=2,order=i%2+1;
-   node.onclick=()=>{
-    if(rows)firstY=firstY===order?0:order;
-    else firstX=firstX===order?0:order;
-    updateParity();
-   };
-   return {node,rows,order};
-  });
-  const swapButton=joinButton.parentElement.querySelector('#sp-triangle-swap');
-  swapButton.onclick=()=>{
-   if(!firstX&&!firstY)firstX=firstY=2;
-   else{
-    if(firstX)firstX=3-firstX;
-    if(firstY)firstY=3-firstY;
+  const local=new Map();
+  const defaults=()=>({alignment,firstX,firstY,alternate});
+  const options=k=>local.get(k)||defaults();
+  function writeRows(url){
+   if(local.size)url.searchParams.set('triTransforms',[...local].map(([k,v])=>k+':'+encodeTransform(v)).join(','));
+   else url.searchParams.delete('triTransforms');
+  }
+  function setRow(k,action){
+   const result=transform(options(k),action);
+   if(action==='reset'||encodeTransform(result)===encodeTransform(defaults()))local.delete(k);
+   else local.set(k,result);
+   const url=new URL(location.href);writeRows(url);history.replaceState(history.state,'',url);
+  }
+  function loadRows(params){
+   local.clear();
+   for(const item of (params.get('triTransforms')||'').split(',',128)){
+    const [k,code]=item.split(':'),v=decodeTransform(code);
+    if(v&&/^(?:1|[2-7]-(?:diag|anti|h|v))-[0-3]$/.test(k))local.set(k,v);
    }
-   updateParity();
-  };
-  const alternateButton=joinButton.parentElement.querySelector('#sp-triangle-alternate');
-  alternateButton.onclick=()=>{
-   alternate=!alternate;
-   if(alternate&&!firstX&&!firstY)firstX=firstY=1;
-   updateParity();
-  };
-  function updateParity(){
-   if(!firstX&&!firstY)alternate=false;
+  }
+  function shared(action){
+   const next=transform(defaults(),action);
+   if(joined&&next.alignment!==alignment&&(alignment==='right'||next.alignment==='right'))historySheet.rewind();
+   for(const [key,v] of local){
+    const result=transform(v,action,next);
+    if(encodeTransform(result)===encodeTransform(next))local.delete(key);
+    else local.set(key,result);
+   }
+   ({alignment,firstX,firstY,alternate}=next);
    syncAlignment();
-   const url=new URL(location.href);
+   const url=new URL(location.href);writeRows(url);
+   for(const {name,param} of controls){
+    if(name===alignment)url.searchParams.set(param,'1');else url.searchParams.delete(param);
+   }
    if(alternate)url.searchParams.set('triAlternate','1');else url.searchParams.delete('triAlternate');
    for(const [key,order] of [['triParity',firstX],['triRowParity',firstY]]){
     if(order)url.searchParams.set(key,String(order));else url.searchParams.delete(key);
@@ -497,13 +535,16 @@ const SpiralTriangles=(()=>{
    history.replaceState(history.state,'',url);
    clearCache();refresh();
   }
-  const controls=Object.entries({left:'joinLeft',right:'joinRight',up:'joinUp',diamond:'triDiamond'}).map(([name,param])=>{
+  const bind=name=>{
    const node=joinButton.parentElement.querySelector('#sp-triangle-'+name);
-   node.onclick=()=>toggleAlignment(name);
-   return {name,param,node};
-  });
+   node.onclick=()=>shared(name);
+   return node;
+  };
+  const parityControls=Object.entries(orders).map(([name,[axis,order]])=>({node:bind(name),rows:axis==='firstY',order}));
+  const swapButton=bind('swap'),alternateButton=bind('alternate');
+  const controls=Object.entries({left:'joinLeft',right:'joinRight',up:'joinUp',diamond:'triDiamond'}).map(([name,param])=>({name,param,node:bind(name)}));
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
-  const edges=Edge.mount(panes,joinButton.parentElement.querySelector('#sp-triangle-edge'),names,historySheet,single,pause,()=>{
+  const edges=Edge.mount(panes,joinButton.parentElement.querySelector('#sp-triangle-edge'),names,historySheet,single,pause,{options,setRow,isLocal:k=>local.has(k)},()=>{
    clearCache();syncAlignment();refresh();
   });
   const overlay=SpiralOverlay.mount(panes,names,refresh);
@@ -516,7 +557,7 @@ const SpiralTriangles=(()=>{
    if(!params&&joined!==(mode==='joined'))historySheet.rewind();
    editing=mode==='overlay';
    overlay.show(editing);overlayButton.setAttribute('aria-pressed',String(editing));
-   if(params){overlay.load(params);edges.load(params)}
+   if(params){overlay.load(params);edges.load(params);loadRows(params)}
    nested=mode==='nested';joined=mode==='joined';timeline=nested||joined||mode==='history';only=editing||timeline||mode==='only';
    nestButton.setAttribute('aria-pressed',String(nested));
    panes.classList.toggle('sp-nested',nested);
@@ -579,18 +620,6 @@ const SpiralTriangles=(()=>{
     node.hidden=hidden;
     node.setAttribute('aria-pressed',String(alignment===name));
    }
-  }
-  function toggleAlignment(name){
-   const next=alignment===name?'':name;
-   if(joined&&(alignment==='right'||next==='right'))historySheet.rewind();
-   alignment=next;
-   syncAlignment();
-   const url=new URL(location.href);
-   for(const {name,param} of controls){
-    if(name===alignment)url.searchParams.set(param,'1');else url.searchParams.delete(param);
-   }
-   history.replaceState(history.state,'',url);
-   clearCache();refresh();
   }
   function create(field){
    const row=document.createElement('div');
@@ -677,7 +706,9 @@ const SpiralTriangles=(()=>{
    cacheImage(key,image);
    return image;
   }
-  function drawStrip(field,id,q,axis,py,box,paint){
+  function drawStrip(field,id,q,axis,py,box,paint,settings){
+   const {alignment,alternate,firstX,firstY}=settings;
+   const parity=frameOrder(firstX,0,alternate),rowParity=frameOrder(firstY,0,alternate);
    const {canvas,ctx}=sheet,{W,H,x,u,r,gutter,head}=box;
    const width=box.span+log.steps.length-1;
    const first=Math.max(0,Math.floor((gutter-x)/u)),last=Math.min(width,Math.ceil((W-x)/u));
@@ -727,7 +758,7 @@ const SpiralTriangles=(()=>{
    ctx.imageSmoothingQuality='high';
    ctx.drawImage(scratch,target.x,py,cols*u,r*u);
   }
-  function stripHeader(ctx,box){
+  function stripHeader(ctx,box,parity){
    const {u,head,W,gutter,dpr}=box,{steps}=log;
    const x=box.x+edges.headerOffset(box.r)*u;
    const last=steps.length-1,label=Math.ceil(62*dpr),skip=Math.max(1,Math.ceil(label/u));
@@ -825,12 +856,14 @@ const SpiralTriangles=(()=>{
     const row=indices[p.q];if(row<0)continue;
     if(joined&&log.steps.length>1&&p.x!==r-1-p.y)continue;
     if(!nested){
+     const config=timeline?visibleRows[row].settings:defaults();
+     const {alignment,firstX,firstY,alternate}=config;
      p.x-=stripShift(r,p.y,alignment);
      const extra=joined?log.steps.length-1:0;
      p.y-=columnLift(r,p.x,extra,alignment);
      const {swapCols,swapRows}=exchange.options;
      p.age=timeline&&!joined&&log.frames.length>1&&exchangeCell(p.x,p.y,swapCols,swapRows)?1:0;
-     const px=frameOrder(firstX,p.age),py=frameOrder(firstY,p.age);
+     const px=frameOrder(firstX,p.age,alternate),py=frameOrder(firstY,p.age,alternate);
      if(px)p.x=groupedIndex(p.x,2*r+extra,px);
      if(py)p.y=groupedIndex(p.y,r,py);
      const axis=visibleRows[row].axis;
@@ -866,6 +899,9 @@ const SpiralTriangles=(()=>{
    const paired=!joined&&!nested&&!!(swapCols||swapRows);
    visibleRows=rows;
    const span=2*r+edges.prepare(rows,r);
+   for(const row of rows)row.settings=options(Edge.key(row.id,row.q,row.axis));
+   const header=rows.find((row,i)=>edges.selected(i))?.settings||defaults();
+   const headerParity=frameOrder(header.firstX,0,header.alternate);
    const pivot=(r-1+stripShift(r,0,alignment))/(parity?2:1);
    const layout=()=>sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined,nested,
     joined&&(alignment==='right'||edges.extra>0),span,pivot,edges.padding);
@@ -892,12 +928,13 @@ const SpiralTriangles=(()=>{
    for(let i=top;i<bottom;i++){
     const {id,q,axis}=rows[i],field=fields[id],py=y+i*dy;
     if(!q){ctx.fillStyle='#385365';ctx.fillRect(gutter,py-gap/2,W,1)}
-    if(joined){drawStrip(field,id,q,axis,py,box,paint);continue}
+    const {alignment,firstX,firstY,alternate}=rows[i].settings;
+    if(joined){drawStrip(field,id,q,axis,py,box,paint,rows[i].settings);continue}
     if(nested){drawNested(rows[i],py,box,paint,scene,start,end);continue}
     for(let j=start;j<end;j++){
      const left=x+j*dx;
      const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[q],axis,at:frames[j],alignment,cols:span,level:edges.level(id,q,axis),early:edges.early(id,q,axis),
-      parity:frameOrder(firstX,j),rowParity:frameOrder(firstY,j),
+      parity:frameOrder(firstX,j,alternate),rowParity:frameOrder(firstY,j,alternate),
       peer:paired?frames[j^1]:undefined,swapCols,swapRows,
       sectors:field.sectors&(1<<q),swap:field.swap,pixelSwap:field.triangleSwap};
      if(u<6){
@@ -932,7 +969,7 @@ const SpiralTriangles=(()=>{
     ctx.fillStyle='#f7faff';ctx.fillText('↑→↓←'[q],gutter*.83,mid,gutter*.24);
    }
    ctx.restore();ctx.save();ctx.beginPath();ctx.rect(gutter,0,W-gutter,head);ctx.clip();
-   if(joined)stripHeader(ctx,box);
+   if(joined)stripHeader(ctx,box,headerParity);
    else for(let j=start;j<end;j++){
     const left=x+j*dx;
     const span=nested?2*r*u:dx-gap;
@@ -945,9 +982,10 @@ const SpiralTriangles=(()=>{
      ctx.fillStyle=j?'#c2d7e6':'#081721';
      if(b-a>220*dpr)ctx.fillText(j%2?'←':'→',j%2?a+12*dpr:b-12*dpr,head/2);
     }
+    const {firstX,firstY,alternate}=header;
     const showOrders=alternate&&!nested&&b-a>=180*dpr;
     if(showOrders){
-     const label=order=>frameOrder(order,j)===2?'Чёт':'Нечёт';
+     const label=order=>frameOrder(order,j,alternate)===2?'Чёт':'Нечёт';
      if(firstX)ctx.fillText('↔ '+label(firstX),(a+b)/2-62*dpr,head/2,52*dpr);
      if(firstY)ctx.fillText('↕ '+label(firstY),(a+b)/2+62*dpr,head/2,52*dpr);
     }
@@ -1028,6 +1066,6 @@ const SpiralTriangles=(()=>{
   }
   return {draw,set,highlight,log,clearHistory,mark,locate,get alternateParity(){return alternate},get editing(){return editing},get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
- return {positions,groupedIndex,originalIndex,orderAt,exchangeCell,address,nestAddress,nestField,opposite,stripShift,columnLift,stripAge,tracks,trail,copy,mount};
+ return {transform,encodeTransform,decodeTransform,positions,groupedIndex,originalIndex,orderAt,exchangeCell,address,nestAddress,nestField,opposite,stripShift,columnLift,stripAge,tracks,trail,copy,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangles;
