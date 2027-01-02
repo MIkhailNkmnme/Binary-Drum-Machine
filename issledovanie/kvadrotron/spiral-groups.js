@@ -296,18 +296,19 @@ function mountSpiralGroups(dialog,enclosures){
  }
  function placeFilters(left,right){
   const keys=strips[0].node;
-  if(filters.hidden||!keys.offsetWidth)return;
+  if(filters.hidden||!keys.offsetWidth||filters.closest('#sp-exchange'))return;
   const button=keys.querySelector('[data-wide="'+filters.dataset.anchor+'"]');
   const edge=keys.dataset.edge,r=button.getBoundingClientRect(),home=single.getBoundingClientRect();
   const vertical=edge==='left'||edge==='right';
   const w=filters.offsetWidth,h=filters.offsetHeight;
   const x=vertical?(edge==='left'?left:view.clientWidth-right-w):r.left+(r.width-w)/2;
+  const noBadge=single.hidden||!home.width;
   let y;
   if(vertical){
-   y=single.hidden?r.top+(r.height-h)/2:home.bottom+2;
-   if(y+h>view.clientHeight&&!single.hidden)y=home.top-h-2;
-  }else if(edge==='top')y=(single.hidden?r.bottom:home.bottom)+2;
-  else y=(single.hidden?r.top:home.top)-h-2;
+   y=noBadge?r.top+(r.height-h)/2:home.bottom+2;
+   if(y+h>view.clientHeight&&!noBadge)y=home.top-h-2;
+  }else if(edge==='top')y=(noBadge?r.bottom:home.bottom)+2;
+  else y=(noBadge?r.top:home.top)-h-2;
   if(!vertical&&levels.offsetWidth&&levels.dataset.edge===edge){
    const phases=levels.getBoundingClientRect();
    if(phases.left<x+w&&phases.right>x&&phases.top<y+h&&phases.bottom>y)

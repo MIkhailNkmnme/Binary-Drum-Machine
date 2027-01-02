@@ -2045,23 +2045,29 @@ const kvSpiral=(()=>{
    const xorViews=[xor,largeXor].filter(Boolean);
    const r=(side-1)/2,mirror=tile?.axis?.map||reflect,steps=tile?.steps;
    const history=!!tile?.axis,cols=tile?.cols??2*r;
-   let at=tile?.at??step,offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
-   const diamond=tile?.alignment==='diamond',last=steps?steps.length-1:0;
-   const parity=tile?.parity,origin=tile?.first??0,linear=steps&&!diamond&&!parity;
+   const ownFrame=tile?.at??step,peer=tile?.peer;
+   let at=ownFrame,offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
+   const lifted=tile?.alignment==='diamond'||tile?.alignment==='up',last=steps?steps.length-1:0;
+   const parity=tile?.parity,origin=tile?.first??0,linear=steps&&!lifted&&!parity;
    for(let y=top;y<bottom;y++){
-    const row=tile?.rowParity?SpiralTriangles.originalIndex(y,r):y;
+    const row=tile?.rowParity?SpiralTriangles.originalIndex(y,r,tile.rowParity):y;
     const shift=tile?SpiralTriangles.stripShift(r,row,tile.alignment):0;
     const edge=linear?r-1-row-origin-shift:0;
     const end=linear?Math.min(right,edge+(tile.added||steps.length+2*row+1)):right;
     for(let x=Math.max(left,edge);x<end;x++){
      // Undo the block order before looking up the source cell and its frame.
-     let tx=(parity?SpiralTriangles.originalIndex(x+origin,2*r+last):x+origin)+shift;
-     const ty=diamond?row+SpiralTriangles.columnLift(r,tx,last):row;
+     const column=parity?SpiralTriangles.originalIndex(x+origin,2*r+last,parity):x+origin;
+     let tx=column+shift;
+     const ty=lifted?row+SpiralTriangles.columnLift(r,tx,last,tile.alignment):row;
      if(steps){
       const age=SpiralTriangles.stripAge(r,tx,ty,last);
       if(age<0)continue;
       tx-=age;
       at=tile.at=steps.at(age);
+     }else if(peer!==undefined){
+      at=tile.at=SpiralTriangles.exchangeCell(column,row,tile.swapCols,tile.swapRows)?peer:ownFrame;
+     }
+     if(steps||peer!==undefined){
       offset=motion==='both'?at:0;
       ref=compare==='zero'?0:mod(at-1,count);
      }
@@ -2128,6 +2134,7 @@ const kvSpiral=(()=>{
    }
   }
   if(!triangles.only)paintSquares(targets,x0,y0,x1,y1);
+  if(!triangles.timeline&&triangles.alternateParity&&dialog.open)triangles.log.record(historySource,step,count,stride());
   triangles.draw(targets,side,paintSquares,triangles.timeline?historyScene(rgba,flip):null);
   syncScale();
   if(triangles.only){
@@ -2255,7 +2262,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','317');params.set('grid',cellGrid?'1':'0');
+  params.set('v','318');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');

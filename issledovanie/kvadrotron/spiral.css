@@ -350,8 +350,10 @@
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
 #spiral #sp-window-keys{--squares:18}
-#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:23}
-#spiral #sp-window-keys :is(#sp-triangle-left,#sp-triangle-right,#sp-triangle-diamond,#sp-triangle-parity,#sp-triangle-row-parity){--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
+#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:28}
+#spiral #sp-window-keys :is(#sp-triangle-left,#sp-triangle-right,#sp-triangle-up,#sp-triangle-diamond,#sp-triangle-parity,#sp-triangle-row-parity,#sp-triangle-even,#sp-triangle-row-even){--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
+#spiral #sp-window-keys :is(#sp-triangle-even,#sp-triangle-row-even){--ink:#9cebd2;font-size:min(10px,calc(var(--edge)*.23))}
+#spiral #sp-window-keys :is(#sp-triangle-swap,#sp-triangle-alternate){--ink:#ffdb75;font-size:min(10px,calc(var(--edge)*.24));line-height:1.1}
 #spiral #sp-window-keys #sp-only-triangles{--ink:#ffce88;font-size:min(10px,calc(var(--edge)*.24));line-height:1.35}
 #spiral #sp-window-keys #sp-triangle-nest{--ink:#9cebd2;font-size:min(9px,calc(var(--edge)*.205));line-height:1.5}
 #spiral #sp-window-keys #sp-triangle-joined{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23))}
@@ -584,14 +586,28 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral .sp-panes.sp-triangles-only>canvas.sp-triangle-sheet{
  grid-area:1/1/-1/-1;touch-action:none;cursor:crosshair;background:var(--sp-void,#0b1721)
 }
-#spiral .sp-panes.sp-nested{grid-template:auto minmax(0,1fr)/minmax(0,1fr)!important}
+#spiral .sp-panes:is(.sp-nested,.sp-paired){grid-template:auto minmax(0,1fr)/minmax(0,1fr)!important}
 #spiral #sp-history-start{
  grid-area:1/1/-1/-1;place-self:start;z-index:1;width:min(84px,33.333%);min-width:0;height:27px;
  padding:0 1px;border:1px solid #568da2;border-radius:0;background:#153345;color:#ade9ff;
  font:600 11px system-ui;white-space:nowrap;overflow:hidden
 }
 #spiral #sp-history-start:is(:hover,:focus-visible){color:#061723;background:#91e5ff}
-#spiral .sp-panes.sp-nested>canvas.sp-history-sheet,#spiral .sp-panes.sp-nested>#sp-history-start{grid-area:2/1}
+#spiral .sp-panes:is(.sp-nested,.sp-paired)>canvas.sp-history-sheet,#spiral .sp-panes:is(.sp-nested,.sp-paired)>#sp-history-start{grid-area:2/1}
+#spiral #sp-exchange{
+ grid-area:1/1;display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;max-height:24dvh;overflow:auto;
+ background:#102333;border-bottom:1px solid #315166;padding:3px 6px;color:#adcadb;font:600 12px system-ui
+}
+#spiral #sp-exchange #sp-pair-filters:not([hidden]){position:static;box-shadow:none;padding:0;margin-left:auto;gap:2px}
+#spiral #sp-exchange #sp-pair-filters button{min-width:29px;width:32px;height:26px;padding:0}
+#spiral #sp-exchange b{color:#9cebd2}
+#spiral #sp-exchange div{display:flex;gap:3px;align-items:center}
+#spiral #sp-exchange button{height:25px;min-width:40px;padding:0 7px;font:600 12px system-ui;border-radius:2px}
+#spiral #sp-exchange [data-exchange][aria-pressed=true]{background:#9cebd2;border-color:#9cebd2;color:#071923}
+@media(max-width:620px){
+ #spiral #sp-exchange{gap:2px 6px;font-size:11px;padding:2px 4px}
+ #spiral #sp-exchange button{font-size:11px;height:22px;min-width:30px;padding:0 4px}
+}
 #spiral #sp-inserts:not([hidden]){
  grid-area:1/1;display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:4px 6px;
  background:#0b1823;max-height:24vh;overflow:auto;container-type:inline-size
@@ -611,7 +627,7 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 #spiral .sp-view:has(.sp-history-sheet:not([hidden])) #sp-pendulum{
  --head:calc(var(--sp-top-row,24px) + 31px)
 }
-#spiral .sp-view:has(.sp-panes.sp-nested) #sp-pendulum{
+#spiral .sp-view:has(.sp-panes:is(.sp-nested,.sp-paired)) #sp-pendulum{
  --head:calc(var(--sp-top-row,24px) + 31px + min(100px,24vh))
 }
 #spiral:not(.sp-clean) .sp-panes.sp-triangles{

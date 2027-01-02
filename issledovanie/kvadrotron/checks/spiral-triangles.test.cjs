@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,groupedIndex,originalIndex,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,groupedIndex,originalIndex,orderAt,exchangeCell,address,nestAddress,nestField,stripShift,columnLift,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -219,16 +219,16 @@ test('Ромб · у каждой колонки прежние биты по п
  }
 });
 
-test('Обычные треугольники · три выравнивания, возврат и все каналы без потерь',()=>{
+test('Обычные треугольники · четыре выравнивания, возврат и все каналы без потерь',()=>{
  const side=17,r=8;
  for(const [sx,sy] of [[1,1],[2,1],[2,2]]){
   const src=Uint32Array.from({length:side*side*sx*sy},(_,i)=>i+1);
   const out=new Uint32Array(2*r*r*sx*sy).fill(999);
-  for(const part of positions(side))for(const layout of ['left','right','diamond','']){
+  for(const part of positions(side))for(const layout of ['left','right','diamond','up','']){
    copy(src,out,part,side,sx,sy,null,layout);
    let filled=0;
    for(let y=0;y<r;y++)for(let x=0;x<2*r;x++){
-    const row=y+(layout==='diamond'?columnLift(r,x):0);
+    const row=y+(layout==='up'?Math.max(0,r-1-x,x-r):layout==='diamond'?columnLift(r,x):0);
     const p=address(part,r,x+stripShift(r,row,layout),row);
     if(p>=0)filled++;
     for(let j=0;j<sy;j++)for(let i=0;i<sx;i++){
@@ -252,7 +252,7 @@ test('Нечёт / Чёт · порядок столбцов и обратный
 
 test('Нечёт / Чёт · все сектора и выравнивания переносят целые клетки с их цветами',()=>{
  const side=13,r=(side-1)/2;
- for(const map of positions(side))for(const alignment of ['','left','right','diamond']){
+ for(const map of positions(side))for(const alignment of ['','left','right','diamond','up']){
   for(const [sx,sy] of [[1,1],[2,1],[2,2]]){
    const source=Uint32Array.from({length:side*side*sx*sy},(_,i)=>i+1);
    const w=2*r*sx,normal=new Uint32Array(w*r*sy),grouped=new Uint32Array(normal.length);
@@ -271,7 +271,7 @@ test('Нечёт / Чёт · все сектора и выравнивания �
 test('Вертикальная чётность · переставляются целые строки, включая двойные клетки и пустоту',()=>{
  for(const r of [1,2,5,6,15,30,181]){
   const side=2*r+1,part=positions(side)[1];
-  for(const alignment of ['','left','right','diamond'])for(const horizontal of [false,true]){
+  for(const alignment of ['','left','right','diamond','up'])for(const horizontal of [false,true]){
    const w=4*r,source=Uint32Array.from({length:4*side*side},(_,i)=>i+1);
    const before=new Uint32Array(w*2*r),after=new Uint32Array(before.length);
    copy(source,before,part,side,2,2,null,alignment,horizontal);
@@ -282,5 +282,86 @@ test('Вертикальная чётность · переставляются 
     j+=2*w;
    }
   }
+ }
+});
+
+test('Начало чётности · нечётный блок остаётся длиннее в обоих порядках',()=>{
+ for(const n of [1,2,3,4,5,30,41,181,256,1025])for(const order of [1,2]){
+  const indices=Array.from({length:n},(_,i)=>i);
+  const even=indices.filter(i=>(i+1)%2===0),odd=indices.filter(i=>(i+1)%2===1);
+  const expected=order===2?even.concat(odd):odd.concat(even);
+  assert.deepEqual(indices.map(i=>originalIndex(i,n,order)),expected);
+  assert.deepEqual(expected.map(i=>groupedIndex(i,n,order)),indices);
+ }
+});
+
+test('Старт по осям · девять вариантов, в том числе без группировки, сохраняют все подячейки',()=>{
+ const r=7,side=2*r+1,w=2*r;
+ const source=Uint32Array.from({length:side*side*4},(_,i)=>i+1);
+ const indices=(size,order)=>{
+  const all=Array.from({length:size},(_,x)=>x);
+  if(!order)return all;
+  const starts=order===1?[0,1]:[1,0];
+  return starts.flatMap(n=>all.filter(i=>i%2===n));
+ };
+ for(const align of ['','left','right','diamond','up'])for(const part of positions(side)){
+  const normal=new Uint32Array(w*r*4),out=new Uint32Array(normal.length);
+  copy(source,normal,part,side,2,2,null,align);
+  for(const cols of [0,1,2])for(const rows of [0,1,2]){
+   copy(source,out,part,side,2,2,null,align,cols,rows);
+   let k=0;
+   for(const y of indices(r,rows))for(const dy of [0,1]){
+    for(const x of indices(w,cols))for(const dx of [0,1]){
+     assert.equal(out[k++],normal[((2*y+dy)*w+x)*2+dx]);
+    }
+   }
+   assert.equal(k,out.length);
+  }
+ }
+});
+
+test('Через кадр · каждый новый кадр меняет порядок даже на чётном шаге, прошлые кадры стабильны',()=>{
+ const log=trail(),order=(base,j)=>orderAt(base,log.steps.length-1-j);
+ log.record('scene',64,100,16);
+ assert.deepEqual(log.frames,[64,48,32,16,0]);
+ for(const step of [80,96,12,96,25,41]){
+  const before=log.frames.map((_,j)=>order(1,j));
+  log.record('scene',step,100,16);
+  assert.deepEqual(log.frames.slice(1).map((_,j)=>order(1,j+1)),before);
+  assert.notEqual(order(1,0),order(1,1));
+  assert.equal(order(2,0),order(1,1));
+  assert.equal(order(0,0),0);
+  const length=log.steps.length;
+  log.record('scene',step,100,16);
+  assert.equal(log.steps.length,length);
+ }
+ log.clear();log.record('scene',0,100,16);
+ assert.equal(order(1,0),1);assert.equal(order(2,0),2);
+});
+
+test('Вверх · первая занятая клетка каждого столбца приходит в нулевую строку',()=>{
+ for(const r of [1,2,5,30,181])for(const last of [0,1,7,128]){
+  for(let x=0;x<2*r+last;x++){
+   let first=0;
+   while(x<r-1-first||x>r+first+last)first++;
+   assert.equal(columnLift(r,x,last,'up'),first);
+  }
+ }
+});
+
+test('Обмен · одинаковые номера у соседей, пересечения один раз, непарный кадр цел',()=>{
+ for(const n of [1,2,5,6])for(const cols of [0,1,2])for(const rows of [0,1,2]){
+  const source=Array.from({length:n},(_,i)=>Array.from({length:35},(_,k)=>35*i+k));
+  const swap=grid=>grid.map((frame,j)=>frame.map((value,k)=>{
+   const x=k%7,y=Math.floor(k/7);
+   return exchangeCell(x,y,cols,rows)&&grid[j^1]?grid[j^1][k]:value;
+  }));
+  const result=swap(source);
+  for(let j=0;j<n;j++)for(let k=0;k<35;k++){
+   const x=1+k%7,y=1+Math.floor(k/7),peer=j%2?j-1:j+1;
+   const move=peer<n&&((cols&&x%2===cols%2)||(rows&&y%2===rows%2));
+   assert.equal(result[j][k],source[move?peer:j][k]);
+  }
+  assert.deepEqual(swap(result),source);
  }
 });

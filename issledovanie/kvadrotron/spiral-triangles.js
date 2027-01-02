@@ -16,17 +16,72 @@ const SpiralTriangles=(()=>{
   }
   return parts;
  }
- // Row or column 1 has index 0. An odd size gives the first block one extra cell.
- function groupedIndex(x,width){
-  return Math.floor(x/2)+(x%2?Math.ceil(width/2):0);
+ // Orders use one-based row/column numbers: 1 = odd first, 2 = even first.
+ // The unpaired element of an odd length always belongs to the odd block.
+ function firstBlock(size,order){
+  return order===2?Math.floor(size/2):Math.ceil(size/2);
  }
- function originalIndex(x,width){
-  const split=Math.ceil(width/2);
-  return x<split?2*x:2*(x-split)+1;
+ function groupedIndex(x,size,order=1){
+  const first=order===2?1:0;
+  return Math.floor(x/2)+(x%2===first?0:firstBlock(size,order));
+ }
+ function originalIndex(x,size,order=1){
+  const split=firstBlock(size,order),first=order===2?1:0;
+  return x<split?2*x+first:2*(x-split)+1-first;
+ }
+ // Count visits, not frame numbers. A stride of two must alternate too.
+ function orderAt(order,visit){
+  return order&&visit%2?3-order:order;
+ }
+ // Exchange same coordinates in each pair before grouping. An intersection
+ // belongs to the union, so it travels to the neighbour exactly once.
+ function exchangeCell(x,y,cols,rows){
+  return cols===1+x%2||rows===1+y%2;
+ }
+ function exchangePanel(panes,refresh){
+  const panel=document.createElement('div');
+  panel.id='sp-exchange';panel.hidden=true;panel.setAttribute('role','group');
+  panel.setAttribute('aria-label','Обмен между соседними кадрами');
+  panel.innerHTML='<b title="Кадры попарно слева направо. На пересечении обмен один раз.">Обмен　1⇄2　3⇄4</b>';
+  const options={swapCols:0,swapRows:0},buttons=[];
+  function sync(write){
+   for(const {button,key,n} of buttons)button.setAttribute('aria-pressed',String(options[key]===n));
+   reset.disabled=!options.swapCols&&!options.swapRows;
+   if(!write)return;
+   const url=new URL(location.href);
+   for(const [key,n] of Object.entries(options)){
+    if(n)url.searchParams.set(key,String(n));else url.searchParams.delete(key);
+   }
+   history.replaceState(history.state,'',url);refresh();
+  }
+  for(const [key,label] of [['swapCols','Столбцы'],['swapRows','Строки']]){
+   const group=document.createElement('div');
+   group.setAttribute('role','group');group.setAttribute('aria-label',label);group.textContent=label;
+   for(const n of [1,2]){
+    const button=document.createElement('button');
+    button.type='button';button.dataset.exchange=key;button.value=String(n);
+    button.textContent=n===1?'Нечёт':'Чёт';
+    button.title=label+' '+(n===1?'1, 3, 5…':'2, 4, 6…')+' · Обмен с теми же номерами соседнего кадра до группировки. Повторное нажатие отключает обмен.';
+    button.onclick=()=>{options[key]=options[key]===n?0:n;sync(true)};
+    buttons.push({button,key,n});group.append(button);
+   }
+   panel.append(group);
+  }
+  const reset=document.createElement('button');
+  reset.type='button';reset.textContent='Без обмена';reset.title='Вернуть все строки и столбцы в исходные кадры';
+  reset.onclick=()=>{options.swapCols=options.swapRows=0;sync(true)};
+  panel.append(reset);panes.append(panel);
+  return {panel,options,load(params){
+   for(const key of Object.keys(options)){
+    const v=params.get(key);
+    options[key]=v==='1'||v==='2'?Number(v):0;
+   }
+   sync(false);
+  }};
  }
  // Input values are already coloured by the same pass as the square.
  // A+B may use two samples horizontally, +Δ a 2×2 tile per cell.
- function copy(from,to,map,side,sx,sy,swap,alignment,parity=false,rowParity=false){
+ function copy(from,to,map,side,sx,sy,swap,alignment="",parity=false,rowParity=false){
   const r=(side-1)/2,w=2*r*sx;
   to.fill(0);
   let i=0;
@@ -34,8 +89,8 @@ const SpiralTriangles=(()=>{
    const left=r-d-stripShift(r,d-1,alignment);
    for(let j=0;j<2*d;j++){
     const p=map[i++],x=left+j;
-    const y=d-1-(alignment==='diamond'?columnLift(r,x):0);
-    const dest=(rowParity?groupedIndex(y,r):y)*sy*w+(parity?groupedIndex(x,2*r):x)*sx;
+    const y=d-1-columnLift(r,x,0,alignment);
+    const dest=(rowParity?groupedIndex(y,r,rowParity):y)*sy*w+(parity?groupedIndex(x,2*r,parity):x)*sx;
     if(sx===1){
      const value=from[p];
      to[dest]=swap?swap.get(value)??value:value;
@@ -125,9 +180,11 @@ const SpiralTriangles=(()=>{
   return alignment==='right'?-edge:alignment==='left'?edge:0;
  }
  // The first occupied row is the number of blank cells above a column.
- // Move half that distance upwards, keeping the bit lattice integral.
- function columnLift(r,x,extra=0){
-  return Math.floor(Math.max(0,r-1-x,x-r-extra)/2);
+ // Top alignment removes the full leading gap. Diamond removes half.
+ function columnLift(r,x,extra=0,alignment='diamond'){
+  if(alignment!=='up'&&alignment!=='diamond')return 0;
+  const gap=Math.max(0,r-1-x,x-r-extra);
+  return alignment==='up'?gap:Math.floor(gap/2);
  }
  // Row y starts at r-1-y. Each transition inserts one cell there,
  // shifting everything already present one place right. Age 0 is newest.
@@ -323,9 +380,9 @@ const SpiralTriangles=(()=>{
    if(!timeline||!box)return;
    const {W,H,gutter,head,gap,r}=box,vw=W-gutter,vh=H-head;
    const w=last.x-first.x+1,h=last.y-first.y+1,rows=last.row-first.row;
-   pitch=clamp(Math.floor(Math.min(vw/(w+3),(vh-rows*gap)/(h+3))),.25,32);
+   pitch=clamp(Math.floor(Math.min((vw-(last.age-first.age)*gap)/(w+3),(vh-rows*gap)/(h+3))),.25,32);
    if(pitch===.25)pitch=Math.max(.001,Math.min(.99,vw/(w+3),(vh-rows*gap)/(h+3)));
-   scrollX=Math.max(0,((first.x+last.x+1)*pitch+gap-vw)/2);
+   scrollX=Math.max(0,((first.x+last.x+1)*pitch+(1+first.age+last.age)*gap-vw)/2);
    scrollY=Math.max(0,((first.y+last.y+1)*pitch+(first.row+last.row+1)*gap-vh)/2);
   }
   return {canvas,ctx,layout,load,zoom,reset,centerHit,remember,rewind(top=false){scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
@@ -344,21 +401,51 @@ const SpiralTriangles=(()=>{
    historySheet.rewind(true);
   }
   const inserts=insertControls(panes,refresh);
-  let sheet=single,timeline=false,joined=false,nested=false,alignment='',parity=false,rowParity=false;
-  const parityButton=joinButton.parentElement.querySelector('#sp-triangle-parity');
-  const rowParityButton=joinButton.parentElement.querySelector('#sp-triangle-row-parity');
-  function toggleParity(rows){
-   const key=rows?'triRowParity':'triParity';
-   if(rows)rowParity=!rowParity;else parity=!parity;
+  const exchange=exchangePanel(panes,()=>{clearCache();refresh()});
+  const filters=panes.closest('#spiral').querySelector('#sp-pair-filters');
+  const filterHome=document.createComment('pair filters');
+  filters.before(filterHome);
+  let sheet=single,timeline=false,joined=false,nested=false,alignment='';
+  let firstX=0,firstY=0,alternate=false;
+  const frameOrder=(order,age=0)=>orderAt(order,alternate?Math.max(0,log.steps.length-1-age):0);
+  let parity=0,rowParity=0;
+  const parityControls=['parity','even','row-parity','row-even'].map((name,i)=>{
+   const node=joinButton.parentElement.querySelector('#sp-triangle-'+name);
+   const rows=i>=2,order=i%2+1;
+   node.onclick=()=>{
+    if(rows)firstY=firstY===order?0:order;
+    else firstX=firstX===order?0:order;
+    updateParity();
+   };
+   return {node,rows,order};
+  });
+  const swapButton=joinButton.parentElement.querySelector('#sp-triangle-swap');
+  swapButton.onclick=()=>{
+   if(!firstX&&!firstY)firstX=firstY=2;
+   else{
+    if(firstX)firstX=3-firstX;
+    if(firstY)firstY=3-firstY;
+   }
+   updateParity();
+  };
+  const alternateButton=joinButton.parentElement.querySelector('#sp-triangle-alternate');
+  alternateButton.onclick=()=>{
+   alternate=!alternate;
+   if(alternate&&!firstX&&!firstY)firstX=firstY=1;
+   updateParity();
+  };
+  function updateParity(){
+   if(!firstX&&!firstY)alternate=false;
    syncAlignment();
    const url=new URL(location.href);
-   if(rows?rowParity:parity)url.searchParams.set(key,'1');else url.searchParams.delete(key);
+   if(alternate)url.searchParams.set('triAlternate','1');else url.searchParams.delete('triAlternate');
+   for(const [key,order] of [['triParity',firstX],['triRowParity',firstY]]){
+    if(order)url.searchParams.set(key,String(order));else url.searchParams.delete(key);
+   }
    history.replaceState(history.state,'',url);
    clearCache();refresh();
   }
-  parityButton.onclick=()=>toggleParity(false);
-  rowParityButton.onclick=()=>toggleParity(true);
-  const controls=Object.entries({left:'joinLeft',right:'joinRight',diamond:'triDiamond'}).map(([name,param])=>{
+  const controls=Object.entries({left:'joinLeft',right:'joinRight',up:'joinUp',diamond:'triDiamond'}).map(([name,param])=>{
    const node=joinButton.parentElement.querySelector('#sp-triangle-'+name);
    node.onclick=()=>toggleAlignment(name);
    return {name,param,node};
@@ -379,10 +466,19 @@ const SpiralTriangles=(()=>{
    nestButton.setAttribute('aria-pressed',String(nested));
    panes.classList.toggle('sp-nested',nested);
    inserts.panel.hidden=!nested;
+   exchange.panel.hidden=mode!=='history';
+   if(!exchange.panel.hidden)exchange.panel.append(filters);
+   else if(filters.parentNode===exchange.panel)filterHome.after(filters);
+   panes.classList.toggle('sp-paired',mode==='history');
+   if(params)exchange.load(params);
    if(params)inserts.load(params);
    joinButton.setAttribute('aria-pressed',String(joined));
-   if(params)parity=params.get('triParity')==='1';
-   if(params)rowParity=params.get('triRowParity')==='1';
+   if(params){
+    const order=key=>['1','2'].includes(params.get(key))?Number(params.get(key)):0;
+    firstX=order('triParity');firstY=order('triRowParity');
+    alternate=params.get('triAlternate')==='1';
+    if(alternate&&!firstX&&!firstY)firstX=firstY=1;
+   }
    if(params)alignment=controls.find(c=>params.get(c.param)==='1')?.name||'';
    sheet=editing?overlay:timeline?historySheet:single;
    historyButton.setAttribute('aria-pressed',String(timeline));
@@ -415,9 +511,12 @@ const SpiralTriangles=(()=>{
   joinButton.onclick=()=>switchTo(joined?'history':'joined');
   function syncAlignment(){
    const hidden=nested||!panes.classList.contains('sp-triangles');
-   rowParityButton.hidden=parityButton.hidden=hidden;
-   rowParityButton.setAttribute('aria-pressed',String(rowParity));
-   parityButton.setAttribute('aria-pressed',String(parity));
+   alternateButton.hidden=swapButton.hidden=hidden;
+   alternateButton.setAttribute('aria-pressed',String(alternate));
+   for(const {node,rows,order} of parityControls){
+    node.hidden=hidden;
+    node.setAttribute('aria-pressed',String((rows?firstY:firstX)===order));
+   }
    for(const {node,name} of controls){
     node.hidden=hidden;
     node.setAttribute('aria-pressed',String(alignment===name));
@@ -498,7 +597,7 @@ const SpiralTriangles=(()=>{
   }
   function thumbnail(target,id,q,r,paint){
    const factor=id===6?2:1,height=nested||target.u>=1?r*factor:Math.ceil(r*target.u);
-   const key=[id,q,target.axis.id,target.at,height,target.alignment,target.parity,target.rowParity,target.negate,target.invert?(target.turn?2:1):0].join('/');
+   const key=[id,q,target.axis.id,target.at,height,target.alignment,target.parity,target.rowParity,target.peer,target.swapCols,target.swapRows,target.negate,target.invert?(target.turn?2:1):0].join('/');
    let image=cache.get(key);
    if(image){cache.delete(key);cache.set(key,image);return image}
    const full=height===r*factor?document.createElement('canvas'):scratch;
@@ -547,7 +646,7 @@ const SpiralTriangles=(()=>{
    }
    const pixels=new Uint32Array(entry.data.data.buffer),stride=entry.width;
    const added=log.steps.length-entry.length;
-   const reuse=!parity&&alignment!=='diamond'&&entry.first===0&&first===0&&added>=0&&added<cols&&entry.cols+added>=cols;
+   const reuse=!alternate&&!parity&&alignment!=='diamond'&&alignment!=='up'&&entry.first===0&&first===0&&added>=0&&added<cols&&entry.cols+added>=cols;
    if(!reuse||added){
     // Keep every old bit. Insert only the new cells at the left edge.
     if(reuse&&!target.sectors){
@@ -574,11 +673,11 @@ const SpiralTriangles=(()=>{
    const last=steps.length-1,label=Math.ceil(62*dpr),skip=Math.max(1,Math.ceil(label/u));
    // Number the displayed columns at the foot, including when a block
    // starts outside the viewport. Never walk the entire history.
-   const width=2*box.r+last,split=Math.ceil(width/2);
+   const width=2*box.r+last,split=firstBlock(width,parity);
    function ticks(start,end){
     const first=start+Math.max(0,Math.floor(((gutter-x)/u-start)/skip)*skip);
     for(let col=first;col<end&&x+col*u<W;col+=skip){
-     const j=parity?originalIndex(col,width):col;
+     const j=parity?originalIndex(col,width,parity):col;
      if(j>last)break;
      const left=x+col*u;
      const span=parity&&start===0?Math.min(label-3,(end-col)*u-1):label-3;
@@ -668,9 +767,12 @@ const SpiralTriangles=(()=>{
     if(!nested){
      p.x-=stripShift(r,p.y,alignment);
      const extra=joined?log.steps.length-1:0;
-     if(alignment==='diamond')p.y-=columnLift(r,p.x,extra);
-     if(parity)p.x=groupedIndex(p.x,2*r+extra);
-     if(rowParity)p.y=groupedIndex(p.y,r);
+     p.y-=columnLift(r,p.x,extra,alignment);
+     const {swapCols,swapRows}=exchange.options;
+     p.age=timeline&&!joined&&log.frames.length>1&&exchangeCell(p.x,p.y,swapCols,swapRows)?1:0;
+     const px=frameOrder(firstX,p.age),py=frameOrder(firstY,p.age);
+     if(px)p.x=groupedIndex(p.x,2*r+extra,px);
+     if(py)p.y=groupedIndex(p.y,r,py);
     }
     visit(p,row);
    }
@@ -683,7 +785,7 @@ const SpiralTriangles=(()=>{
    ctx.strokeStyle=selected?'#fff27b':'#74ff93';ctx.fillStyle=selected?'#ffdc5160':'#68ff8840';
    ctx.lineWidth=Math.max(1,Math.min(3,u/5));
    project(hit,cells,axis,(p,row)=>{
-    const l=x+(timeline?0:p.q*(2*r*u+gap))+p.x*u;
+    const l=x+(timeline?(p.age||0):p.q)*(2*r*u+gap)+p.x*u;
     const t=y+row*(r*u+gap+(line||0))+p.y*u;
     if(l+u<0||l>=W||t+u<0||t>=H)return;
     const w=Math.max(selected?4:2,u);
@@ -698,6 +800,8 @@ const SpiralTriangles=(()=>{
     clearCache();style=scene.style;colors=scene.colors;source=scene.source;
    }
    const {frames}=log,rows=tracks(fields,scene.axes);
+   const {swapCols,swapRows}=exchange.options;
+   const paired=!joined&&!nested&&!!(swapCols||swapRows);
    visibleRows=rows;
    const layout=()=>sheet.layout(r,rows.length,joined?log.steps.length:frames.length,joined,nested,joined&&alignment==='right');
    let box=layout();
@@ -705,7 +809,9 @@ const SpiralTriangles=(()=>{
     const {hit,cells,axis}=pendingHit;pendingHit=null;
     const first={x:Infinity,y:Infinity,row:Infinity},last={x:-1,y:-1,row:-1};
     project(hit,cells,axis,(p,row)=>{
-     first.x=Math.min(first.x,p.x);last.x=Math.max(last.x,p.x);
+     const age=p.age||0,column=p.x+age*2*r;
+     if(column<first.x){first.x=column;first.age=age}
+     if(column>last.x){last.x=column;last.age=age}
      first.y=Math.min(first.y,row*r+p.y);last.y=Math.max(last.y,row*r+p.y);
      first.row=Math.min(first.row,row);last.row=Math.max(last.row,row);
     });
@@ -725,7 +831,9 @@ const SpiralTriangles=(()=>{
     if(nested){drawNested(rows[i],py,box,paint,scene,start,end);continue}
     for(let j=start;j<end;j++){
      const left=x+j*dx;
-     const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[q],axis,at:frames[j],alignment,parity,rowParity,
+     const target={canvas,ctx,W,H,x:left,y:py,u,flow:field.flow,part:parts[q],axis,at:frames[j],alignment,
+      parity:frameOrder(firstX,j),rowParity:frameOrder(firstY,j),
+      peer:paired?frames[j^1]:undefined,swapCols,swapRows,
       sectors:field.sectors&(1<<q),swap:field.swap,pixelSwap:field.triangleSwap};
      if(u<6){
       ctx.imageSmoothingEnabled=u<(field.delta?2:1);
@@ -763,7 +871,19 @@ const SpiralTriangles=(()=>{
     if(!j){ctx.fillStyle='#ffce88';ctx.fillRect(left,0,span,head)}
     ctx.fillStyle=j?'#c2d7e6':'#081721';
     const a=Math.max(gutter,left),b=Math.min(W,left+span);
-    if(b>a+4*dpr)ctx.fillText(String(frames[j]),(a+b)/2,head/2,b-a);
+    if(paired&&frames[j^1]!==undefined){
+     ctx.fillStyle=j%2===0?'#9cebd2':'#76c6f5';
+     ctx.fillRect(left,head-2*dpr,span,2*dpr);
+     ctx.fillStyle=j?'#c2d7e6':'#081721';
+     if(b-a>220*dpr)ctx.fillText(j%2?'←':'→',j%2?a+12*dpr:b-12*dpr,head/2);
+    }
+    const showOrders=alternate&&!nested&&b-a>=180*dpr;
+    if(showOrders){
+     const label=order=>frameOrder(order,j)===2?'Чёт':'Нечёт';
+     if(firstX)ctx.fillText('↔ '+label(firstX),(a+b)/2-62*dpr,head/2,52*dpr);
+     if(firstY)ctx.fillText('↕ '+label(firstY),(a+b)/2+62*dpr,head/2,52*dpr);
+    }
+    if(b>a+4*dpr)ctx.fillText(String(frames[j]),(a+b)/2,head/2,showOrders?64*dpr:b-a);
    }
    ctx.restore();
    ctx.fillStyle='#6d9cb6';
@@ -772,6 +892,7 @@ const SpiralTriangles=(()=>{
   }
   function draw(fields,width,paint,scene){
    if(!panes.classList.contains('sp-triangles'))return;
+   parity=frameOrder(firstX);rowParity=frameOrder(firstY);
    if(side!==width){side=width;parts=positions(side)}
    const r=(side-1)/2;
    if(timeline){drawHistory(fields,r,paint,scene);return}
@@ -833,8 +954,8 @@ const SpiralTriangles=(()=>{
    }
    ctx.restore();
   }
-  return {draw,set,highlight,log,clearHistory,mark,locate,get editing(){return editing},get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
+  return {draw,set,highlight,log,clearHistory,mark,locate,get alternateParity(){return alternate},get editing(){return editing},get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
- return {positions,groupedIndex,originalIndex,address,nestAddress,nestField,opposite,stripShift,columnLift,stripAge,tracks,trail,copy,mount};
+ return {positions,groupedIndex,originalIndex,orderAt,exchangeCell,address,nestAddress,nestField,opposite,stripShift,columnLift,stripAge,tracks,trail,copy,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangles;
