@@ -117,7 +117,7 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=414#six-crosses">← Исследования</a><span class="mono">0.011 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<nav><a href="../Zerkalius-issledovanie.html?v=415#six-crosses">← Исследования</a><span class="mono">0.012 · <a id="rangeLink" href="range.html?v=2">Сравнить срезы ↗</a></span><a id="singleLink" href="../../mayatnik/excel-3d.html?v=1337&amp;excelRulesOpen=1&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
 <header><h1><span id="title">Кресты</span> из одного центра</h1><span id="dimensions" class="mono"></span></header>
 <div id="comparison" hidden>
   <div class="picker" role="group" aria-label="Выбор фигуры">
@@ -209,6 +209,7 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 </div>
 <section id="ray">
 <h2>Достаточно одного луча четвёртой фигуры</h2>
+<p><a id="minimum" href="minimum.html?v=1&amp;n=256">Минимум одного луча и незеркальные пары ↗</a> · до 8 выбранных битов, до 9 подряд или до 1 535 от центра.</p>
 <p><a href="space.html?v=1&amp;mode=ray&amp;n=256">Луч в 3D</a> · <a href="ray-256.txt" download>Луч N = 256 · TXT</a> · <a href="rays.csv" download>Проверка 1…256 · CSV</a> · <a href="reversible.js?v=2" download="reversible.js">Декодер</a></p>
 <p>От центра включительно читаем одну полуось до конца. Сохраняем все нули и единицы по порядку, пропускаем пустые позиции. При N = 256 на всей оси 12 611 позиций, на луче 6 306 позиций. Из них 4 416 пусты и 1 890 заняты. В файле только 1 890 цифр и перевод строки. Декодер не использует имя файла, координаты или внешний N.</p>
 <p><strong>Почему длина однозначна.</strong> Два поперечных креста заполняют первые N позиций луча центральными битами рядов. В этом начале нет пропусков. Для восстановления ряда i берём i-й бит луча и уже построенный ряд ⌊i/2⌋. Ведём счёт занятых мест на луче. Каждый следующий ряд антенны добавляет свой центр за границей всех предыдущих рядов. Существующие места не исчезают. Поэтому число занятых мест строго растёт. Как только счётчик сравнялся с длиной входа, найдено N. Затем сверяем весь луч, включая хвост.</p>
@@ -305,6 +306,6 @@ main.joined #extras label:has(#nine),main.joined #extras label:has(#only){displa
 <script src="sponge.js?v=2"></script>
 <script src="combined.js?v=1"></script>
 <script src="reversible.js?v=2"></script>
-<script src="viewer.js?v=11"></script>
+<script src="viewer.js?v=12"></script>
 </body>
 </html>

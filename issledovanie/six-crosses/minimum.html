@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Минимум одного луча · Зеркалиус</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#e5f4f6;--teal:#70ead8;--amber:#ffd281;--line:#2a4859;--muted:#a2bbc8}
+body{margin:auto;width:min(960px,93%);background:#07141d;color:var(--ink);font:16px/1.55 system-ui,sans-serif;padding-bottom:4em}
+a{color:var(--teal);text-underline-offset:4px}
+nav,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav{justify-content:space-between;font-size:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(27px,5vw,42px);line-height:1.12;letter-spacing:-.035em;margin:.7em 0 .25em}
+h2{font-size:21px;margin:0 0 .45em}p{margin:.5em 0}
+section{padding:18px 0;border-bottom:1px solid var(--line)}
+code,output,input,.bits{font:600 17px/1.5 Consolas,monospace}
+input{background:#0e2532;color:var(--ink);border:1px solid #54829a;border-radius:0;height:40px;padding:0 8px;width:80px;accent-color:var(--teal)}
+input:focus-visible{outline:2px solid var(--teal)}
+input[type=range]{min-width:120px;flex:1;padding:0}
+label{display:flex;align-items:center;gap:8px}
+#word,#payload{width:148px;letter-spacing:4px;color:var(--amber)}
+.bits{display:flex;flex-wrap:wrap;gap:3px;margin:.7em 0}
+.bits span{display:grid;place-items:center;width:26px;height:33px;color:#b4ccd7;background:#112936;border-bottom:2px solid #234753}
+.bits .on{background:var(--amber);color:#07141d;border-color:var(--amber)}
+.bits .neg{background:var(--teal);color:#07141d}
+.bits .core{flex:0 0 auto;width:auto;padding:0 10px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:1em 0}
+.grid div{padding:10px 12px;background:#0e2330;color:var(--muted);font-size:14px}
+output{display:block;color:var(--teal);font-size:20px}
+small{display:block;font-size:14px;color:var(--muted)}
+strong,code{color:var(--amber)}
+[role=alert]{color:#ff9aaa}
+@media(max-width:680px){.grid{grid-template-columns:1fr 1fr}.bits span{width:21px;height:29px}.bits{gap:2px}#bar{min-width:60%}}
+@media(max-width:520px){#pairs span{width:calc((100% - 105px)/16);font-size:13px}#pairs .core{width:72px;padding:0;font-size:10px}}
+</style>
+</head>
+<body>
+<nav><a href="./?v=12&amp;arms=12&amp;figure=4&amp;merge=1#ray">← Четыре фигуры</a><span>Зеркалиус · 0.001</span><a href="minimum.csv" download>Все 256 проверок ↓ CSV</a></nav>
+<main>
+<h1>Сколько битов оставить от луча?</h1>
+<p>Для четырёх фигур хватает <strong>до 8 выбранных битов</strong>. Правила построения известны, N от 1 до 256 определяем по коду. Границы записи известны.</p>
+<section>
+<div class="row">
+<label>N <input id="n" value="256" type="number" min="1" max="256"></label>
+<input id="bar" aria-label="Номер построения" type="range" min="1" max="256" value="256">
+<label>Код <input id="word" maxlength="8" autocomplete="off" spellcheck="false"></label>
+</div>
+<p role="alert" id="error"></p>
+<div id="result">
+<p id="summary"></p>
+<div class="bits" id="ray"></div>
+<small id="positions"></small>
+<div class="grid">
+<div>1 · Разные оси<output id="one"></output></div>
+<div>2 · Одна ось<output id="two"></output></div>
+<div>3 · Антенны<output id="three"></output></div>
+<div>4 · Объединение<output id="four"></output></div>
+</div>
+<div class="row"><a id="space">Открыть куб в 3D ↗</a><a id="download" download>Скачать восстановленный луч ↓ TXT</a></div>
+<p>Непрерывный фрагмент по таблице <code id="part"></code> · начало № <span id="offset"></span>.</p>
+<small>Измените N или введите код. Числа под названиями фигур показывают количество занятых клеток. Выделенные биты читаются от центра наружу. Пустоты пропускаются, нули сохраняются. Счёт начинается с нуля.</small>
+</div>
+</section>
+<section>
+<h2>Незеркальные пары за границей куба</h2>
+<label>Биты на +Z <input id="payload" value="1101" maxlength="8" autocomplete="off" spellcheck="false"></label>
+<div class="bits" id="pairs"></div>
+<small id="note"></small>
+<p>Каждый новый бит задаёт одну пару. Если на +Z стоит 1, на −Z будет 0, и наоборот. Позиции симметричны относительно центра, значения меняются при отражении. Полная симметрия куба нарушается. Данные пар хранятся отдельно и в файл луча не входят. Удалив внешний слой, получаем исходный куб.</p>
+</section>
+<section>
+<h2>Почему получились три минимума</h2>
+<p><strong>8 битов с выбором позиций.</strong> Для N от 8 до 256 записываем N − 1 в восьми разрядах. Ищем каждый следующий разряд в луче после предыдущего. Поэтому позиции отбора зависят от N. При N ≥ 16 уже первые восемь пар 10 содержат любой такой код. Случаи от 8 до 15 проверены отдельно. Для N от 1 до 7 берём первые N битов и читаем N по длине записи. Даже с пустой строкой существует всего 255 двоичных записей длиной до семи битов.</p>
+<p><strong>9 битов подряд.</strong> Все лучи вместе содержат 250 разных непустых фрагментов длиной до восьми битов. При длине до девяти удалось назначить каждому N свой фрагмент. Для расшифровки нужна общая таблица. Один и тот же фрагмент может встречаться в других лучах.</p>
+<p><strong>1 535 битов от центра.</strong> Читаем до общего предела или до конца луча. У <a href="?n=233">N = 233</a> и <a href="?n=234">N = 234</a> совпадают первые 1 534 бита. Первый луч заканчивается, у второго есть ещё один ноль. При пределе 1 535 все 256 записей различны.</p>
+<p>Это минимальные верхние границы для разных способов записи. Если N или полная длина луча уже известны, хранить биты исходных фигур не требуется. Все 256 длин различны. Произвольные изменения клеток таким способом не восстанавливаются.</p>
+</section>
+<section>
+<h2>Проверка до последнего бита</h2>
+<p>Для каждого N из кода заново строим луч по чётности рядов и разворачиваем четыре фигуры. Сверяем с исходными моделями координаты, нули, единицы и отсутствие лишних клеток. Проверено 270 661 516 занятых клеток с учётом четырёх фигур. Расхождений нет. Отдельно проверены все 16 вариантов четырёх пар при каждом N.</p>
+<p><a href="minimum.js?v=1">Выбор битов и пар</a> · <a href="reversible.js?v=2">Декодер</a> · <a href="check-minimum.cjs">Тест кодов</a> · <a href="check-reversible.cjs">Сверка координат</a></p>
+</section>
+</main>
+<script src="reversible.js?v=2"></script>
+<script src="minimum.js?v=1"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),m=RayMinimum;
+const {fragments}=m.dictionary(Array.from({length:256},(_,i)=>m.ray(i+1)));
+const fmt=n=>n.toLocaleString('ru-RU');
+let radius;
+function tile(id,value,style=''){
+  const el=document.createElement('span');
+  el.className=style;el.textContent=value;$(id).append(el);
+}
+function pairs(){
+  $('pairs').replaceChildren();
+  const bits=$('payload').value;
+  if(radius===undefined){$('note').textContent='Сначала задайте верный код.';return}
+  if(!/^[01]*$/.test(bits)){$('note').textContent='Допустимы только 0 и 1.';return}
+  const layer=m.pairLayer(radius,bits);
+  const edge=radius+bits.length;
+  for(let z=-edge;z< -radius;z++)tile('pairs',layer.get(z),'neg');
+  tile('pairs','−Z · куб · +Z','core');
+  for(let z=radius+1;z<=edge;z++)tile('pairs',layer.get(z),'on');
+  $('note').textContent=bits.length?'Расстояние от центра '+(radius+1)+'…'+edge+' · новых клеток '+layer.size+' · дополнительных битов '+bits.length:'Внешний слой пуст.';
+}
+function render(source){
+  try{
+    const n=source==='word'?m.unpack($('word').value):Number($(source).value);
+    const bits=m.ray(n),{indices,code}=m.select(bits,n);
+    const restored=Reversible.decodeRay(m.ray(m.unpack(code)));
+    radius=restored.radius;
+    $('word').value=code;$('bar').value=n;
+    if(source!=='n')$('n').value=n;
+    $('error').textContent='';$('result').hidden=false;
+    const shown=Math.min(bits.length,24);
+    $('summary').textContent='Луч · '+fmt(bits.length)+' бит. Первые позиции · '+shown+'. Выбрано '+indices.length+'.';
+    $('ray').replaceChildren();
+    for(let i=0;i<shown;i++)tile('ray',bits[i],indices.includes(i)?'on':'');
+    $('positions').textContent='Выбранные позиции · '+indices.join('   ·   ');
+    ['one','two','three','four'].forEach((id,i)=>$(id).textContent=fmt([...restored.counts,restored.occupied][i]));
+    $('part').textContent=fragments[n-1];$('offset').textContent=bits.indexOf(fragments[n-1]);
+    $('space').href='space.html?v=1&mode=4&n='+n;
+    $('download').href='data:text/plain,'+bits;$('download').download='ray-'+n+'.txt';
+    history.replaceState(null,'','?v=1&n='+n);
+  }catch(err){$('error').textContent=err.message;$('result').hidden=true;radius=undefined}
+  pairs();
+}
+for(const id of ['n','bar','word'])$(id).oninput=()=>render(id);
+$('payload').oninput=pairs;
+$('n').value=new URLSearchParams(location.search).get('n')||256;
+render('n');
+</script>
+</body>
+</html>

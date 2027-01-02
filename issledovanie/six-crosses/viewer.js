@@ -291,7 +291,8 @@ function update(persist=true){
   }else params.delete('match');
   if(joined&&showCube){params.set('merge','1');params.set('layer',layer)}
   else{params.delete('merge');params.delete('layer')}
-  params.set('v','11');params.set('arms',paired?'12':'6');
+  el('minimum').href='minimum.html?v=1&n='+rows;
+  params.set('v','12');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);

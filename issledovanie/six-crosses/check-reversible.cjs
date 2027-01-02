@@ -7,7 +7,8 @@ const {cross,line}=read('range'),{antenna}=read('antennas');
 const stats=[cross,line,antenna],models=stats.map((s,i)=>g.make(i===1,s,i===2));
 const combo=mix.make(models,stats);
 const rev=require('./reversible.js');
-const rayMode=process.argv.includes('--ray');
+const minimum=process.argv.includes('--minimum')?require('./check-minimum.cjs'):null;
+const rayMode=!!minimum||process.argv.includes('--ray');
 let lastBits=0;
 const fields=['n','occupied','conflicts','merged_0','merged_1','orbits','bytes','restored_1','restored_2','restored_3','mismatches','symmetries'];
 if(rayMode)fields.splice(5,2,'ray_positions','ray_bits','ray_empty','axis_bits','equal_rays');
@@ -26,7 +27,7 @@ for(let n=1;n<=256;n++){
   }
   const file=rayMode?rev.encodeRay(cells):rev.encode(cells);
   // Вход декодера — только текст координат и битов. Удаляем зависимость от порядка строк.
-  const readback=rayMode?rev.decodeRay(file):rev.decode(['x,y,z,bit',...file.trim().split('\n').slice(1).reverse()].join('\n'));
+  const readback=minimum?minimum(n,file,rev):rayMode?rev.decodeRay(file):rev.decode(['x,y,z,bit',...file.trim().split('\n').slice(1).reverse()].join('\n'));
   assert.equal(readback.n,n);assert.equal(readback.occupied,index.size);
   rev.verify(readback,cells);
   const merged=rev.expand(readback);
@@ -80,6 +81,7 @@ for(let n=1;n<=256;n++){
   total+=counts[0];conflicts+=counts[4];
   report.push([n,counts[0],counts[4],counts[0]-readback.ones,readback.ones,...(rayMode?[radius+1,file.length,radius+1-file.length,2*file.length-1,6]:[readback.cube.size,Buffer.byteLength(file)]),...readback.counts,0,48].join(','));
   if([1,4,5,16,32,64,128,256].includes(n))console.log(report.at(-1));
+  if(minimum)continue;
   if(n===256&&rayMode){
     fs.writeFileSync(path.join(__dirname,"ray-256.txt"),file+"\n");
   }else if(n===256){
@@ -89,5 +91,6 @@ for(let n=1;n<=256;n++){
     assert.throws(()=>rev.decode(file.trim().split('\n').slice(0,-1).join('\n')));
   }
 }
-fs.writeFileSync(path.join(__dirname,rayMode?'rays.csv':'recovery.csv'),report.join('\n')+'\n');
+if(minimum)minimum.finish();
+else fs.writeFileSync(path.join(__dirname,rayMode?'rays.csv':'recovery.csv'),report.join('\n')+'\n');
 console.log({total,conflicts,restored});
