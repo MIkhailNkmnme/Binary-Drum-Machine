@@ -19,28 +19,42 @@ const SpiralTriangleQuery=(()=>{
   const q=y===-d&&x<d?0:x===d&&y<d?1:y===d&&x>-d?2:3;
   return {q,x:r-1-[x,y,-x,-y][q],y:d-1};
  }
- function validate(rows,n,r,pair){
+ function validate(rows,n,r){
   if(!Number.isInteger(n)||n<1||n>r)throw Error('Число строк от вершины должно быть от 1 до '+r+'.');
   if(rows.length<n)throw Error('В образце '+rows.length+' стр. Нужно '+n+'.');
   for(let i=0;i<n;i++){
-   const width=(i+1)*(pair?4:2);
-   if(rows[i].length!==width)throw Error('Строка '+(i+1)+' · нужно '+width+' бит, введено '+rows[i].length+'.');
    if(!/^[01]+$/.test(rows[i]))throw Error('Строка '+(i+1)+' · нужны только 0 и 1.');
   }
  }
- function prefix(side,q,n,read,rows){
-  const sample=[];
+ // A row can start at any offset. A missing cell breaks a sequence
+ // without invalidating an occurrence elsewhere in the same row.
+ function prefix(side,q,n,read,rows,pair=false){
+  const result=[];
   for(let d=1;d<=n;d++){
    let line='';
    for(let j=0;j<2*d;j++){
     const bit=read(pos(side,q,d,j));
-    if(bit==null)return null;
-    line+=bit;
+    if(bit==null&&!rows)return null;
+    line+=bit??(pair?'..':'.');
    }
-   if(rows&&rows[d-1]!==line)return null;
-   sample.push(line);
+   if(!rows){result.push(line);continue}
+   const word=rows[d-1],start=line.indexOf(word);
+   if(start<0)return null;
+   result.push([start,word.length]);
   }
-  return sample;
+  return result;
+ }
+ // Saved records without offsets refer to the entire original row.
+ function points(hit){
+  const out=[],{q,rows,spans}=hit.tri,step=hit.reading==='pair'?2:1;
+  for(let d=1;d<=rows;d++){
+   const [start,length]=spans?.[d-1]??[0,2*d*step];
+   for(let j=Math.floor(start/step);j*step<start+length;j++){
+    const p=pos(hit.width,q,d,j);
+    out.push([p%hit.width,Math.floor(p/hit.width)]);
+   }
+  }
+  return out;
  }
  function fields(target,mode,empty){
   const result=[],add=(field,reading)=>result.push({field,reading});
@@ -61,27 +75,26 @@ const SpiralTriangleQuery=(()=>{
    if(!Number.isInteger(n)||n<1||n>(side-1)/2)throw Error('Неверное число строк от вершины.');
    return tasks.slice(0,1);
   }
-  const paired=tasks.every(t=>t.reading==='pair')||tasks.some(t=>t.reading==='pair')&&rows[0]?.length===4;
-  validate(rows,n,(side-1)/2,paired);
-  return tasks.filter(t=>(t.reading==='pair')===paired);
+  validate(rows,n,(side-1)/2);
+  return tasks;
  }
  function exact(config,side,reader,sample=false){
   const {rows,nRows:n}=config,tasks=plan(config,side,sample);
-  const hits=[];
+  const hits=[],bits=sample?0:rows.slice(0,n).reduce((sum,row)=>sum+row.length,0);
   for(const {field,reading} of tasks){
    const pair=reading==='pair';
    for(const axis of field===1?[null]:(config.axes||axes)){
     const read=reader(field,reading,axis);
     for(let q=0;q<4;q++){
-     const lines=prefix(side,q,n,read,sample?null:rows);
+     const spans=prefix(side,q,n,read,sample?null:rows,pair);
      if(sample){
-      if(!lines)throw Error('В верхнем секторе есть пустоты. Выберите другое поле или уменьшите N.');
-      return lines;
+      if(!spans)throw Error('В верхнем секторе есть пустоты. Выберите другое поле или уменьшите N.');
+      return spans;
      }
-     if(!lines)continue;
-     const start=pos(side,q,1,0);
-     hits.push({field,reading,tri:{q,axis,rows:n},i:0,dir:0,text:lines[0],variantLabel:'Первые '+n+' строк',
-      start,step:null,width:side,scale:1,n:n*(n+1)*(pair?2:1),c:start%side,r:Math.floor(start/side)});
+     if(!spans)continue;
+     const start=pos(side,q,1,Math.floor(spans[0][0]/(pair?2:1)));
+     hits.push({field,reading,tri:{q,axis,rows:n,spans},i:0,dir:0,text:rows[0],variantLabel:'Первые '+n+' строк',
+      start,step:null,width:side,scale:1,n:bits,c:start%side,r:Math.floor(start/side)});
     }
    }
   }
@@ -121,6 +134,6 @@ const SpiralTriangleQuery=(()=>{
   }
   return {width,height,values,decode};
  }
- return {axes,pos,local,validate,prefix,fields,plan,exact,lines};
+ return {axes,pos,local,validate,prefix,points,fields,plan,exact,lines};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangleQuery;

@@ -65,8 +65,8 @@ const kvSearchForm=`    <button type="button" class="gz-hx" id="sp-find-toggle" 
         <div class="sp-find-row">
           <b>△ Поиск</b>
           <div class="sp-controls" id="sp-tri-query">
-            <button type="button" id="sp-tri-prefix" aria-pressed="false" title="Сравнить первые N строк образца целиком с вершиной одного треугольника без масок и преобразований">Первые N строк</button>
-            <label>N <input type="number" id="sp-tri-n" aria-label="Число полных строк от вершины" min="1" value="3"></label>
+            <button type="button" id="sp-tri-prefix" aria-pressed="false" title="В каждом из первых N рядов одного треугольника найти соответствующую строку образца подряд в любом месте">Первые N строк</button>
+            <label>N <input type="number" id="sp-tri-n" aria-label="Число строк от вершины" min="1" value="3"></label>
             <button type="button" id="sp-tri-sample" title="Заменить образец верхними строками сектора ↑ выбранного поля на текущем кадре">Взять ↑</button>
             <small id="sp-tri-hint" hidden></small>
           </div>
@@ -287,8 +287,7 @@ function createSpiralSearch(dialog,host){
   const exact=pressed(prefix);
   panel.classList.toggle('sp-prefix',exact);
   hint.hidden=!exact;
-  hint.textContent=target.value==='3'&&pairMode.value==='pair'&&!pressed(emptyAB)?
-   'A затем B · 4, 8, 12… бит от вершины':'Целиком от вершины · 2, 4, 6… бит';
+  hint.textContent='Каждую строку образца ищем в любом месте своего ряда';
   for(const control of [direction,scope,kind,showPhases,...flags.filter(b=>b!==emptyAB),el('cycle'),el('cycle2')])control.disabled=exact;
  }
  const skip=flags.find(node=>node.dataset.flag==='skipFirstBit');
@@ -740,7 +739,7 @@ function createSpiralSearch(dialog,host){
  }
  function disable(){
   leaveCycle();cancel();setRunning(null);clear();
-  message(pressed(prefix)?'Ищем полное совпадение от вершины':'Каждую строку ищем до первой находки');
+  message(pressed(prefix)?'Ищем строку образца в каждом ряду от вершины':'Каждую строку ищем до первой находки');
  }
  function start(reset=false){
   leaveCycle();
@@ -755,7 +754,7 @@ function createSpiralSearch(dialog,host){
  }
  function describe(hit){
   if(hit.tri?.rows)return labels[hit.field]+' · '+triangleName(hit)+(hit.reading?readings[hit.reading]+' · ':'')+
-   'Первые '+hit.tri.rows+' стр. целиком · '+hit.n+' бит';
+   'Первые '+hit.tri.rows+' стр. · '+hit.n+' бит';
   const x=hit.c/hit.scale;
   const kind=hit.reading||((hit.field===3&&settings?.pairMode!=='all')?settings?.pairMode:null);
   return triangleName(hit)+(hit.joinedLabel?'Вплотную · '+hit.joinedLabel+' · ':hit.phaseName?'Фаза '+SpiralPhases.label(hit.phaseName)+' · ':'')+labels[hit.field]+(kind?' · '+readings[kind]:'')+' №'+(hit.i+1)+' '+arrows[hit.dir]+' '+hit.n+' бит · '+hit.text+
@@ -765,13 +764,7 @@ function createSpiralSearch(dialog,host){
  // doubled lattice is packed in that case. A missing cell is always -1.
  function points(hit){
   const out=[];
-  if(hit.tri?.rows){
-   for(let d=1;d<=hit.tri.rows;d++)for(let j=0;j<2*d;j++){
-    const p=SpiralTriangleQuery.pos(hit.width,hit.tri.q,d,j);
-    out.push([p%hit.width,Math.floor(p/hit.width)]);
-   }
-   return out;
-  }
+  if(hit.tri?.rows)return SpiralTriangleQuery.points(hit);
   for(let i=0;i<hit.n;i++){
    const p=hit.cells?hit.cells[i]:hit.start+i*hit.step;
    out.push([(p%hit.width)/hit.scale,Math.floor(p/hit.width),hit.layers?.[i]]);
@@ -790,7 +783,7 @@ function createSpiralSearch(dialog,host){
    toggle.dataset.total=String(hits.length);
   }else progress();
   message(frameLabel(step)+(hits.length&&pressed(pause)?' · Пауза':'')+' · '+(replay?'Сохранено ':settings.prefix?'Совпадений ':'Новых ')+hits.length);
-  if(!hits.length&&settings.prefix)storageNote('Нет полного совпадения первых '+settings.nRows+' строк');
+  if(!hits.length&&settings.prefix)storageNote('В этом кадре нет треугольника со всеми строками образца');
   else if(!hits.length)storageNote(pass.seen.size===pass.total?'Все строки найдены':'Новых строк нет · кадр не записан');
   else if(replay)storageNote('Показаны сохранённые совпадения');
   if(hits.length){
@@ -1083,7 +1076,7 @@ function createSpiralSearch(dialog,host){
      if(pass.frames.size>256)pass.frames.delete(pass.frames.keys().next().value);
     }
     display(found,step);
-    if(found.length)saveFrame(state,title+' · Первые '+settings.nRows+' строк',step,found);
+    if(found.length)saveFrame(state,title+' · Первые '+settings.nRows+' стр.',step,found);
     return;
    }
    if(cycle){
