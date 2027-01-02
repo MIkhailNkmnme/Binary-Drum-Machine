@@ -184,6 +184,31 @@ async function check() {
       await finalText.click();
       assert.equal(await finalText.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),text);
     };
+    // Записываем подписи прямо в момент рисования, включая закрытые кубиками.
+    await p.addInitScript(()=>{
+      const proto=CanvasRenderingContext2D.prototype;
+      const {clearRect,fillText}=proto;
+      proto.clearRect=function(...args){
+        this.canvas.testLabels=[];
+        return clearRect.apply(this,args);
+      };
+      proto.fillText=function(text,x,y,...args){
+        const m=/^ *(\d+)  ([01]+)$/.exec(text);
+        if(m)this.canvas.testLabels?.push([m[1],m[2],y]);
+        return fillText.call(this,text,x,y,...args);
+      };
+    });
+    const labels=()=>p.locator(flat).evaluate(c=>c.testLabels);
+    const lines=async()=>(await labels()).map(([id,bits])=>[id,bits]);
+    const field=()=>p.locator(flat).evaluate(c=>{
+      const ctx=c.getContext('2d'),data=ctx.getImageData(0,0,c.width,c.height).data;
+      let cells=0,grey=0;
+      for(let k=0;k<data.length;k+=4){
+        if(data[k]===115&&data[k+1]===119&&data[k+2]===123)grey++;
+        if(data[k]>140||data[k+1]>140||data[k+2]>140)cells=(Math.imul(cells,31)+k+data[k])|0;
+      }
+      return {cells,grey};
+    });
     await load('v=1340&excelBits=0110.00101.010001&excelTurn=4&excelCross=1&excelOnes=1&excelRowColors=1&excelLayerOpen=0');
     await finalRow(5,'0001');
     const hasEdge=sel=>p.locator(sel).evaluate(c=>{
@@ -211,14 +236,17 @@ async function check() {
     console.log('OK · последний ряд, текст, выделение, перенос, счётчик, фильтры, F5 и XOR');
     await p.setViewportSize({width:1440,height:900});
     await load('v=1340&excelBits=0110.00101.010001&excelTurn=4&excelCross=1&excelOnes=1&excelRowColors=1&excelLayerOpen=0');
+    await settle();const unlabelled=await field();
     await click('row-text');await settle();
-    const lines=()=>p.locator('.ls-row-text div').evaluateAll(nodes=>nodes.map(node=>[node.firstChild.textContent,node.lastChild.textContent]));
-    const expected=[['1','0110'],['2','0'],['3','0101'],['4','01'],['5','0001']];
+    const withText=await field();
+    assert.equal(withText.cells,unlabelled.cells);
+    assert(withText.grey>unlabelled.grey);
+    const expected=[['1','0110'],['2','00101'],['3','010001']];
     assert.deepEqual(await lines(),expected);
     await click('spiral-ones');await settle();assert.deepEqual(await lines(),expected);
     await p.reload();await settle();assert.deepEqual(await lines(),expected);
     await click('spiral-ones');await click('row-text');await settle();
-    assert(await p.locator('.ls-row-text').isHidden());
+    assert.deepEqual(await lines(),[]);
     const plane=()=>p.locator(volume).evaluate(c=>{
       const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
       let min=c.height,max=-1;
@@ -269,7 +297,7 @@ async function check() {
     };
     const pull=async delta=>{
       const box=await edge.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
-      const step=await p.locator('.ls-row-text div').evaluateAll(l=>l[1].offsetTop-l[0].offsetTop);
+      const rows=await labels(),step=rows[1][2]-rows[0][2];
       await p.mouse.move(x,y);await p.mouse.down();
       await p.mouse.move(x,y+step*delta,{steps:5});await p.mouse.up();await settle();
     };
@@ -293,6 +321,38 @@ async function check() {
     assert.equal(await edge.getAttribute('aria-valuemax'),'4');
     assert.match(await finalText.getAttribute('title'),/Следующий ряд 4 · 1 × 3 .*3\.1/);
     await edge.dblclick();await finalRow(4,'010');
+    await load('v=1343&excelBits=0010101110.0101&excelTurn=3&excelOpenRows=2&excelRowText=1&excelOnes=1&excelLayerOpen=0');
+    async function checkBreak(count,preview){
+      await settle();
+      assert.equal(await edge.getAttribute('aria-valuenow'),String(count));
+      assert.equal(await finalText.getAttribute('aria-label'),'Следующий ряд '+(count+1));
+      assert.equal(await finalText.inputValue(),preview);
+      assert.deepEqual(await lines(),[['1','0010101110']]);
+    }
+    // До границы ровно 0010. Остаток 101110 не попадает в открытые кубики.
+    await checkBreak(2,'101');
+    await click('next');await checkBreak(1,'10');
+    await p.reload();await checkBreak(1,'10');
+    await click('back');await checkBreak(2,'101');
+    await move(10);await checkBreak(1,'101110');
+    await click('play');await checkBreak(4,'1');
+    await p.waitForFunction(()=>document.querySelector('[data-turn]').value==='2');
+    await click('play');await checkBreak(2,'10');
+    await el('turn-slider').evaluate(slider=>{
+      slider.value='5';
+      for(const type of ['input','change'])slider.dispatchEvent(new Event(type,{bubbles:true}));
+    });
+    await checkBreak(1,'1');
+    await edge.press('End');await finalRow(3,'0101');
+    assert.deepEqual(await lines(),[['1','0010101110'],['2','0101']]);
+    await load('v=1343&excelBits=10011.110.10001&excelTurn=5&excelOpenRows=2&excelRowText=1&excelMoves=0');
+    await move(2);await settle();
+    assert.equal(await edge.getAttribute('aria-valuenow'),'5');
+    assert.deepEqual(await lines(),[['1','10011'],['2','110']]);
+    await move(5);await settle();
+    assert.equal(await edge.getAttribute('aria-valuenow'),'2');
+    assert.equal(await finalText.inputValue(),'10001');
+    console.log('OK · исходные подписи на фоне и граница по битам при смене ширины и при воспроизведении');
     await load('v=1341&excelTurn=5');
     assert(await edge.isHidden());
     assert.deepEqual(errors,[]);

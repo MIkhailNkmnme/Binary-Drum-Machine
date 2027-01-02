@@ -18,8 +18,7 @@ async function check(browser,width,height){
     const box=await edge.boundingBox();
     // Начинаем за пределами тонкой линии, внутри захвата для пальца.
     const x=15,y=box.y+box.height/2-10;
-    const unit=await p.locator('.ls-row-text div').evaluateAll(nodes=>
-      nodes[1].getBoundingClientRect().y-nodes[0].getBoundingClientRect().y);
+    const unit=24; // На этих экранах один ряд занимает от 22 до 26 CSS-пикселей.
     const touch=(type,dy)=>client.send('Input.dispatchTouchEvent',{type,
       touchPoints:type==='touchEnd'?[]:[{x,y:y+dy,radiusX:4,radiusY:4,id:0}]});
     await touch('touchStart',0);
@@ -27,12 +26,12 @@ async function check(browser,width,height){
     await touch('touchEnd',0);
     await settle();
   }
-  await p.goto(base+'?v=1342&excelMode=snakes&excelBits=001.110.111.100.001100&excelTurn=6&excelRow=snakes.2&excelRowText=1&excelCross=1&excelOnes=1&excelMoves=0&excelLayerOpen=1',{timeout:25000});
+  await p.goto(base+'?v=1343&excelMode=snakes&excelBits=001.110.111.100.001100&excelTurn=6&excelRow=snakes.2&excelRowText=1&excelCross=1&excelOnes=1&excelMoves=0&excelLayerOpen=1',{timeout:25000});
   await edge.waitFor();await settle();
   await drag(-1);
   assert.equal(await edge.getAttribute('aria-valuenow'),'4');
   assert.match(await input.getAttribute('title'),/Следующий ряд 5 · 2 × 3 .*1\.1 → 4\.1/);
-  assert.equal(await p.locator('.ls-row-text div').count(),4);
+  assert.equal(await p.locator('.ls-row-text').count(),0);
   const label=await input.boundingBox(),pos=await edge.boundingBox();
   assert(label.y>=pos.y+pos.height/2-1&&label.y+label.height<=height);
   assert(await input.evaluate(el=>{

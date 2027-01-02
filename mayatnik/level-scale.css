@@ -1756,13 +1756,6 @@ dialog.level-scale-modal::backdrop { background:rgb(1 8 12 / 82%); }
       & output,& small[role=alert] {color:#ffc58c}
       & output:empty {display:none}
     }
-    & .ls-row-text {
-      position:absolute;z-index:1;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#76838b transparent;
-      text-align:left;font:500 14px/1 monospace;color:#c1c1c1;overscroll-behavior:contain;
-      & div {display:flex;gap:.7ch;position:absolute;transform:translateY(-50%);padding:0 5px}
-      & span {width:var(--num-width);text-align:right;color:#969696;user-select:none}
-      & code {font:inherit;white-space:pre;user-select:all;cursor:text}
-    }
     & .ls-row-boundary {
       position:absolute;left:0;height:12px;transform:translateY(-50%);z-index:2;
       cursor:ns-resize;touch-action:none;user-select:none;outline:none;

@@ -133,3 +133,54 @@ assert.deepEqual(actual(['01','10']),[]);
 assert.deepEqual(actual(['001','100','001100']),[[0,0,3],[1,0,3]]);
 assert.deepEqual(actual(['0',...Array(12000).fill('1'),'0']),[[0,0,1]]);
 console.log({examples});
+
+// Граница сохраняет открытый префикс при любом шаге, включая разрыв
+// внутри одной исходной строки. Проверяем и адреса, и восстановление после F5.
+const wrapped=vm.runInNewContext(`(()=>{
+  let sourceRows,sourceLimit,turn,rowIndex=null,cutEnd=null,stripCache='';
+  const fromBits=()=>true,rowNumber=i=>i,mode='snakes';
+  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+  ${section('let sourceCount=0;','function setSource(rows,key)')}
+  ${section('const bitStarts=[],leftCells=[];','function drawBitLabel(')}
+  return (source,width,open,split)=>{
+    if(source){
+      sourceRows=source;setSourceCount(source.length);openRows=open;wrapBreak=split;
+      indexFlatRows(0);
+    }else if(open!==undefined)openRows=open;
+    turn=width;wrapBits();
+    return {lines,open:visibleRows(),split:wrapBreak,bitAddress};
+  };
+})()`);
+let wraps=0,addresses=0;
+for(const original of [['010110001101'],['0','11100','010011101','00'],['010101','00','101','0001']]){
+  const all=original.join(''),limit=Math.max(...original.map(s=>s.length));
+  for(let initial=1;initial<=limit;initial++){
+    const rows=wrapped(original,initial,0,0).lines;
+    for(let count=1;count<rows.length;count++){
+      const prefix=rows.slice(0,count).join('');
+      wrapped(original,initial,count,0);
+      for(let width=1;width<=limit;width++){
+        const state=wrapped(null,width);
+        const {lines,open,split,bitAddress}=state;
+        assert.equal(lines.slice(0,open).join(''),prefix);
+        assert.equal(lines.slice(open).join(''),all.slice(prefix.length));
+        assert.equal(lines.join(''),all);
+        let serial=0,sourceRow=0,sourceCol=0;
+        for(const [r,line] of lines.entries()){
+          assert(line.length>0&&line.length<=width);
+          for(let col=0;col<line.length;col++){
+            if(sourceCol===original[sourceRow].length){sourceRow++;sourceCol=0}
+            const a=bitAddress(r+1,col-(line.length-1)/2);
+            assert.deepEqual([a.serial,a.row,a.col,a.sourceRow,a.sourceCol],[++serial,r+1,col+1,sourceRow+1,++sourceCol]);
+            addresses++;
+          }
+        }
+        const reload=wrapped(original,width,open,split);
+        assert.deepEqual(reload.lines,lines);
+        assert.equal(reload.open,open);
+        wraps++;
+      }
+    }
+  }
+}
+console.log({wraps,addresses});
