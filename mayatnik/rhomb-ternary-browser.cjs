@@ -25,7 +25,7 @@ const path=require("node:path"),fs=require("node:fs");
     const click=async id=>{await p.click("#romb-t3-"+id);await wait()};
     const info=()=>p.getAttribute("#romb-t3-info","title");
     const image=()=>p.evaluate(()=>document.getElementById("romb-field").toDataURL());
-    await p.goto(base+"/mayatnik/romb-2.html?v=1299&ternary=1&romb-frame=32");
+    await p.goto(base+"/mayatnik/romb-2.html?v=1300&ternary=1&romb-frame=32");
     await p.waitForSelector("#romb-t3-play:visible");await p.waitForTimeout(800);
     const baseline=await image();
     if(!live)await p.evaluate(()=>window.snapshotTest=frameTest().field.val.slice());
@@ -73,12 +73,34 @@ const path=require("node:path"),fs=require("node:fs");
     await wait();await open();
     await p.waitForSelector("#romb-t3-play:visible");
     for(const id of ["1749","rows","off"])assert.equal(await p.getAttribute("#romb-t3-"+id,"aria-pressed"),"true");
-    const original=await image();
+    const preset=async id=>{
+      await p.locator("#romb-color-preset").evaluate((el,value)=>{
+        el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}));
+      },id);
+      await wait();
+    };
+    await click("rows");await click("bits");
+    const inverted=await changed();assert.ok(inverted>0);
+    const before=await image();
+    await preset("fire");const fire=await image();
+    assert.ok(fire!==before);
+    await preset("ice");assert.ok(fire!==await image());
+    assert.equal(await changed(),inverted);
+    await preset("fire");assert.ok(fire===await image());
+    await click("off");
+    const original=await image();assert.ok(fire!==original);
+    await open();
     await click("pendulum");await wait();
     assert.equal(await p.textContent("#t3-name"),"Правило 1749");
+    const selected=()=>p.locator("#t3-stage .selected canvas").evaluate(c=>c.toDataURL());
+    const inherited=await selected();
+    await p.selectOption("#t3-paint","fire");
+    assert.ok(inherited===await selected(),"Draft fire settings");
+    await p.selectOption("#t3-paint","ice");
+    assert.ok(inherited!==await selected());
     await p.click("#t3-close");await wait();
     assert.ok(original===await image(),"The main frame must survive the separate construction");
-    await p.goto(base+"/mayatnik/romb-2.html?v=1299&ternary=pendulum&all=1&height=64&turns=16&step=16&rule=588");
+    await p.goto(base+"/mayatnik/romb-2.html?v=1300&ternary=pendulum&all=1&height=64&turns=16&step=16&rule=588&paint=raw");
     await p.waitForSelector("#t3-pendulum[open]");
     assert.equal(await p.locator("#t3-stage canvas:visible").count(),7);
     const own=require("./rhomb-ternary-pendulum.js");
@@ -93,6 +115,21 @@ const path=require("node:path"),fs=require("node:fs");
       const expected=own.create(n,64,16).seek(16).val.join("").replace(/-1/g,".");
       assert.ok(actual===expected,"Canvas "+n);
     }
+    const raw=await selected(),palettes=new Set();
+    for(const choice of ["graphite","fire","ice","neon","copper","glass","outlines","islands"]){
+      await p.selectOption("#t3-paint",choice);
+      palettes.add(await selected());
+      assert.ok(await p.locator("#t3-stage canvas").evaluateAll(cs=>cs.every(c=>{
+        const a=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+        let occupied=0;
+        for(let k=3;k<a.length;k+=4)occupied+=a[k]===255;
+        return occupied===5056;
+      })));
+    }
+    assert.equal(palettes.size,8);
+    await p.selectOption("#t3-paint","raw");assert.ok(raw===await selected());
+    await p.selectOption("#t3-paint","fire");
+    console.log("OK · colors after XOR, inherited settings, 8 presets x 7 fields, raw restored");
     await p.click("#t3-first");await p.click("#t3-next");
     assert.equal(await p.inputValue("#t3-step"),"2");
     await p.keyboard.press("ArrowLeft");assert.equal(await p.inputValue("#t3-step"),"1");

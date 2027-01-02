@@ -73,3 +73,5 @@
   #t3-pendulum .t3-buttons{gap:2px 5px!important}
   #t3-pendulum #t3-stage.all{min-height:416px}
 }
+#t3-pendulum .t3-color-label{display:flex;align-items:center;gap:8px;color:#a4f9e2}
+#t3-pendulum #t3-paint{background:#102939;border:1px solid #528b9a;color:#f2f9ff;padding:4px 6px;font-size:15px}

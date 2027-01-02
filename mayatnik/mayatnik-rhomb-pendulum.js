@@ -14704,22 +14704,41 @@
       ternaryField=ternary && hasMainField && !raster.selection && !screenDifference && !privateRunDepth &&
         !fieldResize && (playing || (!pending && seekTarget==null)) && !fieldStack?.active && !manualFilm?.active && !builder?.editing;
       const t3=ternaryField ? ternary.prepare(field,maskRun+"/"+sideFrameKey()) : null;
-      if (averageField) {
-        const area=bounds.base ?? bounds;
-        const prepared=!raster.selection && !contourFillEnabled() && !screenDifference
-          ? prepareCellPaint(marks,null) : null;
-        window.MayatnikRhombFreePhases.averageColors({width:w,height:h,scale,x,y,words,
-          boxes:[[area.left,area.top,area.right,area.bottom]],
-          paint(tile,bx,by) {
-            const local=fieldRaster(-bx,-by,1,bounds);
-            tile.samples??=createFlatSamples(tile.width,true);
-            paintFieldColors(local,1,tile.width,tile.height,marks,tile.pixels,tile.samples,prepared,false,t3);
-            if (!t3) paintScopedStrobe(local,-bx,-by,1,tile.width,tile.height,marks,tile.pixels);
-          }});
-      } else {
-        paintFieldColors(raster, scale, w, h, marks, words, flatSamples, undefined, !!hubOptics?.active,t3);
-        if (!t3) paintScopedStrobe(raster, x, y, scale, w, h, marks);
-      }
+      const drawMain=(marks,tint)=>{
+        if (averageField) {
+          const area=bounds.base ?? bounds;
+          const prepared=!raster.selection && !contourFillEnabled() && !screenDifference
+            ? prepareCellPaint(marks,null) : null;
+          window.MayatnikRhombFreePhases.averageColors({width:w,height:h,scale,x,y,words,
+            boxes:[[area.left,area.top,area.right,area.bottom]],
+            paint(tile,bx,by) {
+              const local=fieldRaster(-bx,-by,1,bounds);
+              tile.samples??=createFlatSamples(tile.width,true);
+              paintFieldColors(local,1,tile.width,tile.height,marks,tile.pixels,tile.samples,prepared,false,tint);
+              if (!tint) paintScopedStrobe(local,-bx,-by,1,tile.width,tile.height,marks,tile.pixels);
+            }});
+        } else {
+          paintFieldColors(raster, scale, w, h, marks, words, flatSamples, undefined, !!hubOptics?.active,tint);
+          if (!tint) paintScopedStrobe(raster, x, y, scale, w, h, marks);
+        }
+      };
+      if (t3 && !t3.colors) {
+        // Pattern searches and fills must read the *result* of XOR. Keep the
+        // original field and its cached pattern map intact for the next tick.
+        const copy={...field,val:t3.bits,voidLevels:null};
+        const previousPainter=patternPainter,previousWidth=patternPainterWidth;
+        try {
+          withGifRun({run:{...runState(),field:copy}},()=>{
+            const patterns=options.patternColors || options.searchAxes;
+            if(patterns || options.adjacentFill){
+              patternPainter=createPatternPainter();patternPainterWidth=copy.W;
+            }
+            drawMain(patterns?updatePatternMarks(patternPainter):null,null);
+          });
+        } finally {
+          patternPainter=previousPainter;patternPainterWidth=previousWidth;
+        }
+      } else drawMain(marks,t3);
       const blending=hubOptics?.blending;
       if (blending) hubOptics.display(words,averageField ? null : paintBitPlanes.get(words),w,h,colorWords);
       if (compare && !hubScene && (averagePanel?.open || phasePanel?.open)) {
@@ -31105,7 +31124,12 @@
     if (draftTwo && mainTab && !scenePlayer && !hubScene && !hubFour && !inline && !variantPane && !ringComparisonPane) {
       fieldMask=window.RhombSelection?.mount({anchor:byId("romb-thinning-group"),canvas,pause:pauseForPicker,redraw});
       ternary=window.RhombTernary?.mount({
-        anchor:byId("romb-join-group") || byId("romb-field-view-group"),storageKey,pause:stop,redraw
+        anchor:byId("romb-join-group") || byId("romb-field-view-group"),storageKey,pause:stop,redraw,getPaint:currentSettings,
+        shades({W,H,val,frame},diagonal){
+          const local={W,H,val,phaseRaster:true};
+          return withGifRun({run:{...runState(),frame,field:local,firstPaintedRow:0,endPaintedRow:H}},
+            ()=>contourRegionShade({x:0,y:0,bounds:{left:0,right:W,top:0,bottom:H}},1,diagonal,{width:W,height:H}));
+        }
       });
       enclosures=window.RhombEnclosures?.mount({
         root,anchor:byId("romb-join-group") || byId("romb-field-view-group"),canvas,redraw,

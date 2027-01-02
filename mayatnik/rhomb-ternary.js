@@ -68,7 +68,7 @@
     return s;
   }
 
-  function mount({anchor,storageKey,pause,redraw}){
+  function mount({anchor,storageKey,pause,redraw,getPaint,shades}){
     const key=storageKey+".ternary.v1";
     let prefs;
     try{prefs=JSON.parse(localStorage.getItem(key))}catch{}
@@ -145,7 +145,7 @@
     }
     let standalone;
     function openPendulum(link=false){
-      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,pause(){
+      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,getPaint,shades,pause(){
         halt();pause();sync();
       }});
       standalone.open(link);

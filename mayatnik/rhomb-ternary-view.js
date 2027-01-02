@@ -3,7 +3,7 @@ window.RhombTernaryView=(()=>{
   "use strict";
   const palette=[[49,76,104],[88,246,206],[255,164,77]];
   const format=n=>n.toLocaleString("ru-RU");
-  function mount({rules,storageKey,pause,getCode}){
+  function mount({rules,storageKey,pause,getCode,getPaint,shades}){
     const key=storageKey+".pendulum.v1";
     let saved;
     try{saved=JSON.parse(localStorage.getItem(key))}catch{}
@@ -24,6 +24,9 @@ window.RhombTernaryView=(()=>{
       <header>
         <h2 id="t3-title">Троичный маятник</h2>
         <span class="t3-muted">Сумма конусов по модулю 3</span>
+        <label class="t3-color-label">Раскраска <select id="t3-paint" aria-label="Раскраска готового поля">
+          <option value="draft">Из Черновика 2</option><option value="raw">Исходная 0 1 2</option>
+        </select></label>
         <div id="t3-exports" class="t3-buttons"></div>
       </header>
       <div class="t3-options">
@@ -49,11 +52,20 @@ window.RhombTernaryView=(()=>{
       <details><summary>Как строится поле</summary>
         <p id="t3-bounds"></p>
         <p>Вершины идут от якоря по порядку 0, −1, +1, −2, +2, … Каждая начинает с единицы на нулевом фоне. Ниже складываются три соседа сверху. Сумма 0…6 выбирает цифру правила. Каждый конус растёт независимо. В общей клетке берём остаток суммы состояний всех накрывших её конусов от деления на 3.</p>
+        <p>«Из Черновика 2» берёт настройки группы «Раскраска» при открытии окна. По готовым тритам ищутся оси, совпадающие фигуры, переходы и области. Для трита 2 добавлены янтарные оттенки. Контур отмечает граничные клетки. Эффекты, которым нужна история ходов двоичного Маятника, не переносятся. Статистика и TXT всегда показывают исходные состояния, PNG сохраняет раскраску.</p>
         <p>Ноль внутри конуса остаётся клеткой, даже если вклады погасили друг друга. Снаружи всех конусов пусто. В TXT пустоты записаны точками, в PNG они прозрачные. Экспортируется выбранное правило. Пробел запускает и останавливает движение, стрелки меняют ход, Esc возвращает обычный кадр.</p>
       </details>`;
     document.body.append(dialog);
     const $=id=>dialog.querySelector("#t3-"+id);
     const stage=$("stage"),step=$("step"),track=$("track");
+    const recipes=window.MayatnikRhombColorPresets;
+    const paint=$("paint");
+    for(const item of recipes)paint.add(new Option(item.name,item.id));
+    paint.value=(direct&&params.get("paint"))||saved?.paint||"draft";
+    if(!paint.value)paint.value="draft";
+    let draft;
+    const settings=()=>paint.value==="draft"?draft:recipes.find(r=>r.id===paint.value)?.settings;
+    paint.onchange=()=>{draw();save()};
     const nodes=new Map(),cache=new Map();
     const buffer=document.createElement("canvas"),ctx=buffer.getContext("2d");
     let raster,timer=0,running=false,focus=null,pointer=null;
@@ -68,7 +80,7 @@ window.RhombTernaryView=(()=>{
     }
     const press=(b,yes)=>{b.classList.toggle("gz-on",yes);b.setAttribute("aria-pressed",String(yes))};
     function save(){
-      const state={height:H,turns:N,step:frame,rule:code,fps:speed,all};
+      const state={height:H,turns:N,step:frame,rule:code,fps:speed,all,paint:paint.value};
       try{localStorage.setItem(key,JSON.stringify(state))}catch{}
       if(direct){
         const u=new URL(location.href);
@@ -90,6 +102,11 @@ window.RhombTernaryView=(()=>{
       if(!raster||buffer.width!==m.W||buffer.height!==m.H){
         buffer.width=m.W;buffer.height=m.H;
         raster=ctx.createImageData(m.W,m.H);
+      }
+      const style=settings();
+      if(style){
+        window.RhombTernaryPaint.paint(m,style,raster.data,shades);
+        return;
       }
       const pixels=raster.data;
       for(let i=0,k=0;i<m.val.length;i++,k+=4){
@@ -141,6 +158,9 @@ window.RhombTernaryView=(()=>{
       if(resize)scale();
       press($("all"),all);
       $("name").textContent="Правило "+code;
+      const style=settings();
+      for(let i=0;i<3;i++)$("num-"+i).parentElement.firstChild.style.background=
+        style?(style.bitPalette[i]||"#ffa44d"):"rgb("+palette[i].join(",")+")";
       for(const [i,v] of [...focus.counts,focus.empty].entries())$("num-"+i).textContent=format(v);
       if(document.activeElement!==step||running)step.value=frame;
       track.value=frame;
@@ -240,6 +260,7 @@ window.RhombTernaryView=(()=>{
     $("turns").onchange=$("height").onchange=resize;
     dialog.onkeydown=e=>{
       e.stopPropagation();
+      if(e.target===paint)return;
       if(e.target.type==="number"){
         if(e.key==="Enter")e.target.blur();
         return;
@@ -260,6 +281,7 @@ window.RhombTernaryView=(()=>{
     window.addEventListener("pagehide",()=>{if(dialog.open)setRunning(false)});
     function open(link=false){
       pause();
+      draft=getPaint();
       if(!link)code=getCode();
       dialog.showModal();
       observer.observe(stage);setup();setRunning(false);
