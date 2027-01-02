@@ -10,8 +10,87 @@ const TapeMotion=(()=>{
   const span=hi-lo,phase=wrap(dir*(position-lo)+distance,2*span);
   return phase<span?[lo+phase,1]:[hi-(phase-span),-1];
  }
+ // Both the standalone field and the study use the same gestures. The
+ // fullscreen target inside a modal must be an element other than <dialog>.
+ function bindField(root,area,run,zen){
+  let watcher,stage=0,native=false,reveal=0,point=null,dragged=false;
+  root.tabIndex=-1;
+  function display(next){
+   clearTimeout(reveal);
+   if(!next){watcher?.destroy();watcher=null}
+   stage=next;
+   root.classList.toggle('tape-full',!!next);
+   root.classList.toggle('tape-clean',next===2);
+   zen.setAttribute('aria-pressed',String(!!next));
+   zen.title=next?'Скрыть или вернуть кнопки · колёсико или Z. Выход · Esc':'Дзен на весь экран с кнопками · колёсико или Z';
+   if(next)root.focus({preventScroll:true});
+  }
+  function exit(){
+   display(0);
+   if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
+  }
+  function toggle(){
+   if(stage){display(stage===2?1:2);return}
+   display(1);
+   // A separate close request exits fullscreen before either modal is dismissed.
+   if(window.CloseWatcher){
+    watcher=new CloseWatcher();
+    watcher.onclose=exit;
+   }
+   if(document.fullscreenEnabled&&root.requestFullscreen){
+    // If the browser refuses, retain the in-window fullscreen layout.
+    root.requestFullscreen().catch(()=>{});
+   }
+  }
+  document.addEventListener('fullscreenchange',()=>{
+   const active=document.fullscreenElement===root;
+   if(native&&!active)display(0);
+   native=active;
+  });
+  // Chrome can send cancel to the modal instead of delivering Escape.
+  root.closest('dialog')?.addEventListener('cancel',e=>{
+   if(stage){e.preventDefault();exit()}
+  });
+  zen.onclick=toggle;
+  root.addEventListener('pointerdown',e=>{
+   if(e.button!==1||e.target.closest('a,input,select,textarea'))return;
+   e.preventDefault();e.stopPropagation();toggle();
+  },true);
+  for(const event of ['mousedown','auxclick'])root.addEventListener(event,e=>{
+   if(e.button===1&&!e.target.closest('a,input,select,textarea'))e.preventDefault();
+  });
+  root.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&stage){e.preventDefault();e.stopPropagation();exit();return}
+   if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select'))return;
+   if(e.code!=='KeyZ'&&(e.code!=='Space'||e.target.closest('button')))return;
+   e.preventDefault();e.stopPropagation();
+   if(!e.repeat)e.code==='KeyZ'?toggle():run.click();
+  });
+  area.addEventListener('pointerdown',e=>{
+   clearTimeout(reveal);
+   if(e.button!==0)return;
+   point=[e.clientX,e.clientY];dragged=false;
+   root.focus({preventScroll:true});
+  });
+  area.addEventListener('pointermove',e=>{
+   if(point&&Math.hypot(e.clientX-point[0],e.clientY-point[1])>5)dragged=true;
+  });
+  area.addEventListener('pointercancel',()=>{point=null;dragged=true});
+  area.addEventListener('pointerup',()=>{point=null});
+  // Defer a single click in clean mode so a double click never opens the bar.
+  area.addEventListener('click',e=>{
+   if(!dragged&&stage===2&&e.detail<=1)reveal=setTimeout(()=>display(1),400);
+  });
+  area.addEventListener('dblclick',e=>{
+   if(e.button!==0||dragged)return;
+   clearTimeout(reveal);e.preventDefault();e.stopPropagation();run.click();
+  });
+  display(0);
+  return exit;
+ }
  function mount(host,width,redraw,change){
   host.innerHTML=`<button data-run>▶ Пуск</button>
+   <button data-zen>Дзен</button>
    <button data-dir="-1" aria-label="Движение влево">←</button><button data-dir="1" aria-label="Движение вправо">→</button>
    <label><input data-speed type="number" step="any" min="0" value="32" aria-label="Клеток в секунду"> кл/с</label>
    <button data-rewind title="В начало ленты">↺</button>
@@ -21,6 +100,9 @@ const TapeMotion=(()=>{
    <label>Сдвиг <input data-phase type="number" value="0" aria-label="Сдвиг в клетках"></label>`;
   const get=k=>host.querySelector('[data-'+k+']');
   const run=get('run'),speed=get('speed'),dirs=host.querySelectorAll('[data-dir]');
+  const root=host.closest('.tape-stage,#field');
+  const exitZen=bindField(root,root.querySelector('#screens,canvas[data-tape]'),run,get('zen'));
+  run.title='Двойной щелчок по ленте или пробел';
   const limits=get('limits'),left=get('lo'),right=get('hi'),phase=get('phase');
   let rate=32,dir=-1,position=0,playing=false,stamp=0,request=0,xor=false,bounce=false,lo=-64,hi=64;
   const constrain=v=>bounce?Math.min(hi,Math.max(lo,v)):v;
@@ -92,7 +174,7 @@ const TapeMotion=(()=>{
    };
   }
   select(-1);read(new URL(location.href).searchParams);
-  return {get offset(){return wrap(current(),width())},get xor(){return xor},reset,read,write};
+  return {get offset(){return wrap(current(),width())},get xor(){return xor},reset,read,write,exitZen};
  }
  return {mount,advance,swing};
 })();

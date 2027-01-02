@@ -58,7 +58,7 @@
   const path=[k,n,lab.count,'both',lab.count-1];
   if(k==='custom')path.push(text.replaceAll('\n','.'));
   if(bottom)path.push('bottom=0');
-  $('cycle').href='../spiral-1.html?v=327&triangles=joined&wide=four&historyZoom=0.26&compact=1#spiral/'+path.join('/');
+  $('cycle').href='../spiral-1.html?v=328&triangles=joined&wide=four&historyZoom=0.26&compact=1#spiral/'+path.join('/');
   $('cycle').hidden=k==='custom'?lab.count>524288||bottom&&rows.some(row=>row.length>Math.max(64,Math.ceil(Math.sqrt(text.replace(/\s/g,'').length)))):n>512;
   for(const [el,max] of [[x,w-1],[y,h-1]]){el.min=-max;el.max=max}
   slope.replaceChildren();
@@ -84,7 +84,7 @@
   const url=new URL(location.href);
   for(const [key,v] of Object.entries({a:a.value,b:b.value,x:x.value,y:y.value,turn:+turn,s:slope.value,early:+early,z:zoom,at:start}))url.searchParams.set(key,v);
   const {kind,n,bottom,text}=lab.input;
-  for(const [k,v] of Object.entries({v:'3',src:kind,n,zero:bottom?'1':'',bits:text.replaceAll('\n','.'),...copy})){
+  for(const [k,v] of Object.entries({v:'4',src:kind,n,zero:bottom?'1':'',bits:text.replaceAll('\n','.'),...copy})){
    if(v)url.searchParams.set(k,v);else url.searchParams.delete(k);
   }
   motion.write(url.searchParams);

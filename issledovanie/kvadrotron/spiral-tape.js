@@ -117,7 +117,7 @@ const SpiralTapeField=(()=>{
  function mount(){
   const dialog=document.createElement('dialog');
   dialog.id='sp-tape-field';dialog.setAttribute('aria-label','Поле лент');
-  dialog.innerHTML=`<div class="tape-bar">
+  dialog.innerHTML=`<div class="tape-stage"><div class="tape-bar">
    <button data-close>← К рядам</button><strong></strong>
    <div data-stack>Ниже <button data-layer="1">A</button><button data-layer="2">B</button><button data-layer="4">XOR</button><button data-layer="3">A+B</button></div>
    <div class="tape-motion"></div>
@@ -132,7 +132,7 @@ const SpiralTapeField=(()=>{
    <div>Снизу <button data-trim="bottom" data-by="-1" aria-label="Вернуть строку снизу">−</button><output data-trim-count="bottom">0</output><button data-trim="bottom" data-by="1" aria-label="Срезать строку снизу">+</button><button data-uncrop>Без среза</button></div>
    <div><button data-reset>Без копий</button><button data-zoom="out" aria-label="Уменьшить">−</button>
    <b id="sp-tape-scale"></b><button data-zoom="one">1:1</button><button data-zoom="in" aria-label="Увеличить">+</button><button data-zoom="fit">Вписать</button></div>
-   <output></output></div><canvas aria-label="Лента и копии. Тяните поле мышью, колесо меняет масштаб"></canvas>`;
+   <output></output></div><canvas data-tape aria-label="Двойной щелчок запускает или останавливает ленту. Нажатие колёсика переключает Дзен. Тяните поле мышью, колесо меняет масштаб"></canvas></div>`;
   document.body.append(dialog);
   const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d'),surface={canvas,ctx};
   const buttons=dialog.querySelectorAll('[data-copy]'),info=dialog.querySelector('.tape-bar>output');
@@ -300,7 +300,7 @@ const SpiralTapeField=(()=>{
   dialog.querySelector('[data-reset]').onclick=()=>{top=bottom='';cy=grid.height/2;remember();draw()};
   for(const b of dialog.querySelectorAll('[data-zoom]'))b.onclick=()=>zoom(b.dataset.zoom);
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
-  dialog.onclose=()=>{stack=[];motion.reset();remember();drag=data=box=grid=null;canvas.width=canvas.height=1};
+  dialog.onclose=()=>{motion.exitZen();stack=[];motion.reset();remember();drag=data=box=grid=null;canvas.width=canvas.height=1};
   dialog.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();dialog.close()}};
   canvas.onpointerdown=e=>{
    if(e.button||drag)return;

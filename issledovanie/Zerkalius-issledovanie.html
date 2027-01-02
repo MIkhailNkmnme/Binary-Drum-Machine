@@ -1,3 +1,4 @@
+<!-- v0.387 · 02.01.2027 · Управление движением и Дзен в лентах. -->
 <!-- v0.386 · 02.01.2027 · Исходники, высота и копии лент. -->
 <!-- v0.385 · 02.01.2027 · Серп 90, максимумы AND для 64 пар. -->
 <!-- v0.384 · 02.01.2027 · Серп 90 · 64 строки, 52 ленты и 813 наклонов. -->
@@ -262,7 +263,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/_js/site-clarity.js?v=1"></script>
-<title>Zerkalius Исследования · v0.386</title>
+<title>Zerkalius Исследования · v0.387</title>
 <link rel="stylesheet" href="research.css?v=354">
 <link rel="stylesheet" href="research-type.css?v=1">
 <script src="research-type.js?v=1"></script>
@@ -283,7 +284,7 @@ document.addEventListener('error', event => {
 <header class="reader-head">
   <div class="research-home"><a href="../">← Центр</a></div>
   <a id="toTop" href="#toc" aria-label="К оглавлению">↑ <span>Оглавление</span></a>
-  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.386</span>
+  <span class="reader-stamp">ZERKALIUS　 /　 02.01.2027　 /　 v0.387</span>
   <div class="reader-size" role="group" aria-label="Размер текста">
     <button type="button" aria-label="Уменьшить шрифт">А−</button>
     <button type="button" aria-label="Вернуть размер шрифта 100 процентов" aria-live="polite">100%</button>
@@ -315,7 +316,7 @@ document.addEventListener('error', event => {
 <section class="novoe" id="recent" aria-labelledby="recent-title">
   <div><small>01　 /　 Хроника</small><h2 class="sub nv-h" id="recent-title">Новые публикации</h2>
   <ol>
-    <li><span class="nv-title"><a href="kvadrotron/serp-tapes/?v=3"><img class="nv-thumb" src="kvadrotron/serp-tapes/cover.png" width="60" height="39" decoding="async" alt="">Серп 90 · 64 строки · Наложение лент</a> · <a href="kvadrotron/spiral-1.html?v=327&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл</a> · <a href="kvadrotron/serp-tapes/?v=3#scan">813 наклонов</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
+    <li><span class="nv-title"><a href="kvadrotron/serp-tapes/?v=4"><img class="nv-thumb" src="kvadrotron/serp-tapes/cover.png" width="60" height="39" decoding="async" alt="">Серп 90 · 64 строки · Наложение лент</a> · <a href="kvadrotron/spiral-1.html?v=328&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл</a> · <a href="kvadrotron/serp-tapes/?v=4#scan">813 наклонов</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="kvadrotron/right-overlay/?v=1"><img class="nv-thumb" src="kvadrotron/right-overlay/cover.png" width="60" height="39" decoding="async" alt="">Правый треугольник · Поворот на 180° и наложение</a> · <a href="#right-overlay">125 общих единиц</a></span> <time datetime="2027-01-02">02.01.2027</time></li>
     <li><span class="nv-title"><a href="spiral-3/?v=3#spiral/serp/512/131328/both/0">Спираль 3 · Шахматки, встречи и XOR</a> · <a href="#spiral-3">Как работает и чем отличается от Спирали 1</a></span> <time datetime="2026-12-31">31.12.2026</time></li>
     <li><span class="nv-title"><a href="kvadrotron/phases/?v=379"><img class="nv-thumb" src="kvadrotron/phases/union.png" width="60" height="39" decoding="async" alt="">Шахматки и фазы · Спираль и пирамида ABCDEF</a> · <a href="kvadrotron/phases/?v=379#frame">Кадр 1296</a> · <a href="kvadrotron/phases/?v=379#centres">Карта центров</a></span> <time datetime="2026-12-30">30.12.2026</time></li>
@@ -462,9 +463,9 @@ document.addEventListener('error', event => {
     </li>
     <li id="kv-unfold"><b><a href="kv-unfold/?v=1">Впрямление и углы кубов</a></b> <time datetime="2026-12-27">27.12.2026</time>. Слева оригинал, справа пять способов впрямления. Маятник на 64 рядах, Ромб-2 на 64 + 63, обе ветви. Четыре угла, доля совпадений и узоры 3 × 3.</li>
     <li id="serp-tapes">
-      <b><a href="kvadrotron/serp-tapes/?v=3">Серп 90 · Наложение лент, XOR, AND и XNOR</a></b> <time datetime="2027-01-02">02.01.2027</time>
-      <p><a href="kvadrotron/spiral-1.html?v=327&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл Серп 90 · 64</a> занимает 4 096 кадров. Из 52 лент по 4 159 × 32 клетки можно взять любые две и проверить 813 вариантов наклона второй. В каждой точке графика доступна сама пара лент и все три результата. Таблицу можно скачать в CSV.</p>
-      <p>У A ↑ и B ↘ ↑ без наклона 4 911 общих единиц. <a href="kvadrotron/serp-tapes/?v=3&amp;s=16">При наклоне +4</a> получено 5 817, максимум для этой пары без поворота и дополнительного сдвига. <a href="kvadrotron/serp-tapes/?v=3#scan">Сравнить все наклоны</a> · <a href="kvadrotron/serp-tapes/?v=3&amp;a=0&amp;b=2&amp;src=serp90&amp;n=64&amp;s=-4&amp;z=2&amp;at=3329&amp;top=mirror&amp;bottom=turn">Копии лент, высота и движение</a> · <a href="kvadrotron/spiral-1.html?v=327&amp;triangles=joined&amp;tapeField=1-2.mirror.mirror&amp;tapeLayers=2,4,3&amp;tapeXor=1&amp;tapeSwing=-64,64&amp;tapeAt=1&amp;wide=a&amp;historyZoom=3&amp;compact=1#spiral/serp90/256/65536/both/4695">Аниматрица · XOR и Маятник</a> · <a href="kvadrotron/serp-tapes/?v=3#matrix">Максимумы AND для 64 пар A и B</a>.</p>
+      <b><a href="kvadrotron/serp-tapes/?v=4">Серп 90 · Наложение лент, XOR, AND и XNOR</a></b> <time datetime="2027-01-02">02.01.2027</time>
+      <p><a href="kvadrotron/spiral-1.html?v=328&amp;triangles=joined&amp;wide=four&amp;historyZoom=0.26&amp;compact=1#spiral/serp90/64/4096/both/4095">Весь цикл Серп 90 · 64</a> занимает 4 096 кадров. Из 52 лент по 4 159 × 32 клетки можно взять любые две и проверить 813 вариантов наклона второй. В каждой точке графика доступна сама пара лент и все три результата. Таблицу можно скачать в CSV.</p>
+      <p>У A ↑ и B ↘ ↑ без наклона 4 911 общих единиц. <a href="kvadrotron/serp-tapes/?v=4&amp;s=16">При наклоне +4</a> получено 5 817, максимум для этой пары без поворота и дополнительного сдвига. <a href="kvadrotron/serp-tapes/?v=4#scan">Сравнить все наклоны</a> · <a href="kvadrotron/serp-tapes/?v=4&amp;a=0&amp;b=2&amp;src=serp90&amp;n=64&amp;s=-4&amp;z=2&amp;at=3329&amp;top=mirror&amp;bottom=turn">Копии лент, высота и движение</a> · <a href="kvadrotron/spiral-1.html?v=328&amp;triangles=joined&amp;tapeField=1-2.mirror.mirror&amp;tapeLayers=2,4,3&amp;tapeXor=1&amp;tapeSwing=-64,64&amp;tapeAt=1&amp;wide=a&amp;historyZoom=3&amp;compact=1#spiral/serp90/256/65536/both/4695">Аниматрица · XOR и Маятник</a> · <a href="kvadrotron/serp-tapes/?v=4#matrix">Максимумы AND для 64 пар A и B</a>.</p>
     </li>
     <li id="right-overlay">
       <b><a href="kvadrotron/right-overlay/?v=1">Правый треугольник · Поворот на 180°</a></b> <time datetime="2027-01-02">02.01.2027</time>

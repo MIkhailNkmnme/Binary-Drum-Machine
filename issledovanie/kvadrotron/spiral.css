@@ -881,9 +881,12 @@ html.hub-lens-active:not(.hub-lens-pinned) #spiral .sp-panes canvas{cursor:cross
 
 #sp-tape-field[open]{
  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;
- padding:0;margin:0;border:0;display:grid;grid-template-rows:auto minmax(0,1fr);
+ padding:0;margin:0;border:0;display:block;
  color:#bed5e2;background:#0a1620;font:600 13px/1.3 system-ui
 }
+#sp-tape-field .tape-stage{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;background:#0a1620;outline:none}
+#sp-tape-field .tape-clean{grid-template-rows:minmax(0,1fr)}
+#sp-tape-field .tape-clean .tape-bar{display:none}
 #sp-tape-field .tape-bar,#sp-tape-field .tape-bar div{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 #sp-tape-field .tape-bar{gap:6px 16px;padding:7px;background:#122736;border-bottom:1px solid #3c596e}
 #sp-tape-field strong{color:#ffdc78}
