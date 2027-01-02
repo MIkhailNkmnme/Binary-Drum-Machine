@@ -1,5 +1,5 @@
 // node issledovanie/six-crosses/check.cjs
-// Шесть объёмных крестов. Проверяем всю решётку, включая пустые клетки.
+// Шесть и двенадцать объёмных крестов. Проверяем всю решётку, включая пустые клетки.
 'use strict';
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
 const source=fs.readFileSync(path.join(__dirname,'../../mayatnik/level-scale.js'),'utf8');
@@ -71,26 +71,32 @@ const maps=transforms.map(({axes})=>{
   }
   return m;
 });
+// У двух ориентаций одного направления поперечные оси меняются местами.
+// Сохраняем маску всех источников. Ни XOR, ни приоритет одного из них не применяются.
 const variants=[],hist={};
-let csv='x,y,z,bit,sources\n';
-for(let mask=0;mask<64;mask++){
-  // 0 пусто, 1 бит ноль, 2 бит единица. Наложения проверяем до объединения.
-  const grid=new Uint8Array(V),sources=new Uint8Array(V);
-  for(let i=0;i<6;i++)for(const p of arms[i][(mask>>i)&1]){
+const save=(file,s)=>fs.writeFileSync(path.join(__dirname,file),s);
+function verify(copies,labels,file){
+  const grid=new Uint8Array(V),sources=new Uint16Array(V),multiplicity=new Uint8Array(V);
+  for(const [i,copy] of copies.entries())for(const p of copy){
     const k=index(p),value=1+p[3];
-    assert(!grid[k]||grid[k]===value,'Конфликт битов');
-    grid[k]=value;sources[k]|=1<<i;
+    assert(!grid[k]||grid[k]===value,'Конфликт битов в '+xyz(k));
+    assert(!(sources[k]&(1<<i)));
+    grid[k]=value;sources[k]|=1<<i;multiplicity[k]++;
   }
-  assert.equal(sources[center],63);
+  assert.equal(sources[center],(1<<copies.length)-1);
   let zeros=0,ones=0,shared=0;
+  const overlaps={};
+  let csv='x,y,z,bit,sources\n';
   for(let k=0;k<V;k++)if(grid[k]){
     if(grid[k]===2)ones++;else zeros++;
-    if(sources[k]&(sources[k]-1))shared++;
-    if(!mask)csv+=xyz(k).join()+','+(grid[k]-1)+','+dirs.filter((_,i)=>sources[k]&(1<<i)).join('|')+'\n';
+    const m=multiplicity[k];
+    if(m>1)shared++;
+    overlaps[m]??=[0,0];
+    overlaps[m][grid[k]-1]++;
+    if(file)csv+=xyz(k).join()+','+(grid[k]-1)+','+labels.filter((_,i)=>sources[k]&(1<<i)).join('|')+'\n';
   }
-  // Разборка по исходным направлениям с проверкой точного обратного восстановления.
-  for(let i=0;i<6;i++){
-    const copy=arms[i][(mask>>i)&1];
+  // Проверяем обратную сборку с сохранением всех общих клеток.
+  for(const [i,copy] of copies.entries()){
     assert.equal(copy.length,sources.reduce((s,b)=>s+((b>>i)&1),0));
     for(const p of copy){
       const k=index(p);assert(sources[k]&(1<<i));assert.equal(grid[k],p[3]+1);
@@ -103,14 +109,36 @@ for(let mask=0;mask<64;mask++){
   });
   const rot=mismatch.filter((n,i)=>!n&&transforms[i].det===1).length;
   const all=mismatch.filter(n=>!n).length;
-  variants.push({mask,zeros,ones,shared,rot,all,mismatch});
-  const key=rot+'/'+all;
-  hist[key]=(hist[key]||0)+1;
-  if(mask===0){
-    console.log({zeros,ones,shared,rot,all});
-    for(const a of [[1,-3,2],[3,2,-1],[-2,1,3],[2,3,1]])console.log(a,mismatch[transforms.findIndex(t=>encode(t.axes)===encode(a))]);
-    console.log('points',grid[index([2,0,1])],grid[index([2,-1,0])]);
+  if(file)save(file,csv);
+  const stats={zeros,ones,shared,rot,all,mismatch};
+  if(copies.length===12){
+    stats.empty=V-zeros-ones;
+    // Координаты 6 граничных плоскостей. На каждой ровно две осевые линии.
+    for(let a=0;a<3;a++)for(const side of [-31,31]){
+      for(let u=-31;u<=31;u++)for(let v=-31;v<=31;v++){
+        const p=[u,v];p.splice(a,0,side);
+        const expected=u===0||v===0?1+Math.abs(u+v)%2:0;
+        assert.equal(grid[index(p)],expected);
+      }
+    }
+    stats.overlaps=overlaps;
+    stats.multiplicityMismatch=maps.map(map=>{
+      let count=0;
+      for(let k=0;k<V;k++)count+=Number(multiplicity[k]!==multiplicity[map[k]]);
+      return count;
+    });
+    assert(stats.multiplicityMismatch.every(n=>n===0));
+    assert.equal(grid[index([2,0,1])],2);
+    assert.equal(grid[index([2,-1,0])],2);
   }
+  return stats;
+}
+for(let mask=0;mask<64;mask++){
+  const copies=arms.map((pair,i)=>pair[(mask>>i)&1]);
+  const stats=verify(copies,dirs,mask===0?'cells.csv':null);
+  variants.push({mask,...stats});
+  const key=stats.rot+'/'+stats.all;
+  hist[key]=(hist[key]||0)+1;
 }
 assert.deepEqual(variants.filter(v=>v.rot===12&&v.all===24).map(v=>v.mask),[0,63]);
 assert.equal(Math.max(...variants.map(v=>v.rot)),12);
@@ -118,7 +146,11 @@ assert.equal(Math.max(...variants.map(v=>v.all)),24);
 const first=variants[0];
 assert.deepEqual([first.ones,first.zeros,first.shared],[3163,1116,1]);
 assert(first.mismatch.every(n=>n===0||n===5952));
-console.log(hist);
-const save=(file,s)=>fs.writeFileSync(path.join(__dirname,file),s);
-save('cells.csv',csv.trimEnd()+'\n');
-save('results.json',JSON.stringify({dirs,seed,transforms,variants})+'\n');
+// В CSV буква после / означает ось чётного деления. Оставшаяся ось — нечётная.
+const labels=dirs.flatMap((dir,i)=>[1,2].map(step=>dir+'/'+('XYZ'[((i>>1)+step)%3])));
+const twelve=verify(arms.flat(),labels,'cells-12.csv');
+assert.deepEqual([twelve.rot,twelve.all,twelve.zeros,twelve.ones,twelve.empty],[24,48,2088,5167,242792]);
+assert.deepEqual(twelve.overlaps,{1:[1944,4008],2:[144,1158],12:[0,1]});
+assert(twelve.mismatch.every(n=>n===0));
+console.log(twelve);
+save('results.json',JSON.stringify({dirs,seed,transforms,variants,twelve})+'\n');

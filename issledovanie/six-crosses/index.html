@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Шесть крестов · Симметрия куба · Зеркалиус</title>
+<title>12 и 6 крестов · Симметрия куба · Зеркалиус</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#e5f4f6;--teal:#70ead8;--amber:#ffc284;--line:#28434f;--pink:#ff8498}
@@ -34,7 +34,7 @@ summary{cursor:pointer;color:var(--teal)}
 .stat>div{flex:1}
 .stat b,.result{display:block;font-size:25px;font-weight:700;color:var(--teal)}
 .result{font-size:22px}
-.picker{display:flex;gap:5px;flex-wrap:wrap}
+.picker{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .picker label{padding:8px;cursor:pointer;border:1px solid #477488;flex:1;text-align:center;font-size:14px}
 .picker input{position:absolute;opacity:0;width:1px;height:1px}
 .picker label:has(:checked){background:var(--teal);color:#06121b;border-color:var(--teal);font-weight:600}
@@ -53,18 +53,25 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 </head>
 <body>
 <main>
-<nav><a href="../Zerkalius-issledovanie.html?v=403#six-crosses">← Исследования</a><span class="mono">ЗЕРКАЛИУС · 0.001</span><a href="../../mayatnik/excel-3d.html?v=1336&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
-<header><h1>Шесть крестов из одного центра</h1><span class="mono">N = 32　 ·　 63 × 63 × 63</span></header>
+<nav><a href="../Zerkalius-issledovanie.html?v=404#six-crosses">← Исследования</a><span class="mono">ЗЕРКАЛИУС · 0.002</span><a href="../../mayatnik/excel-3d.html?v=1336&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<header><h1><span id="title">Кресты</span> из одного центра</h1><span class="mono">N = 32　 ·　 63 × 63 × 63</span></header>
 <div class="work">
 <div class="field">
 <div class="tools"><button id="out" title="Уменьшить" aria-label="Уменьшить">−</button><button id="home" title="Исходный ракурс" aria-label="Исходный ракурс">⌂</button><button id="in" title="Увеличить" aria-label="Увеличить">+</button></div>
-<canvas id="cube" tabindex="0" aria-label="Объём шести крестов. Вращайте мышью, пальцем или стрелками"></canvas>
+<canvas id="cube" tabindex="0" aria-label="Объёмная сборка крестов. Вращайте мышью, пальцем или стрелками"></canvas>
 <div id="legend" class="legend"></div>
 </div>
 <aside>
 <h2>Проверка по всем клеткам</h2>
+<div class="picker" role="group" aria-label="Число крестов">
+<label><input type="radio" name="arms" value="12" checked>12 крестов</label>
+<label><input type="radio" name="arms" value="6">6 крестов</label>
+</div>
+<div id="single" hidden>
 <label>Сборка · оси чётных ветвей<select id="mask"></select></label>
 <small>Порядок направлений　+X −X　+Y −Y　+Z −Z</small>
+</div>
+<small id="paired">По два креста вдоль ±X, ±Y и ±Z. В каждой паре второй крест повёрнут на 90° вокруг направления роста.</small>
 <div class="stat"><div><small>Повороты</small><b id="rot"></b></div><div><small>Все симметрии</small><b id="all"></b></div></div>
 <label>Преобразование куба<select id="axis"></select></label>
 <div><output class="result" id="score" aria-live="polite">Проверка…</output><small id="counts"></small></div>
@@ -72,6 +79,7 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 <label><input type="radio" name="view" checked value="before">Исходник</label>
 <label><input type="radio" name="view" value="after">Итог</label>
 <label><input type="radio" name="view" value="diff">Разница</label>
+<label><input type="radio" name="view" value="shared">Пересечения</label>
 </div>
 <div id="tip"></div>
 <small>Для поворота камеры тяните куб. Колесо меняет масштаб. Поворот камеры не меняет проверяемые координаты.</small>
@@ -79,21 +87,29 @@ footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
 </div>
 <section class="proof" id="example">
 <div>
-<h2>Где нарушается симметрия</h2>
-<p>В сборке № 1 на расстоянии двух клеток от центра вдоль +X лежит третий ряд. Число 3 даёт три единицы вдоль Z. Повернём куб на 90° вокруг X. Единица из <strong>(2, 0, 1)</strong> попадёт в <strong>(2, −1, 0)</strong>, где было пусто.</p>
+<h2>Как второй крест восстанавливает симметрию</h2>
+<p>У шести крестов в сборке № 1 на расстоянии двух клеток от центра вдоль +X лежит третий ряд. Число 3 даёт три единицы вдоль Z. Повернём куб на 90° вокруг X. Единица из <strong>(2, 0, 1)</strong> попадёт в <strong>(2, −1, 0)</strong>, где было пусто.</p>
+<p>Второй крест вдоль +X добавляет две единицы по Y. Теперь поворот на 90° меняет местами две ветви, и все пять единиц остаются на своих позициях.</p>
 <p>Срез показан в пределах ±2 по Y и Z. Слева направо растёт Y, снизу вверх растёт Z. Пустая клетка отличается от нуля.</p>
 </div>
-<div class="pair"><div>До · X = 2<table id="before"></table></div><span>90° →</span><div>После · X = 2<table id="after"></table></div></div>
+<div class="pair"><div>6 крестов · X = 2<table id="before"></table></div><span>→</span><div>12 крестов · X = 2<table id="after"></table></div></div>
 </section>
 <details open>
-<summary>Как проверены все 64 сборки</summary>
+<summary>Почему совпадают все 48 преобразований</summary>
+<p>Вдоль каждого направления взяты обе ориентации поперечных осей. Для +X в первой копии чётные части делятся по Y, нечётные по Z. Во второй оси меняются местами. Для остальных направлений используется тот же принцип. Знак поперечной оси не влияет на биты, потому что обе ветви деления одинаковы.</p>
+<p>Любое преобразование куба переставляет направления и поперечные оси. Для каждого получившегося креста уже есть точная копия среди двенадцати. При пересечении во всех случаях совпадают и значения битов.</p>
+<p>В одной копии 714 клеток. Из 8 568 исходных вхождений 5 952 лежат отдельно, в 1 302 позициях встречаются по два одинаковых бита, а центральная единица общая для 12 крестов. Получается 7 255 занятых и 242 792 пустых позиции. Все двенадцать исходных копий восстановлены из общей сетки по отметкам об источниках.</p>
+<p>Проверено каждое из 48 преобразований по 250 047 позициям. Всего выполнено 12 002 256 сравнений состояний клеток. Совпадают значения, пустоты и число пересечений в каждой клетке. На каждой из шести наружных граней виден крест из 125 клеток. Две линии по 63 клетки имеют общий центр. В CSV после знака / указана ось деления чётных частей.</p>
+</details>
+<details>
+<summary>Сравнение с 64 сборками из шести крестов</summary>
 <p>У каждого креста 32 ряда. Для каждого направления можно выбрать одну из двух поперечных осей для чётного деления. Нечётное получает оставшуюся ось. Разворот каждой оси проверен побитово и сохраняет рисунок. Всего 2⁶ = 64 варианта. В сборке № 1 чётные ветви крестов ±X идут по Y, у ±Y по Z, у ±Z по X.</p>
 <p>На каждом шаге в центре остаётся бит чётности, а остаток делится поровну. Одинаковые биты на общей позиции считаются один раз. Конфликтов нуля и единицы нет. Перед проверкой восстановлены все шесть исходных крестов с учётом общих клеток.</p>
 <p>Проверены перестановки трёх осей со всеми знаками. Это 24 поворота, включая исходное положение, и 24 преобразования со сменой ориентации. Для каждого из них проверены 250 047 позиций куба от −31 до +31 по каждой оси. Считается каждая позиция, чьё состояние изменилось.</p>
 <p>Лучшие сборки № 1 и № 64 сохраняют 12 поворотов из 24 и всего 24 преобразования из 48. Все восемь поворотов на 120° и 240° вокруг пространственных диагоналей проходят проверку, как и три поворота на 180° вокруг X, Y и Z. Вместе с исходным положением это 12 совпадений. Поворот на 90° вокруг координатной оси меняет рисунок. Уже в третьем ряду любой сборки две боковые единицы могут лежать только на одной из двух поперечных осей. На соседних направлениях нужные клетки относятся ко второму ряду. Его размах всего ±1, поэтому до координаты 2 он не дотянется.</p>
 </details>
-<footer><a href="cells.csv" download>Клетки сборки № 1 · CSV</a><a href="results.json" download>Все 3 072 проверки · JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check.cjs">Расчёт</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/mayatnik/excel-cross-cube.md">Четыре креста</a></footer>
+<footer><a href="cells-12.csv" download>12 крестов · CSV</a><a href="cells.csv" download>6 крестов № 1 · CSV</a><a href="results.json?v=2" download>Все проверки · JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check.cjs">Расчёт</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/mayatnik/excel-cross-cube.md">Четыре креста</a></footer>
 </main>
-<script src="viewer.js?v=1"></script>
+<script src="viewer.js?v=2"></script>
 </body>
 </html>

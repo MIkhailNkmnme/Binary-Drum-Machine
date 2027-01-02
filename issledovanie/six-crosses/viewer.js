@@ -3,23 +3,26 @@ const el=id=>document.getElementById(id);
 const canvas=el('cube'),ctx=canvas.getContext('2d');
 const params=new URLSearchParams(location.search);
 const colors=['#6ca0c8','#71e6d9','#ff8191','#ffc273'];
-const modes=['before','after','diff'];
+const modes=['before','after','diff','shared'];
 const key=p=>p.join();
 let data,points=[],yaw,pitch,zoom,drag,frame,hits=[],hint;
 function home(){yaw=-.55;pitch=.39;zoom=1;schedule()}
 function schedule(){if(!frame)frame=requestAnimationFrame(draw)}
-function build(mask){
+function build(mask,paired=false,visits=new Map()){
   const bits=new Map();
   data.dirs.forEach((_,i)=>{
-    const a=i>>1,s=(mask>>i)&1;
-    for(const [r,e,o,v] of data.seed){
-      const p=[0,0,0];
-      p[a]=i%2?-r:r;
-      p[(a+1+s)%3]=e;
-      p[(a+2-s)%3]=o;
-      const k=key(p);
-      if(bits.has(k)&&bits.get(k)!==v)throw Error('Конфликт битов');
-      bits.set(k,v);
+    const a=i>>1;
+    for(const s of paired?[0,1]:[(mask>>i)&1]){
+      for(const [r,e,o,v] of data.seed){
+        const p=[0,0,0];
+        p[a]=i%2?-r:r;
+        p[(a+1+s)%3]=e;
+        p[(a+2-s)%3]=o;
+        const k=key(p);
+        if(bits.has(k)&&bits.get(k)!==v)throw Error('Конфликт битов');
+        bits.set(k,v);
+        visits.set(k,(visits.get(k)||0)+1);
+      }
     }
   });
   return bits;
@@ -36,7 +39,12 @@ const value=v=>v===undefined?'пусто':String(v);
 function update(){
   const mask=+el('mask').value,op=+el('axis').value;
   const mode=document.querySelector('input[name=view]:checked').value;
-  const stats=data.variants[mask],pre=build(mask),post=transform(pre,data.transforms[op].axes);
+  const paired=document.querySelector('input[name=arms]:checked').value==='12';
+  el('title').textContent=paired?'Двенадцать крестов':'Шесть крестов';
+  el('single').hidden=paired;
+  el('paired').hidden=!paired;
+  const stats=paired?data.twelve:data.variants[mask],visits=new Map();
+  const pre=build(mask,paired,visits),post=transform(pre,data.transforms[op].axes);
   points=[];
   let count=0,changed=0;
   for(const k of new Set([...pre.keys(),...post.keys()])){
@@ -45,20 +53,22 @@ function update(){
       count++;
       if(a!==undefined&&b!==undefined)changed++;
     }
-    const color=mode==='diff'?(a===b?undefined:a===undefined?3:b===undefined?2:1):mode==='after'?b:a;
-    if(color!==undefined)points.push({p:k.split(',').map(Number),color,text:'('+k+')　'+value(a)+' → '+value(b)});
+    const n=visits.get(k)||0;
+    const color=mode==='shared'?(n>2?2:n===2?3:undefined):mode==='diff'?(a===b?undefined:a===undefined?3:b===undefined?2:1):mode==='after'?b:a;
+    if(color!==undefined)points.push({p:k.split(',').map(Number),color,text:'('+k+')　'+(mode==='shared'?'бит '+a+' · крестов '+n:value(a)+' → '+value(b))});
   }
-  if(stats.mismatch[op]!==count||pre.size!==stats.zeros+stats.ones)throw Error('Расхождение с независимой проверкой');
+  if(stats.mismatch[op]!==count||pre.size!==stats.zeros+stats.ones||(mode==='shared'&&points.length!==stats.shared))throw Error('Расхождение с независимой проверкой');
   el('rot').textContent=stats.rot+' / 24';
   el('all').textContent=stats.all+' / 48';
   el('score').textContent=count?'Различий · '+count:'Полное совпадение';
   el('score').style.color=count?'var(--amber)':'var(--teal)';
   el('counts').textContent='Единиц '+stats.ones+' · нулей '+stats.zeros+' · общих клеток '+stats.shared;
-  const legend=mode==='diff'?[[2,'Исчезло'],[3,'Появилось']]:[[1,'Единица'],[0,'Ноль']];
+  const legend=mode==='shared'?[[3,'Два креста'],[2,'Центр · '+(paired?12:6)]]:mode==='diff'?[[2,'Исчезло'],[3,'Появилось']]:[[1,'Единица'],[0,'Ноль']];
   if(mode==='diff'&&changed)legend.push([1,'Смена бита']);
   el('legend').innerHTML=legend.map(([i,label])=>'<span><b style="background:'+colors[i]+'"></b>'+label+'</span>').join('');
-  hint=mode==='diff'?'Исчезло '+(count-changed)/2+' · появилось '+(count-changed)/2+' · сменили бит '+changed:'Наведите на клетку, чтобы увидеть координаты и состояние до и после.';
+  hint=mode==='shared'?'Общих позиций '+stats.shared+' · конфликтов 0':mode==='diff'?'Исчезло '+(count-changed)/2+' · появилось '+(count-changed)/2+' · сменили бит '+changed:'Наведите на клетку, чтобы увидеть координаты и состояние до и после.';
   el('tip').textContent=hint;
+  params.set('arms',paired?'12':'6');
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   history.replaceState(null,'','?'+params+location.hash);
   schedule();
@@ -157,11 +167,15 @@ function init(result){
     });
   }
   const num=(k,def,min,max)=>params.has(k)&&Number.isInteger(+params.get(k))&&+params.get(k)>=min&&+params.get(k)<=max?+params.get(k):def;
+  // Старые ссылки на одну из 64 сборок сохраняют режим шести крестов.
+  const legacy=params.get('v')==='1'||params.has('m');
+  const paired=params.has('arms')?params.get('arms')==='12':!legacy;
+  document.querySelector('input[name=arms][value="'+(paired?12:6)+'"]').checked=true;
   mask.value=num('m',1,1,64)-1;
   axis.value=num('op',data.transforms.findIndex(t=>key(t.axes)==='1,-3,2'),0,47);
   if(modes.includes(params.get('view')))document.querySelector('[value="'+params.get('view')+'"][name=view]').checked=true;
   const pre=build(0);
-  slice(pre,'before');slice(transform(pre,[1,-3,2]),'after');
+  slice(pre,'before');slice(build(0,true),'after');
   el('home').onclick=home;
   function resize(factor){zoom=Math.min(9,Math.max(.5,zoom*factor));schedule()}
   el('in').onclick=()=>resize(1.25);el('out').onclick=()=>resize(.8);
@@ -178,4 +192,4 @@ function init(result){
   new ResizeObserver(schedule).observe(canvas);
   home();update();
 }
-fetch('results.json?v=1').then(r=>r.json()).then(init).catch(e=>{el('score').textContent='Ошибка загрузки';console.error(e)});
+fetch('results.json?v=2').then(r=>r.json()).then(init).catch(e=>{el('score').textContent='Ошибка загрузки';console.error(e)});
