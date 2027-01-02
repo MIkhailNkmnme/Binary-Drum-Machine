@@ -3,7 +3,7 @@ window.RhombTernaryView=(()=>{
   "use strict";
   const {palette}=window.RhombTernaryPaint;
   const format=n=>n.toLocaleString("ru-RU");
-  function mount({rules,storageKey,pause,getCode,getPaint,shades,onField}){
+  function mount({rules,storageKey,pause,getCode,getPaint,shades,onField,custom}){
     const key=storageKey+".pendulum.v1";
     let saved;
     try{saved=JSON.parse(localStorage.getItem(key))}catch{}
@@ -52,7 +52,7 @@ window.RhombTernaryView=(()=>{
       <details><summary>Как строится поле</summary>
         <p id="t3-bounds"></p>
         <p>Вершины идут от якоря по порядку 0, −1, +1, −2, +2, … Каждая начинает с единицы на нулевом фоне. Ниже складываются три соседа сверху. Сумма 0…6 выбирает цифру правила. Каждый конус растёт независимо. В общей клетке берём остаток суммы состояний всех накрывших её конусов от деления на 3.</p>
-        <p>«Из Черновика 2» берёт настройки группы «Раскраска» при открытии окна. По готовым тритам ищутся оси, совпадающие фигуры, переходы и области. Для трита 2 добавлены янтарные оттенки. Контур отмечает граничные клетки. Эффекты, которым нужна история ходов двоичного Маятника, не переносятся. Статистика и TXT всегда показывают исходные состояния, PNG сохраняет раскраску.</p>
+        <p>«Из Черновика 2» берёт настройки группы «Раскраска» при открытии окна. По готовым тритам ищутся оси, совпадающие фигуры, переходы и области. Цвета тритов 0, 1 и 2 задаются на основном поле в группе «Раскраска». Контур отмечает граничные клетки. Эффекты, которым нужна история ходов двоичного Маятника, не переносятся. Статистика и TXT всегда показывают исходные состояния, PNG сохраняет раскраску.</p>
         <p>Ноль внутри конуса остаётся клеткой, даже если вклады погасили друг друга. Снаружи всех конусов пусто. В TXT пустоты записаны точками, в PNG они прозрачные. Экспортируется выбранное правило. Пробел запускает и останавливает движение, стрелки меняют ход, Esc возвращает обычный кадр.</p>
       </details>`;
     document.body.append(dialog);
@@ -109,7 +109,7 @@ window.RhombTernaryView=(()=>{
         buffer.width=m.W;buffer.height=m.H;
         raster=ctx.createImageData(m.W,m.H);
       }
-      window.RhombTernaryPaint.render(m,settings(),raster.data,shades);
+      window.RhombTernaryPaint.render(m,settings(),raster.data,shades,custom);
     }
     function scale(){
       if(!dialog.open)return;
@@ -155,9 +155,8 @@ window.RhombTernaryView=(()=>{
       if(resize)scale();
       press($("all"),all);
       $("name").textContent="Правило "+code;
-      const style=settings();
-      for(let i=0;i<3;i++)$("num-"+i).parentElement.firstChild.style.background=
-        style?(style.bitPalette[i]||"#ffa44d"):"rgb("+palette[i].join(",")+")";
+      const tones=window.RhombTernaryPaint.tones(settings(),custom);
+      for(let i=0;i<3;i++)$("num-"+i).parentElement.firstChild.style.background=tones[i];
       for(const [i,v] of [...focus.counts,focus.empty].entries())$("num-"+i).textContent=format(v);
       if(document.activeElement!==step||running)step.value=frame;
       track.value=frame;
@@ -249,7 +248,7 @@ window.RhombTernaryView=(()=>{
     for(const [i,label] of ["0","1","2","Пусто"].entries()){
       const item=document.createElement("span");
       item.innerHTML='<i></i>'+label+'　<b id="t3-num-'+i+'"></b>';
-      if(i<3)item.firstChild.style.background="rgb("+palette[i].join(",")+")";
+      if(i<3)item.firstChild.style.background=palette[i];
       $("legend").append(item);
     }
     control("exports","field","◇ На поле","Открыть выбранное правило на поле Ромба 2",()=>{
@@ -299,7 +298,7 @@ window.RhombTernaryView=(()=>{
       pause();
       draft=getPaint();
       if(!link){
-        code=getCode();all=true;
+        code=getCode();all=true;paint.value="draft";
         if(fromField){
           H=fromField.height;N=fromField.turns;frame=fromField.seedRow||fromField.step;paint.value=fromField.paint;
         }

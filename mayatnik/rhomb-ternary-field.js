@@ -17,11 +17,62 @@ window.RhombTernaryField=(()=>{
     size.innerHTML='<label title="Глубина конуса">H<input aria-label="Глубина троичного конуса" type="number" min="1" max="1024" required></label>'+
       '<label title="Число ходов">N<input aria-label="Число ходов троичного маятника" type="number" min="1" max="4096" required></label>';
     const [height,turns]=size.querySelectorAll("input");
-    const select=document.createElement("select");
-    select.id="romb-t3-paint";select.title="Раскраска троичного поля";select.setAttribute("aria-label",select.title);
-    select.add(new Option("Раскраска","draft"));select.add(new Option("0 1 2","raw"));
-    for(const item of window.MayatnikRhombColorPresets)select.add(new Option(item.name,item.id));
-    group.append(size,select);
+    group.append(size);
+    const colors=document.getElementById("romb-paint-group");
+    const recipes=window.MayatnikRhombColorPresets;
+    const settings=()=>style==="draft"?getPaint():recipes.find(p=>p.id===style)?.settings;
+    // Свои триты используют тот же редактор, но не меняют палитру двоичного кадра.
+    const custom=[null,null,null];
+    try{
+      const tones=JSON.parse(localStorage.getItem(key+".tones"));
+      for(let i=0;i<3;i++)if(/^#[0-9a-f]{6}$/i.test(tones?.[i]))custom[i]=tones[i];
+    }catch{}
+    const strip=document.createElement("div");
+    strip.id="romb-trit-palette";
+    strip.className="gz-hx gz-pair romb-bit-palette";
+    strip.setAttribute("role","group");strip.setAttribute("aria-label","Цвета троичного маятника");
+    strip.hidden=true;
+    document.getElementById("romb-color-presets").before(strip);
+    function saveTones(){
+      try{localStorage.setItem(key+".tones",JSON.stringify(custom))}catch{}
+    }
+    const editors=custom.map((_,i)=>{
+      const picker=document.createElement("details");
+      picker.className="romb-route-picker romb-color-picker";
+      const name="Цвет трита "+i;
+      picker.innerHTML='<summary class="gz-half"><span>'+i+'</span><span class="romb-color-swatch" aria-hidden="true"></span></summary>'+
+        '<div class="romb-route-options romb-color-options" role="group"></div><input type="hidden" id="romb-trit-'+i+'">';
+      const summary=picker.querySelector("summary"),panel=picker.querySelector("div"),input=picker.querySelector("input");
+      summary.title=name;summary.setAttribute("aria-label",name);panel.setAttribute("aria-label",name);
+      strip.append(picker);
+      host.bindColorEditor(picker,summary,panel,()=>input,{bitEditor:true});
+      input.onchange=()=>{
+        custom[i]=input.value;saveTones();syncTones();redraw();
+      };
+      return {picker,input,swatch:summary.querySelector(".romb-color-swatch")};
+    });
+    function syncTones(){
+      const tones=window.RhombTernaryPaint.tones(settings(),custom);
+      editors.forEach(({input,swatch},i)=>{input.value=tones[i];swatch.style.backgroundColor=tones[i]});
+    }
+    function openColors(){
+      const head=colors.querySelector(".zgh-head");
+      if(head?.getAttribute("aria-expanded")==="false")head.click();
+    }
+    function useDraft(reset=false){
+      if(!m)return;
+      if(reset){custom.fill(null,0,reset==="bits"?2:3);saveTones()}
+      if(style!=="draft"){style="draft";save()}
+      syncTones();redraw();
+    }
+    function ordinaryChange(event){
+      if(!m||strip.contains(event.target)||event.target.closest(".zgh-head"))return;
+      if(event.type==="change"||event.target.closest("button"))useDraft();
+    }
+    for(const menu of [colors,document.getElementById("romb-boundary-group")]){
+      menu?.addEventListener("change",ordinaryChange);
+      menu?.addEventListener("click",ordinaryChange);
+    }
     function state(){
       return m&&{height:m.H,turns:m.N,step:m.frame,rule:rows?.code??m.code,paint:style,
         ...(rows?{seedRow:rows.frame,sourceRule:m.code,mix:Number(mix)}:{})};
@@ -79,9 +130,8 @@ window.RhombTernaryField=(()=>{
       const H=number(config.height,1024,number(saved?.height,1024,Math.min(1024,host.depth())));
       const N=number(config.turns,4096,number(saved?.turns,4096,Math.min(4096,2*H)));
       const at=number(config.step,N,Math.max(1,Math.min(N,host.frame())));
-      select.value=config.paint||saved?.paint||"draft";
-      if(!select.value)select.value="draft";
-      style=select.value;
+      style=config.paint==="raw"||recipes.some(p=>p.id===config.paint)?config.paint:"draft";
+      strip.hidden=false;syncTones();
       const row=number(config.seedRow,H,0);
       const source=row&&window.RhombTernary.rules.includes(config.sourceRule)?config.sourceRule:code;
       m=window.RhombTernaryPendulum.create(source,H,N).seek(at);
@@ -104,6 +154,8 @@ window.RhombTernaryField=(()=>{
         history.replaceState(history.state,"",u);
       }
       if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
+      strip.hidden=true;
+      for(const {picker} of editors)picker.open=false;
       group.removeAttribute("data-t3-rows");
       rows=originalCamera=null;mix=false;
       m=raster=drag=layout=null;running=false;backing.width=0;
@@ -126,15 +178,6 @@ window.RhombTernaryField=(()=>{
       e.stopPropagation();
       if(e.key==="Enter")input.blur();
     };
-    select.onchange=()=>{style=select.value;save();redraw()};
-    function useDraft(){
-      if(m&&style!=="draft"){select.value="draft";select.onchange()}
-    }
-    const colors=document.getElementById("romb-paint-group");
-    colors?.addEventListener("change",useDraft);
-    colors?.addEventListener("click",e=>{
-      if(e.target.closest("button")&&!e.target.closest(".zgh-head"))useDraft();
-    });
     function rule(n){
       if(rows){
         if(rows.code===n)return;
@@ -153,8 +196,7 @@ window.RhombTernaryField=(()=>{
       const fitScale=available>=1?Math.min(10,Math.floor(available)):1/Math.ceil(1/Math.max(1/8192,available));
       unit=scale??fitScale;
       const x=Math.round((w-unit*field.W)/2+dx),y=Math.round((top+bottom-unit*field.H)/2+dy);
-      const settings=style==="draft"?getPaint():window.MayatnikRhombColorPresets.find(p=>p.id===style)?.settings;
-      window.RhombTernaryPaint.render(field,settings,raster.data,shades);
+      window.RhombTernaryPaint.render(field,settings(),raster.data,shades,custom);
       ctx.putImageData(raster,0,0);
       context.save();
       context.clearRect(0,0,w,h);
@@ -221,7 +263,7 @@ window.RhombTernaryField=(()=>{
     },true);
     canvas.addEventListener("lostpointercapture",e=>{if(drag?.id===e.pointerId)drag=null});
     window.addEventListener("pagehide",()=>{if(m)save()});
-    return {open,close,paint,rule,zoom,fit,state,show,toggleRows,toggleMix,
+    return {open,close,paint,rule,zoom,fit,state,show,toggleRows,toggleMix,openColors,useDraft,custom,
       get rowMode(){return !!rows},get mixed(){return mix},get source(){return rows?m:null},
       get active(){return !!m},get running(){return running},
       pause(){if(running)host.move((rows||m).frame)},play:host.play,

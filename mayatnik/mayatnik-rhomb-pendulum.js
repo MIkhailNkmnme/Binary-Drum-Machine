@@ -27494,6 +27494,7 @@
   });
   for (const input of [...diagonalPalette, ...contourPalette]) input.addEventListener("change", updateContourView);
   function updateBitColors() {
+    ternary?.inline.useDraft("bits");
     syncBitColors();
     syncColorPickers();
     save();
@@ -28853,6 +28854,7 @@
     patternPainter=patternMarks=null;clearAreaFillHistory();colorKey=null;
     if (options.apexPaint && previousArea !== patternArea.value) refreshApexPaint();
     else if (fieldWave?.values && options.largeAreaFill) fieldWave.rebuild();
+    ternary?.inline.useDraft(true);
     syncBitColors();applyPatternSettings();
   }
   colorPreset.addEventListener("change",()=>applyColorPreset(colorPreset.value));
@@ -31144,7 +31146,7 @@
       fieldMask=window.RhombSelection?.mount({anchor:byId("romb-thinning-group"),canvas,pause:pauseForPicker,redraw});
       ternary=window.RhombTernary?.mount({
         host:{
-          canvas,stage:fieldStage,depth:()=>depth,frame:()=>frame,digits:()=>showBitDigits,
+          canvas,stage:fieldStage,bindColorEditor,depth:()=>depth,frame:()=>frame,digits:()=>showBitDigits,
           available:draw=>!constructionFrames||constructionFrames.draw===draw,
           bind:(last,draw,at)=>setConstruction(last,draw,at,1),
           release(draw){if(constructionFrames?.draw===draw)setConstruction(0)},

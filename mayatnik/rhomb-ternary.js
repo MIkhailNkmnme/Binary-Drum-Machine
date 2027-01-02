@@ -151,7 +151,7 @@
     }
     function openPendulum(link=false){
       inline.pause();
-      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,getPaint,shades,onField,pause(){
+      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,getPaint,shades,onField,custom:inline.custom,pause(){
         halt();pause();sync();
       }});
       standalone.open(link,inline.state(),inline.source);
@@ -171,6 +171,7 @@
     }});
     if(inline.initial)requestAnimationFrame(()=>requestAnimationFrame(()=>onField(inline.initial)));
     if(new URLSearchParams(location.search).get("ternary")==="pendulum")requestAnimationFrame(()=>openPendulum(true));
+    button("paint","◈ Раскраска","Открыть общую раскраску и цвета тритов 0, 1, 2",()=>inline.openColors());
     button("fit","↔ Вписать","Показать целиком троичное поле",()=>inline.fit());
     button("binary","1  10  11…","Зерно по порядку · двоичный счёт с единицы",()=>choose("binary"),()=>!inline.active&&mode==="binary");
     button("rows",()=>inline.active?"↧ Строки 3":"↧ Строки","Зерно из строк текущего маятника сверху вниз. В троичном режиме повторное нажатие возвращает исходный ход",()=>{

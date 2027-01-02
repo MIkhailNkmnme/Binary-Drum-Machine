@@ -6,7 +6,7 @@ window.RhombTernaryPaint=(()=>{
     const value=parseInt(hex.slice(1),16);
     return new Uint32Array(new Uint8Array([value>>16,value>>8,value,255]).buffer)[0];
   };
-  function paint(m,s,pixels,shades){
+  function paint(m,s,pixels,shades,custom){
     const {W,H,val,frame}=m;
     const api=window.MayatnikRhombPatternColors,areas=window.MayatnikRhombAreaFill;
     const mode=s.patternArea||"sides",top=s.patternExcludeTop?Math.min(H,s.patternSkipRows):0;
@@ -23,10 +23,9 @@ window.RhombTernaryPaint=(()=>{
     const islands=s.largeAreaFill?areas.create().update(m,frame,bounds,s.areaFillThreshold,large.length):null;
     const holes=s.colorHoleCounts?areas.createHoleCounts().update(m,frame,bounds,s.holeCountLimit):null;
     const holePalette=holes?areas.holeCountInks(s.holeCountLimit,s.holeCountPalette,s.holeCountShift):null;
-    // В палитре Черновика только два исходных цвета. Для состояния 2
-    // оставляем отдельную янтарную пару, чтобы оно не стало ни нулём, ни единицей.
-    const base=[...s.bitPalette,"#ffa44d"].map(ink),pattern=[...s.patternPalette,"#ff7147"].map(ink);
-    const axis=[s.patternAxisColor,s.patternFourthMode?s.patternFourthColor:s.patternAxisColor,"#ffd586"].map(ink);
+    const base=tones(s,custom).map(ink);
+    const pattern=[...s.patternPalette,custom?.[2]||"#ff7147"].map(ink);
+    const axis=[s.patternAxisColor,s.patternFourthMode?s.patternFourthColor:s.patternAxisColor,custom?.[2]||"#ffd586"].map(ink);
     const trans=s.transitionPalette.map(ink),contour=s.contourPalette.map(ink),diag=s.diagonalPalette.map(ink);
     const neighbor=ink(s.adjacentFillColor),out=new Uint32Array(pixels.buffer,pixels.byteOffset,val.length);
     out.fill(0);
@@ -56,15 +55,15 @@ window.RhombTernaryPaint=(()=>{
       if(out[i]&&s.alternateRowColors&&(Math.floor(i/W)&1))out[i]^=0x00ffffff;
     }
   }
-  const palette=[[49,76,104],[88,246,206],[255,164,77]];
-  function render(m,style,pixels,shades){
-    if(style)return paint(m,style,pixels,shades);
-    for(let i=0,k=0;i<m.val.length;i++,k+=4){
-      const v=m.val[i];
-      if(v<0){pixels[k]=pixels[k+1]=pixels[k+2]=pixels[k+3]=0;continue}
-      const c=palette[v];
-      pixels[k]=c[0];pixels[k+1]=c[1];pixels[k+2]=c[2];pixels[k+3]=255;
-    }
+  const palette=["#314c68","#58f6ce","#ffa44d"];
+  function tones(style,custom){
+    const defaults=style?[...style.bitPalette,palette[2]]:palette;
+    return defaults.map((color,i)=>custom?.[i]||color);
   }
-  return {paint,render,palette};
+  function render(m,style,pixels,shades,custom){
+    if(style)return paint(m,style,pixels,shades,custom);
+    const raw=tones(null,custom).map(ink),out=new Uint32Array(pixels.buffer,pixels.byteOffset,m.val.length);
+    for(let i=0;i<m.val.length;i++)out[i]=raw[m.val[i]]||0;
+  }
+  return {paint,render,palette,tones};
 })();
