@@ -73,3 +73,11 @@ module.exports.finish=()=>{
   console.log({total,dense,runs});
   fs.writeFileSync(path.join(__dirname,'volume.csv'),report.join('\n')+'\n');
 };
+
+if(require.main===module){
+  const source=rev.decodeRay(require('./minimum.js').ray(39));
+  const m=v.map(2*source.radius+1,rev.expand(source),(cells,i)=>cells[i+3]);
+  assert.equal(m.s,513);assert.equal(m.capacity,67486042);
+  exhaustive(m);
+  console.log({n:39,radius:source.radius,side:m.s,occupied:source.occupied,dense});
+}

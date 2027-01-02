@@ -30,11 +30,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     await p.fill('#word','1');assert.deepEqual(await picked(),['0','1']);
     await p.fill('#n','1');assert.equal(await total(),0);assert.deepEqual(await picked(),['1','1']);
     await p.fill('#n','2');assert.equal(await total(),4);
+    await p.click('a[href*="n=39"]');await p.waitForSelector('.picked');
+    assert.equal(await total(),67486042);assert.equal(await p.textContent('#side'),'513');
+    assert((await p.textContent('#radius')).includes('256 + 1 + 256 = 513'));
     await p.fill('#n','256');assert.equal(await total(),1002809098502);
     await p.fill('#bit','1002809098502');
     assert((await p.textContent('#high')).includes('(6305, 6305, 6305)'));
     await p.setViewportSize({width:360,height:815});await shot('volmob');
     assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));
-    assert.deepEqual(errors,[]);console.log('OK · N = 1, 2, 6, 256 · обратное чтение · последний бит · 360 px');
+    assert.deepEqual(errors,[]);console.log('OK · N = 1, 2, 6, 39, 256 · обратное чтение · последний бит · 360 px');
   }finally{await b.close()}
 })();

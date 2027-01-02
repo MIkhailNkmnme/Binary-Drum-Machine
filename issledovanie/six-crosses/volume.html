@@ -28,11 +28,12 @@ section{min-width:0}
 </style>
 </head>
 <body>
-<nav><a href="pairs-2d.html?v=2&amp;n=6">← Пары на осях</a><span>Зеркалиус · 0.001</span><a download href="volume.csv">Проверка всех N ↓ CSV</a></nav>
+<nav><a href="pairs-2d.html?v=2&amp;n=6">← Пары на осях</a><span>Зеркалиус · 0.002</span><a download href="volume.csv">Проверка всех N ↓ CSV</a></nav>
 <header><h1>Пары во всём кубе</h1>
-<div class="row"><label>N <input type="number" id="n" min="1" max="256" value="6"></label>
+<div class="row"><label>Рядов N <input type="number" id="n" min="1" max="256" value="6"></label>
 <input type="range" id="size" min="1" max="256" value="6" aria-label="Размер N">
-<a href="?v=1&amp;n=6">Пример 6</a><a href="?v=1&amp;n=256">Максимум 256</a></div></header>
+<a href="?v=2&amp;n=6">N = 6</a><a href="?v=2&amp;n=39">Радиус 256</a><a href="?v=2&amp;n=256">N = 256</a></div></header>
+<p id="radius"></p>
 <div class="stats">
 <div>Сторона куба<b id="side"></b></div>
 <div>Клетки фигуры 4<b id="occupied"></b></div>
@@ -55,6 +56,8 @@ section{min-width:0}
 <div class="key"><span><i class="zero">0</i><i class="one">1</i> фигура</span><span><i class="data">01</i> сообщение</span><span><i class="pos">±</i> выбранная пара</span><span><i class="hole">·</i> пустота</span></div>
 <p>Выберите клетку, чтобы увидеть её пару. У противоположной клетки меняются знаки всех трёх координат. В обоих срезах X направлен вправо, Y вверх. Биты сообщения идут с номера 1. Образец повторяется до последней свободной пары.</p>
 <footer>
+<h2>Как связан N с размером куба</h2>
+<p>N задаёт число рядов. Ряд антенны может занимать несколько уровней. Радиус R измеряем в шагах от центральной клетки до клетки на грани. При N = 39 радиус равен 256, а сторона равна 256 + 1 + 256 = 513 клеткам. При чётной стороне 512 центр находится между клетками.</p>
 <h2>Правило чтения</h2>
 <p>Центр куба (0, 0, 0) остаётся на месте. Для стороны L = 2R + 1 координаты лежат от −R до R. Адрес d = x + Ly + L²z меняется от −(L³ − 1)/2 до +(L³ − 1)/2. Идём по возрастанию положительного d, для каждого читаем клетки −d и +d.</p>
 <p>00 и 11 сохраняют исходные значения. Из 01 получаем единицу, из 10 — ноль. После чтения обе разные клетки снова становятся пустыми. Входные данные должны сохранять ориентацию осей. Правило не исправляет повреждённые биты.</p>
@@ -65,5 +68,5 @@ section{min-width:0}
 <p><a href="volume.js?v=1">Адреса и пары</a> · <a href="check-volume.cjs">Проверка объёма</a> · <a href="check-reversible.cjs">Сверка четырёх фигур</a></p>
 </footer>
 <script src="reversible.js?v=2"></script><script src="minimum.js?v=1"></script>
-<script src="volume.js?v=1"></script><script src="volume-view.js?v=1"></script>
+<script src="volume.js?v=1"></script><script src="volume-view.js?v=2"></script>
 </body></html>
