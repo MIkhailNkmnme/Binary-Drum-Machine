@@ -31146,7 +31146,7 @@
     const groups = byId("romb-controls").querySelectorAll(":scope > [data-romb-group]:not(#romb-assembly-group[hidden])");
     const groupsKey = salutDemo ? "romb-groups-salut" : scenePlayer ? "romb-groups-player" : draftTwo ? "romb-groups-draft-two" : variantPane ? "romb-groups-variant" : "romb-groups-main";
     const previewGroups = !ringComparisonPane && window.MayatnikRhombGroups?.mount([...groups], groupsKey, {tabGrid:mainTab, startCollapsed:salutDemo, reorderTabs:!draftTwo});
-    if (ternary && query.get("ternary")==="1") requestAnimationFrame(()=>{
+    if (ternary && ["1","pendulum"].includes(query.get("ternary"))) requestAnimationFrame(()=>{
       const head=byId("romb-ternary-group").querySelector(".zgh-head");
       if(head?.getAttribute("aria-expanded")==="false")head.click();
     });

@@ -25,7 +25,7 @@ const path=require("node:path"),fs=require("node:fs");
     const click=async id=>{await p.click("#romb-t3-"+id);await wait()};
     const info=()=>p.getAttribute("#romb-t3-info","title");
     const image=()=>p.evaluate(()=>document.getElementById("romb-field").toDataURL());
-    await p.goto(base+"/mayatnik/romb-2.html?v=1298&ternary=1&romb-frame=32");
+    await p.goto(base+"/mayatnik/romb-2.html?v=1299&ternary=1&romb-frame=32");
     await p.waitForSelector("#romb-t3-play:visible");await p.waitForTimeout(800);
     const baseline=await image();
     if(!live)await p.evaluate(()=>window.snapshotTest=frameTest().field.val.slice());
@@ -73,7 +73,55 @@ const path=require("node:path"),fs=require("node:fs");
     await wait();await open();
     await p.waitForSelector("#romb-t3-play:visible");
     for(const id of ["1749","rows","off"])assert.equal(await p.getAttribute("#romb-t3-"+id,"aria-pressed"),"true");
-    await p.setViewportSize({width:1040,height:680});await wait();
+    const original=await image();
+    await click("pendulum");await wait();
+    assert.equal(await p.textContent("#t3-name"),"Правило 1749");
+    await p.click("#t3-close");await wait();
+    assert.ok(original===await image(),"The main frame must survive the separate construction");
+    await p.goto(base+"/mayatnik/romb-2.html?v=1299&ternary=pendulum&all=1&height=64&turns=16&step=16&rule=588");
+    await p.waitForSelector("#t3-pendulum[open]");
+    assert.equal(await p.locator("#t3-stage canvas:visible").count(),7);
+    const own=require("./rhomb-ternary-pendulum.js");
+    const {rules}=require("./rhomb-ternary.js");
+    for(const [i,n] of rules.entries()){
+      const actual=await p.locator("#t3-stage canvas").nth(i).evaluate(c=>{
+        const pixels=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+        const text=[];
+        for(let j=0;j<pixels.length;j+=4)text.push(!pixels[j+3]?".":({49:"0",88:"1",255:"2"})[pixels[j]]??"!");
+        return text.join("");
+      });
+      const expected=own.create(n,64,16).seek(16).val.join("").replace(/-1/g,".");
+      assert.ok(actual===expected,"Canvas "+n);
+    }
+    await p.click("#t3-first");await p.click("#t3-next");
+    assert.equal(await p.inputValue("#t3-step"),"2");
+    await p.keyboard.press("ArrowLeft");assert.equal(await p.inputValue("#t3-step"),"1");
+    await p.click("#t3-play");
+    await p.waitForFunction(()=>Number(document.querySelector("#t3-track").value)>2);
+    await p.click("#t3-play");
+    const stopped=await p.inputValue("#t3-step");
+    await p.waitForTimeout(340);assert.equal(await p.inputValue("#t3-step"),stopped);
+    await p.click("#t3-last");
+    await p.locator("#t3-stage canvas").nth(2).click();
+    assert.equal(await p.locator("#t3-stage canvas:visible").count(),1);
+    assert.equal(await p.textContent("#t3-name"),"Правило 600");
+    for(const [k,v] of [["height","33"],["turns","11"],["step","7"]]){
+      await p.fill("#t3-"+k,v);await p.press("#t3-"+k,"Enter");await wait();
+    }
+    for(const type of ["txt","png"]){
+      const done=p.waitForEvent("download");await p.click("#t3-"+type);
+      const file=fs.readFileSync(await (await done).path());
+      if(type==="png")assert.deepEqual([file.readUInt32BE(16),file.readUInt32BE(20)],[75,33]);
+      else assert.equal(file.toString().replaceAll("\n",""),own.create(600,33,11).seek(7).val.join("").replaceAll("-1","."));
+    }
+    await p.reload();await p.waitForSelector("#t3-pendulum[open]");
+    assert.equal(await p.inputValue("#t3-step"),"7");
+    await p.setViewportSize({width:390,height:844});await p.click("#t3-all");await wait();
+    assert.ok(await p.locator("#t3-pendulum").evaluate(d=>d.scrollWidth<=d.clientWidth));
+    await p.keyboard.press("Escape");await wait();
+    assert.equal(await p.isVisible("#t3-pendulum"),false);
+    console.log("OK · 7 exact ternary fields, player, selected rule, TXT, PNG, F5, mobile, return");
+    await p.setViewportSize({width:1040,height:680});await wait();await open();
     await click("binary");await click("play");await click("off");
     assert.deepEqual(errors,[]);
     console.log("OK · "+(live?"live":"local")+" · both animations, 7 rules, pause, steps, mask, original pixels, F5");

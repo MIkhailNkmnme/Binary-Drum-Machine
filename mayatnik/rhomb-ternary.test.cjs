@@ -42,3 +42,30 @@ test("Края, пустые строки, нулевое зерно, внутр
     }
   }
 });
+
+const pendulum=require("./rhomb-ternary-pendulum.js");
+const previous=[[1612,1696],[1698,1584],[694,668],[728,744],[1624,1810],[1782,1748],[992,916]];
+
+test("Семь маятников · прямое наложение по каждой координате и все обратные ходы",()=>{
+  for(const [j,code] of rules.entries())for(const [H,N] of [[1,1],[1,6],[5,7],[64,16]]){
+    const m=pendulum.create(code,H,N),{w,cells}=grid(code,"1",H);
+    const anchor=H-1+Math.floor(N/2),width=N+2*(H-1);
+    assert.equal(m.W,width);assert.equal(m.anchor,anchor);
+    const expected=new Int8Array(H*width).fill(-1),history=[expected.slice()];
+    for(let k=0;k<N;k++){
+      const x=anchor+(k%2?-(k+1)/2:k/2);
+      for(let y=0;y<H;y++)for(let dx=-y;dx<=y;dx++){
+        const i=y*width+x+dx;
+        expected[i]=(Math.max(0,expected[i])+cells[y*w+H+dx])%3;
+      }
+      m.seek(k+1);
+      assert.equal(m.tip,x);assert.deepEqual(m.val,expected);
+      assert.equal(m.empty,H*width-H*(k+H));
+      assert.deepEqual(m.counts,[0,1,2].map(v=>expected.filter(c=>c===v).length));
+      history.push(expected.slice());
+    }
+    if(H===64)assert.deepEqual(m.counts.slice(1),previous[j]);
+    for(let k=N;k>=0;k--)assert.deepEqual(m.seek(k).val,history[k]);
+    assert.throws(()=>m.seek(N+1),RangeError);
+  }
+});

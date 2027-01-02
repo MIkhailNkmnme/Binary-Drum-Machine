@@ -82,7 +82,7 @@
     group.className="romb-control-group romb-view-group";
     group.dataset.rombGroup="ternary";
     group.setAttribute("role","group");
-    group.setAttribute("aria-label","Троичные автоматы · Анимация зерна на текущем кадре");
+    group.setAttribute("aria-label","Троичные автоматы · Маятник и анимация зерна");
     group.innerHTML='<div class="romb-group-title" data-icon="△">Троичные</div>';
     anchor.after(group);
     const buttons=[];
@@ -143,6 +143,15 @@
     function choose(m){
       mode=m;index=0;binary="1";start();
     }
+    let standalone;
+    function openPendulum(link=false){
+      standalone??=window.RhombTernaryView.mount({rules,storageKey:key,getCode:()=>code,pause(){
+        halt();pause();sync();
+      }});
+      standalone.open(link);
+    }
+    button("pendulum","◇ Маятник 3","Самостоятельный троичный маятник · сумма конусов по модулю 3",()=>openPendulum());
+    if(new URLSearchParams(location.search).get("ternary")==="pendulum")requestAnimationFrame(()=>openPendulum(true));
     button("binary","1  10  11…","Зерно по порядку · двоичный счёт с единицы",()=>choose("binary"),()=>mode==="binary");
     button("rows","↧ Строки","Зерно из строк этого кадра сверху вниз, начиная с первой непустой строки",()=>choose("rows"),()=>mode==="rows");
     button("play",()=>playing?"Ⅱ Пауза":"▶ Пускъ","Пуск или пауза перебора зерна на неподвижном кадре",()=>{
