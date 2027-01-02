@@ -350,6 +350,8 @@
 }
 #spiral:is(.sp-assembling,.sp-zen) .sp-window-track{display:none}
 #spiral #sp-window-keys{--squares:17}
+#spiral #sp-window-keys:has(#sp-triangle-left:not([hidden])){--squares:18}
+#spiral #sp-window-keys #sp-triangle-left{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23));line-height:1.2}
 #spiral #sp-window-keys #sp-only-triangles{--ink:#ffce88;font-size:min(10px,calc(var(--edge)*.24));line-height:1.35}
 #spiral #sp-window-keys #sp-triangle-nest{--ink:#9cebd2;font-size:min(9px,calc(var(--edge)*.205));line-height:1.5}
 #spiral #sp-window-keys #sp-triangle-joined{--ink:#91e5ff;font-size:min(10px,calc(var(--edge)*.23))}

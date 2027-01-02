@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {positions,copy,address,nestAddress,nestField,stripAge,tracks,trail}=require('../spiral-triangles.js');
+const {positions,copy,address,nestAddress,nestField,stripShift,stripAge,tracks,trail}=require('../spiral-triangles.js');
 const {sector}=require('../spiral-layout.js');
 
 test('4△ · четыре непересекающихся сектора в порядке верх, право, низ, лево',()=>{
@@ -164,4 +164,28 @@ test('С начала · сброс обнуляет обе ленты даже 
  assert.deepEqual(frames,[2,0]);assert.equal(steps.length,2);
  record('A',0,10,2);
  assert.deepEqual(frames,[0,2,0]);assert.equal(steps.length,3);
+});
+
+test('Слитно · Влево сохраняет порядок битов и кадры, добавляет слева один столбец',()=>{
+ for(const side of [3,7,33]){
+  const r=(side-1)/2;
+  for(const part of positions(side))for(let y=0;y<r;y++){
+   const edge=r-1-y;
+   assert.equal(stripShift(r,y,false),0);
+   let previous=[];
+   for(let tick=0;tick<12;tick++){
+    const row=[];
+    for(let x=0;x<2*r+tick;x++){
+     const src=x+stripShift(r,y,true),age=stripAge(r,src,y,tick);
+     const p=address(part,r,src-age,y);
+     if(x>=2*y+2+tick){assert.equal(p,-1);continue}
+     assert.ok(p>=0);
+     row.push([tick-age,p]);
+    }
+    assert.deepEqual(row[0],[tick,address(part,r,edge,y)]);
+    if(tick)assert.deepEqual(row.slice(1),previous);
+    previous=row;
+   }
+  }
+ }
 });

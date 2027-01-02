@@ -90,6 +90,8 @@ const SpiralTriangles=(()=>{
   group('Вид','nestTurn',[['0','↕','Отразить сверху вниз'],['1','⟳ 180°','Повернуть на пол-оборота']]);
   return {panel,values,load(params){for(const select of groups)select(params)}};
  }
+ // Alignment changes only the displayed column, never the source cell or time.
+ function stripShift(r,y,alignLeft){return alignLeft?r-1-y:0}
  // Row y starts at r-1-y. Each transition inserts one cell there,
  // shifting everything already present one place right. Age 0 is newest.
  function stripAge(r,x,y,last){
@@ -288,7 +290,7 @@ const SpiralTriangles=(()=>{
   }
   return {canvas,ctx,layout,load,zoom,reset,centerHit,remember,rewind(top=false){scrollX=0;if(top)scrollY=0;remember()},get pitch(){return pitch},get box(){return box}};
  }
- function mount(panes,button,onlyButton,historyButton,joinButton,nestButton,restart,refresh){
+ function mount(panes,button,onlyButton,historyButton,joinButton,leftButton,nestButton,restart,refresh){
   const single=camera(panes,refresh),historySheet=camera(panes,refresh,true);
   const log=trail();
   const startButton=document.createElement('button');
@@ -302,7 +304,7 @@ const SpiralTriangles=(()=>{
    historySheet.rewind(true);
   }
   const inserts=insertControls(panes,refresh);
-  let sheet=single,timeline=false,joined=false,nested=false;
+  let sheet=single,timeline=false,joined=false,nested=false,alignLeft=false;
   const names=['','A','B','A+B','XOR','+⊕','+Δ','XOR ×2'];
   let only=false;
   const labels=['Верхний','Правый','Нижний','Левый'];
@@ -316,6 +318,9 @@ const SpiralTriangles=(()=>{
    inserts.panel.hidden=!nested;
    if(params)inserts.load(params);
    joinButton.setAttribute('aria-pressed',String(joined));
+   if(params)alignLeft=params.get('joinLeft')==='1';
+   leftButton.hidden=!joined;
+   leftButton.setAttribute('aria-pressed',String(alignLeft));
    sheet=timeline?historySheet:single;
    historyButton.setAttribute('aria-pressed',String(timeline));
    const on=only||mode==='1';
@@ -340,6 +345,14 @@ const SpiralTriangles=(()=>{
   historyButton.onclick=()=>switchTo(timeline&&!joined&&!nested?'only':'history');
   nestButton.onclick=()=>switchTo(nested?'history':'nested');
   joinButton.onclick=()=>switchTo(joined?'history':'joined');
+  leftButton.onclick=()=>{
+   alignLeft=!alignLeft;
+   leftButton.setAttribute('aria-pressed',String(alignLeft));
+   const url=new URL(location.href);
+   if(alignLeft)url.searchParams.set('joinLeft','1');else url.searchParams.delete('joinLeft');
+   history.replaceState(history.state,'',url);
+   clearCache();refresh();
+  };
   function create(field){
    const row=document.createElement('div');
    row.className='sp-triangle-row';
@@ -431,7 +444,7 @@ const SpiralTriangles=(()=>{
    const cols=last-first;
    if(cols<=0)return;
    const target={canvas,ctx,W,H,x:x+first*u,y:py,u,flow:field.flow,part:parts[q],axis,
-    sectors:field.sectors&(1<<q),swap:field.swap,steps:log.steps,first,cols};
+    sectors:field.sectors&(1<<q),swap:field.swap,steps:log.steps,first,cols,alignLeft};
    const dest=[];dest[id]=target;
    if(u>=6){
     ctx.font='bold '+Math.min(32,Math.max(6,Math.floor(u*(id<3 ? .52 : .38))))+'px monospace';
@@ -454,7 +467,7 @@ const SpiralTriangles=(()=>{
    const added=log.steps.length-entry.length;
    const reuse=entry.first===0&&first===0&&added>=0&&added<cols&&entry.cols+added>=cols;
    if(!reuse||added){
-    // Keep every old bit. Insert only the new diagonal at the left edge.
+    // Keep every old bit. Insert only the new cells at the left edge.
     if(reuse&&!target.sectors){
      const n=added*factor;
      for(let i=0;i<h*stride;i+=stride){
@@ -556,6 +569,7 @@ const SpiralTriangles=(()=>{
     if(!p)continue;
     const row=indices[p.q];if(row<0)continue;
     if(joined&&log.steps.length>1&&p.x!==r-1-p.y)continue;
+    if(joined)p.x-=stripShift(r,p.y,alignLeft);
     visit(p,row);
    }
   }
@@ -717,6 +731,6 @@ const SpiralTriangles=(()=>{
   }
   return {draw,set,highlight,log,clearHistory,mark,locate,get sheet(){return sheet},get nested(){return nested},get joined(){return joined},get timeline(){return timeline},get only(){return only},showSquares:()=>switchTo('1')};
  }
- return {positions,address,nestAddress,nestField,stripAge,tracks,trail,copy,mount};
+ return {positions,address,nestAddress,nestField,stripShift,stripAge,tracks,trail,copy,mount};
 })();
 if(typeof module!=='undefined')module.exports=SpiralTriangles;

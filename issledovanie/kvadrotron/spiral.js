@@ -586,7 +586,7 @@ const kvSpiral=(()=>{
  // Fullscreen is requested only on a user gesture. Linked layouts can
  // always fill the viewport, including browsers without the Fullscreen API.
  const view=dialog.querySelector('.sp-view');
- const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
+ const triangles=SpiralTriangles.mount(panes,dialog.querySelector('#sp-triangles'),dialog.querySelector('#sp-only-triangles'),dialog.querySelector('#sp-triangle-history'),dialog.querySelector('#sp-triangle-joined'),dialog.querySelector('#sp-triangle-left'),dialog.querySelector('#sp-triangle-nest'),restartHistory,on=>{
   if(on&&focused===0)focus(-1);
   if(on)hover=null;
   if(on!==undefined){syncSingle();syncSourceFold(focused,fields[0].section.hidden);search.projectionChanged()}
@@ -2041,14 +2041,15 @@ const kvSpiral=(()=>{
    const history=!!tile?.axis,cols=tile?.cols??2*r;
    let at=tile?.at??step,offset=motion==='both'?at:0,ref=compare==='zero'?0:mod(at-1,count);
    for(let y=top;y<bottom;y++){
-    const edge=steps?r-1-y-tile.first:0;
+    const first=steps?tile.first+SpiralTriangles.stripShift(r,y,tile.alignLeft):0;
+    const edge=steps?r-1-y-first:0;
     const end=steps?Math.min(right,edge+(tile.added||steps.length+2*y+1)):right;
     for(let x=Math.max(left,edge);x<end;x++){
      let tx=x;
      if(steps){
-      const last=steps.length-1,age=SpiralTriangles.stripAge(r,x+tile.first,y,last);
+      const last=steps.length-1,age=SpiralTriangles.stripAge(r,x+first,y,last);
       if(age<0)continue;
-      tx=x+tile.first-age;
+      tx=x+first-age;
       at=tile.at=steps.at(age);
       offset=motion==='both'?at:0;
       ref=compare==='zero'?0:mod(at-1,count);
@@ -2239,7 +2240,7 @@ const kvSpiral=(()=>{
   url.hash='spiral/'+currentState().join('/');
   const params=url.searchParams;
   writePlayback(params);
-  params.set('v','312');params.set('grid',cellGrid?'1':'0');
+  params.set('v','313');params.set('grid',cellGrid?'1':'0');
   params.set('digits',cellDigits?'1':'0');
   params.set('empty',String(Number(emptySource)+2*Number(emptyAB)));
   params.set('overview',overview?'1':'0');
