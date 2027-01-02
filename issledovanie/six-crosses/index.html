@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шесть крестов · Симметрия куба · Зеркалиус</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#e5f4f6;--teal:#70ead8;--amber:#ffc284;--line:#28434f;--pink:#ff8498}
+body{background:#07141d;color:var(--ink);margin:0;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1450px,94%);margin:auto;padding-bottom:36px}
+nav,header,.between,.legend,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+nav{padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
+a{color:var(--teal);text-underline-offset:4px}
+nav a{text-decoration:none}a:hover{text-decoration:underline}
+header{margin:18px 0}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,40px);letter-spacing:-.04em;line-height:1.23}
+h2{font-size:19px;line-height:1.3}small,nav,.hint{color:#a4becb}
+.mono,output,select,.result{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 348px;border:1px solid var(--line)}
+.field{display:flex;flex-direction:column;min-width:0;background:radial-gradient(ellipse at center,#112d3b,#06121b 75%);position:relative}
+canvas{width:100%;height:clamp(450px,66vh,840px);flex:1 1 auto;touch-action:none;cursor:grab;min-height:0}
+canvas:active{cursor:grabbing}
+.tools{position:absolute;top:10px;left:12px;gap:4px}
+button{width:40px;height:40px;border:1px solid #548398;background:#0b1c28;color:var(--ink);font-size:18px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--teal);color:var(--teal)}
+.legend{justify-content:center;gap:16px;padding:12px;font-size:14px;min-height:45px}
+.legend b{display:inline-block;width:.78em;height:.78em;margin-right:6px}
+aside{border-left:1px solid var(--line);background:#0d202c;padding:18px;display:flex;flex-direction:column;gap:13px}
+select{display:block;width:100%;max-width:100%;padding:9px 6px;margin-top:4px;border:1px solid #477488;border-radius:0;background:#091923;color:#effaff;font-size:15px}
+aside label{font-size:14px;color:#bbd1dc}
+summary{cursor:pointer;color:var(--teal)}
+.stat{display:flex;gap:16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.stat>div{flex:1}
+.stat b,.result{display:block;font-size:25px;font-weight:700;color:var(--teal)}
+.result{font-size:22px}
+.picker{display:flex;gap:5px;flex-wrap:wrap}
+.picker label{padding:8px;cursor:pointer;border:1px solid #477488;flex:1;text-align:center;font-size:14px}
+.picker input{position:absolute;opacity:0;width:1px;height:1px}
+.picker label:has(:checked){background:var(--teal);color:#06121b;border-color:var(--teal);font-weight:600}
+.picker label:focus-within{outline:1px solid white;outline-offset:2px}
+#tip{font-size:14px;min-height:3em;color:#c2dae7}
+.proof{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center;margin:28px 0}
+p{max-width:82ch;margin-top:8px;color:#c3d9df}strong{color:var(--amber)}
+.pair{display:flex;align-items:center;gap:16px;text-align:center;font-size:14px}
+table{border-collapse:collapse;margin:8px auto}
+td{border:1px solid #385362;width:29px;height:29px;color:#06121b;font:bold 16px monospace}
+.one{background:#71e6d9}.zero{background:#6ca0c8}
+details,footer{border-top:1px solid var(--line);padding:16px 0}
+footer{display:flex;flex-wrap:wrap;gap:20px;font-size:14px}
+@media(max-width:870px){.work,.proof{grid-template-columns:1fr}aside{border-left:none;border-top:1px solid var(--line)}canvas{height:clamp(315px,90vw,540px)}.pair{justify-content:center;gap:8px}td{width:24px;height:24px}.legend{gap:10px}.tools{top:5px;left:5px}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../Zerkalius-issledovanie.html?v=403#six-crosses">← Исследования</a><span class="mono">ЗЕРКАЛИУС · 0.001</span><a href="../../mayatnik/excel-3d.html?v=1336&amp;n=32&amp;excelMode=snakes&amp;excelCross=1&amp;excelTurn=5&amp;excelMoves=0">Один крест ↗</a></nav>
+<header><h1>Шесть крестов из одного центра</h1><span class="mono">N = 32　 ·　 63 × 63 × 63</span></header>
+<div class="work">
+<div class="field">
+<div class="tools"><button id="out" title="Уменьшить" aria-label="Уменьшить">−</button><button id="home" title="Исходный ракурс" aria-label="Исходный ракурс">⌂</button><button id="in" title="Увеличить" aria-label="Увеличить">+</button></div>
+<canvas id="cube" tabindex="0" aria-label="Объём шести крестов. Вращайте мышью, пальцем или стрелками"></canvas>
+<div id="legend" class="legend"></div>
+</div>
+<aside>
+<h2>Проверка по всем клеткам</h2>
+<label>Сборка · оси чётных ветвей<select id="mask"></select></label>
+<small>Порядок направлений　+X −X　+Y −Y　+Z −Z</small>
+<div class="stat"><div><small>Повороты</small><b id="rot"></b></div><div><small>Все симметрии</small><b id="all"></b></div></div>
+<label>Преобразование куба<select id="axis"></select></label>
+<div><output class="result" id="score" aria-live="polite">Проверка…</output><small id="counts"></small></div>
+<div class="picker">
+<label><input type="radio" name="view" checked value="before">Исходник</label>
+<label><input type="radio" name="view" value="after">Итог</label>
+<label><input type="radio" name="view" value="diff">Разница</label>
+</div>
+<div id="tip"></div>
+<small>Для поворота камеры тяните куб. Колесо меняет масштаб. Поворот камеры не меняет проверяемые координаты.</small>
+</aside>
+</div>
+<section class="proof" id="example">
+<div>
+<h2>Где нарушается симметрия</h2>
+<p>В сборке № 1 на расстоянии двух клеток от центра вдоль +X лежит третий ряд. Число 3 даёт три единицы вдоль Z. Повернём куб на 90° вокруг X. Единица из <strong>(2, 0, 1)</strong> попадёт в <strong>(2, −1, 0)</strong>, где было пусто.</p>
+<p>Срез показан в пределах ±2 по Y и Z. Слева направо растёт Y, снизу вверх растёт Z. Пустая клетка отличается от нуля.</p>
+</div>
+<div class="pair"><div>До · X = 2<table id="before"></table></div><span>90° →</span><div>После · X = 2<table id="after"></table></div></div>
+</section>
+<details open>
+<summary>Как проверены все 64 сборки</summary>
+<p>У каждого креста 32 ряда. Для каждого направления можно выбрать одну из двух поперечных осей для чётного деления. Нечётное получает оставшуюся ось. Разворот каждой оси проверен побитово и сохраняет рисунок. Всего 2⁶ = 64 варианта. В сборке № 1 чётные ветви крестов ±X идут по Y, у ±Y по Z, у ±Z по X.</p>
+<p>На каждом шаге в центре остаётся бит чётности, а остаток делится поровну. Одинаковые биты на общей позиции считаются один раз. Конфликтов нуля и единицы нет. Перед проверкой восстановлены все шесть исходных крестов с учётом общих клеток.</p>
+<p>Проверены перестановки трёх осей со всеми знаками. Это 24 поворота, включая исходное положение, и 24 преобразования со сменой ориентации. Для каждого из них проверены 250 047 позиций куба от −31 до +31 по каждой оси. Считается каждая позиция, чьё состояние изменилось.</p>
+<p>Лучшие сборки № 1 и № 64 сохраняют 12 поворотов из 24 и всего 24 преобразования из 48. Все восемь поворотов на 120° и 240° вокруг пространственных диагоналей проходят проверку, как и три поворота на 180° вокруг X, Y и Z. Вместе с исходным положением это 12 совпадений. Поворот на 90° вокруг координатной оси меняет рисунок. Уже в третьем ряду любой сборки две боковые единицы могут лежать только на одной из двух поперечных осей. На соседних направлениях нужные клетки относятся ко второму ряду. Его размах всего ±1, поэтому до координаты 2 он не дотянется.</p>
+</details>
+<footer><a href="cells.csv" download>Клетки сборки № 1 · CSV</a><a href="results.json" download>Все 3 072 проверки · JSON</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/issledovanie/six-crosses/check.cjs">Расчёт</a><a href="https://github.com/MIkhailNkmnme/Binary-Drum-Machine/blob/main/mayatnik/excel-cross-cube.md">Четыре креста</a></footer>
+</main>
+<script src="viewer.js?v=1"></script>
+</body>
+</html>
