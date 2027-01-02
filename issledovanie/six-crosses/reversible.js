@@ -1,5 +1,6 @@
 // Самостоятельный декодер. Не требует исходных моделей, номера N и таблиц.
 // node reversible.js cube.csv 1 > first.csv   (1, 2, 3 или all)
+// node reversible.js ray.txt all > restored.csv
 'use strict';
 const Reversible=(()=>{
   const B=8192;
@@ -31,32 +32,50 @@ const Reversible=(()=>{
     }
     return lines.join('\n')+'\n';
   }
+  // Положительная полуось Z, от центра наружу. Пустоты пропускаем, нули сохраняем.
+  function encodeRay(cells){
+    const ray=[];
+    for(let i=0;i<cells.length;i+=5)if(!cells[i]&&!cells[i+1]&&cells[i+2]>=0)
+      ray[cells[i+2]]=vote[cells[i+4]];
+    return ray.join('');
+  }
+  function decodeRay(text){
+    const ray=text.trim();
+    if(!/^[01]{1,1890}$/.test(ray))throw Error('Нужен луч из 1…1890 битов');
+    return rebuild(new Map(),0,ray);
+  }
   function decode(csv){
     const lines=csv.trim().split(/\r?\n/);
     if(lines.shift()!=='x,y,z,bit'||!lines.length||lines.length>53653)throw Error('Нужен CSV объединённого куба');
-    const cube=new Map(),original=new Map();
-    let radius=0,occupied=0,ones=0;
+    const cube=new Map();
+    let radius=0;
     for(const line of lines){
       if(!/^\d{1,4},\d{1,4},\d{1,4},[01]$/.test(line))throw Error('Неверная строка куба');
       const [x,y,z,bit]=line.split(',').map(Number),k=key(x,y,z);
       if(x>y||y>z||z>6305||cube.has(k))throw Error('Неверные координаты или повтор');
       cube.set(k,bit);radius=Math.max(radius,z);
-      const size=weight(k);occupied+=size;ones+=size*bit;
     }
+    return rebuild(cube,radius,null);
+  }
+  function rebuild(cube,radius,ray){
+    const original=new Map();
+    let occupied=0,ones=0,axisCount=0;
     // Берём биты с оси. У двух поперечных фигур там всегда совпадают центры.
     // Уровень j ряда n читает центр ряда floor(n/2^j).
     const axis=[null],trees=[null];
     let height=0,n=0;
     const put=(r,u,v,f,bit)=>{
       const k=canonical(r,u,v);
-      if(!cube.has(k))throw Error('В объединении отсутствует клетка');
+      if(!ray&&!cube.has(k))throw Error('В объединении отсутствует клетка');
+      // Канонический ключ (0,0,z) меньше B. Считаем только первое занятие позиции.
+      if(k<B&&!original.has(k))axisCount++;
       const code=original.get(k)||0,power=[9,3,1][f],prev=Math.floor(code/power)%3;
       if(prev&&prev!==bit+1)throw Error('Внутренний конфликт');
       if(!prev)original.set(k,code+power*(1+bit));
     };
-    while(height<=radius){
+    while(ray?axisCount<ray.length:height<=radius){
       if(++n>256)throw Error('Выход за диапазон N');
-      const bit=cube.get(key(0,0,n-1));
+      const bit=ray?Number(ray[n-1]):cube.get(key(0,0,n-1));
       if(bit===undefined)throw Error('Пропуск на оси');
       axis.push(bit);
       const row=[[0,0,0,bit]];
@@ -80,12 +99,20 @@ const Reversible=(()=>{
       }
       height+=2*half+1;
     }
+    if(ray){
+      if(axisCount!==ray.length)throw Error('Длина луча не соответствует целому числу рядов');
+      radius=height-1;
+      for(const [k,code] of original)cube.set(k,vote[code]);
+      let i=0;
+      for(let z=0;z<=radius;z++)if(cube.has(z)&&cube.get(z)!==Number(ray[i++]))
+        throw Error('Бит луча не соответствует построению');
+    }
     if(height!==radius+1||original.size!==cube.size)throw Error('Размер или состав куба нарушен');
     for(let i=1;i<=n;i++)if(2*Math.floor(i/2)+axis[i]!==i)throw Error('Нарушена чётность ряда '+i);
     const counts=[0,0,0];
     for(const [k,code] of original){
       if(vote[code]!==cube.get(k))throw Error('Итоговый бит не совпал');
-      const size=weight(k);
+      const size=weight(k);occupied+=size;ones+=size*cube.get(k);
       for(let i=0,p=9;i<3;i++,p/=3)if(Math.floor(code/p)%3)counts[i]+=size;
     }
     return {n,radius,cube,original,axis,occupied,ones,counts};
@@ -121,14 +148,15 @@ const Reversible=(()=>{
     if(j!==out.length)throw Error('Ошибка развёртки');
     return out;
   }
-  return {vote,encode,decode,canonical,verify,expand};
+  return {vote,encode,encodeRay,decode,decodeRay,canonical,verify,expand};
 })();
 if(typeof module!=='undefined'){
   module.exports=Reversible;
   if(require.main===module){
     const [, ,file,mode='all']=process.argv;
     if(!file||!['all','1','2','3'].includes(mode))throw Error('node reversible.js cube.csv [all|1|2|3]');
-    const result=Reversible.decode(require('node:fs').readFileSync(file,'utf8'));
+    const text=require('node:fs').readFileSync(file,'utf8');
+    const result=text.includes(',')?Reversible.decode(text):Reversible.decodeRay(text);
     const all=mode==='all',cells=Reversible.expand(result,all?0:Number(mode));
     let part=all?'x,y,z,merged,first,second,third\n':'x,y,z,bit\n';
     for(let i=0;i<cells.length;i+=5){

@@ -291,7 +291,7 @@ function update(persist=true){
   }else params.delete('match');
   if(joined&&showCube){params.set('merge','1');params.set('layer',layer)}
   else{params.delete('merge');params.delete('layer')}
-  params.set('v','10');params.set('arms',paired?'12':'6');
+  params.set('v','11');params.set('arms',paired?'12':'6');
   params.set('figure',selected('figure'));params.set('n',rows);
   params.set('m',mask+1);params.set('op',op);params.set('view',mode);
   if(persist)history.replaceState(null,'','?'+params+location.hash);
@@ -342,6 +342,9 @@ function draw(){
   if(!(voxels||hits).length){
     ctx.fillStyle='#70ead8';ctx.font='bold 20px system-ui';ctx.fillText(joined?'Нет таких клеток':sponge&&el('only').checked&&selected('view')!=='diff'?'В материале · 0':'0 различий',w/2,h/2);
   }
+  const route=new URLSearchParams({v:1,n:selected('arms')==='12'?rows:32,mode:joined?(showCube?String(layer||4):'all'):selected('figure'),match,menger:Number(!!sponge),fade:el('alpha').value,from:[yaw,pitch,scale/Math.min(w,h)].join(',')});
+  el('space').hidden=!voxels;
+  el('space').href='space.html?'+route;
   canvas.onpointermove=e=>{
     if(drag){
       yaw+=(e.clientX-drag.x)*.009;pitch+=(e.clientY-drag.y)*.009;

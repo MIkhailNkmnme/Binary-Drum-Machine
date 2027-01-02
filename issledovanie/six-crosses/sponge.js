@@ -55,17 +55,17 @@ const Menger=(()=>{
       t=next;face=t===dx?0:t===dy?1:2;
     }
   }
-  function overlay(img,depths,axes,unit,side,alpha){
+  function overlay(img,depths,axes,unit,side,alpha,panX=0,panY=0){
     if(!alpha)return;
     const {width,height,data}=img,[a,b,c]=axes,h=side/2,hit=[0,0,0];
     const dx=Math.ceil(unit*h*(Math.abs(a[0])+Math.abs(b[0])+Math.abs(c[0])));
     const dy=Math.ceil(unit*h*(Math.abs(a[1])+Math.abs(b[1])+Math.abs(c[1])));
-    const startX=Math.max(0,Math.floor(width/2-dx)),endX=Math.min(width,width/2+dx);
-    const startY=Math.max(0,Math.floor(height/2-dy)),endY=Math.min(height,height/2+dy);
+    const startX=Math.max(0,Math.floor(width/2+panX-dx)),endX=Math.min(width,width/2+panX+dx);
+    const startY=Math.max(0,Math.floor(height/2+panY-dy)),endY=Math.min(height,height/2+panY+dy);
     for(let j=startY;j<endY;j++){
-      const v=(j+.5-height/2)/unit;
+      const v=(j+.5-height/2-panY)/unit;
       for(let i=startX;i<endX;i++){
-        const u=(i+.5-width/2)/unit,k=j*width+i;
+        const u=(i+.5-width/2-panX)/unit,k=j*width+i;
         if(!ray(h+u*a[0]+v*a[1],h+u*b[0]+v*b[1],h+u*c[0]+v*c[1],a[2],b[2],c[2],side,hit))continue;
         if(hit[0]>=depths[k]-1e-6)continue;
         const edge=unit>=6&&hit[2]*unit<.6;

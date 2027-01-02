@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кресты · 3D · Зеркалиус</title>
+<link rel="stylesheet" href="space.css?v=1">
+</head>
+<body>
+<canvas id="field" tabindex="0" aria-label="Объёмное поле. Тяните для вращения, правая кнопка для сдвига, колесо для масштаба"></canvas>
+<nav class="bar" id="top">
+<a id="back" title="Исследование и таблицы" href="./?v=11">←<span> Кресты</span></a>
+<div class="tabs" id="modes">
+<button data-view="1" title="1 · Разные оси">1<span> · Разные оси</span></button>
+<button data-view="2" title="2 · Одна ось">2<span> · Одна ось</span></button>
+<button data-view="3" title="3 · Антенны">3<span> · Антенны</span></button>
+<button data-view="all" title="Три фигуры в одном центре">Все три</button>
+<button data-view="4" title="4 · Объединение большинством">4<span> · Куб</span></button>
+<button data-view="ray" title="Один луч +Z из объединения">Луч</button>
+</div>
+<button id="gear" title="Настройки поля и луч" aria-label="Настройки поля и луч" aria-controls="settings">⚙</button>
+<button id="full" title="На весь экран · F" aria-label="Полный экран">⛶</button>
+</nav>
+<div id="info">
+<div id="name">Загрузка…</div>
+<div id="stats"></div>
+<div id="categories"></div>
+</div>
+<aside id="settings" hidden>
+<header>Поле · v0.001 <button id="close" aria-label="Закрыть настройки">×</button></header>
+<label><input type="checkbox" id="frame"> Каркас куба</label>
+<label><input type="checkbox" id="menger"> Губка Менгера</label>
+<label id="fadeBox">Прозрачность <input type="range" id="fade" min="0" max="100" value="70"><output id="amount"></output></label>
+<label><input type="checkbox" id="fit" checked> Вписать выбранные клетки</label>
+<label><input type="checkbox" id="lock"> Зафиксировать камеру</label>
+<label>Вращение <select id="around"><option>X</option><option>Y</option><option selected>Z</option><option>Экран</option></select>
+<input id="speed" type="number" min="-360" max="360" step="1" value="18" aria-label="Скорость вращения"> °/с</label>
+<div class="sep">Восстановление из луча</div>
+<p id="rayStatus"></p>
+<div class="row"><button id="saveRay">Сохранить луч</button><button id="loadRay">Открыть луч</button></div>
+<input type="file" accept=".txt" id="rayFile" hidden>
+<p id="error" role="alert"></p>
+<a href="./?v=11#ray" id="report">Правило и проверка 1…256 ↗</a>
+<p>Тяните поле для поворота. Правая кнопка или Shift — сдвиг. Два пальца — сдвиг и масштаб. Двойной щелчок возвращает исходный вид.</p>
+<p>Тяните цветное кольцо для поворота вокруг оси. Нажмите грань малого куба или кнопку оси для прямого вида. Повторное нажатие показывает обратную сторону.</p>
+</aside>
+<section id="orbit">
+<svg id="rings" viewBox="-90 -90 180 180" aria-label="Кольца вращения вокруг X, Y и Z"></svg>
+<div id="angles"></div>
+<div class="bar axes">
+<button data-axis="0" title="Вид вдоль X">X</button>
+<button data-axis="1" title="Вид вдоль Y">Y</button>
+<button data-axis="2" title="Вид вдоль Z">Z</button>
+<button id="iso" title="Изометрия">3D</button>
+</div>
+<div class="bar axes">
+<button id="minus" aria-label="Уменьшить">−</button><button id="home" aria-label="Исходный вид" title="Исходный вид · Home">⌂</button><button id="plus" aria-label="Увеличить">+</button><button id="spin" aria-label="Автовращение" title="Вращение · Пробел">↻</button>
+</div>
+<div class="bar axes">
+<button id="turnL" title="Поворот на −90°" aria-label="Поворот на минус 90 градусов">↶</button>
+<button id="pan" title="Сдвиг поля" aria-label="Сдвиг поля">✥</button>
+<button id="turnR" title="Поворот на 90°" aria-label="Поворот на 90 градусов">↷</button>
+<button id="snap" title="Сохранить снимок PNG" aria-label="Сохранить снимок PNG">⇩</button>
+</div>
+</section>
+<div id="tip" role="status"></div>
+<div class="bar" id="range">
+<label>N <input id="n" type="number" min="1" max="256" step="1" value="32" aria-label="Число рядов"></label>
+<button id="prev" aria-label="Предыдущий ряд">−</button>
+<input id="slider" type="range" min="1" max="256" value="32" aria-label="N от 1 до 256">
+<button id="next" aria-label="Следующий ряд">+</button>
+</div>
+<button id="hide" title="Скрыть или показать панели · H" aria-label="Скрыть или показать панели">◫</button>
+<script src="geometry.js?v=6"></script>
+<script src="voxels.js?v=11"></script>
+<script src="sponge.js?v=2"></script>
+<script src="combined.js?v=1"></script>
+<script src="reversible.js?v=2"></script>
+<script src="space.js?v=1"></script>
+</body></html>

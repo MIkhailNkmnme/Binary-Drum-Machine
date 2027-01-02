@@ -15,6 +15,7 @@ function voxelPainter(cpuOnly=false){
     shader(gl.VERTEX_SHADER,`
       layout(location=0) in vec4 cell;
       layout(location=1) in float copies;
+      uniform vec2 shift;
       uniform bool sharedView;
       out vec2 offset;
       flat out vec3 color;
@@ -23,7 +24,7 @@ function voxelPainter(cpuOnly=false){
         vec3 q=basis*cell.xyz;
         depth=q.z;
         offset=vec2((gl_VertexID&1)*2-1,(gl_VertexID>>1)*2-1)*0.87;
-        gl_Position=vec4((q.xy+offset)*unit*vec2(2.,-2.)/size,0.,1.);
+        gl_Position=vec4(((q.xy+offset)*unit+shift)*vec2(2.,-2.)/size,0.,1.);
         color=sharedView?(copies>2.?vec3(255,129,145):vec3(255,194,115)):
                          cell.w==3.?vec3(255,194,115):cell.w==2.?vec3(255,129,145):
                          cell.w==1.?vec3(113,230,217):vec3(108,160,200);
@@ -64,7 +65,7 @@ function voxelPainter(cpuOnly=false){
   const pixels=document.createElement('canvas'),dots=pixels.getContext('2d');
   const palette=[[108,160,200],[113,230,217],[255,129,145],[255,194,115]];
   const cpu=gl?null:surface.getContext('2d');
-  function paint(ctx,w,h,d,unit,axes,cells,shared,side,sponge){
+  function paint(ctx,w,h,d,unit,axes,cells,shared,side,sponge,panX=0,panY=0){
     const ratio=gl?Math.max(d,Math.min(2,Math.sqrt(2600000/(w*h)))):1,W=Math.round(w*ratio),H=Math.round(h*ratio);
     // Когда целый кубик меньше пикселя, показываем ближайший центр в каждом пикселе.
     // Округление относится только к экрану. Буфер координат и битов не меняется.
@@ -75,8 +76,8 @@ function voxelPainter(cpuOnly=false){
       const [a,b,c]=axes;
       for(let i=0;i<cells.length;i+=5){
         const x=cells[i],y=cells[i+1],z=cells[i+2];
-        const u=Math.floor(w/2+(a[0]*x+b[0]*y+c[0]*z)*unit);
-        const v=Math.floor(h/2+(a[1]*x+b[1]*y+c[1]*z)*unit);
+        const u=Math.floor(w/2+panX+(a[0]*x+b[0]*y+c[0]*z)*unit);
+        const v=Math.floor(h/2+panY+(a[1]*x+b[1]*y+c[1]*z)*unit);
         if(u<0||v<0||u>=width||v>=height)continue;
         const k=v*width+u,depth=a[2]*x+b[2]*y+c[2]*z;
         if(depth>=depths[k])continue;
@@ -84,7 +85,7 @@ function voxelPainter(cpuOnly=false){
         const rgb=palette[sponge?.solid[i/5]?2:shared?(cells[i+4]>2?2:3):cells[i+3]];
         img.data[4*k]=rgb[0];img.data[4*k+1]=rgb[1];img.data[4*k+2]=rgb[2];img.data[4*k+3]=255;
       }
-      if(sponge)Menger.overlay(img,depths,axes,unit,side,sponge.alpha);
+      if(sponge)Menger.overlay(img,depths,axes,unit,side,sponge.alpha,panX,panY);
       dots.putImageData(img,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(pixels,0,0);return;
     }
     if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H}
@@ -94,6 +95,7 @@ function voxelPainter(cpuOnly=false){
         gl.bufferData(gl.ARRAY_BUFFER,cells,gl.DYNAMIC_DRAW);previous=cells;
       }
       gl.uniform2f(uniform('size'),W,H);
+      gl.uniform2f(uniform('shift'),panX*ratio,panY*ratio);
       gl.uniform1f(uniform('unit'),unit*ratio);
       gl.uniform1f(uniform('depthSpan'),2*side);
       gl.uniform1i(uniform('sharedView'),Number(shared));
@@ -105,7 +107,7 @@ function voxelPainter(cpuOnly=false){
       const [a,b,c]=axes;
       for(let i=0;i<cells.length;i+=5){
         const x=cells[i],y=cells[i+1],z=cells[i+2];
-        const cx=W/2+(a[0]*x+b[0]*y+c[0]*z)*unit,cy=H/2+(a[1]*x+b[1]*y+c[1]*z)*unit;
+        const cx=W/2+panX+(a[0]*x+b[0]*y+c[0]*z)*unit,cy=H/2+panY+(a[1]*x+b[1]*y+c[1]*z)*unit;
         const depth=a[2]*x+b[2]*y+c[2]*z;
         const rgb=palette[sponge?.solid[i/5]?2:shared?(cells[i+4]>2?2:3):cells[i+3]];
         const left=Math.max(0,Math.ceil(cx-unit*.87-.5)),right=Math.min(W-1,cx+unit*.87-.5);
@@ -124,7 +126,7 @@ function voxelPainter(cpuOnly=false){
           img.data[4*k+3]=255;
         }
       }
-      if(sponge)Menger.overlay(img,zbuf,axes,unit,side,sponge.alpha);
+      if(sponge)Menger.overlay(img,zbuf,axes,unit,side,sponge.alpha,panX,panY);
       cpu.putImageData(img,0,0);
     }
     ctx.imageSmoothingEnabled=true;
